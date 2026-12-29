@@ -367,6 +367,7 @@ mod tests {
         }
         s.delete_profile(p.id).unwrap();
         assert!(s.profiles().unwrap().is_empty() && s.profile(p.id).is_err());
+        drop(s); // Windows does not remove a file that is in use.
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

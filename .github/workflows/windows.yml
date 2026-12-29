@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm, cache-dependency-path: ui/package-lock.json }
-      - uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
         with:
           path: |
             ~/.cargo/registry/index
@@ -37,19 +37,36 @@ jobs:
         working-directory: ui
         run: npm ci; npm run build
       - name: Rust tests
-        run: cargo test --locked --release
+        run: cargo test --locked --release --no-fail-fast
+      # From here on a step that fails does not keep the others from telling what they know.
       - name: Installer
+        if: ${{ !cancelled() }}
         working-directory: crates/desktop
         run: ../../ui/node_modules/.bin/tauri build --ci --bundles nsis -- --locked
       - name: Command line
+        if: ${{ !cancelled() }}
         run: cargo build --locked --release -p xray
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() }}
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: windows-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
 
       - name: A Linux to connect to
+        if: ${{ !cancelled() }}
+        timeout-minutes: 8
         run: |
           wsl --install Ubuntu-24.04 --no-launch
+          $PSNativeCommandUseErrorActionPreference = $true
           wsl -d Ubuntu-24.04 -u root -e sh -c 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq openssh-server >/dev/null && systemctl enable --now ssh && uname -a'
-          ssh-keygen -q -t ed25519 -N '""' -f "$HOME\id_thu"
-          Get-Content "$HOME\id_thu.pub" | wsl -d Ubuntu-24.04 -u root -e sh -c 'mkdir -p /root/.ssh && cat > /root/.ssh/authorized_keys && chmod 700 /root/.ssh && chmod 600 /root/.ssh/authorized_keys'
+          ssh-keygen -q -t ed25519 -N '' -f "$HOME\id_thu"
+          # A second key, which only Pageant will hold
+          $ppk = Get-Content crates/engine/tests/keys/putty-3-open.ppk; $at = [array]::IndexOf($ppk, ($ppk -like 'Public-Lines:*')[0]); $lines = [int]$ppk[$at].Split(' ')[1]
+          $keys = (Get-Content "$HOME\id_thu.pub" -Raw) + 'ssh-ed25519 ' + (-join $ppk[($at + 1)..($at + $lines)]) + "`n"
+          $keys | wsl -d Ubuntu-24.04 -u root -e sh -c 'mkdir -p /root/.ssh && tr -d ''\r'' > /root/.ssh/authorized_keys && chmod 700 /root/.ssh && chmod 600 /root/.ssh/authorized_keys'
           # Linux goes to sleep when nobody holds it.
           Start-Process -WindowStyle Hidden wsl -ArgumentList '-d', 'Ubuntu-24.04', '-u', 'root', '-e', 'sleep', '3600'
           $ip = (wsl -d Ubuntu-24.04 -u root -e hostname -I).Trim().Split(' ')[0]
@@ -58,10 +75,25 @@ jobs:
           "IDENTITY=$HOME\id_thu" >> $env:GITHUB_ENV
           Test-NetConnection $ip -Port 22 | Select-Object RemoteAddress, TcpTestSucceeded
       - name: Command line against it
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
         run: |
-          target/release/xray.exe scan $env:SERVER -i $env:IDENTITY --accept-new --no-store | Out-File -Encoding utf8 scan.json
-          Get-Content scan.json -TotalCount 12
+          $PSNativeCommandUseErrorActionPreference = $true
+          # A folder the way the account of a Vietnamese user would name it
+          $env:XRAY_DATA = "$env:RUNNER_TEMP\Nguyễn Văn Ánh\dữ liệu"
+          function Scan($how, $with = @()) { ./target/release/xray.exe scan $env:SERVER --accept-new -o scan.json @with; $s = Get-Content scan.json -Raw | ConvertFrom-Json; "$how`: $($s.host.hostname), $($s.host.os), $($s.nodes.Count) nodes" }
+          Scan 'key file' '-i', $env:IDENTITY
+          Set-Service ssh-agent -StartupType Manual; Start-Service ssh-agent; ssh-add $env:IDENTITY
+          Scan 'agent of Windows'
+          Stop-Service ssh-agent
+          Invoke-WebRequest https://the.earth.li/~sgtatham/putty/latest/w64/pageant.exe -OutFile "$env:RUNNER_TEMP\pageant.exe"
+          Start-Process "$env:RUNNER_TEMP\pageant.exe" -ArgumentList "$PWD\crates\engine\tests\keys\putty-3-open.ppk"; Start-Sleep 3
+          Scan 'Pageant'
+          Get-ChildItem $env:XRAY_DATA | Select-Object Name, Length
+          Stop-Process -Name pageant
       - name: Install
+        if: ${{ !cancelled() }}
+        timeout-minutes: 4
         run: |
           $setup = Get-ChildItem target/release/bundle/nsis/*-setup.exe
           Start-Process -Wait $setup -ArgumentList '/S'
@@ -69,13 +101,23 @@ jobs:
           Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter server-xray* | Select-Object FullName
           "APP=$env:LOCALAPPDATA\server-xray\server-xray.exe" >> $env:GITHUB_ENV
       - name: Use it
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
         env: { SHOTS: shots }
-        run: node tests/ui/desktop.mjs | Tee-Object desktop.log; exit $LASTEXITCODE
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { "$_" }
+          node tests/ui/desktop.mjs | Tee-Object desktop.log; exit $LASTEXITCODE
       - name: Uninstall
         if: ${{ !cancelled() }}
+        timeout-minutes: 4
         run: |
-          Start-Process -Wait "$env:LOCALAPPDATA\server-xray\uninstall.exe" -ArgumentList '/S'; Start-Sleep 3
-          if (Test-Path "$env:LOCALAPPDATA\server-xray\server-xray.exe") { throw 'still there' }
+          $setup = Get-ChildItem target/release/bundle/nsis/*-setup.exe; $app = "$env:LOCALAPPDATA\server-xray"; $data = "$env:APPDATA\server-xray\xray.db"
+          function Remove-App($with) { Start-Process -Wait "$app\uninstall.exe" -ArgumentList $with; Start-Sleep 4; if (Test-Path "$app\server-xray.exe") { throw 'the app is still there' } }
+          Remove-App '/S'
+          if (!(Test-Path $data)) { throw 'saved servers and scans are gone, though nobody asked for that' }
+          Start-Process -Wait $setup -ArgumentList '/S'
+          Remove-App '/S', '/DELETEAPPDATA'
+          if (Test-Path (Split-Path $data)) { throw 'the data is still there' }
 
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}

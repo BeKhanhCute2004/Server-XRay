@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: windows-${{ github.ref }}
   cancel-in-progress: true
@@ -17,14 +18,26 @@ defaults:
 jobs:
   installer:
     # Minutes on Windows cost double, so while work goes on only commits that ask for it get a run.
-    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[windows]')
+    # "[windows 123]" takes the installer that run 123 built and only uses it.
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[windows')
     runs-on: windows-2025
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+      - name: Built before
+        id: before
+        env: { GH_TOKEN: '${{ github.token }}', MESSAGE: '${{ github.event.head_commit.message }}' }
+        run: |
+          if ($env:MESSAGE -match '\[windows (\d+)\]') {
+            $PSNativeCommandUseErrorActionPreference = $true
+            gh run download $Matches[1] -n installer -D target/release/bundle/nsis
+            gh run download $Matches[1] -n xray-command-line -D target/release
+            "run=$($Matches[1])" >> $env:GITHUB_OUTPUT
+          }
       - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm, cache-dependency-path: ui/package-lock.json }
       - uses: actions/cache/restore@v6
+        if: ${{ !steps.before.outputs.run }}
         with:
           path: |
             ~/.cargo/registry/index
@@ -34,21 +47,23 @@ jobs:
           restore-keys: windows-${{ hashFiles('Cargo.lock') }}-
 
       - name: Page
+        if: ${{ !steps.before.outputs.run }}
         working-directory: ui
         run: npm ci; npm run build
       - name: Rust tests
+        if: ${{ !steps.before.outputs.run }}
         run: cargo test --locked --no-fail-fast
       # From here on a step that fails does not keep the others from telling what they know.
       - name: Installer
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && !steps.before.outputs.run }}
         working-directory: crates/desktop
         # Through node, because PowerShell keeps the "--" of its own scripts to itself.
         run: node ../../ui/node_modules/@tauri-apps/cli/tauri.js build --ci --bundles nsis -- --locked
       - name: Command line
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && !steps.before.outputs.run }}
         run: cargo build --locked --release -p xray
       - uses: actions/cache/save@v6
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && !steps.before.outputs.run }}
         with:
           path: |
             ~/.cargo/registry/index
@@ -90,8 +105,15 @@ jobs:
           Invoke-WebRequest https://the.earth.li/~sgtatham/putty/latest/w64/pageant.exe -OutFile "$env:RUNNER_TEMP\pageant.exe"
           Start-Process "$env:RUNNER_TEMP\pageant.exe" -ArgumentList "$PWD\crates\engine\tests\keys\putty-3-open.ppk"; Start-Sleep 3
           Scan 'Pageant'
+          # Twice, so there is something to compare with
+          ./target/release/xray.exe diff $env:SERVER; ./target/release/xray.exe diff $env:SERVER
           Get-ChildItem $env:XRAY_DATA | Select-Object Name, Length
           Stop-Process -Name pageant
+          # The address works once: when it is used up, the browser of this computer has opened the page with it.
+          $open = Start-Process ./target/release/xray.exe -ArgumentList 'open', '--port', '4480' -PassThru -RedirectStandardOutput open.txt; Start-Sleep 15
+          $ticket = (Get-Content open.txt -Raw) -replace '(?s)^.*#t=(\w+).*$', '$1'
+          $r = Invoke-WebRequest http://127.0.0.1:4480/api/enter -Method Post -Headers @{ 'x-xray-ticket' = $ticket } -SkipHttpErrorCheck; "xray open: browser came with the ticket: $($r.StatusCode -eq 401) ($($r.StatusCode))"
+          Stop-Process $open; Get-Process msedge -ErrorAction Ignore | Stop-Process -ErrorAction Ignore
       - name: Install
         if: ${{ !cancelled() }}
         timeout-minutes: 4

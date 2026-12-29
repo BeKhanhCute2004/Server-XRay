@@ -3,7 +3,7 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { OUT, sleep } from '../e2e/lib.mjs';
 
@@ -17,17 +17,26 @@ async function onWindows() {
   createInterface({ input: p.stdout }).on('line', l => { const x = JSON.parse(l), [ok, no] = wait.shift(); if (x.ok) ok(x.value); else no(new Error(x.value)); });
   const ask = (op, a = {}) => new Promise((ok, no) => { wait.push([ok, no]); p.stdin.write(`${JSON.stringify({ op, ...a })}\n`); });
   const names = { Return: '{ENTER}', Escape: '{ESC}', Insert: '{INSERT}', F4: '{F4}', F5: '{F5}', equal: '=' }, held = { ctrl: '^', shift: '+', alt: '%' };
-  const home = homedir(), local = process.env.LOCALAPPDATA;
+  const home = homedir(), local = process.env.LOCALAPPDATA, FAR = 4478;
+  let app = null;
   return {
     env: { ...process.env }, home, places: [join(home, '.ssh'), join(process.env.APPDATA, 'server-xray'), join(local, 'dev.serverxray.desktop')],
     driver: env => spawn(join(process.env.EDGEWEBDRIVER ?? '', 'msedgedriver.exe'), [`--port=${PORT}`], { env, stdio: 'ignore' }),
-    wants: args => ({ browserName: 'webview2', 'ms:edgeChromium': true, 'ms:edgeOptions': { binary: APP, args, webviewOptions: {} } }),
+    // The driver asks an app through the environment to open its page to it. An app that runs as administrator, as everything does
+    // on the machines of GitHub, only listens to the part of the registry that administrators write.
+    async wants(args, env) {
+      execFileSync('reg', ['add', 'HKLM\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments', '/v', basename(APP), '/d', `--remote-debugging-port=${FAR}`, '/f'], { stdio: 'ignore' });
+      app?.kill(); app = spawn(APP, args, { env, stdio: 'ignore' });
+      const page = () => fetch(`http://127.0.0.1:${FAR}/json/list`).then(r => r.json()).then(l => l.some(t => t.type === 'page'), () => false);
+      if (!await until(page, 40000)) throw new Error(`Không với tới trang của app. Tiến trình đang chạy:\n${execFileSync('powershell', ['-NoProfile', '-Command', `Get-CimInstance Win32_Process | Where-Object Name -match 'xray|webview2' | ForEach-Object { $_.ProcessId, $_.CommandLine -join ' ' }`], { encoding: 'utf8' })}`);
+      return { browserName: 'webview2', 'ms:edgeOptions': { debuggerAddress: `127.0.0.1:${FAR}` } };
+    },
     keys: k => { const l = k.split('+'), last = l.pop(); return ask('keys', { text: l.map(h => held[h]).join('') + (names[last] ?? last) }); },
     write: text => ask('keys', { text: text.replace(/[+^%~(){}[\]]/g, '{$&}') }),
     copy: text => ask('copy', { text }), pasted: () => ask('pasted'), titles: () => ask('titles'), front: title => ask('front', { title }),
     mouse: (x, y, { right = false, times = 1 } = {}) => ask('click', { x: Math.round(x), y: Math.round(y), right, times }),
     pid: () => ask('pid'), ports: pid => ask('ports', { pid }), shot: file => ask('shot', { file: resolve(file) }),
-    stop: () => p.kill(),
+    stop: () => { p.kill(); app?.kill(); },
   };
 }
 
@@ -43,7 +52,7 @@ async function onLinux() {
   return {
     env, home, places: [home],
     driver: env => spawn('dbus-run-session', ['--', 'WebKitWebDriver', `--port=${PORT}`], { env, stdio: 'ignore', detached: true }),
-    wants: args => ({ 'webkitgtk:browserOptions': { binary: APP, args } }),
+    wants: async args => ({ 'webkitgtk:browserOptions': { binary: APP, args } }),
     keys: async k => { x('key', k); }, write: async text => { x('type', '--delay', '12', text); },
     copy: async input => { spawnSync('xclip', ['-selection', 'clipboard', '-i'], { env, input, stdio: ['pipe', 'ignore', 'ignore'] }); }, pasted: async () => out('timeout', '2', 'xclip', '-selection', 'clipboard', '-o'),
     titles: async () => windows().map(w => w.name), front: async () => true,
@@ -73,7 +82,7 @@ export async function desktop(args, ssh) {
   const w = {
     ...h, opened: 0,
     /** Opens the app, once more after it was closed. */
-    async open() { if (s) await send('DELETE', s).catch(() => {}); const t = Date.now(); s = `/session/${(await send('POST', '/session', { capabilities: { alwaysMatch: h.wants(args) } })).sessionId}`; w.opened = Date.now() - t; },
+    async open() { if (s) await send('DELETE', s).catch(() => {}); const t = Date.now(); s = `/session/${(await send('POST', '/session', { capabilities: { alwaysMatch: await h.wants(args, tested) } })).sessionId}`; w.opened = Date.now() - t; },
     run: (code, ...a) => send('POST', `${s}/execute/sync`, { script: `return (${code})(...arguments)`, args: a }),
     /** Waits until the code gives something true. */
     async until(code, t = 15000, ...a) { let v = null; await until(async () => (v = await w.run(code, ...a)), t); return v; },
@@ -88,6 +97,6 @@ export async function desktop(args, ssh) {
     },
     async stop() { await Promise.race([send('DELETE', s).catch(() => {}), sleep(4000)]); if (WINDOWS) driver.kill(); else process.kill(-driver.pid); await h.stop(); },
   };
-  await w.open();
+  try { await w.open(); } catch (e) { await w.shot('desktop-err').catch(() => {}); throw e; }
   return w;
 }

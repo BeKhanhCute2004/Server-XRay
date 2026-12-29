@@ -17,7 +17,8 @@ serde_json = "1"
 anyhow = "1"
 zeroize = "1"
 flate2 = "1"
-rusqlite = { version = "0.37", features = ["bundled"] }
+# SQLite keeps whole numbers up to i64::MAX; a larger u64 is refused instead of stored wrong.
+rusqlite = { version = "0.44", features = ["bundled", "fallible_uint"] }
 
 [dev-dependencies]
 rand = "0.10"

@@ -1,10 +1,23 @@
 #!/bin/bash
 # Records a tour of the sample VM, then packs it into the page: 6-record.sh [minutes]
+# Before that it takes the machine back to an evening without trouble for one scan, so there is something to compare with.
 # Everything the scan names is read anyway; the lists below add the files and folders worth opening.
 set -e
-H=$(dirname "$(readlink -f "$0")"); M=${1:-22}; T=root@10.20.0.11; K=/srv/vm/key; OUT=${OUT:-$(mktemp)}
+H=$(dirname "$(readlink -f "$0")"); M=${1:-22}; T=root@10.20.0.11; K=/srv/vm/key; D=${OUT:-$(mktemp -d)}
 X=${XRAY:-$H/../../target/release/xray}
-pid() { ssh -i $K -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR $T "docker inspect -f '{{.State.Pid}}' $1"; }
+vm() { ssh -i $K -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR $T "$@"; }
+pid() { vm "docker inspect -f '{{.State.Pid}}' $1"; }
+
+vm 'cat > /root/earlier.sh' < "$H/apps/earlier.sh"
+vm 'bash /root/earlier.sh back; sleep 60'
+"$X" scan $T -i $K --accept-new --no-store -o "$D/before.json"
+# The scan carries the time of this computer; the one of the server is what the story is about.
+python3 - "$D/before.json" <<'P'
+import json, sys
+s = json.load(open(sys.argv[1], encoding="utf-8")); s["taken_at"] = s["host"]["now"]
+json.dump(s, open(sys.argv[1], "w", encoding="utf-8"), ensure_ascii=False)
+P
+vm 'bash /root/earlier.sh forward; rm /root/earlier.sh; sleep 90'
 A=()
 add() { for x in "$@"; do A+=(--also "$x"); done; }
 
@@ -26,5 +39,6 @@ add dir:$p dir:$p/app dir:$p/etc dir:$p/app/uploads file:$p/app/serve.{py,env} f
 p=/proc/$(pid shop-web)/root; add dir:$p dir:$p/app file:$p/app/serve.py
 p=/proc/$(pid log-shipper)/root; add dir:$p dir:$p/app file:$p/app/shipper.py
 
-"$X" record $T -i $K --accept-new -o "$OUT" --minutes "$M" "${A[@]}"
-python3 "$H/../pack.py" "$OUT" "$H/../session.json.gz"
+"$X" record $T -i $K --accept-new -o "$D/session.json" --minutes "$M" "${A[@]}"
+"$X" diff "$D/before.json" "$D/session.json" --json -o "$D/diff.json"
+python3 "$H/../pack.py" "$D/session.json" "$H/../session.json.gz" "$D/before.json" "$D/diff.json"

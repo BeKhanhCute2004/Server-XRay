@@ -72,6 +72,10 @@ async fn run() -> Result<()> {
             "--json" => json = true,
             "--no-browser" => browser = false,
             "--no-store" => keep = false,
+            "--help" | "-h" => {
+                println!("{USAGE}");
+                return Ok(());
+            }
             _ if x.starts_with('-') => bail!("không hiểu {x}\n\n{USAGE}"),
             _ => free.push(x),
         }
@@ -80,7 +84,11 @@ async fn run() -> Result<()> {
     let give = |text: String| -> Result<()> {
         match &out {
             Some(p) => std::fs::write(p, text).with_context(|| format!("không ghi được {}", p.display())),
-            None => std::io::stdout().write_all(text.as_bytes()).context("không in ra được"),
+            None => match std::io::stdout().write_all(text.as_bytes()) {
+                // "xray … | head" has seen enough
+                Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => Ok(()),
+                r => r.context("không in ra được"),
+            },
         }
     };
     let mut free = free.into_iter();
@@ -89,11 +97,11 @@ async fn run() -> Result<()> {
         "script" => match free.next() {
             Some(id) => {
                 let s = xray_core::look::plan(&Ask { raw, ..Ask::new(&id) }, "NGẪU_NHIÊN").map_err(|e| anyhow!(e))?;
-                print!("{}", String::from_utf8_lossy(&s))
+                give(String::from_utf8_lossy(&s).into_owned())?
             }
-            None => print!("{}", xray_core::SCAN_SCRIPT),
+            None => give(xray_core::SCAN_SCRIPT.into())?,
         },
-        "parse" => println!("{}", serde_json::to_string_pretty(&work::parse(&std::fs::read_to_string(need()?)?)?)?),
+        "parse" => give(serde_json::to_string_pretty(&work::parse(&std::fs::read_to_string(need()?)?)?)? + "\n")?,
         "open" => {
             let to = free.next();
             if let Some(t) = &to {

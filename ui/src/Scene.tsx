@@ -354,10 +354,10 @@ function Pins({ world, lit, selected, chapter, host }: { world: World; lit: Set<
     let n = 0;
     for (const p of order) {
       if (n >= els.current.length) break;
-      const [x, y0] = see(p.x, p.y, p.z), w = p.text.length * 7.6 + 18;
-      if (v.z > 1 || x < 0 || x > size.width || y0 < 28 || y0 > size.height) continue;
+      const [x, y] = see(p.x, p.y, p.z), y0 = Math.max(34, y), w = p.text.length * 7.6 + 18;
+      if (v.z > 1 || x < 0 || x > size.width || y < 0 || y > size.height) continue;
       // One step up when the place is taken. A warning is worth covering a name, but not another warning.
-      const box = (up: number) => [x - w / 2, y0 - 32 - up, x + w / 2, y0 - 6 - up], up = [0, 26].find(u => !clash(box(u), 0)) ?? (p.rank >= 80 && !clash(box(0), printed) ? 0 : undefined);
+      const box = (up: number) => [x - w / 2, y0 - 32 - up, x + w / 2, y0 - 6 - up], up = [0, 26].find(u => u < y0 - 32 && !clash(box(u), 0)) ?? (p.rank >= 80 && !clash(box(0), printed) ? 0 : undefined);
       if (up === undefined) continue;
       seen.push(box(up));
       const el = els.current[n++];
@@ -408,9 +408,9 @@ function Rig({ world, api, entry, tag, focus, playing, onLost, onSlow }: Pick<Pr
     const right = new THREE.Vector3().crossVectors(UP, dir).normalize(), up = new THREE.Vector3().crossVectors(dir, right);
     const pts = world.boxes.filter(b => Math.abs(b.x - z.x) <= z.w / 2 && Math.abs(b.z - z.z) <= z.d / 2)
       .flatMap(b => CORNERS.map(k => new THREE.Vector3(b.x + (k[0] - 0.5) * b.w, b.y + k[1] * b.h, b.z + (k[2] - 0.5) * b.d)));
-    // Room for the caption and buttons that lie over the lower edge.
+    // Room for the readings above and for the caption and buttons that lie over the lower edge.
     const half = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)), edge = (px: number, of: number) => Math.max(0.5, 1 - (2 * px) / of);
-    const tx = half * (size.width / size.height) * edge(24, size.width), top = half * edge(20, size.height), low = half * edge(size.width < 700 ? 76 : 60, size.height), v = new THREE.Vector3();
+    const tx = half * (size.width / size.height) * edge(24, size.width), top = half * edge(34, size.height), low = half * edge(size.width < 700 ? 76 : 60, size.height), v = new THREE.Vector3();
     let dist = 0;
     // Real shapes rarely fill their bounding box, so centre on what is actually seen, then back off until it fits.
     for (let pass = 0; pass < 4; pass++) {

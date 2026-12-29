@@ -2,7 +2,7 @@
  * The only way to the engine: HTTP from the page of `xray open`, IPC in the desktop app.
  * A page that was merely saved to disk has no engine and shows what was recorded in it.
  */
-import type { Diff, Entry, Info, Profile, Question, Snapshot } from './types';
+import type { Action, Diff, Done, Entry, Info, News, OpenFile, Profile, Question, Saved, Snapshot } from './types';
 
 type Ipc = { invoke: (cmd: string, args?: unknown) => Promise<unknown> };
 const ipc = (globalThis as { __TAURI_INTERNALS__?: Ipc }).__TAURI_INTERNALS__;
@@ -82,7 +82,7 @@ type Calls = {
   profile_delete: [{ id: number }, object];
   lower: [{ session: string }, { session: Info }];
   disconnect: [{ session: string }, object];
-  scan: [{ session: string; patient?: boolean }, Scan];
+  scan: [{ session: string; patient?: boolean; auto?: boolean }, Scan];
   look: [{ session: string; id: string; at?: string; raw?: boolean }, import('./types').Detail];
   targets: [object, { target: string; count: number; last: Entry }[]];
   history: [{ target: string }, Entry[]];
@@ -91,12 +91,24 @@ type Calls = {
   snapshot_label: [{ id: number; label?: string; pinned?: boolean }, object];
   snapshot_delete: [{ id: number }, object];
   forget: [{ target: string }, object];
+  journal: [{ target?: string }, Action[]];
+  operate: [{ session: string; on: boolean; name?: string }, { session: Info }];
+  act: [{ session: string; id: string; verb: string; command: string; guard?: string }, Done];
+  file_open: [{ session: string; path: string }, OpenFile];
+  file_save: [{ session: string; path: string; sum: string; text: string; keep?: boolean; copy?: boolean }, Saved];
+  file_undo: [{ session: string; path: string }, Saved];
+  shell_open: [{ session: string; cols: number; rows: number; folder?: string; inside?: string }, { id: string }];
+  shell_read: [{ session: string; have: Record<string, number> }, News];
+  shell_send: [{ session: string; id: string; text: string }, object];
+  shell_size: [{ session: string; id: string; cols: number; rows: number }, object];
+  shell_close: [{ session: string; id: string }, object];
 };
 export type Hello = {
   version: string; user: string; profiles: Profile[]; hosts: { name: string; host: string; user: string; port: number }[]; sessions: Info[];
   store: string | null; store_trouble: string | null;
 };
-export type Scan = { id: number; target: string; snapshot: Snapshot };
+/** `replaced`: a scan that showed the same and made way for this one. */
+export type Scan = { id: number; target: string; snapshot: Snapshot; replaced: number | null; session: Info };
 
 export async function call<M extends keyof Calls>(method: M, args: Calls[M][0]): Promise<Calls[M][1]> {
   try { return (await send(method, args)) as Calls[M][1]; } catch (e) {

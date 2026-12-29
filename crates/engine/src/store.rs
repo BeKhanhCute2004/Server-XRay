@@ -238,6 +238,10 @@ impl Store {
         self.db.lock().unwrap().execute("DELETE FROM scan WHERE id = ?1", [id])?;
         Ok(())
     }
+    /// Drops a scan that nobody has named or pinned. False when it stays.
+    pub fn drop_plain(&self, id: i64) -> Result<bool> {
+        Ok(self.db.lock().unwrap().execute("DELETE FROM scan WHERE id = ?1 AND pinned = 0 AND label = ''", [id])? > 0)
+    }
     /// Everything about one server, pinned scans included.
     pub fn forget(&self, target: &str) -> Result<()> {
         let db = self.db.lock().unwrap();

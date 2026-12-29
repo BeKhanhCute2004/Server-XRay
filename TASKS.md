@@ -32,10 +32,10 @@ Làm từ trên xuống. Một task chỉ được đánh dấu xong khi test, c
 - [x] E4. Đo tốc độ vẽ thật và mời chuyển sang 2D khi chậm; kiểm tra không rò rỉ bộ nhớ khi đổi cảnh nhiều lần
 
 ## F. Thao tác
-- [ ] F1. Cổng Chỉ xem / Thao tác ở engine, nhật ký thao tác trong máy
-- [ ] F2. Terminal xterm.js trên cùng kết nối, cảnh tự cập nhật sau mỗi lệnh, không đụng `.bashrc`, có điều tiết khi output quá nhanh
-- [ ] F3. Sửa file: xem trước khác biệt, chống ghi đè người khác, kiểm tra cú pháp, hoàn tác
-- [ ] F4. Điều khiển service, container, tiến trình có xác nhận và hiện đúng lệnh sẽ chạy
+- [x] F1. Cổng Chỉ xem / Thao tác ở engine, nhật ký thao tác trong máy
+- [x] F2. Terminal xterm.js trên cùng kết nối, cảnh tự cập nhật sau mỗi lệnh, không đụng `.bashrc`, có điều tiết khi output quá nhanh
+- [x] F3. Sửa file: xem trước khác biệt, chống ghi đè người khác, kiểm tra cú pháp, hoàn tác
+- [x] F4. Điều khiển service, container, tiến trình có xác nhận và hiện đúng lệnh sẽ chạy
 
 ## G. Đóng gói
 - [ ] G1. Vỏ Tauri 2: IPC, hộp thoại lưu file, icon, đường lui đồ họa trên Linux

@@ -43,3 +43,25 @@ vì không có cách nào chắc chắn đã đổi hết tên trong chữ tự 
 
 ## Gom phần yên ắng thay vì ẩn đi
 Server nhiều phần mềm thì thứ không ai nối tới, ít tốn tài nguyên và không có vấn đề được xếp chung một khay, mỗi thứ một ô nhỏ. Vẫn rê chuột, tìm, bấm vào được, nên không có gì biến mất mà người dùng không biết.
+
+## Một cổng cho mọi thay đổi, nằm trong engine
+Giao diện chỉ hỏi, engine mới là chỗ chặn. Như vậy lỗi ở giao diện không thể làm đổi server đang ở Chỉ xem. Cổng tự đóng sau 30 phút để yên, trừ khi còn terminal đang mở.
+
+## Nút chỉ chạy những lệnh do app sinh ra
+Trang gửi lại đúng lệnh đã hiện cho người dùng xem, engine so với danh sách nó tự sinh ra rồi mới chạy. Muốn chạy lệnh khác thì có terminal. Không có nút xóa container, không có nút mask service: hai việc đó khó lấy lại.
+Lệnh dừng tiến trình đi kèm giờ khởi động của nó, vì số PID có thể đã sang tay tiến trình khác.
+
+## Ghi file đè lên tại chỗ, không tạo file tạm
+Ghi ra file mới rồi đổi tên thì an toàn khi mất điện, nhưng làm đổi inode, chủ, quyền, liên kết và phải để file tạm trên server. App ghi thẳng bằng `dd conv=notrunc` rồi mới cắt cho vừa, nên ổ đầy cũng không làm rỗng file,
+kiểm lại mã băm sau khi ghi, và giữ bản cũ trong RAM để trả lại. Ai muốn chắc hơn thì tick để lại một bản `.bak`.
+
+## Terminal lấy chữ bằng cách hỏi và chờ, không dùng WebSocket
+Chữ nằm trong vòng đệm 1 MB ở engine, trang hỏi "có gì mới từ vị trí này không". Một cách chạy được cho cả trình duyệt lẫn Tauri, không phải nới CSP, tải lại trang không mất gì, và trang chậm thì không làm đầy RAM.
+
+## Cảnh tự cập nhật nhờ dấu trong biến môi trường
+bash nhận `PS0` và `PROMPT_COMMAND` qua biến môi trường để báo lúc lệnh bắt đầu và kết thúc, không sửa `.bashrc`. Shell khác thì đoán bằng 1,2 giây im lặng sau Enter. Quét tự động cách nhau ít nhất 5 giây,
+lần quét không thấy gì mới thì thay cho lần trước nên lịch sử không bị đầy.
+
+## Terminal luôn nền tối, vẽ bằng DOM
+Phần lớn chương trình chọn màu cho nền tối. Không dùng bộ vẽ WebGL của xterm vì trình duyệt giới hạn số ngữ cảnh đồ họa và cảnh 3D cần nó hơn; bộ vẽ DOM vẫn chịu được 23 MB chữ trong 5 giây.
+

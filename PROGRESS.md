@@ -81,3 +81,18 @@ Không máy nào còn file hay tiến trình sau khi quét, kể cả khi ngắt
   Cảnh 503 mục: 1.245 khối, 10 lệnh vẽ, 20 tới 31 hình mỗi giây khi vẽ hoàn toàn bằng CPU (chưa đo được trên card thật vì máy thử không có). Dưới 12 hình mỗi giây thì mời sang 2D.
   60 lần vào ra các chỗ khác nhau: số vùng nhớ trên card và bộ nhớ trang đứng yên. `tests/ui/view.mjs` 35 kiểm tra, cộng `page`, `connect`, `history` đều đạt; 22 unit test giao diện.
   Lỗi thật đã sửa: khung nhìn lệch hẳn khỏi cảnh khi server lớn; mở file thứ hai trong trang thì không có gì xảy ra.
+- **F1, F2, F3, F4** xong. Mở server nào cũng ở Chỉ xem; mọi thay đổi đi qua một cổng nằm trong engine, server production phải gõ tên mới mở được, để yên 30 phút thì tự đóng, việc nào cũng có dòng trong nhật ký trên máy mình.
+  - Nút trên từng service, container, tiến trình hiện đúng lệnh sẽ chạy rồi mới hỏi; cấu hình được kiểm tra trước (`nginx -t`, `sshd -t`...) và chạy xong thì đọc lại trạng thái thật, kèm log nếu hỏng.
+  - Sửa file có tô màu, xem khác biệt trước khi ghi, không ghi đè người khác, kiểm tra cú pháp sau khi ghi và tự trả lại nếu sai, hoàn tác từ RAM.
+  - Terminal nằm dưới cảnh 3D, cùng kết nối SSH, còn nguyên khi tải lại trang; lệnh chạy xong thì cảnh tự quét lại và đánh dấu chỗ thay đổi so với trước khi bắt đầu.
+  - `tests/e2e/operate.mjs`: 86 kiểm tra trên systemd, OpenRC, CentOS 7, Docker thật. `tests/ui/operate.mjs`: 75 kiểm tra bằng trình duyệt trên server thật.
+
+| Đo được | Kết quả |
+| --- | --- |
+| Gõ một phím tới khi thấy chữ (server cùng máy) | 23 ms |
+| Ghi file 1 MB rồi kiểm lại | 174 ms |
+| `seq 1 3000000` (23 MB chữ) trong terminal | 5,2 giây, giao diện khựng lâu nhất 92 ms, app dùng 24 MB RAM |
+| Ctrl+C khi `yes` đang tràn màn hình | dừng sau 0,5 giây |
+| Quét lại trong lúc terminal đang tràn 80 MB | vẫn 0,72 giây |
+
+  Lỗi thật đã sửa: shell không biết kích thước thật của khung terminal lúc mới mở; shell do chính app mở bị báo là "tiến trình mới"; đóng tab hay về Chỉ xem khi lệnh còn chạy thì mất lệnh mà không hỏi.

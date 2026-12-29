@@ -507,6 +507,12 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
     let mut usage: BTreeMap<String, (u64, f64, usize)> = BTreeMap::new();
     let mut members: BTreeMap<String, Vec<Member>> = BTreeMap::new();
     let mut hidden = false;
+    // The connection the scan came through. A terminal opened next to it is as much part of the visit as the scan is;
+    // what somebody starts in that terminal is not, so only the shell itself is left out.
+    let door = body("proc").lines().find_map(|l| {
+        let f: Vec<&str> = l.split_whitespace().take(3).collect();
+        (f.len() == 3 && f[1] == me).then(|| f[2]).filter(|p| !matches!(*p, "0" | "1"))
+    });
     for l in body("proc").lines() {
         let (sid, mut rest) = l.trim_start().split_once(char::is_whitespace).unwrap_or((l, ""));
         if sid == me {
@@ -522,6 +528,9 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
         let (Ok(pid), Ok(ppid)) = (f[0].parse::<u32>(), f[1].parse::<u32>()) else { continue };
         if pid == 2 || ppid == 2 {
             continue; // kernel threads
+        }
+        if door == Some(f[1]) && f[0] == sid {
+            continue;
         }
         let args = redact::args(rest);
         let owner = if let Some(c) = container_ids(f[7]).find(|c| !own_box.contains(c)) {

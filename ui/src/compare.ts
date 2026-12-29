@@ -35,7 +35,8 @@ export function useVersus(src: Source, id: number | null) {
     else Promise.all([call('snapshot', { id }), call('diff', { a: id, b: src.scan ?? src.snapshot })]).then(([o, diff]) => say({ v: { id, taken: o.entry.taken, diff, old: o.snapshot } }), e => say({ error: why(e) }));
     return () => { live = false; };
   }, [src, id, key]);
-  return id !== null && got?.key === key ? got : { v: undefined, error: undefined };
+  // Scanned again, the comparison with the same older scan stays on screen until the new one is there.
+  return id !== null && got && (got.key === key || got.v?.id === id) ? got : { v: undefined, error: undefined };
 }
 
 /** Both scans in one picture: what is gone comes back so that it can be shown as gone. */

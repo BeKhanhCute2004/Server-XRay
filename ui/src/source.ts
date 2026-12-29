@@ -20,8 +20,10 @@ export type Source = {
   kept: Map<string, Detail>;
   /** Read a while ago on a server that keeps changing, so worth reading again when someone comes back to it. */
   stale: (id: string) => boolean;
-  /** patient: give every command on the server more time. */
-  rescan?: (patient?: boolean) => Promise<Source>;
+  /** patient: give every command on the server more time. auto: it follows something that was done, nobody asked for it. */
+  rescan?: (o?: { patient?: boolean; auto?: boolean }) => Promise<Source>;
+  /** The scan this one took the place of, because nothing had changed since. */
+  replaced?: number | null;
   /** Something to tell the person as soon as it opens. */
   said?: string;
 };
@@ -80,12 +82,12 @@ export function recorded(x: Session, sample: boolean): Source {
 }
 
 /** A server that is connected: reads each place when someone goes there. */
-export function live(info: Info, got: Scan, kept = new Map<string, Detail>()): Source {
-  const s = got.snapshot, read = new Map<string, number>(), open = new Map<string, Promise<Detail>>();
+export function live(got: Scan, kept = new Map<string, Detail>()): Source {
+  const s = got.snapshot, info = got.session, read = new Map<string, number>(), open = new Map<string, Promise<Detail>>();
   // Measuring and searching walk through many files, so those are repeated only when asked for.
   const stale = (id: string) => !/^(size|big|grep):/.test(id) && !local(id, s) && Date.now() - (read.get(id) ?? 0) > 30_000;
   return {
-    live: true, sample: false, name: info.name, snapshot: s, info, target: got.target, scan: got.id, kept, stale,
+    live: true, sample: false, name: info.name, snapshot: s, info, target: got.target, scan: got.id, replaced: got.replaced, kept, stale,
     peek: id => kept.get(id) ?? local(id, s),
     look: async (id, o = {}) => {
       const mine = local(id, s), plain = o.at === undefined && !o.raw;
@@ -99,7 +101,7 @@ export function live(info: Info, got: Scan, kept = new Map<string, Detail>()): S
       return d;
     },
     // What was read before stays searchable and savable; it is read again on the next visit.
-    rescan: async patient => live(info, await call('scan', { session: info.id, patient }), kept),
+    rescan: async (o = {}) => live(await call('scan', { session: info.id, ...o }), kept),
   };
 }
 

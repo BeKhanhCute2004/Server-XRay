@@ -50,6 +50,18 @@ fn alpine() {
     assert_eq!((state(&s, "svc:shop-api.service"), state(&s, "svc:backup.service")), ("running", "failed"));
 }
 
+/// A terminal opened beside the scan is not a change on the server; what runs in it is.
+#[test]
+fn the_visit_itself_is_left_out() {
+    let raw = include_str!("distro/centos7-root.txt");
+    let me = raw.lines().find_map(|l| l.strip_prefix("sid=")).unwrap();
+    let door = raw.lines().map(|l| l.split_whitespace().collect::<Vec<_>>()).find(|f| f.len() > 3 && f[0] == me && f[1] == me).unwrap()[2];
+    let more = format!("@@XRAY proc\n90001 90001 {door} root Ss 0.0 4000 1 / -bash\n90001 90002 90001 root S+ 0.0 9000 1 / python3 -m http.server\n90003 90003 7 root Ss 0.0 4000 1 / -zsh\n");
+    let s = parse(&raw.replacen("@@XRAY proc\n", &more, 1), 0);
+    let has = |id: &str| s.nodes.iter().any(|n| n.id == id);
+    assert!(!has("proc:bash") && has("proc:python3") && has("proc:zsh"), "{:?}", s.nodes.iter().map(|n| &n.id).collect::<Vec<_>>());
+}
+
 #[test]
 fn no_secret_gets_through() {
     for raw in [include_str!("distro/centos7-root.txt"), include_str!("distro/centos7-ops.txt"), include_str!("distro/ubuntu1604-ops.txt")] {

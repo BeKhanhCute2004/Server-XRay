@@ -78,8 +78,9 @@ pub struct Shells {
     news: Notify,
 }
 impl Shells {
-    pub fn none(&self) -> bool {
-        self.list.lock().unwrap().iter().all(|s| s.ring.lock().unwrap().over.is_some())
+    /// Those that still run
+    pub fn count(&self) -> usize {
+        self.list.lock().unwrap().iter().filter(|s| s.ring.lock().unwrap().over.is_none()).count()
     }
     fn get(&self, id: &str) -> Result<Arc<Shell>> {
         self.list.lock().unwrap().iter().find(|s| s.id == id).cloned().ok_or_else(|| fail("gone", "Terminal này đã đóng."))

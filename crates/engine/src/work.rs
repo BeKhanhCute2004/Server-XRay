@@ -221,6 +221,8 @@ pub async fn record(c: Arc<Conn>, extra: Vec<String>, only: bool, minutes: u64, 
                     add(&mut heap, l, depth + 1, false);
                 }
                 shorten(&mut d);
+                // There is no server behind a recording for the buttons to act on.
+                d.acts.clear();
                 details.insert(id, d);
                 if details.len() % 25 == 0 {
                     say(format!("Đã đọc {} chỗ", details.len()))

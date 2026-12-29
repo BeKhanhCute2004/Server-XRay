@@ -5,6 +5,7 @@ import App from './App';
 import { Tags } from './bits';
 import { ago } from './format';
 import { Confirm, Questions } from './Modal';
+import { CLOSING } from './ops';
 import { type Source, live, openFile, past, recorded, unpack } from './source';
 import type { Info, Profile } from './types';
 
@@ -56,15 +57,16 @@ export default function Start() {
     if (off.signal.aborted) { void drop(); return null; }
     scanning();
     try {
-      const s = live(session, await call('scan', { session: session.id }));
+      const s = live(await call('scan', { session: session.id }));
       if (off.signal.aborted) { void drop(); return null; }
       return { ...s, said: sudo_trouble ? `Chưa dùng được sudo: ${sudo_trouble}` : undefined };
     } catch (e) { void drop(); throw e; }
   }), [work]);
   const back = useCallback((i: Info) => {
     const s = open.current.get(i.id);
-    if (s) return enterServer(s);
-    void work(i.name, async (_, scanning) => { scanning(); return live(i, await call('scan', { session: i.id })); });
+    // Rights, the gate and open terminals may be other ones by now.
+    if (s) return enterServer({ ...s, info: i });
+    void work(i.name, async (_, scanning) => { scanning(); return live(await call('scan', { session: i.id })); });
   }, [enterServer, work]);
 
   useEffect(() => {
@@ -149,8 +151,12 @@ export default function Start() {
         {hello.sessions.length > 0 && <section>
           <h2>Đang mở</h2>
           <ul className="hosts">{hello.sessions.map(s => (
-            <li key={s.id}><button className="go" disabled={!!busy} onClick={() => back(s)}><b>{open.current.get(s.id)?.snapshot.host.hostname || s.name}</b><Tags production={s.production} root={s.root} /><small>{s.address}</small></button>
-              <button className="mini" onClick={() => { open.current.delete(s.id); void call('disconnect', { session: s.id }).then(refresh).catch(e => setError(why(e))); }}>Đóng</button></li>
+            <li key={s.id}><button className="go" disabled={!!busy} onClick={() => back(s)}><b>{open.current.get(s.id)?.snapshot.host.hostname || s.name}</b><Tags production={s.production} root={s.root} /><small>{s.address}{s.shells > 0 && `, đang mở ${s.shells} terminal`}</small></button>
+              <button className="mini" onClick={() => {
+                const act = async () => { open.current.delete(s.id); await call('disconnect', { session: s.id }); };
+                if (s.shells) setGone({ title: `Đóng kết nối tới ${s.name}?`, text: `Đang mở ${s.shells} terminal. ${CLOSING}`, yes: 'Đóng kết nối', act });
+                else void act().then(refresh).catch(e => setError(why(e)));
+              }}>Đóng</button></li>
           ))}</ul>
         </section>}
         <section>

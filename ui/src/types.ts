@@ -27,14 +27,18 @@ export type Row = { cells: string[]; link?: string; weight?: number; at?: number
 export type Table = { columns: string[]; rows: Row[] };
 export type Text = { body: string; lang: string; masked: number; page: number; pages: number };
 export type Part = { id: string; title: string; status: string; command: string; table?: Table; text?: Text };
-export type Detail = { id: string; kind: string; title: string; taken_at: number; took_ms: number; found: boolean; moved?: string; facts: Fact[]; notes: Note[]; parts: Part[] };
+export type Detail = { id: string; kind: string; title: string; taken_at: number; took_ms: number; found: boolean; moved?: string; facts: Fact[]; notes: Note[]; parts: Part[]; acts?: Act[] };
+/** Something a button can do to a place. `command` is what runs, letter for letter; `danger` 2 may lock people out. */
+export type Act = { verb: string; label: string; command: string; check?: string; danger: number; warn?: string; guard?: string };
 /** What `xray record` writes. `before` is an older scan of the same server, already compared. */
 export type Session = { schema: number; target?: string; snapshot: Snapshot; details?: Record<string, Detail>; before?: { snapshot: Snapshot; diff: Diff } };
 
 // ---- What the engine keeps on this computer
 
 /** One open connection. */
-export type Info = { id: string; name: string; address: string; target: string; user: string; root: boolean; production: boolean; operate: boolean; banner: string; via: string[] };
+export type Info = { id: string; name: string; address: string; target: string; user: string; root: boolean; production: boolean; banner: string; via: string[];
+  /** May things be changed right now, what has to be typed to allow it where that matters, and how many terminals are open. */
+  operate: boolean; word: string; shells: number };
 export type Profile = { id: number; name: string; host: string; user: string | null; port: number | null; key: string | null; jump: string | null; sudo: boolean; production: boolean; note: string; used: number };
 /** One past scan. */
 export type Entry = { id: number; taken: number; user: string; root: boolean; hostname: string; label: string; pinned: boolean; crit: number; warn: number };
@@ -44,6 +48,16 @@ export type Question =
   | { kind: 'passphrase'; host: string; path: string; again: boolean }
   | { kind: 'password' | 'sudo'; host: string; user: string; again: boolean }
   | { kind: 'prompts'; host: string; user: string; title: string; text: string; prompts: { text: string; echo: boolean }[]; again: boolean };
+
+// ---- What was changed, and how it went
+
+export type Done = { ok: boolean; text: string; said: string; denied: boolean };
+export type OpenFile = { path: string; text: string; sum: string; mode: string; owner: string; writable: boolean; check: string };
+export type Saved = Done & { sum: string; back: boolean; checked: boolean; conflict: boolean; copy: string; next: [id: string, verb: string] | null };
+/** One line of the journal. */
+export type Action = { id: number; at: number; target: string; user: string; what: string; command: string; ok: boolean; result: string };
+/** News from the terminals: `next` is where to go on reading, `over` why one has ended. */
+export type News = { all: string[]; got: { id: string; title: string; at: number; next: number; skipped: number; data: string; over: string | null }[] };
 
 // ---- Two scans side by side
 

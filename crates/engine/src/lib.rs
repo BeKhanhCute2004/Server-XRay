@@ -51,6 +51,13 @@ pub fn now() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
+/// The newest scan of a session.
+struct Last {
+    id: i64,
+    snap: Arc<Snapshot>,
+    auto: bool,
+}
+
 /// One server a person is working on.
 pub struct Session {
     pub id: String,
@@ -64,7 +71,7 @@ pub struct Session {
     files: operate::Files,
     shells: term::Shells,
     names: Mutex<work::Names>,
-    last: Mutex<Option<(i64, Arc<Snapshot>)>>,
+    last: Mutex<Option<Last>>,
     /// One scan at a time, however many ask for one.
     scanning: tokio::sync::Mutex<()>,
 }
@@ -73,7 +80,7 @@ impl Session {
     fn info(&self) -> Value {
         json!({
             "id": self.id, "name": self.name, "address": self.conn.name(), "target": self.target, "user": self.conn.user(),
-            "root": self.conn.is_root(), "production": self.production, "operate": self.operating(), "word": self.word(), "banner": self.conn.banner,
+            "root": self.conn.is_root(), "production": self.production, "operate": self.operating(), "word": self.word(), "shells": self.shells.count(), "banner": self.conn.banner,
             "via": self.conn.route.iter().rev().skip(1).rev().map(|h| h.alias.clone()).collect::<Vec<_>>(),
         })
     }
@@ -233,9 +240,12 @@ impl Engine {
                     session: String,
                     #[serde(default)]
                     patient: bool,
+                    /// Nobody asked for this one: it follows something that was done.
+                    #[serde(default)]
+                    auto: bool,
                 }
                 let a: A = args(v)?;
-                self.scan(&*self.session(&a.session)?, a.patient).await?
+                self.scan(&*self.session(&a.session)?, a.patient, a.auto).await?
             }
             "look" => {
                 #[derive(Deserialize)]
@@ -525,14 +535,19 @@ impl Engine {
         }
     }
 
-    async fn scan(&self, s: &Session, patient: bool) -> Result<Value> {
+    async fn scan(&self, s: &Session, patient: bool, auto: bool) -> Result<Value> {
         let _one = s.scanning.lock().await;
         let raw = work::scan_raw(&s.conn, if patient { work::PATIENT } else { work::WAIT }).await?;
         let snap = Arc::new(work::parse(&raw)?);
         *s.names.lock().unwrap() = work::names(&snap);
         let id = self.store.add_scan(&s.target, s.conn.user(), s.conn.is_root(), &snap)?;
-        *s.last.lock().unwrap() = Some((id, snap.clone()));
-        Ok(json!({ "id": id, "target": s.target, "snapshot": *snap }))
+        let last = s.last.lock().unwrap().replace(Last { id, snap: snap.clone(), auto });
+        // Scans that follow every command would soon push the older history out, so one that shows nothing new takes
+        // the place of the one before it.
+        let same = last.filter(|l| auto && l.auto && xray_core::diff::diff(&l.snap, &snap).changes.is_empty()).map(|l| l.id);
+        let replaced = same.filter(|old| self.store.drop_plain(*old).unwrap_or(false));
+        // The state of the session comes along: rights and the gate may have changed since it was last asked for.
+        Ok(json!({ "id": id, "target": s.target, "snapshot": *snap, "replaced": replaced, "session": s.info() }))
     }
 
     /// Closes every connection properly, at the end of the program.

@@ -3,6 +3,7 @@ import { type Case, type Clue, judge } from './cases';
 import { ago, moment, span } from './format';
 import { Copy } from './Reader';
 import { PLACE, clean, inside, nameOf, needle, placeOf, split } from './names';
+import { useOps } from './ops';
 import { Absent, type Source } from './source';
 import type { Detail, Snapshot, XNode } from './types';
 
@@ -40,6 +41,27 @@ function Related({ id, s, go }: { id: string; s: Snapshot; go: Go }) {
   );
 }
 
+/** What can be done here. Looking around never needs any of it. */
+function Doing({ d }: { d: Detail }) {
+  const ops = useOps(), [kind, arg] = split(d.id), text = d.parts.find(p => p.id === 'body')?.text;
+  if (!ops || !d.found) return null;
+  const edit = kind === 'file' && !!text && !/^(hex|log)$/.test(text.lang) && text.pages <= 16 && !/\.(gz|xz|bz2|zst)$/.test(arg);
+  const folder = kind === 'dir' || kind === 'mnt' ? arg : kind === 'file' ? arg.replace(/\/[^/]*$/, '') || '/' : null, enter = kind === 'ctr' && d.facts.some(f => f.label === 'Tiến trình chính');
+  if (!d.acts?.length && !edit && !folder && !enter) return null;
+  return (
+    <>
+      <h3>Thao tác</h3>
+      <div className="btns">
+        {edit && <button onClick={() => ops.edit(arg)}>Sửa file</button>}
+        {d.acts?.map(a => <button key={a.verb} className={a.danger ? 'risky' : undefined} title={a.command} onClick={() => ops.press(d.id, a)}>{a.label}</button>)}
+        {enter && <button onClick={() => ops.shell({ inside: d.title })}>Vào trong container</button>}
+        {folder && <button onClick={() => ops.shell({ folder })}>Terminal ở đây</button>}
+      </div>
+      {!ops.info.operate && <p className="hint">Đang Chỉ xem, bấm một nút thì app hỏi trước đã.</p>}
+    </>
+  );
+}
+
 /** The panel beside a place: what is wrong, what it is, and where it leads. */
 export function PlaceSide({ d, src, go, can, again, follow, onShow }: { d: Detail; src: Source; go: Go; can: (id: string) => boolean; again?: () => void; follow?: boolean; onShow?: () => void }) {
   const [auto, setAuto] = useState(false), [word, setWord] = useState('');
@@ -58,6 +80,7 @@ export function PlaceSide({ d, src, go, can, again, follow, onShow }: { d: Detai
       {d.notes.map(n => n.part
         ? <button key={n.text} className={`note ${n.severity}`} onClick={() => go(d.id, n.part)}>{n.text}</button>
         : <p key={n.text} className={`note ${n.severity}`}>{n.text}</p>)}
+      <Doing d={d} />
       <dl>{d.facts.map(f => (
         <div key={f.label + f.value} className={f.severity ?? ''}>
           <dt>{f.label}</dt>

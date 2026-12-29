@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { call, talk, why } from './api';
 import { Tags } from './bits';
 import Blueprint from './Blueprint';
+import { Editor } from './Editor';
 import { Export } from './Export';
 import { FILTERS, chain, filtered, part as only_ } from './filter';
 import { CASES } from './cases';
@@ -10,6 +11,7 @@ import { gb, moment, setZone, span } from './format';
 import { CompareSide, Since } from './History';
 import { Waiting, absent, useLook } from './look';
 import { Overview } from './Overview';
+import { Journal, Mode, Operator, type Ops, type Wish } from './ops';
 import { usePalette } from './palette';
 import { CHAPTERS } from './Panels';
 import { PartView, filled, worst } from './PartView';
@@ -20,6 +22,7 @@ import Scene, { type Api, type Entry, type Pose } from './Scene';
 import { CaseSide, type Go, PlaceSide } from './Side';
 import { PLACE, clean, nameOf, placeOf, split } from './names';
 import { type Source, live, openFile, past } from './source';
+import { Term } from './Term';
 import type { Chapter, Info, Part, Session, Snapshot } from './types';
 import { WEBGL, recall, remember, useView } from './view';
 import { build, stress } from './world';
@@ -44,7 +47,9 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
   const [playing, setPlaying] = useState(() => !calm()), [paper, setPaper] = useView(), [top, setTop] = useState(false), [focus, setFocus] = useState<string | null>(null), [slow, setSlow] = useState<number | null>(null), [out, setOut] = useState(false), [mask, setMask] = useState<Snapshot | null>(null), palette = usePalette(), [labels, setLabels] = useState<HTMLDivElement | null>(null);
   const api = useRef<Api>(null), poses = useRef(new Map<string, Pose>()), tipBox = useRef<HTMLDivElement>(null), side = useRef<HTMLElement>(null), search = useRef<HTMLInputElement>(null);
 
-  const s = src.snapshot, h = s.host, now = h.now || s.taken_at, info = src.info;
+  const [info, setInfo] = useState(first.info), [term, setTerm] = useState(false), [terms, setTerms] = useState(0), [wish, setWish] = useState<Wish & { n: number }>({ n: 0 }), [editing, setEditing] = useState<string | null>(null), [did, setDid] = useState(false);
+
+  const s = src.snapshot, h = s.host, now = h.now || s.taken_at;
   setZone(h.tz || '');
   const here = trail.at(-1) ?? null, theCase = here?.startsWith('case:') ? CASES.find(c => c.id === here.slice(5)) : undefined, versus = here?.startsWith('diff:') ? Number(here.slice(5)) : null, place = here && !theCase && versus === null ? here : null;
   const [kind, arg] = split(place ?? '');
@@ -52,12 +57,17 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
   const toastTimer = useRef(0);
   const say = useCallback((t: string) => { setToast(t); clearTimeout(toastTimer.current); toastTimer.current = window.setTimeout(() => setToast(''), 6000); }, []);
   useEffect(() => { if (first.said) say(first.said); return () => clearTimeout(toastTimer.current); }, [first, say]);
-  const take = (x: Source) => { setSrc(x); setRounds({}); onChange(x); };
 
   // ---- Now and then
-  const since = useSince(src), [fresh, setFresh] = useState<number | null>(null);
-  // Scanned again: what differs from the scan just before stays marked until someone has seen it.
-  const recent = versus === null && fresh === src.scan && since.last ? since.last.entry.id : null, cmp = useVersus(src, versus ?? recent);
+  // Scanned again: what differs from the scan of before stays marked until someone has seen it.
+  const since = useSince(src), [base, setBase] = useState<number | null>(null);
+  const recent = versus === null && base !== src.scan ? base : null, cmp = useVersus(src, versus ?? recent), last = recent !== null && cmp.v ? { entry: { id: recent, taken: cmp.v.taken }, diff: cmp.v.diff } : since.last;
+  const take = (x: Source, auto = false) => {
+    const old = src.scan ?? null;
+    // Many small steps are compared with how it was before the first of them, a scan by hand with the one just before.
+    setBase(b => (!auto || b === null || b === x.replaced ? (old === x.replaced ? x.scan ?? null : old) : b));
+    setSrc(x); setInfo(x.info); setRounds({}); onChange(x);
+  };
 
   // ---- What is known about the place on screen
   const { d, error: failed, busy } = useLook(src, place, place ? rounds[place] : 0);
@@ -117,8 +127,11 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
   useEffect(() => { if (d?.moved && d.moved !== here) setTrail(t => [...t.slice(0, -1), d.moved!]); }, [d, here]);
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = e => {
+    // What is typed into a terminal belongs to the server.
+    if ((e.target as Element).closest?.('.term')) return;
     const typing = /INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName);
     if (e.key === 'Escape') { if (typing) (e.target as HTMLElement).blur(); else if (focus || only || query) { setFocus(null); setOnly(null); setQuery(''); } else if (trail.length) up(trail.length - 1); }
+    if (e.ctrlKey && e.key === '`') { e.preventDefault(); document.getElementById('term')?.click(); }
     if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === '/') { e.preventDefault(); search.current?.focus(); }
     if (e.key === 'v') setPaper(!paper);
@@ -169,19 +182,47 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
   // ---- The server
   const work = async (job: () => Promise<Source>) => {
     setScanning(true); setError('');
-    try { const x = await job(); take(x); setFresh(x.scan ?? null); } catch (e) { setError(why(e)); }
+    try { take(await job()); } catch (e) { setError(why(e)); }
     setScanning(false);
   };
-  const rescan = (patient = false) => work(() => src.rescan!(patient));
+  const rescan = (patient = false) => work(() => src.rescan!({ patient }));
   // With other rights everything reads differently, so nothing read before is kept.
+  const anew = async () => live(await call('scan', { session: info!.id }));
   const rights = (method: 'elevate' | 'lower') => work(async () => {
-    const r = await (method === 'elevate' ? talk<{ session: Info }>('elevate', { session: info!.id }) : call('lower', { session: info!.id }));
-    return live(r.session, await call('scan', { session: info!.id }));
+    await (method === 'elevate' ? talk<{ session: Info }>('elevate', { session: info!.id }) : call('lower', { session: info!.id }));
+    return anew();
   });
+  const know = (i: Info) => { const other = i.root !== info?.root; setInfo(i); if (other) void work(anew); };
+
+  // ---- After something was done the picture catches up by itself, at most every 5 seconds and never twice at once
+  const auto = useRef({ due: 0, at: 0, busy: false, more: false }), follow = useRef<() => Promise<void>>(async () => {});
+  const soon = useCallback((wait = 0) => {
+    const a = auto.current;
+    if (a.busy) { a.more = true; return; }
+    clearTimeout(a.due);
+    a.due = window.setTimeout(() => void follow.current(), Math.max(wait, a.at + 5000 - Date.now()));
+  }, []);
+  follow.current = async () => {
+    const a = auto.current;
+    if (scanning) return soon(1000);
+    a.busy = true;
+    // It is a comfort: when it cannot be had right now, the next one or the button will do.
+    try { const x = await src.rescan!({ auto: true }); if (a.due >= 0) take(x, true); } catch { /* as before */ }
+    a.busy = false; a.at = Date.now();
+    if (a.more) { a.more = false; soon(); }
+  };
+  useEffect(() => { const a = auto.current; return () => { clearTimeout(a.due); a.due = -1; }; }, []);
+  const changed = () => { if (place && !/^(proc|grep|size|big):/.test(place)) again(); soon(); };
+  // Left alone for long enough the engine goes back to looking only; the page says so instead of finding out later.
+  useEffect(() => {
+    if (!info?.operate) return;
+    const t = setInterval(() => void call('hello', {}).then(x => { const i = x.sessions.find(y => y.id === info.id); if (i && !i.operate) { setInfo(i); say('Để yên 30 phút nên server này đã tự về Chỉ xem.'); } }, () => {}), 60_000);
+    return () => clearInterval(t);
+  }, [info, say]);
 
   // ---- Files, measuring
   const pickFile = async (f?: File) => { if (!f) return; try { setError(''); onOpen(await openFile(f)); } catch (e) { setError(why(e)); } };
-  const session = (): Session => ({ schema: 3, target: src.name, snapshot: s, details: Object.fromEntries(src.kept), before: src.before });
+  const session = (): Session => ({ schema: 3, target: src.name, snapshot: s, details: Object.fromEntries([...src.kept].map(([id, x]) => [id, { ...x, acts: undefined }])), before: src.before });
   // The scene has a renderer of its own that follows a little later than this page.
   const latest = useRef(world);
   latest.current = world;
@@ -214,25 +255,27 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
   const present = folder && d ? LEGEND.map(l => ({ ...l, n: entries?.filter(r => l.tags.includes(r.tag ?? '')).length ?? 0 })).filter(l => l.n) : [];
   const measure = part?.id === 'sizes' ? { look: size, id: sizeId, text: 'Đo dung lượng từng thư mục phải đi qua mọi file bên dưới.' } : { look: big, id: bigId, text: 'Tìm file nặng phải đi qua mọi file bên dưới.' };
 
-  return (
-    <div className={`app${place ? ' deep' : ''}`}>
+  const page = (ops: Ops | null) => (
+    <div className={`app${place ? ' deep' : ''}${info?.operate ? ` operating${info.production ? ' prod' : ''}` : ''}`}>
       <header>
         {trail.length > 0 && !heavy ? (
           <div className="trail" aria-label="Đang ở đâu">
             <button className="up" onClick={() => up(trail.length - 1)} aria-label="Quay lại một bước">←</button>
-            <button onClick={() => up(0)}>{h.hostname}</button>
+            <button onClick={() => up(0)}>{h.hostname}</button>{info?.production && <Tags production />}
             {trail.map((id, i) => <span key={id}><i aria-hidden>/</i>{i === trail.length - 1 ? <b>{crumb(id, i)}</b> : <button onClick={() => up(i + 1)}>{crumb(id, i)}</button>}</span>)}
           </div>
         ) : (
           <div className="title">
-            <h1>{heavy ? 'Cảnh thử tải' : h.hostname}{info && <Tags production={info.production} root={info.root} />}{!src.live && !heavy && <em className="tag">{src.sample ? 'máy ảo mẫu' : `lưu lúc ${moment(now)}`}</em>}</h1>
-            <p>{heavy ? `${shown.nodes.length} khối giả lập` : <>{h.os}, {h.cores} nhân, tải {h.load1}, RAM còn dùng được {gb(h.mem_available_kb)} trên {gb(h.mem_total_kb)}, chạy được {span(h.uptime_s)}{h.boxed && ', là container nên số liệu phần cứng có thể của máy chứa nó'}{info && <span className="by"> · {info.address}{info.via.length > 0 && ` qua ${info.via.join(', ')}`}</span>}</>}</p>
+            <h1>{heavy ? 'Cảnh thử tải' : h.hostname}</h1>
+            <p>{info && <Tags production={info.production} root={info.root} />}{!src.live && !heavy && <em className="tag">{src.sample ? 'máy ảo mẫu' : `lưu lúc ${moment(now)}`}</em>}{heavy ? `${shown.nodes.length} khối giả lập` : <>{h.os}, {h.cores} nhân, tải {h.load1}, RAM còn dùng được {gb(h.mem_available_kb)} trên {gb(h.mem_total_kb)}, chạy được {span(h.uptime_s)}{h.boxed && ', là container nên số liệu phần cứng có thể của máy chứa nó'}{info && <span className="by"> · {info.address}{info.via.length > 0 && ` qua ${info.via.join(', ')}`}</span>}</>}</p>
           </div>
         )}
         <div className="bar3">
           {src.now && <button className="main" onClick={() => onOpen(src.now!)}>Về lúc này</button>}
+          {ops && <Mode ops={ops} onInfo={know} terms={terms} />}
           {src.live && <button className="main" disabled={scanning} onClick={() => void rescan()}>{scanning ? 'Đang quét...' : 'Quét lại'}</button>}
-          {(src.scan || src.before) && versus === null && <button onClick={() => go(`diff:${since.last?.entry.id ?? 0}`)}>Lịch sử</button>}
+          {ops && <button id="term" aria-pressed={term} onClick={() => { if (terms) setTerm(!term); else ops.shell(); }}>Terminal{terms > 0 && <small>{terms}</small>}</button>}
+          {(src.scan || src.before) && versus === null && <button onClick={() => go(`diff:${last?.entry.id ?? 0}`)}>Lịch sử</button>}
           {!heavy && <button onClick={() => setOut(true)}>Xuất file</button>}
           {onLeave && <button onClick={onLeave}>Đổi server</button>}
         </div>
@@ -269,7 +312,7 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
             </> : <>
               {around && <button aria-pressed onClick={() => setFocus(null)}>Quanh {nameOf(focus!, s)}: {around.needs.size} thứ nó cần, {around.users.size} thứ cần nó ✕</button>}
               {!around && !theCase && versus === null && sieve.map(f => <button key={f.id} aria-pressed={only === f.id} onClick={() => setOnly(only === f.id ? null : f.id)}>{f.name}<small>{f.n}</small></button>)}
-              {recent !== null && moved.size > 0 && <button onClick={() => setFresh(null)}>Bỏ dấu thay đổi</button>}
+              {recent !== null && moved.size > 0 && <button onClick={() => setBase(null)}>Bỏ dấu thay đổi từ {moment(cmp.v!.taken).slice(11, 16)}</button>}
               {!paper && <button aria-pressed={top} onClick={() => above(!top)}>Nhìn từ trên</button>}
               {!paper && <button aria-pressed={!playing} onClick={() => setPlaying(!playing)}>Đứng yên</button>}
               {!paper && <span className="heat">CPU ít <i /> nhiều</span>}
@@ -299,9 +342,10 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
             onLook={e => void call('snapshot', { id: e.id }).then(x => onOpen({ ...past(x.entry, x.target, x.snapshot), now: src.now ?? src }), e => setError(why(e)))} />
           : theCase ? <CaseSide key={theCase.id} c={theCase} src={src} go={go} can={can} onLit={setCaseLit} />
           : place ? d ? <PlaceSide key={place} d={d} src={src} go={go} can={can} follow={src.live && !/^(proc|grep|size|big):/.test(place)} again={src.live && !place.startsWith('proc:') ? again : undefined} onShow={spot ? () => show(spot) : undefined} /> : <section><p className="kind">{PLACE[kind]}</p><h2>{nameOf(place, s)}</h2></section>
-          : !heavy && <Overview src={src} shown={shown} chapter={chapter} go={go} scanning={scanning} onPatient={() => void rescan(true)} onElevate={() => void rights('elevate')} since={since.last && <Since diff={since.last.diff} taken={since.last.entry.taken} go={go} can={can} onAll={() => go(`diff:${since.last!.entry.id}`)} />} />}
+          : !heavy && <Overview src={src} shown={shown} chapter={chapter} go={go} scanning={scanning} onPatient={() => void rescan(true)} onElevate={() => void rights('elevate')} since={last && <Since diff={last.diff} taken={last.entry.taken} go={go} can={can} onAll={() => go(`diff:${last.entry.id}`)} />} />}
 
         {!here && !found.q && <section className="foot">
+          {ops && <><h3>Đã làm gì ở đây</h3><div className="btns"><button onClick={() => setDid(true)}>Nhật ký thao tác</button></div></>}
           {src.live && info && !(info.root && info.user === 'root') && <>
             <h3>Quyền đọc</h3>
             <div className="btns">{info && (info.root && info.user !== 'root' ? <button disabled={scanning} onClick={() => void rights('lower')}>Thôi dùng sudo</button> : !info.root && <button disabled={scanning} onClick={() => void rights('elevate')}>Đọc bằng sudo</button>)}</div>
@@ -311,7 +355,7 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
             <label className="button">Chọn file<input id="file" type="file" accept=".json,.gz,application/json" onChange={e => { void pickFile(e.target.files?.[0]); e.target.value = ''; }} /></label>
             <p className="hint">File chỉ được đọc trong trình duyệt này, không gửi đi đâu.</p>
           </>}
-          {!touch() && <><h3>Phím tắt</h3><p className="hint"><kbd>/</kbd> tìm, <kbd>Esc</kbd> lùi một bước, <kbd>1</kbd> tới <kbd>5</kbd> chuyển phần, <kbd>T</kbd> nhìn từ trên, <kbd>V</kbd> đổi 3D và 2D</p></>}
+          {!touch() && <><h3>Phím tắt</h3><p className="hint"><kbd>/</kbd> tìm, <kbd>Esc</kbd> lùi một bước, <kbd>1</kbd> tới <kbd>5</kbd> chuyển phần, <kbd>T</kbd> nhìn từ trên, <kbd>V</kbd> đổi 3D và 2D{ops && <>, <kbd>Ctrl</kbd> <kbd>`</kbd> mở hoặc thu terminal</>}</p></>}
           {!paper && <><h3>Đo độ mượt trên máy này</h3>
           <div className="btns">
             <button disabled={bench?.startsWith('Đang')} onClick={() => void run()}>Đo với server lớn</button>
@@ -320,7 +364,11 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
           {bench && <p role="status" className="bench">{bench}</p>}</>}
         </section>}
       </aside>
+      {ops && <Term info={ops.info} wish={wish} shown={term} onShow={setTerm} onEnd={() => soon(300)} go={go} say={say} count={setTerms} />}
+      {ops && editing && <Editor key={editing} path={editing} ops={ops} onInfo={know} onSaved={changed} say={say} onClose={() => setEditing(null)} />}
+      {did && info && <Journal target={info.target} name={h.hostname} onClose={() => setDid(false)} />}
       {out && <Export shown={shown} session={session} signs={marks} shoot={paper || flat ? undefined : shoot} onClose={() => setOut(false)} />}
     </div>
   );
+  return src.live && info ? <Operator info={info} onInfo={know} onDone={t => { if (t) say(t); changed(); }} shell={o => setWish(w => ({ ...o, n: w.n + 1 }))} edit={setEditing}>{page}</Operator> : page(null);
 }

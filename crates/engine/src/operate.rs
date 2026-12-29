@@ -45,6 +45,11 @@ pub struct Files {
     past: Mutex<HashMap<String, Held>>,
 }
 
+/// The work never reached the server, so it can safely be asked for again.
+fn unsent(e: &anyhow::Error) -> bool {
+    matches!(explain(e).code, "login" | "busy")
+}
+
 /// How many lines came and went.
 fn weigh(old: &str, new: &str) -> (usize, usize) {
     let mut n: HashMap<&str, i64> = HashMap::new();
@@ -55,7 +60,7 @@ fn weigh(old: &str, new: &str) -> (usize, usize) {
 
 impl Session {
     pub fn operating(&self) -> bool {
-        self.gate.open(!self.shells.none())
+        self.gate.open(self.shells.count() > 0)
     }
     /// Every change asks here first.
     pub fn changing(&self) -> Result<()> {
@@ -68,7 +73,7 @@ impl Session {
     /// What has to be typed before anything can be changed on a server that matters.
     pub fn word(&self) -> String {
         let last = self.last.lock().unwrap();
-        last.as_ref().map(|l| l.1.host.hostname.clone()).filter(|h| !h.is_empty()).unwrap_or_else(|| self.conn.server().alias.clone())
+        last.as_ref().map(|l| l.snap.host.hostname.clone()).filter(|h| !h.is_empty()).unwrap_or_else(|| self.conn.server().alias.clone())
     }
     /// The way it stands in the server's own log.
     fn shown(&self, command: &str) -> String {
@@ -113,6 +118,7 @@ impl Engine {
         let script = act::plan(id, verb, command, guard, &n).map_err(|e| fail("bad_request", e))?;
         let done = match s.change(&script).await {
             Ok(out) => act::read(id, verb, &n, &out),
+            Err(e) if unsent(&e) => return Err(e),
             Err(e) => Done { text: explain(&e).text, ..Default::default() },
         };
         let name = id.split_once(':').map_or(id, |x| x.1).trim_end_matches(".service");
@@ -135,13 +141,13 @@ impl Engine {
         s.changing()?;
         let old = s.files.open.lock().unwrap().get(path).filter(|h| h.sum == sum).cloned();
         let old = old.ok_or_else(|| fail("gone", "Bản đang sửa không còn khớp với bản đã mở. Mở lại file rồi sửa tiếp."))?;
-        let zone = s.last.lock().unwrap().as_ref().and_then(|l| l.1.host.tz.parse::<i64>().ok()).unwrap_or(0);
+        let zone = s.last.lock().unwrap().as_ref().and_then(|l| l.snap.host.tz.parse::<i64>().ok()).unwrap_or(0);
         let day: String =
             xray_core::look::stamp(now() as i64, (zone / 100 * 60 + zone % 100) * 60).chars().filter(char::is_ascii_digit).take(14).collect();
         let copy = if copy { format!("{path}.bak-{day}") } else { String::new() };
         let (more, less) = weigh(&old.text, text);
         let w = Want { path, sum, text, keep, copy: &copy };
-        let r = self.write(s, "Sửa file", &old.text, &w, &format!("thêm {more} dòng, bớt {less} dòng")).await;
+        let r = self.write(s, "Sửa file", &old.text, &w, &format!("thêm {more} dòng, bớt {less} dòng")).await?;
         // Also when it went wrong half way: then the old contents are needed more than ever.
         if !r.sum.is_empty() && r.sum != sum {
             let is = Held { text: if r.ok { text.into() } else { String::new() }, sum: r.sum.clone() };
@@ -157,7 +163,7 @@ impl Engine {
         let past = s.files.past.lock().unwrap().get(path).cloned();
         let past = past.ok_or_else(|| fail("missing", "Không còn giữ nội dung cũ của file này."))?;
         let w = Want { path, sum: &past.sum, text: &past.text, keep: true, copy: "" };
-        let mut r = self.write(s, "Hoàn tác sửa file", "", &w, "").await;
+        let mut r = self.write(s, "Hoàn tác sửa file", "", &w, "").await?;
         if r.ok {
             r.text = "Đã trả lại nội dung như trước khi sửa.".into();
             s.files.past.lock().unwrap().remove(path);
@@ -168,20 +174,21 @@ impl Engine {
         Ok(r)
     }
 
-    async fn write(&self, s: &Session, what: &str, old: &str, w: &Want<'_>, size: &str) -> Saved {
+    async fn write(&self, s: &Session, what: &str, old: &str, w: &Want<'_>, size: &str) -> Result<Saved> {
         let n = nonce();
         let script = match edit::save(w, old, &n) {
             Ok(x) => x,
-            Err(e) => return Saved { text: format!("{}.", e.trim_end_matches('.')), sum: w.sum.into(), checked: true, ..Default::default() },
+            Err(e) => return Ok(Saved { text: format!("{}.", e.trim_end_matches('.')), sum: w.sum.into(), checked: true, ..Default::default() }),
         };
         let r = match s.change(&script).await {
             Ok(out) => edit::saved(w, &n, &out),
+            Err(e) if unsent(&e) => return Err(e),
             Err(e) => Saved { text: explain(&e).text, ..Default::default() },
         };
         let copy = if r.copy.is_empty() { String::new() } else { format!("bản cũ ở {}", r.copy) };
         let result: Vec<&str> = [size, &r.text, if r.ok { "" } else { &r.said }, &copy].into_iter().filter(|x| !x.is_empty()).collect();
         self.journal(s, what, w.path, r.ok, &result.join("\n"));
-        r
+        Ok(r)
     }
 }
 

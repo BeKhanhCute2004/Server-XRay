@@ -1,11 +1,11 @@
-import { useState } from 'react';
-import { call, why } from './api';
+import { Fragment, useEffect, useState } from 'react';
+import { MODE, call, why } from './api';
 import { INSIDE, type Versus } from './compare';
 import { ago, moment, span } from './format';
 import { Confirm } from './Modal';
 import type { Go } from './Side';
 import type { Source } from './source';
-import { type Change, type Diff, type Entry } from './types';
+import { type Action, type Change, type Diff, type Entry } from './types';
 
 const GROUPS: Record<string, string> = { problem: 'Vấn đề', machine: 'Máy', access: 'Người dùng và quyền', service: 'Service', container: 'Container', port: 'Port', storage: 'Lưu trữ', config: 'File cấu hình', package: 'Phần mềm', process: 'Tiến trình lẻ', peer: 'Máy kết nối' };
 const SIGN = { added: '+', removed: '−', changed: '~' };
@@ -34,7 +34,8 @@ export function Since({ diff, taken, go, can, onAll }: { diff: Diff; taken: numb
 
 /** The panel of a comparison: numbers, changes by weight, and the timeline to pick another scan from. */
 export function CompareSide({ src, v, error, list, go, can, onPick, onLook, reload }: { src: Source; v?: Versus; error?: string; list: Entry[]; go: Go; can: (id: string) => boolean; onPick: (id: number) => void; onLook: (e: Entry) => void; reload: () => Promise<void> }) {
-  const [more, setMore] = useState(12), [edit, setEdit] = useState<{ id: number; text: string } | null>(null), [drop, setDrop] = useState<Entry | null>(null), [bad, setBad] = useState('');
+  const [more, setMore] = useState(12), [edit, setEdit] = useState<{ id: number; text: string } | null>(null), [drop, setDrop] = useState<Entry | null>(null), [bad, setBad] = useState(''), [did, setDid] = useState<Action[]>([]);
+  useEffect(() => { if (MODE !== 'page' && src.target) call('journal', { target: src.target }).then(setDid, () => {}); }, [src]);
   const act = async (job: Promise<unknown>) => { try { setBad(''); await job; await reload(); } catch (e) { setBad(why(e)); } };
   const now = src.snapshot.taken_at, d = v?.diff, big = d?.changes.filter(serious) ?? [], small = d?.changes.filter(c => !serious(c)) ?? [];
   const groups = Object.keys(GROUPS).map(g => ({ g, of: small.filter(c => c.group === g) })).filter(x => x.of.length);
@@ -55,8 +56,10 @@ export function CompareSide({ src, v, error, list, go, can, onPick, onLook, relo
       {list.length > 0 && <>
         <h3>Dòng thời gian</h3>
         {bad && <p className="note crit" role="alert">{bad}</p>}
-        <ol className="times">{list.slice(0, more).map(e => (
-          <li key={e.id} className={e.id === v?.id ? 'on' : e.id === src.scan ? 'now' : ''}>
+        <ol className="times">{list.slice(0, more).map((e, i) => (<Fragment key={e.id}>
+          {/* What was done from here since this scan, and before the next one */}
+          {did.filter(a => a.command && a.at > e.taken && a.at <= (i ? list[i - 1].taken : Infinity)).map(a => <li key={`a${a.id}`} className="did"><b>{a.what}</b><small>{moment(a.at).slice(0, 16)}{!a.ok && ', không thành'}</small></li>)}
+          <li className={e.id === v?.id ? 'on' : e.id === src.scan ? 'now' : ''}>
             {edit?.id === e.id
               ? <form className="find" onSubmit={x => { x.preventDefault(); setEdit(null); void act(call('snapshot_label', { id: e.id, label: edit.text, pinned: true })); }}><input type="text" aria-label="Tên lần quét" placeholder="trước khi nâng cấp" value={edit.text} autoFocus onChange={x => setEdit({ id: e.id, text: x.target.value })} /><button>Lưu</button></form>
               : <button className="go" disabled={e.id === src.scan} aria-pressed={e.id === v?.id} onClick={() => onPick(e.id)}><b>{e.label || moment(e.taken).slice(0, 16)}</b><small>{e.id === src.scan ? 'đang xem' : ago(e.taken, now)}{e.label && `, ${moment(e.taken).slice(0, 16)}`}, {e.root ? 'quyền root' : e.user}{e.crit > 0 && `, ${e.crit} lỗi`}{e.warn > 0 && `, ${e.warn} cảnh báo`}</small></button>}
@@ -67,7 +70,7 @@ export function CompareSide({ src, v, error, list, go, can, onPick, onLook, relo
               {e.id !== src.scan && <button className="mini" onClick={() => setDrop(e)}>Xóa</button>}
             </span>
           </li>
-        ))}</ol>
+        </Fragment>))}</ol>
         {list.length > more && <button onClick={() => setMore(more + 30)}>Xem thêm {list.length - more} lần cũ hơn</button>}
         <p className="hint">Máy bạn giữ 60 lần gần nhất, sau đó mỗi ngày một lần trong 3 tháng, rồi mỗi tháng một lần. Bản ghim hoặc có tên thì luôn được giữ.</p>
       </>}

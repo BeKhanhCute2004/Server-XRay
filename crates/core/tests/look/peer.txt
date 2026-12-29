@@ -1,0 +1,158 @@
+
+@@xyz who
+0
+1798536877 +0700
+64422
+
+@@xyz end who 0
+
+@@xyz conns
+
+@@xyz end conns 0
+
+@@xyz route
+10.20.0.99 dev eth0 src 10.20.0.11 uid 0 
+    cache 
+
+@@xyz end route 0
+
+@@xyz neigh
+10.20.0.99 dev eth0 lladdr 32:3b:14:8a:2c:63 REACHABLE 
+
+@@xyz end neigh 0
+
+@@xyz hosts
+
+@@xyz end hosts 0
+
+@@xyz name
+
+@@xyz end name 0
+
+@@xyz logins
+
+@@xyz end logins 0
+
+@@xyz ssh
+2026-12-29T16:09:20+07:00 shop-prod-01 sshd[30026]: Connection closed by authenticating user root 10.20.0.99 port 60438 [preauth]
+2026-12-29T16:09:40+07:00 shop-prod-01 sshd[30488]: Invalid user admin from 10.20.0.99 port 41416
+2026-12-29T16:09:41+07:00 shop-prod-01 sshd[30488]: Connection closed by invalid user admin 10.20.0.99 port 41416 [preauth]
+2026-12-29T16:10:01+07:00 shop-prod-01 sshd[30984]: Invalid user oracle from 10.20.0.99 port 54968
+2026-12-29T16:10:01+07:00 shop-prod-01 sshd[30984]: Connection closed by invalid user oracle 10.20.0.99 port 54968 [preauth]
+2026-12-29T16:10:21+07:00 shop-prod-01 sshd[31453]: Invalid user test from 10.20.0.99 port 45180
+2026-12-29T16:10:21+07:00 shop-prod-01 sshd[31453]: Connection closed by invalid user test 10.20.0.99 port 45180 [preauth]
+2026-12-29T16:10:42+07:00 shop-prod-01 sshd[32106]: Connection closed by authenticating user postgres 10.20.0.99 port 53836 [preauth]
+2026-12-29T16:11:02+07:00 shop-prod-01 sshd[32715]: Connection closed by authenticating user root 10.20.0.99 port 53750 [preauth]
+2026-12-29T16:11:23+07:00 shop-prod-01 sshd[33290]: Invalid user admin from 10.20.0.99 port 41166
+2026-12-29T16:11:23+07:00 shop-prod-01 sshd[33290]: Connection closed by invalid user admin 10.20.0.99 port 41166 [preauth]
+2026-12-29T16:11:43+07:00 shop-prod-01 sshd[33957]: Invalid user oracle from 10.20.0.99 port 34190
+2026-12-29T16:11:43+07:00 shop-prod-01 sshd[33957]: Connection closed by invalid user oracle 10.20.0.99 port 34190 [preauth]
+2026-12-29T16:12:04+07:00 shop-prod-01 sshd[34566]: Invalid user test from 10.20.0.99 port 54946
+2026-12-29T16:12:04+07:00 shop-prod-01 sshd[34566]: Connection closed by invalid user test 10.20.0.99 port 54946 [preauth]
+2026-12-29T16:12:24+07:00 shop-prod-01 sshd[35148]: Connection closed by authenticating user postgres 10.20.0.99 port 48988 [preauth]
+2026-12-29T16:12:45+07:00 shop-prod-01 sshd[35582]: Connection closed by authenticating user root 10.20.0.99 port 38272 [preauth]
+2026-12-29T16:13:05+07:00 shop-prod-01 sshd[36043]: Invalid user admin from 10.20.0.99 port 33028
+2026-12-29T16:13:05+07:00 shop-prod-01 sshd[36043]: Connection closed by invalid user admin 10.20.0.99 port 33028 [preauth]
+2026-12-29T16:13:26+07:00 shop-prod-01 sshd[36607]: Invalid user oracle from 10.20.0.99 port 35452
+2026-12-29T16:13:26+07:00 shop-prod-01 sshd[36607]: Connection closed by invalid user oracle 10.20.0.99 port 35452 [preauth]
+2026-12-29T16:13:46+07:00 shop-prod-01 sshd[37138]: Invalid user test from 10.20.0.99 port 54318
+2026-12-29T16:13:46+07:00 shop-prod-01 sshd[37138]: Connection closed by invalid user test 10.20.0.99 port 54318 [preauth]
+2026-12-29T16:14:07+07:00 shop-prod-01 sshd[37630]: Connection closed by authenticating user postgres 10.20.0.99 port 41738 [preauth]
+2026-12-29T16:14:27+07:00 shop-prod-01 sshd[38186]: Connection closed by authenticating user root 10.20.0.99 port 52250 [preauth]
+2026-12-29T16:14:48+07:00 shop-prod-01 sshd[38729]: Invalid user admin from 10.20.0.99 port 45234
+2026-12-29T16:14:48+07:00 shop-prod-01 sshd[38729]: Connection closed by invalid user admin 10.20.0.99 port 45234 [preauth]
+2026-12-29T16:15:09+07:00 shop-prod-01 sshd[39398]: Invalid user oracle from 10.20.0.99 port 51718
+2026-12-29T16:15:09+07:00 shop-prod-01 sshd[39398]: Connection closed by invalid user oracle 10.20.0.99 port 51718 [preauth]
+2026-12-29T16:15:29+07:00 shop-prod-01 sshd[39960]: Invalid user test from 10.20.0.99 port 58208
+2026-12-29T16:15:29+07:00 shop-prod-01 sshd[39960]: Connection closed by invalid user test 10.20.0.99 port 58208 [preauth]
+2026-12-29T16:15:50+07:00 shop-prod-01 sshd[40423]: Connection closed by authenticating user postgres 10.20.0.99 port 35546 [preauth]
+2026-12-29T16:16:11+07:00 shop-prod-01 sshd[40998]: Connection closed by authenticating user root 10.20.0.99 port 46502 [preauth]
+2026-12-29T16:16:32+07:00 shop-prod-01 sshd[41389]: Invalid user admin from 10.20.0.99 port 52396
+2026-12-29T16:16:32+07:00 shop-prod-01 sshd[41389]: Connection closed by invalid user admin 10.20.0.99 port 52396 [preauth]
+2026-12-29T16:16:53+07:00 shop-prod-01 sshd[41892]: Invalid user oracle from 10.20.0.99 port 53222
+2026-12-29T16:16:53+07:00 shop-prod-01 sshd[41892]: Connection closed by invalid user oracle 10.20.0.99 port 53222 [preauth]
+2026-12-29T16:17:13+07:00 shop-prod-01 sshd[42434]: Invalid user test from 10.20.0.99 port 39156
+2026-12-29T16:17:13+07:00 shop-prod-01 sshd[42434]: Connection closed by invalid user test 10.20.0.99 port 39156 [preauth]
+2026-12-29T16:17:34+07:00 shop-prod-01 sshd[42881]: Connection closed by authenticating user postgres 10.20.0.99 port 53464 [preauth]
+2026-12-29T16:17:54+07:00 shop-prod-01 sshd[43365]: Connection closed by authenticating user root 10.20.0.99 port 47604 [preauth]
+2026-12-29T16:18:15+07:00 shop-prod-01 sshd[43736]: Invalid user admin from 10.20.0.99 port 58336
+2026-12-29T16:18:15+07:00 shop-prod-01 sshd[43736]: Connection closed by invalid user admin 10.20.0.99 port 58336 [preauth]
+2026-12-29T16:18:38+07:00 shop-prod-01 sshd[44237]: Invalid user oracle from 10.20.0.99 port 33250
+2026-12-29T16:18:38+07:00 shop-prod-01 sshd[44237]: Connection closed by invalid user oracle 10.20.0.99 port 33250 [preauth]
+2026-12-29T16:18:58+07:00 shop-prod-01 sshd[44837]: Invalid user test from 10.20.0.99 port 45656
+2026-12-29T16:18:58+07:00 shop-prod-01 sshd[44837]: Connection closed by invalid user test 10.20.0.99 port 45656 [preauth]
+2026-12-29T16:19:19+07:00 shop-prod-01 sshd[45491]: Connection closed by authenticating user postgres 10.20.0.99 port 52648 [preauth]
+2026-12-29T16:19:40+07:00 shop-prod-01 sshd[45984]: Connection closed by authenticating user root 10.20.0.99 port 58316 [preauth]
+2026-12-29T16:20:00+07:00 shop-prod-01 sshd[46543]: Invalid user admin from 10.20.0.99 port 46164
+2026-12-29T16:20:01+07:00 shop-prod-01 sshd[46543]: Connection closed by invalid user admin 10.20.0.99 port 46164 [preauth]
+2026-12-29T16:20:21+07:00 shop-prod-01 sshd[47150]: Invalid user oracle from 10.20.0.99 port 45068
+2026-12-29T16:20:21+07:00 shop-prod-01 sshd[47150]: Connection closed by invalid user oracle 10.20.0.99 port 45068 [preauth]
+2026-12-29T16:20:42+07:00 shop-prod-01 sshd[47805]: Invalid user test from 10.20.0.99 port 55930
+2026-12-29T16:20:42+07:00 shop-prod-01 sshd[47805]: Connection closed by invalid user test 10.20.0.99 port 55930 [preauth]
+2026-12-29T16:21:03+07:00 shop-prod-01 sshd[48359]: Connection closed by authenticating user postgres 10.20.0.99 port 55614 [preauth]
+2026-12-29T16:21:23+07:00 shop-prod-01 sshd[48818]: Connection closed by authenticating user root 10.20.0.99 port 48312 [preauth]
+2026-12-29T16:21:43+07:00 shop-prod-01 sshd[49198]: Invalid user admin from 10.20.0.99 port 55996
+2026-12-29T16:21:44+07:00 shop-prod-01 sshd[49198]: Connection closed by invalid user admin 10.20.0.99 port 55996 [preauth]
+2026-12-29T16:22:04+07:00 shop-prod-01 sshd[49507]: Invalid user oracle from 10.20.0.99 port 46832
+2026-12-29T16:22:04+07:00 shop-prod-01 sshd[49507]: Connection closed by invalid user oracle 10.20.0.99 port 46832 [preauth]
+2026-12-29T16:22:24+07:00 shop-prod-01 sshd[49819]: Invalid user test from 10.20.0.99 port 35342
+2026-12-29T16:22:24+07:00 shop-prod-01 sshd[49819]: Connection closed by invalid user test 10.20.0.99 port 35342 [preauth]
+2026-12-29T16:22:44+07:00 shop-prod-01 sshd[49999]: Connection closed by authenticating user postgres 10.20.0.99 port 45032 [preauth]
+2026-12-29T16:23:05+07:00 shop-prod-01 sshd[50243]: Connection closed by authenticating user root 10.20.0.99 port 47564 [preauth]
+2026-12-29T16:23:25+07:00 shop-prod-01 sshd[50432]: Invalid user admin from 10.20.0.99 port 60286
+2026-12-29T16:23:25+07:00 shop-prod-01 sshd[50432]: Connection closed by invalid user admin 10.20.0.99 port 60286 [preauth]
+2026-12-29T16:23:45+07:00 shop-prod-01 sshd[50604]: Invalid user oracle from 10.20.0.99 port 43244
+2026-12-29T16:23:45+07:00 shop-prod-01 sshd[50604]: Connection closed by invalid user oracle 10.20.0.99 port 43244 [preauth]
+2026-12-29T16:24:06+07:00 shop-prod-01 sshd[50847]: Invalid user test from 10.20.0.99 port 33066
+2026-12-29T16:24:06+07:00 shop-prod-01 sshd[50847]: Connection closed by invalid user test 10.20.0.99 port 33066 [preauth]
+2026-12-29T16:24:26+07:00 shop-prod-01 sshd[51023]: Connection closed by authenticating user postgres 10.20.0.99 port 48470 [preauth]
+2026-12-29T16:24:46+07:00 shop-prod-01 sshd[51182]: Connection closed by authenticating user root 10.20.0.99 port 41994 [preauth]
+2026-12-29T16:25:06+07:00 shop-prod-01 sshd[51479]: Invalid user admin from 10.20.0.99 port 59682
+2026-12-29T16:25:06+07:00 shop-prod-01 sshd[51479]: Connection closed by invalid user admin 10.20.0.99 port 59682 [preauth]
+2026-12-29T16:25:27+07:00 shop-prod-01 sshd[51716]: Invalid user oracle from 10.20.0.99 port 40158
+2026-12-29T16:25:27+07:00 shop-prod-01 sshd[51716]: Connection closed by invalid user oracle 10.20.0.99 port 40158 [preauth]
+2026-12-29T16:25:47+07:00 shop-prod-01 sshd[51916]: Invalid user test from 10.20.0.99 port 54142
+2026-12-29T16:25:47+07:00 shop-prod-01 sshd[51916]: Connection closed by invalid user test 10.20.0.99 port 54142 [preauth]
+2026-12-29T16:26:08+07:00 shop-prod-01 sshd[52297]: Connection closed by authenticating user postgres 10.20.0.99 port 51682 [preauth]
+2026-12-29T16:26:28+07:00 shop-prod-01 sshd[52766]: Connection closed by authenticating user root 10.20.0.99 port 41114 [preauth]
+2026-12-29T16:26:48+07:00 shop-prod-01 sshd[53121]: Invalid user admin from 10.20.0.99 port 59488
+2026-12-29T16:26:48+07:00 shop-prod-01 sshd[53121]: Connection closed by invalid user admin 10.20.0.99 port 59488 [preauth]
+2026-12-29T16:27:09+07:00 shop-prod-01 sshd[53632]: Invalid user oracle from 10.20.0.99 port 56196
+2026-12-29T16:27:09+07:00 shop-prod-01 sshd[53632]: Connection closed by invalid user oracle 10.20.0.99 port 56196 [preauth]
+2026-12-29T16:27:29+07:00 shop-prod-01 sshd[53977]: Invalid user test from 10.20.0.99 port 55344
+2026-12-29T16:27:29+07:00 shop-prod-01 sshd[53977]: Connection closed by invalid user test 10.20.0.99 port 55344 [preauth]
+2026-12-29T16:27:50+07:00 shop-prod-01 sshd[54563]: Connection closed by authenticating user postgres 10.20.0.99 port 36544 [preauth]
+2026-12-29T16:28:10+07:00 shop-prod-01 sshd[54958]: Connection closed by authenticating user root 10.20.0.99 port 60896 [preauth]
+2026-12-29T16:28:31+07:00 shop-prod-01 sshd[55530]: Invalid user admin from 10.20.0.99 port 38768
+2026-12-29T16:28:31+07:00 shop-prod-01 sshd[55530]: Connection closed by invalid user admin 10.20.0.99 port 38768 [preauth]
+2026-12-29T16:28:51+07:00 shop-prod-01 sshd[55911]: Invalid user oracle from 10.20.0.99 port 47904
+2026-12-29T16:28:51+07:00 shop-prod-01 sshd[55911]: Connection closed by invalid user oracle 10.20.0.99 port 47904 [preauth]
+2026-12-29T16:29:11+07:00 shop-prod-01 sshd[56464]: Invalid user test from 10.20.0.99 port 40434
+2026-12-29T16:29:12+07:00 shop-prod-01 sshd[56464]: Connection closed by invalid user test 10.20.0.99 port 40434 [preauth]
+2026-12-29T16:29:32+07:00 shop-prod-01 sshd[57100]: Connection closed by authenticating user postgres 10.20.0.99 port 34158 [preauth]
+2026-12-29T16:29:53+07:00 shop-prod-01 sshd[57648]: Connection closed by authenticating user root 10.20.0.99 port 33604 [preauth]
+2026-12-29T16:30:13+07:00 shop-prod-01 sshd[58158]: Invalid user admin from 10.20.0.99 port 33086
+2026-12-29T16:30:13+07:00 shop-prod-01 sshd[58158]: Connection closed by invalid user admin 10.20.0.99 port 33086 [preauth]
+2026-12-29T16:30:33+07:00 shop-prod-01 sshd[58594]: Invalid user oracle from 10.20.0.99 port 37286
+2026-12-29T16:30:34+07:00 shop-prod-01 sshd[58594]: Connection closed by invalid user oracle 10.20.0.99 port 37286 [preauth]
+2026-12-29T16:30:54+07:00 shop-prod-01 sshd[59038]: Invalid user test from 10.20.0.99 port 55474
+2026-12-29T16:30:54+07:00 shop-prod-01 sshd[59038]: Connection closed by invalid user test 10.20.0.99 port 55474 [preauth]
+2026-12-29T16:31:15+07:00 shop-prod-01 sshd[59503]: Connection closed by authenticating user postgres 10.20.0.99 port 48186 [preauth]
+2026-12-29T16:31:35+07:00 shop-prod-01 sshd[59955]: Connection closed by authenticating user root 10.20.0.99 port 51972 [preauth]
+2026-12-29T16:31:56+07:00 shop-prod-01 sshd[60411]: Invalid user admin from 10.20.0.99 port 50228
+2026-12-29T16:31:56+07:00 shop-prod-01 sshd[60411]: Connection closed by invalid user admin 10.20.0.99 port 50228 [preauth]
+2026-12-29T16:32:16+07:00 shop-prod-01 sshd[60971]: Invalid user oracle from 10.20.0.99 port 56290
+2026-12-29T16:32:17+07:00 shop-prod-01 sshd[60971]: Connection closed by invalid user oracle 10.20.0.99 port 56290 [preauth]
+2026-12-29T16:32:37+07:00 shop-prod-01 sshd[61466]: Invalid user test from 10.20.0.99 port 48294
+2026-12-29T16:32:37+07:00 shop-prod-01 sshd[61466]: Connection closed by invalid user test 10.20.0.99 port 48294 [preauth]
+2026-12-29T16:32:58+07:00 shop-prod-01 sshd[61866]: Connection closed by authenticating user postgres 10.20.0.99 port 51562 [preauth]
+2026-12-29T16:33:19+07:00 shop-prod-01 sshd[62406]: Connection closed by authenticating user root 10.20.0.99 port 37362 [preauth]
+2026-12-29T16:33:39+07:00 shop-prod-01 sshd[62937]: Invalid user admin from 10.20.0.99 port 38318
+2026-12-29T16:33:39+07:00 shop-prod-01 sshd[62937]: Connection closed by invalid user admin 10.20.0.99 port 38318 [preauth]
+2026-12-29T16:34:00+07:00 shop-prod-01 sshd[63423]: Invalid user oracle from 10.20.0.99 port 42436
+2026-12-29T16:34:00+07:00 shop-prod-01 sshd[63423]: Connection closed by invalid user oracle 10.20.0.99 port 42436 [preauth]
+2026-12-29T16:34:20+07:00 shop-prod-01 sshd[63949]: Invalid user test from 10.20.0.99 port 56040
+2026-12-29T16:34:21+07:00 shop-prod-01 sshd[63949]: Connection closed by invalid user test 10.20.0.99 port 56040 [preauth]
+2026-12-29T16:34:41+07:00 shop-prod-01 sshd[64599]: Connection closed by authenticating user postgres 10.20.0.99 port 38212 [preauth]
+
+@@xyz end ssh 0

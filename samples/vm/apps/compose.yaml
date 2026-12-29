@@ -1,0 +1,23 @@
+# Tham khao: cac container cua shop, first-boot.sh chay dung cau hinh nay bang docker run
+services:
+  shop-api:
+    image: shop-api:2.14.3
+    ports: ["8080:8080"]
+    environment: { APP_NAME: shop-api, DB_HOST: 172.17.0.1, DB_PASSWORD: Mau-khong-that-91, WORKERS: "4" }
+    volumes: ["api_uploads:/app/uploads", "/etc/shop:/etc/shop:ro"]
+    mem_limit: 512m
+    restart: unless-stopped
+  shop-web:
+    image: shop-web:1.9.0
+    ports: ["3000:8080"]
+    restart: unless-stopped
+  image-resizer:
+    image: image-resizer:0.8.1
+    volumes: ["api_uploads:/uploads"]
+    restart: always
+  session-cache:
+    image: redis:7-alpine
+    volumes: ["session_data:/data"]
+  log-shipper:
+    image: log-shipper:0.4.0
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock", "/var/log/shop:/logs:ro"]

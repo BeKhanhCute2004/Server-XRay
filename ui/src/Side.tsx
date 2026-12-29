@@ -1,0 +1,134 @@
+import { useEffect, useMemo, useState } from 'react';
+import { type Case, type Clue, judge } from './cases';
+import { ago, moment, span } from './format';
+import { Copy } from './Reader';
+import { Absent, PLACE, type Source, clean, inside, nameOf, needle, placeOf, split } from './source';
+import type { Detail, Snapshot, XNode } from './types';
+
+export type Go = (id: string, part?: string) => void;
+const KIND: Record<XNode['kind'], string> = { port: 'Port', peer: 'Máy kết nối', service: 'Service', container: 'Container', process: 'Tiến trình', volume: 'Volume', mount: 'Phân vùng' };
+const LINK: Record<string, [string, string]> = {
+  listens: ['do', 'mở'], calls: ['gọi tới', 'được gọi bởi'], connects: ['kết nối tới', 'nhận kết nối từ'], uses: ['dùng', 'được dùng bởi'], stored_on: ['nằm trên', 'chứa'],
+};
+export const kindName = (n: XNode) => KIND[n.kind];
+
+/** "/var/log/nginx" with every folder of it as its own link. */
+export function Path({ id, s, go, can }: { id: string; s: Snapshot; go: Go; can: (id: string) => boolean }) {
+  const [, path] = split(id), box = inside(path, s), top = box?.top ?? '', bits = path.slice(top.length).split('/').filter(Boolean);
+  const crumbs = [{ t: box ? `${box.box.label}:/` : '/', id: `dir:${top || '/'}` }, ...bits.map((t, i) => ({ t: clean(t), id: `dir:${top}/${bits.slice(0, i + 1).join('/')}` }))];
+  return (
+    <p className="path">{crumbs.map((c, i) => (
+      <span key={c.id}>{i > 1 && '/'}{i < crumbs.length - 1 && can(c.id) ? <button onClick={() => go(c.id)}>{c.t}</button> : c.t}</span>
+    ))}</p>
+  );
+}
+
+/** What the scan knows about who uses whom. */
+function Related({ id, s, go }: { id: string; s: Snapshot; go: Go }) {
+  const by = useMemo(() => new Map(s.nodes.map(n => [n.id, n])), [s]);
+  const mine = [id, ...s.nodes.filter(n => placeOf(n.id, s) === id).map(n => n.id)], links = s.edges.filter(e => mine.includes(e.from) || mine.includes(e.to));
+  if (!links.length) return null;
+  return (
+    <>
+      <h3>Liên quan</h3>
+      <ul className="rows">{links.slice(0, 30).map(e => {
+        const out = mine.includes(e.from), to = out ? e.to : e.from, n = by.get(to);
+        return <li key={e.from + e.to + e.kind}><button onClick={() => go(to)}><span><em>{LINK[e.kind]?.[out ? 0 : 1] ?? e.kind}</em> {n?.label}{e.kind === 'listens' && out ? ' mở' : ''}</span><small>{e.count ? `${e.count} kết nối` : n && KIND[n.kind]}</small></button></li>;
+      })}</ul>
+    </>
+  );
+}
+
+/** The panel beside a place: what is wrong, what it is, and where it leads. */
+export function PlaceSide({ d, src, go, can, again, follow }: { d: Detail; src: Source; go: Go; can: (id: string) => boolean; again?: () => void; follow?: boolean }) {
+  const [auto, setAuto] = useState(false), [word, setWord] = useState('');
+  // Waits for each answer before asking again, so a slow server is never asked twice at once.
+  useEffect(() => { if (!auto || !again) return; const t = setTimeout(() => { if (!document.hidden) again(); }, 5000); return () => clearTimeout(t); }, [auto, d]); // eslint-disable-line
+  const [kind, arg] = split(d.id), s = src.snapshot, path = ['dir', 'file', 'mnt'].includes(kind);
+  const past = path ? [...src.kept.keys()].filter(k => k.startsWith(`grep:${arg}\n`)) : [], search = path && arg !== '/' && (src.live || past.length > 0);
+  const up = path && kind !== 'mnt' && arg !== '/' && arg !== inside(arg, s)?.top ? `dir:${arg.replace(/\/$/, '').replace(/\/[^/]*$/, '') || '/'}` : null;
+  return (
+    <section className="first">
+      {PLACE[kind] !== d.title && <p className="kind">{PLACE[kind] ?? kind}</p>}
+      <h2>{path ? clean(arg.replace(/\/$/, '').split('/').pop() || nameOf(d.id, s)) : clean(d.title)}</h2>
+      {path && arg !== '/' && <Path id={d.id} s={s} go={go} can={can} />}
+      {(up || again) && <div className="btns">{up && can(up) && <button onClick={() => go(up)}>Thư mục chứa nó</button>}{again && <button onClick={again}>Đọc lại</button>}{again && follow && <button aria-pressed={auto} onClick={() => setAuto(!auto)}>{auto ? 'Đang tự đọc lại' : 'Tự đọc mỗi 5 giây'}</button>}</div>}
+      {!d.found && <p className="note warn">Không còn thấy trên server. Có thể nó vừa bị xóa hoặc vừa dừng.</p>}
+      {d.notes.map(n => n.part
+        ? <button key={n.text} className={`note ${n.severity}`} onClick={() => go(d.id, n.part)}>{n.text}</button>
+        : <p key={n.text} className={`note ${n.severity}`}>{n.text}</p>)}
+      <dl>{d.facts.map(f => (
+        <div key={f.label + f.value} className={f.severity ?? ''}>
+          <dt>{f.label}</dt>
+          <dd>{f.link && can(f.link) ? <button onClick={() => go(f.link!)}>{clean(f.value)}</button> : clean(f.value)}{f.at ? <>{moment(f.at)} <small>{f.at > d.taken_at + 90 ? `còn ${span(f.at - d.taken_at)}` : ago(f.at, d.taken_at)}</small></> : ''}</dd>
+        </div>
+      ))}</dl>
+      {search && <>
+        <h3>Tìm chữ {kind === 'file' ? 'trong cả file' : 'trong mọi file ở đây'}</h3>
+        {src.live && <form className="find" onSubmit={e => { e.preventDefault(); if (word.trim()) go(`grep:${arg}\n${word.trim()}`); }}><input type="search" value={word} aria-label="Chữ cần tìm" placeholder="6379, timeout, tên miền" onChange={e => setWord(e.target.value)} /><button>Tìm</button></form>}
+        {past.length > 0 && <ul className="rows tight">{past.map(k => <li key={k}><button onClick={() => go(k)}><span>{needle(k)[1]}</span><small>{src.peek(k)?.facts[0]?.value}</small></button></li>)}</ul>}
+      </>}
+      <Related id={d.id} s={s} go={go} />
+      <p className="hint">Đọc lúc {moment(d.taken_at)} giờ server{d.took_ms > 0 && `, mất ${(d.took_ms / 1000).toFixed(1)} giây`}.</p>
+    </section>
+  );
+}
+
+type Got = Detail | { error: string };
+const isDetail = (x: Got | undefined): x is Detail => !!x && 'facts' in x;
+
+/** Walks through the questions of one investigation, reading each place as it goes. */
+export function CaseSide({ c, src, go, can, onLit }: { c: Case; src: Source; go: Go; can: (id: string) => boolean; onLit: (ids: Set<string>) => void }) {
+  const s = src.snapshot, [got, set] = useState<Record<string, Got>>({}), [asked, setAsked] = useState<number[]>([]);
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      for (const [i, st] of c.steps.entries()) {
+        if (st.heavy && src.live && !asked.includes(i)) continue;
+        await Promise.all(st.at(s).map(async id => {
+          let x: Got;
+          try { x = await src.look(id); } catch (e) { x = { error: e instanceof Absent ? 'Bản mẫu không ghi lại chỗ này.' : (e as Error).message }; }
+          if (live) set(g => ({ ...g, [id]: x }));
+        }));
+        if (!live) return;
+      }
+    })();
+    return () => { live = false; };
+  }, [c, src, s, asked]);
+
+  const steps = c.steps.map((st, i) => {
+    const ids = st.at(s), have = ids.map(id => got[id]), wait = !!st.heavy && src.live && !asked.includes(i) && have.some(x => !x);
+    return { st, i, ids, wait, busy: !wait && have.some(x => !x), v: judge(st, have.filter(isDetail), s), error: have.length > 0 && have.every(x => x && !isDetail(x)) ? (have[0] as { error: string }).error : '' };
+  });
+  const seen = steps.flatMap(x => [...x.v.notes, ...x.v.clues.filter(k => k.severity === 'warn' || k.severity === 'crit')]).flatMap(k => (k.link ? [k.link] : [])).join('\n');
+  useEffect(() => { onLit(new Set(seen.split('\n').filter(Boolean))); }, [seen]); // eslint-disable-line
+  // Places are read after the scan, so the latest of those clocks is "now".
+  const clock = Math.max(s.host.now || s.taken_at, ...Object.values(got).filter(isDetail).map(d => d.taken_at));
+  const done = steps.every(x => !x.busy), all = steps.flatMap(x => x.v.notes), first = all.find(n => n.severity === 'crit') ?? all[0];
+  const line = (k: Clue) => `${k.text}${k.note ? `: ${k.note}` : ''}${k.at ? ` (${moment(k.at)})` : ''}`;
+  const text = [`${s.host.hostname}, ${moment(s.host.now || s.taken_at)} giờ server. ${c.name}`, ...steps.filter(x => !x.wait).flatMap(x => [`${x.i + 1}. ${x.st.ask}`, ...[...x.v.notes, ...x.v.clues].map(k => `   ${k.severity === 'crit' || k.severity === 'warn' ? '! ' : '- '}${line(k)}`), ...(x.v.notes.length + x.v.clues.length ? [] : [`   ${x.error || x.st.none}`])])].join('\n');
+  const Item = ({ k }: { k: Clue }) => {
+    const body = <><span>{k.severity && k.severity !== 'ok' && <i className={k.severity} />}{k.text}</span>{(k.note || k.at) && <small>{k.note}{k.at ? <>{k.note && <br />}{ago(k.at, clock)}</> : ''}</small>}</>;
+    return <li>{k.link && can(k.link) ? <button onClick={() => go(k.link!, k.part)}>{body}</button> : <p>{body}</p>}</li>;
+  };
+  return (
+    <section className="first case">
+      <p className="kind">Điều tra</p>
+      <h2>{c.name}</h2>
+      <p className="read">{c.lead}</p>
+      <p role="status" className={`note ${done ? (first?.severity ?? 'ok') : 'info'}`}>{!done ? 'Đang đọc từng chỗ...' : first ? <><b>Đáng nghi nhất:</b> {first.text}</> : 'Chưa thấy gì bất thường ở các bước này.'}</p>
+      <ol>{steps.map(x => (
+        <li key={x.st.ask} className={x.busy || x.wait ? 'wait' : x.v.severity}>
+          <h3>{x.st.ask}</h3>
+          {x.wait ? <button onClick={() => setAsked(a => [...a, x.i])}>Đo {x.ids[0].split(':')[1]}</button>
+            : <>
+              {(x.v.notes.length > 0 || x.v.clues.length > 0) && <ul className="rows tight">{x.v.notes.map(k => <Item key={k.text} k={k} />)}{x.v.clues.map((k, i) => <Item key={k.text + i} k={k} />)}</ul>}
+              {x.busy ? <p className="hint">Đang đọc...</p> : x.error ? <p className="hint">{x.error}</p> : !x.v.notes.length && !x.v.clues.length && <p className="hint">{x.st.none}</p>}
+            </>}
+        </li>
+      ))}</ol>
+      {steps.some(x => x.wait) && <p className="hint">Phép đo dung lượng phải đi qua mọi file bên dưới, nên chỉ chạy khi bạn bấm.</p>}
+      <div className="btns"><Copy text={text} label="Chép kết quả" /></div>
+    </section>
+  );
+}

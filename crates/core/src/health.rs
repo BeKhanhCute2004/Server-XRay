@@ -1,0 +1,98 @@
+use crate::model::*;
+use std::collections::BTreeMap;
+
+/// Databases and control ports that should rarely face every address.
+const SENSITIVE_PORTS: [(&str, &str); 7] = [
+    ("3306", "MySQL"), ("5432", "PostgreSQL"), ("6379", "Redis"), ("27017", "MongoDB"),
+    ("9200", "Elasticsearch"), ("11211", "Memcached"), ("2375", "Docker API"),
+];
+
+pub fn score(
+    host: &Host,
+    nodes: &mut BTreeMap<String, Node>,
+    groups: &BTreeMap<String, GroupStatus>,
+    log: &str,
+    mut out: Vec<Finding>,
+) -> Health {
+    use Severity::*;
+    let mut add = |severity, penalty, title: String, node: Option<&str>| {
+        out.push(Finding { severity, penalty, title, node: node.map(Into::into) })
+    };
+
+    if host.mem_total_kb > 0 {
+        let free = host.mem_available_kb as f64 / host.mem_total_kb as f64 * 100.0;
+        if free < 5.0 {
+            add(Crit, 20, format!("RAM chỉ còn trống {free:.0}%"), None);
+        } else if free < 10.0 {
+            add(Warn, 10, format!("RAM chỉ còn trống {free:.0}%"), None);
+        }
+    }
+    if host.cores > 0 {
+        let r = host.load1 / host.cores as f64;
+        if r > 2.0 {
+            add(Crit, 15, format!("Tải {:.1} trên {} nhân CPU, quá sức máy", host.load1, host.cores), None);
+        } else if r > 1.0 {
+            add(Warn, 5, format!("Tải {:.1} trên {} nhân CPU, hơi cao", host.load1, host.cores), None);
+        }
+    }
+
+    for n in nodes.values() {
+        let d = |k: &str| n.detail.get(k).map(String::as_str).unwrap_or("");
+        let p = |k: &str| d(k).trim_end_matches('%').parse::<u32>().unwrap_or(0);
+        match n.kind {
+            Kind::Mount => {
+                match p("used") {
+                    x if x >= 90 => add(Crit, 20, format!("Ổ đĩa {} đã dùng {x}%", n.label), Some(&n.id)),
+                    x if x >= 80 => add(Warn, 8, format!("Ổ đĩa {} đã dùng {x}%", n.label), Some(&n.id)),
+                    _ => {}
+                }
+                if p("inodes_used") >= 90 {
+                    add(Crit, 15, format!("Ổ đĩa {} sắp hết inode ({}%)", n.label, p("inodes_used")), Some(&n.id));
+                }
+            }
+            Kind::Service if d("state") == "failed" => {
+                add(Crit, 10, format!("Service {} bị lỗi (failed)", n.label), Some(&n.id));
+            }
+            Kind::Container => {
+                let r = p("restarts");
+                if d("state") == "restarting" {
+                    add(Crit, 15, format!("Container {} khởi động lại liên tục ({r} lần)", n.label), Some(&n.id));
+                } else if d("status").contains("(unhealthy)") {
+                    add(Warn, 8, format!("Container {} báo unhealthy", n.label), Some(&n.id));
+                } else if d("state") == "exited" && !d("status").starts_with("Exited (0)") {
+                    add(Warn, 3, format!("Container {} đã dừng vì lỗi", n.label), Some(&n.id));
+                } else if r >= 5 {
+                    add(Warn, 5, format!("Container {} từng khởi động lại {r} lần", n.label), Some(&n.id));
+                }
+            }
+            Kind::Port if n.id.starts_with("port:tcp:public:") => {
+                let port = n.id.rsplit(':').next().unwrap_or("");
+                if let Some((_, name)) = SENSITIVE_PORTS.iter().find(|x| x.0 == port) {
+                    add(Warn, 8, format!("{name} (port {port}) mở ra mọi địa chỉ"), Some(&n.id));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    let oom = log.lines().filter(|l| l.contains("Out of memory: Killed") || l.contains("oom-kill:")).count();
+    if oom > 0 {
+        add(Crit, 15, "Có tiến trình bị kill vì hết RAM (OOM) trong 24 giờ qua".into(), None);
+    }
+    if log.contains("I/O error") {
+        add(Crit, 20, "Log có lỗi đọc ghi ổ đĩa (I/O error) trong 24 giờ qua".into(), None);
+    }
+
+    out.sort_by(|a, b| b.severity.cmp(&a.severity).then(b.penalty.cmp(&a.penalty)).then(a.title.cmp(&b.title)));
+    for f in &out {
+        if let Some(n) = f.node.as_ref().and_then(|id| nodes.get_mut(id)) {
+            n.severity = n.severity.max(f.severity);
+        }
+    }
+    let lost: u32 = out.iter().map(|f| f.penalty).sum();
+    Health {
+        score: 100u32.saturating_sub(lost),
+        findings: out,
+        not_assessed: groups.iter().filter(|(_, s)| **s != GroupStatus::Ok).map(|(k, _)| k.clone()).collect(),
+    }
+}

@@ -1,0 +1,718 @@
+use crate::health;
+use crate::model::*;
+use crate::redact;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+const MAX_PEERS: usize = 12;
+const MAX_LOOSE_PROCESSES: usize = 8;
+const MAX_MEMBERS: usize = 16;
+
+struct Section {
+    body: String,
+    code: Option<i32>,
+}
+
+fn sections(raw: &str) -> HashMap<String, Section> {
+    let mut out: HashMap<String, Section> = HashMap::new();
+    let mut cur: Option<(String, String)> = None;
+    for line in raw.lines() {
+        if let Some((name, mut body)) = cur.take() {
+            let end = line.strip_prefix("@@END ").and_then(|r| r.split_once(' ')).filter(|(n, _)| *n == name);
+            if let Some((_, code)) = end {
+                out.insert(name, Section { body, code: code.trim().parse().ok() });
+            } else {
+                if !line.is_empty() {
+                    body.push_str(line);
+                    body.push('\n');
+                }
+                cur = Some((name, body));
+            }
+        } else if let Some(name) = line.strip_prefix("@@XRAY ") {
+            cur = Some((name.trim().into(), String::new()));
+        }
+    }
+    // The connection dropped half way: keep what arrived, without an exit code.
+    if let Some((name, body)) = cur {
+        out.insert(name, Section { body, code: None });
+    }
+    out
+}
+
+fn status(s: Option<&Section>) -> GroupStatus {
+    match s {
+        None => GroupStatus::Failed,
+        Some(s) => {
+            let low = s.body.to_ascii_lowercase();
+            match s.code {
+                Some(0) => GroupStatus::Ok,
+                Some(127) => GroupStatus::Missing,
+                Some(124) => GroupStatus::Timeout,
+                _ if low.contains("not been booted with systemd") => GroupStatus::Missing,
+                _ if low.contains("permission denied") || low.contains("insufficient permissions") => GroupStatus::Denied,
+                _ => GroupStatus::Failed,
+            }
+        }
+    }
+}
+
+pub(crate) fn split_addr(s: &str) -> Option<(String, String)> {
+    let (a, p) = s.rsplit_once(':')?;
+    let a = a.trim_start_matches('[').trim_end_matches(']');
+    let a = a.split('%').next().unwrap_or(a);
+    let a = a.strip_prefix("::ffff:").unwrap_or(a);
+    Some((a.to_string(), p.to_string()))
+}
+
+pub(crate) fn scope(addr: &str) -> String {
+    match addr {
+        "0.0.0.0" | "::" | "*" | "" => "public".into(),
+        a if a.starts_with("127.") || a == "::1" => "local".into(),
+        a => a.into(),
+    }
+}
+
+/// All pids in `users:(("nginx",pid=12,fd=6),...)`.
+pub(crate) fn pids(s: &str) -> Vec<u32> {
+    s.split("pid=")
+        .skip(1)
+        .filter_map(|r| r.split(|c: char| !c.is_ascii_digit()).next()?.parse().ok())
+        .collect()
+}
+
+pub(crate) fn container_id(cgroup: &str) -> Option<&str> {
+    cgroup.split(|c: char| !c.is_ascii_hexdigit()).find(|p| p.len() == 64)
+}
+
+pub(crate) fn service_name(cgroup: &str) -> Option<&str> {
+    cgroup.split('/').find(|p| p.ends_with(".service"))
+}
+
+fn pct(s: &str) -> Option<u32> {
+    s.trim_end_matches('%').parse().ok()
+}
+
+pub(crate) fn mb(kb: u64) -> String {
+    if kb >= 1024 * 1024 {
+        format!("{:.1} GB", kb as f64 / 1024.0 / 1024.0)
+    } else {
+        format!("{} MB", kb / 1024)
+    }
+}
+
+#[derive(Default)]
+struct Counters {
+    now: f64,
+    /// Key None is the whole machine, then each core in number order. Value: (total, idle) ticks.
+    cpu: BTreeMap<Option<u32>, (f64, f64)>,
+    net: BTreeMap<String, (f64, f64)>,
+    disk: BTreeMap<String, (f64, f64, f64)>,
+    /// CPU ticks each process has used so far.
+    proc: HashMap<u32, f64>,
+}
+
+impl Counters {
+    fn read(s: &str) -> Self {
+        let mut c = Counters::default();
+        let (s, procs) = s.split_once("@proc\n").unwrap_or((s, ""));
+        for l in procs.lines() {
+            if let Some((pid, ticks)) = l.split_once(' ').and_then(|(p, t)| Some((p.parse().ok()?, t.parse().ok()?))) {
+                c.proc.insert(pid, ticks);
+            }
+        }
+        let mut in_disk = false;
+        for l in s.lines() {
+            let f: Vec<&str> = l.split_whitespace().collect();
+            let num = |i: usize| f.get(i).and_then(|x| x.parse::<f64>().ok()).unwrap_or(0.0);
+            if l == "@disk" {
+                in_disk = true;
+            } else if in_disk {
+                let Some(name) = f.get(2) else { continue };
+                let skip = ["loop", "ram", "sr", "dm-", "md", "zram", "fd"].iter().any(|p| name.starts_with(p));
+                if f.len() >= 13 && !skip && whole_disk(name) == *name {
+                    c.disk.insert(name.to_string(), (num(5), num(9), num(12)));
+                }
+            } else if let Some(core) = f.first().and_then(|x| x.strip_prefix("cpu")) {
+                let total: f64 = (1..9).map(num).sum();
+                c.cpu.insert(core.parse().ok(), (total, num(4) + num(5)));
+            } else if f.first() == Some(&"now") {
+                c.now = num(1);
+            } else if let Some((name, rest)) = l.split_once(':') {
+                let v: Vec<f64> = rest.split_whitespace().filter_map(|x| x.parse().ok()).collect();
+                if v.len() >= 9 {
+                    c.net.insert(name.trim().into(), (v[0], v[8]));
+                }
+            }
+        }
+        c
+    }
+}
+
+/// nvme0n1p2 -> nvme0n1, sda1 -> sda, mmcblk0p1 -> mmcblk0
+pub(crate) fn whole_disk(name: &str) -> &str {
+    let base = name.trim_end_matches(|c: char| c.is_ascii_digit());
+    if name.starts_with("nvme") || name.starts_with("mmcblk") || name.starts_with("nbd") {
+        match base.strip_suffix('p') {
+            Some(b) if base.len() < name.len() && b.ends_with(|c: char| c.is_ascii_digit()) => b,
+            _ => name,
+        }
+    } else {
+        base
+    }
+}
+
+/// What lies below LVM, RAID and encrypted volumes, from the `dm` section.
+#[derive(Default)]
+struct Below<'a> {
+    names: BTreeMap<&'a str, &'a str>,
+    parts: BTreeMap<&'a str, Vec<&'a str>>,
+}
+impl<'a> Below<'a> {
+    fn new(text: &'a str) -> Self {
+        let mut b = Below::default();
+        for f in text.lines().map(|l| l.split('/').collect::<Vec<_>>()) {
+            match f[..] {
+                ["", "sys", "block", dev, "slaves", part] => b.parts.entry(dev).or_default().push(part),
+                ["", "sys", "block", dev, "dm", name] => {
+                    b.names.extend(name.strip_prefix("name:").map(|n| (n, dev)));
+                }
+                _ => {}
+            }
+        }
+        b
+    }
+    /// The whole drives that hold a device: vg-root -> dm-0 -> sda3 and sdb1 -> sda, sdb
+    fn drives(&self, dev: &'a str) -> BTreeSet<&'a str> {
+        let (mut out, mut todo, mut steps) = (BTreeSet::new(), vec![*self.names.get(dev).unwrap_or(&dev)], 0);
+        while let Some(d) = todo.pop() {
+            steps += 1;
+            let parts = self.parts.get(d).or_else(|| d.rsplit_once('p').and_then(|(array, _)| self.parts.get(array)));
+            match parts {
+                Some(p) if steps < 200 => todo.extend(p),
+                _ => {
+                    out.insert(whole_disk(d));
+                }
+            }
+        }
+        out
+    }
+}
+
+#[derive(Default)]
+struct Graph {
+    nodes: BTreeMap<String, Node>,
+    edges: BTreeMap<(String, String, String), usize>,
+}
+
+impl Graph {
+    fn node(&mut self, id: &str, kind: Kind, label: &str) -> &mut Node {
+        self.nodes.entry(id.into()).or_insert_with(|| Node {
+            id: id.into(),
+            kind,
+            label: label.into(),
+            severity: Severity::Ok,
+            detail: BTreeMap::new(),
+            load: None,
+            members: Vec::new(),
+        })
+    }
+    fn edge(&mut self, from: &str, to: &str, kind: &str) {
+        self.edges.entry((from.into(), to.into(), kind.into())).or_default();
+    }
+    fn traffic(&mut self, from: &str, to: &str, kind: &str) {
+        *self.edges.entry((from.into(), to.into(), kind.into())).or_default() += 1;
+    }
+}
+
+fn set(n: &mut Node, k: &str, v: impl ToString) {
+    n.detail.insert(k.into(), v.to_string());
+}
+
+pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
+    let secs = sections(raw);
+    let body = |n: &str| secs.get(n).map(|s| s.body.as_str()).unwrap_or("");
+    let mut g = Graph::default();
+    let mut groups: BTreeMap<String, GroupStatus> = BTreeMap::new();
+    let mut findings: Vec<Finding> = Vec::new();
+
+    // Host
+    let mut host = Host::default();
+    let mut uid = String::new();
+    let mut me = "";
+    let mut shmem = 0;
+    let mut hz = 100.0;
+    for l in body("host").lines() {
+        let kb = |v: &str| v.split_whitespace().next().and_then(|x| x.parse().ok()).unwrap_or(0);
+        if let Some((k, v)) = l.split_once('=') {
+            match k {
+                "hostname" => host.hostname = v.into(),
+                "kernel" => host.kernel = v.into(),
+                "cores" => host.cores = v.parse().unwrap_or(0),
+                "uptime" => host.uptime_s = v.split('.').next().and_then(|x| x.parse().ok()).unwrap_or(0),
+                "loadavg" => host.load1 = v.split_whitespace().next().and_then(|x| x.parse().ok()).unwrap_or(0.0),
+                "uid" => uid = v.into(),
+                "sid" => me = v,
+                "hz" => hz = v.parse().unwrap_or(100.0),
+                "now" => {
+                    let (t, z) = v.split_once(' ').unwrap_or((v, ""));
+                    host.now = t.parse().unwrap_or(0);
+                    host.tz = z.into();
+                }
+                "PRETTY_NAME" => host.os = v.trim_matches('"').into(),
+                _ => {}
+            }
+        } else if let Some((k, v)) = l.split_once(':') {
+            match k {
+                "MemTotal" => host.mem_total_kb = kb(v),
+                "MemAvailable" => host.mem_available_kb = kb(v),
+                "MemFree" => host.mem_free_kb = kb(v),
+                "Buffers" | "Cached" | "SReclaimable" => host.mem_cache_kb += kb(v),
+                // Shared memory is counted inside Cached but cannot be handed back.
+                "Shmem" => shmem = kb(v),
+                "SwapTotal" => host.swap_total_kb = kb(v),
+                "SwapFree" => host.swap_free_kb = kb(v),
+                _ => {}
+            }
+        }
+    }
+    host.mem_cache_kb = host.mem_cache_kb.saturating_sub(shmem);
+    let (c1, c2) = (Counters::read(body("c1")), Counters::read(body("c2")));
+    let secs_apart = c2.now - c1.now;
+    if secs_apart > 0.05 {
+        for (name, b) in &c2.cpu {
+            let Some(a) = c1.cpu.get(name) else { continue };
+            let total = b.0 - a.0;
+            let p = if total > 0.0 { ((1.0 - (b.1 - a.1) / total) * 1000.0).round() / 10.0 } else { 0.0 };
+            let p = p.clamp(0.0, 100.0);
+            if name.is_none() { host.cpu_pct = Some(p) } else { host.core_pct.push(p) }
+        }
+        let rate = |a: f64, b: f64| ((b - a).max(0.0) / secs_apart).round();
+        for (name, b) in &c2.net {
+            let virt = ["lo", "veth", "br-", "docker", "cni", "flannel", "cali", "virbr", "ifb", "dummy", "tunl", "sit"].iter().any(|p| name.starts_with(p));
+            if let (Some(a), false) = (c1.net.get(name), virt) {
+                host.nics.push(Nic { name: name.clone(), addresses: vec![], rx_bps: rate(a.0, b.0), tx_bps: rate(a.1, b.1) });
+            }
+        }
+        for (name, b) in &c2.disk {
+            if let Some(a) = c1.disk.get(name) {
+                // /proc/diskstats counts 512-byte sectors, and busy time in milliseconds.
+                let busy = ((b.2 - a.2) / secs_apart / 10.0).clamp(0.0, 100.0);
+                host.disks.push(Disk { name: name.clone(), read_bps: rate(a.0, b.0) * 512.0, write_bps: rate(a.1, b.1) * 512.0, busy_pct: (busy * 10.0).round() / 10.0, mounts: vec![] });
+            }
+        }
+    }
+    groups.insert("host".into(), status(secs.get("host")));
+    for l in body("addr").lines() {
+        let f: Vec<&str> = l.split_whitespace().collect();
+        if f.len() > 3 && f[2].starts_with("inet") && f[1] != "lo" {
+            let ip = f[3].split('/').next().unwrap_or("").to_string();
+            if let Some(n) = host.nics.iter_mut().find(|n| n.name == f[1].split('@').next().unwrap_or("")) {
+                n.addresses.push(ip.clone());
+            }
+            host.addresses.push(ip);
+        }
+    }
+
+    // Containers first: processes and ports are attached to them.
+    let mut ctr_status = status(secs.get("ctr"));
+    let mut by_id: HashMap<String, String> = HashMap::new();
+    let mut published: HashMap<(String, String), String> = HashMap::new();
+    let mut sources: Vec<(String, String)> = Vec::new();
+    if ctr_status == GroupStatus::Ok {
+        for l in body("ctr").lines() {
+            let f: Vec<&str> = l.splitn(5, '|').collect();
+            if f.len() != 5 {
+                continue;
+            }
+            let id = format!("ctr:{}", f[1]);
+            by_id.insert(f[0].into(), id.clone());
+            let n = g.node(&id, Kind::Container, f[1]);
+            set(n, "id", f[0].get(..12).unwrap_or(f[0]));
+            set(n, "image", f[2]);
+            set(n, "state", f[3]);
+            set(n, "status", f[4]);
+        }
+        for l in body("ctrx").lines() {
+            let f: Vec<&str> = l.splitn(4, '|').collect();
+            let Some(id) = f.first().and_then(|i| by_id.get(*i)).cloned() else { continue };
+            if f.len() != 4 {
+                ctr_status = GroupStatus::Partial;
+                continue;
+            }
+            if let Some(n) = g.nodes.get_mut(&id) {
+                set(n, "restarts", f[1]);
+            }
+            if let Ok(serde_json::Value::Object(ports)) = serde_json::from_str(f[2]) {
+                for (inner, binds) in ports {
+                    let proto = inner.rsplit('/').next().unwrap_or("tcp").to_string();
+                    for b in binds.as_array().into_iter().flatten() {
+                        if let Some(p) = b["HostPort"].as_str() {
+                            published.insert((proto.clone(), p.into()), id.clone());
+                        }
+                    }
+                }
+            }
+            if let Ok(serde_json::Value::Array(mounts)) = serde_json::from_str(f[3]) {
+                for m in mounts {
+                    let src = m["Source"].as_str().unwrap_or("");
+                    let name = m["Name"].as_str().filter(|n| !n.is_empty());
+                    let vid = name.map(|n| format!("vol:{n}")).unwrap_or_else(|| format!("bind:{src}"));
+                    let n = g.node(&vid, Kind::Volume, name.unwrap_or(src));
+                    set(n, "type", if name.is_some() { "volume" } else { "bind mount" });
+                    set(n, "path", src);
+                    g.edge(&id, &vid, "uses");
+                    if src.ends_with("/docker.sock") {
+                        findings.push(Finding {
+                            severity: Severity::Info,
+                            penalty: 0,
+                            title: format!("Container {} được gắn docker.sock, tức là có quyền gần như root", &id[4..]),
+                            node: Some(id.clone()),
+                        });
+                    }
+                    sources.push((vid, src.into()));
+                }
+            }
+        }
+        if !by_id.is_empty() && status(secs.get("ctrx")) != GroupStatus::Ok {
+            ctr_status = GroupStatus::Partial;
+        }
+    }
+    groups.insert("containers".into(), ctr_status);
+
+    // Services
+    let svc_status = status(secs.get("svc"));
+    if svc_status == GroupStatus::Ok {
+        for l in body("svc").lines() {
+            let f: Vec<&str> = l.trim_start_matches(|c: char| !c.is_ascii_alphanumeric()).split_whitespace().collect();
+            if f.len() < 4 || !f[0].ends_with(".service") || (f[3] != "running" && f[2] != "failed") {
+                continue;
+            }
+            let n = g.node(&format!("svc:{}", f[0]), Kind::Service, f[0].trim_end_matches(".service"));
+            set(n, "state", f[3]);
+            set(n, "description", f[4..].join(" "));
+        }
+    }
+    groups.insert("services".into(), svc_status);
+
+    // Processes, folded into the service or container that owns them
+    let mut procs: HashMap<u32, String> = HashMap::new();
+    let mut loose: BTreeMap<String, (String, String)> = BTreeMap::new();
+    let mut usage: BTreeMap<String, (u64, f64, usize)> = BTreeMap::new();
+    let mut members: BTreeMap<String, Vec<Member>> = BTreeMap::new();
+    let mut hidden = false;
+    for l in body("proc").lines() {
+        let (sid, mut rest) = l.trim_start().split_once(char::is_whitespace).unwrap_or((l, ""));
+        if sid == me {
+            continue; // the scan itself
+        }
+        rest = rest.trim_start();
+        let mut f = [""; 8];
+        for x in f.iter_mut() {
+            let (a, b) = rest.split_once(char::is_whitespace).unwrap_or((rest, ""));
+            *x = a;
+            rest = b.trim_start();
+        }
+        let (Ok(pid), Ok(ppid)) = (f[0].parse::<u32>(), f[1].parse::<u32>()) else { continue };
+        if pid == 2 || ppid == 2 {
+            continue; // kernel threads
+        }
+        let args = redact::args(rest);
+        let owner = if let Some(c) = container_id(f[7]) {
+            match by_id.get(c) {
+                Some(id) => id.clone(),
+                None => {
+                    hidden = true;
+                    let id = format!("ctr:{}", &c[..12]);
+                    let n = g.node(&id, Kind::Container, &c[..12]);
+                    set(n, "note", "Thiếu quyền đọc chi tiết");
+                    id
+                }
+            }
+        } else if let Some(s) = service_name(f[7]) {
+            let id = format!("svc:{s}");
+            g.node(&id, Kind::Service, s.trim_end_matches(".service"));
+            id
+        } else {
+            let prog = rest.split_whitespace().next().unwrap_or("?").trim_start_matches('-').trim_end_matches(':');
+            let name = prog.rsplit('/').next().unwrap_or(prog).to_string();
+            let id = format!("proc:{name}");
+            loose.entry(id.clone()).or_insert((name, args.clone()));
+            id
+        };
+        // ps only knows the average since the process started; the two samples give the load now.
+        let cpu = match (c1.proc.get(&pid), c2.proc.get(&pid)) {
+            (Some(a), Some(b)) if secs_apart > 0.05 => ((b - a).max(0.0) / hz / secs_apart * 1000.0).round() / 10.0,
+            _ => f[4].parse().unwrap_or(0.0),
+        };
+        let rss: u64 = f[5].parse().unwrap_or(0);
+        let threads: u32 = f[6].parse().unwrap_or(1);
+        let state = f[3].chars().next().unwrap_or('?').to_string();
+        *host.states.entry(state.clone()).or_default() += 1;
+        host.threads += threads;
+        let short = rest.split_whitespace().next().unwrap_or("?").trim_end_matches(':').trim_start_matches('-');
+        members.entry(owner.clone()).or_default().push(Member {
+            pid,
+            name: short.rsplit('/').next().unwrap_or(short).into(),
+            user: f[2].into(),
+            state,
+            cpu,
+            rss_kb: rss,
+            threads,
+        });
+        let u = usage.entry(owner.clone()).or_default();
+        *u = (u.0 + rss, u.1 + cpu, u.2 + 1);
+        if let Some(n) = g.nodes.get_mut(&owner) {
+            n.detail.entry("command".into()).or_insert(args);
+            n.detail.entry("user".into()).or_insert(f[2].into());
+        }
+        procs.insert(pid, owner);
+    }
+    host.process_count = procs.len();
+    let mut proc_status = status(secs.get("proc"));
+    if proc_status == GroupStatus::Ok && procs.is_empty() {
+        proc_status = GroupStatus::Failed;
+    }
+    // hidepid: an ordinary account that cannot see pid 1 sees only itself.
+    if proc_status == GroupStatus::Ok && !procs.contains_key(&1) && uid != "0" {
+        proc_status = GroupStatus::Partial;
+    }
+    groups.insert("processes".into(), proc_status);
+    if hidden && groups["containers"] == GroupStatus::Ok {
+        groups.insert("containers".into(), GroupStatus::Partial);
+    }
+
+    let mut used: BTreeSet<String> = BTreeSet::new();
+    // Listening ports
+    let mut listening: HashMap<String, Vec<(String, String)>> = HashMap::new();
+    let mut listen_status = status(secs.get("listen"));
+    for l in body("listen").lines() {
+        let f: Vec<&str> = l.split_whitespace().collect();
+        if f.len() < 6 {
+            continue;
+        }
+        let Some((addr, port)) = split_addr(f[4]) else { continue };
+        let (proto, sc) = (f[0], scope(&addr));
+        let id = format!("port:{proto}:{sc}:{port}");
+        let owners: BTreeSet<String> = match published.get(&(proto.into(), port.clone())) {
+            Some(c) => [c.clone()].into(),
+            None => pids(l).iter().filter_map(|p| procs.get(p)).cloned().collect(),
+        };
+        let n = g.node(&id, Kind::Port, &format!("{port}/{proto}"));
+        set(n, "address", match sc.as_str() {
+            "public" => "mọi địa chỉ".to_string(),
+            "local" => "chỉ trong máy (localhost)".to_string(),
+            a => a.to_string(),
+        });
+        if owners.is_empty() {
+            if uid != "0" {
+                set(n, "owner", "Thiếu quyền đọc chi tiết");
+                if listen_status == GroupStatus::Ok {
+                    listen_status = GroupStatus::Partial;
+                }
+            }
+        }
+        for o in owners {
+            used.insert(o.clone());
+            g.edge(&id, &o, "listens");
+        }
+        if proto == "tcp" {
+            listening.entry(port).or_default().push((addr, id));
+        }
+    }
+    groups.insert("network".into(), listen_status);
+
+    // Connections: who talks to whom
+    let own = |a: &str| a.starts_with("127.") || a == "::1" || host.addresses.iter().any(|x| x == a);
+    let mut remote: BTreeMap<String, Vec<(String, bool, String)>> = BTreeMap::new();
+    let mut calls: Vec<(String, String)> = Vec::new();
+    let mut per_port: BTreeMap<String, usize> = BTreeMap::new();
+    for l in body("conn").lines() {
+        let f: Vec<&str> = l.split_whitespace().collect();
+        if f.len() < 4 {
+            continue;
+        }
+        let (Some((la, lp)), Some((pa, pp))) = (split_addr(f[2]), split_addr(f[3])) else { continue };
+        host.connection_count += 1;
+        let target = |port: &str, addr: &str| {
+            listening.get(port).and_then(|v| {
+                v.iter().find(|(a, _)| a == addr).or_else(|| v.iter().find(|(a, _)| scope(a) == "public")).map(|(_, id)| id.clone())
+            })
+        };
+        if let Some(port) = target(&lp, &la) {
+            *per_port.entry(port.clone()).or_default() += 1;
+            if !own(&pa) {
+                remote.entry(pa).or_default().push((port, true, String::new()));
+            }
+            continue;
+        }
+        let Some(owner) = pids(l).first().and_then(|p| procs.get(p)).cloned() else { continue };
+        if own(&pa) {
+            if let Some(port) = target(&pp, &pa) {
+                calls.push((owner, port));
+            }
+        } else {
+            remote.entry(pa).or_default().push((owner, false, pp));
+        }
+    }
+    for (o, p) in calls {
+        used.insert(o.clone());
+        g.traffic(&o, &p, "calls");
+    }
+    for (p, c) in per_port {
+        if let Some(n) = g.nodes.get_mut(&p) {
+            set(n, "connections", c);
+        }
+    }
+    let mut ranked: Vec<_> = remote.into_iter().collect();
+    ranked.sort_by(|a, b| b.1.len().cmp(&a.1.len()).then(a.0.cmp(&b.0)));
+    let others = ranked.len().saturating_sub(MAX_PEERS);
+    for (i, (ip, links)) in ranked.into_iter().enumerate() {
+        let (id, label) = if i < MAX_PEERS { (format!("peer:{ip}"), ip) } else { ("peer:others".into(), format!("{others} máy khác")) };
+        let n = g.node(&id, Kind::Peer, &label);
+        let c: usize = n.detail.get("connections").and_then(|x| x.parse().ok()).unwrap_or(0);
+        set(n, "connections", c + links.len());
+        for (other, inbound, port) in links {
+            if inbound {
+                g.traffic(&id, &other, "connects");
+            } else {
+                if let Some(n) = g.nodes.get_mut(&id) {
+                    set(n, "remote_port", port);
+                }
+                used.insert(other.clone());
+                g.traffic(&other, &id, "connects");
+            }
+        }
+    }
+    groups.insert("connections".into(), status(secs.get("conn")));
+
+    // Processes outside any service: keep those on the network and the largest few
+    let mut big: Vec<(&String, u64)> = loose.keys().map(|k| (k, usage[k].0)).collect();
+    big.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+    let keep: BTreeSet<String> = big.iter().take(MAX_LOOSE_PROCESSES).map(|x| x.0.clone()).chain(used).collect();
+    for (id, (name, args)) in &loose {
+        if keep.contains(id) {
+            let n = g.node(id, Kind::Process, name);
+            set(n, "command", args);
+        }
+    }
+    for (id, (rss, cpu, count)) in &usage {
+        if let Some(n) = g.nodes.get_mut(id) {
+            set(n, "memory", mb(*rss));
+            set(n, "cpu", format!("{cpu:.1}%"));
+            set(n, "processes", count);
+            let mut m = members.remove(id).unwrap_or_default();
+            m.sort_by(|a, b| b.rss_kb.cmp(&a.rss_kb).then(a.pid.cmp(&b.pid)));
+            m.truncate(MAX_MEMBERS);
+            n.members = m;
+            // One busy core is 100% in ps, so scale to the whole machine.
+            n.load = Some((cpu / host.cores.max(1) as f64).min(100.0));
+        }
+    }
+
+    // Storage
+    let below = Below::new(body("dm"));
+    let mut mounts: Vec<String> = Vec::new();
+    let mut seen: BTreeSet<String> = BTreeSet::new();
+    let mut rows: Vec<Vec<&str>> = body("df").lines().skip(1).map(|l| l.split_whitespace().collect()).filter(|f: &Vec<&str>| f.len() >= 7).collect();
+    rows.sort_by_key(|f| f[6].len());
+    for f in rows {
+        let mp = f[6..].join(" ");
+        let virt = matches!(f[1], "tmpfs" | "devtmpfs" | "overlay" | "squashfs" | "efivarfs" | "ramfs");
+        if (virt && mp != "/") || !seen.insert(f[0].into()) {
+            continue;
+        }
+        let id = format!("mnt:{mp}");
+        let n = g.node(&id, Kind::Mount, &mp);
+        set(n, "device", f[0]);
+        set(n, "filesystem", f[1]);
+        set(n, "size", mb(f[2].parse().unwrap_or(0)));
+        set(n, "used", f[5]);
+        n.load = pct(f[5]).map(f64::from);
+        let on = below.drives(f[0].rsplit('/').next().unwrap_or(""));
+        for d in host.disks.iter_mut().filter(|d| on.contains(d.name.as_str())) {
+            d.mounts.push(mp.clone());
+            // Drawn at the first drive; the others get a line to it.
+            match n.detail.get("disk").cloned() {
+                None => set(n, "disk", &d.name),
+                Some(first) => {
+                    let more = n.detail.get("disks").cloned().unwrap_or(first);
+                    set(n, "disks", format!("{more}, {}", d.name));
+                }
+            }
+        }
+        mounts.push(mp);
+    }
+    for l in body("inode").lines().skip(1) {
+        let f: Vec<&str> = l.split_whitespace().collect();
+        if f.len() >= 6 && pct(f[4]).is_some() {
+            if let Some(n) = g.nodes.get_mut(&format!("mnt:{}", f[5..].join(" "))) {
+                set(n, "inodes_used", f[4]);
+            }
+        }
+    }
+    for (vid, src) in sources {
+        let under = |m: &&String| m.as_str() == "/" || src == **m || src.starts_with(&format!("{m}/"));
+        if let Some(m) = mounts.iter().filter(under).max_by_key(|m| m.len()) {
+            g.edge(&vid, &format!("mnt:{m}"), "stored_on");
+        }
+    }
+    // df exits 1 when it skips one unreadable mount but still lists the rest.
+    let mut st = status(secs.get("df"));
+    if st != GroupStatus::Ok && !mounts.is_empty() {
+        st = GroupStatus::Partial;
+    }
+    groups.insert("storage".into(), st);
+
+    // Idle drives with nothing mounted are noise.
+    host.disks.retain(|d| !d.mounts.is_empty() || d.busy_pct > 0.0);
+
+    // Log
+    let log = body("log");
+    let mut st = status(secs.get("log"));
+    if log.contains("insufficient permissions") {
+        st = GroupStatus::Denied;
+    } else if st == GroupStatus::Ok && log.contains("not seeing messages") {
+        st = GroupStatus::Partial;
+    } else if log.contains("No journal files were found") {
+        st = GroupStatus::Missing;
+    }
+    groups.insert("logs".into(), st);
+
+    // Edges to nodes that were folded away are dropped.
+    let nodes = &g.nodes;
+    g.edges.retain(|e, _| nodes.contains_key(&e.0) && nodes.contains_key(&e.1));
+
+    let health = health::score(&host, &mut g.nodes, &groups, log, findings);
+    Snapshot {
+        schema: 3,
+        taken_at,
+        host,
+        groups,
+        nodes: g.nodes.into_values().collect(),
+        edges: g.edges.into_iter().map(|((from, to, kind), count)| Edge { from, to, kind, count }).collect(),
+        health,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{whole_disk, Below};
+    #[test]
+    fn partition_names() {
+        for (p, d) in [("nvme0n1p2", "nvme0n1"), ("nvme0n1", "nvme0n1"), ("sda1", "sda"), ("sda", "sda"), ("mmcblk0p1", "mmcblk0"), ("vdb", "vdb"), ("xvda1", "xvda")] {
+            assert_eq!(whole_disk(p), d);
+        }
+    }
+    #[test]
+    fn drives_below_lvm_raid_and_luks() {
+        let b = Below::new(
+            "/sys/block/dm-0/dm/name:rhel-root\n/sys/block/dm-1/dm/name:luks-home\n/sys/block/dm-0/slaves/sda3\n/sys/block/dm-0/slaves/sdb1\n\
+             /sys/block/dm-1/slaves/md0\n/sys/block/md0/slaves/nvme0n1p2\n/sys/block/md0/slaves/nvme1n1p2",
+        );
+        let on = |d| b.drives(d).into_iter().collect::<Vec<_>>().join(" ");
+        assert_eq!(on("rhel-root"), "sda sdb");
+        assert_eq!(on("luks-home"), "nvme0n1 nvme1n1");
+        assert_eq!(on("md0p1"), "nvme0n1 nvme1n1");
+        assert_eq!(on("nvme0n1p1"), "nvme0n1");
+        assert_eq!(on("sda1"), "sda");
+    }
+}

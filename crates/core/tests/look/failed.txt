@@ -1,0 +1,533 @@
+
+@@xyz who
+0
+1798536867 +0700
+64114
+
+@@xyz end who 0
+
+@@xyz show
+Type=oneshot
+ExitType=main
+Restart=no
+RestartMode=normal
+NotifyAccess=none
+RestartUSec=100ms
+RestartSteps=0
+RestartMaxDelayUSec=infinity
+RestartUSecNext=100ms
+TimeoutStartUSec=infinity
+TimeoutStopUSec=1min 30s
+TimeoutAbortUSec=1min 30s
+TimeoutStartFailureMode=terminate
+TimeoutStopFailureMode=terminate
+RuntimeMaxUSec=infinity
+RuntimeRandomizedExtraUSec=0
+WatchdogUSec=0
+WatchdogTimestampMonotonic=0
+RootDirectoryStartOnly=no
+RemainAfterExit=no
+GuessMainPID=yes
+MainPID=0
+ControlPID=0
+FileDescriptorStoreMax=0
+NFileDescriptorStore=0
+FileDescriptorStorePreserve=restart
+StatusErrno=0
+Result=exit-code
+ReloadResult=success
+CleanResult=success
+UID=[not set]
+GID=[not set]
+NRestarts=0
+OOMPolicy=stop
+ReloadSignal=1
+ExecMainStartTimestamp=Tue 2026-12-29 15:36:11 +07
+ExecMainStartTimestampMonotonic=391433344
+ExecMainExitTimestamp=Tue 2026-12-29 15:36:12 +07
+ExecMainExitTimestampMonotonic=391920973
+ExecMainPID=2838
+ExecMainCode=1
+ExecMainStatus=28
+ExecStart={ path=/usr/local/bin/backup-nightly ; argv[]=/usr/local/bin/backup-nightly ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }
+ExecStartEx={ path=/usr/local/bin/backup-nightly ; argv[]=/usr/local/bin/backup-nightly ; flags= ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }
+Slice=system.slice
+ControlGroupId=0
+MemoryCurrent=[not set]
+MemoryPeak=[not set]
+MemorySwapCurrent=[not set]
+MemorySwapPeak=[not set]
+MemoryZSwapCurrent=[not set]
+MemoryAvailable=3020627968
+CPUUsageNSec=526358000
+TasksCurrent=[not set]
+IPIngressBytes=[no data]
+IPIngressPackets=[no data]
+IPEgressBytes=[no data]
+IPEgressPackets=[no data]
+IOReadBytes=[not set]
+IOReadOperations=[not set]
+IOWriteBytes=[not set]
+IOWriteOperations=[not set]
+Delegate=no
+CPUAccounting=yes
+CPUWeight=[not set]
+StartupCPUWeight=[not set]
+CPUShares=[not set]
+StartupCPUShares=[not set]
+CPUQuotaPerSecUSec=infinity
+CPUQuotaPeriodUSec=infinity
+IOAccounting=no
+IOWeight=[not set]
+StartupIOWeight=[not set]
+BlockIOAccounting=no
+BlockIOWeight=[not set]
+StartupBlockIOWeight=[not set]
+MemoryAccounting=yes
+DefaultMemoryLow=0
+DefaultStartupMemoryLow=0
+DefaultMemoryMin=0
+MemoryMin=0
+MemoryLow=0
+StartupMemoryLow=0
+MemoryHigh=infinity
+StartupMemoryHigh=infinity
+MemoryMax=infinity
+StartupMemoryMax=infinity
+MemorySwapMax=infinity
+StartupMemorySwapMax=infinity
+MemoryZSwapMax=infinity
+StartupMemoryZSwapMax=infinity
+MemoryLimit=infinity
+DevicePolicy=auto
+TasksAccounting=yes
+TasksMax=4660
+IPAccounting=no
+ManagedOOMSwap=auto
+ManagedOOMMemoryPressure=auto
+ManagedOOMMemoryPressureLimit=0
+ManagedOOMPreference=none
+MemoryPressureWatch=auto
+MemoryPressureThresholdUSec=200ms
+CoredumpReceive=no
+UMask=0022
+LimitCPU=infinity
+LimitCPUSoft=infinity
+LimitFSIZE=infinity
+LimitFSIZESoft=infinity
+LimitDATA=infinity
+LimitDATASoft=infinity
+LimitSTACK=infinity
+LimitSTACKSoft=8388608
+LimitCORE=infinity
+LimitCORESoft=0
+LimitRSS=infinity
+LimitRSSSoft=infinity
+LimitNOFILE=524288
+LimitNOFILESoft=1024
+LimitAS=infinity
+LimitASSoft=infinity
+LimitNPROC=15534
+LimitNPROCSoft=15534
+LimitMEMLOCK=8388608
+LimitMEMLOCKSoft=8388608
+LimitLOCKS=infinity
+LimitLOCKSSoft=infinity
+LimitSIGPENDING=15534
+LimitSIGPENDINGSoft=15534
+LimitMSGQUEUE=819200
+LimitMSGQUEUESoft=819200
+LimitNICE=0
+LimitNICESoft=0
+LimitRTPRIO=0
+LimitRTPRIOSoft=0
+LimitRTTIME=infinity
+LimitRTTIMESoft=infinity
+RootEphemeral=no
+OOMScoreAdjust=0
+CoredumpFilter=0x33
+Nice=0
+IOSchedulingClass=2
+IOSchedulingPriority=4
+CPUSchedulingPolicy=0
+CPUSchedulingPriority=0
+CPUAffinityFromNUMA=no
+NUMAPolicy=n/a
+TimerSlackNSec=50000
+CPUSchedulingResetOnFork=no
+NonBlocking=no
+StandardInput=null
+StandardOutput=journal
+StandardError=inherit
+TTYReset=no
+TTYVHangup=no
+TTYVTDisallocate=no
+SyslogPriority=30
+SyslogLevelPrefix=yes
+SyslogLevel=6
+SyslogFacility=3
+LogLevelMax=-1
+LogRateLimitIntervalUSec=0
+LogRateLimitBurst=0
+SecureBits=0
+CapabilityBoundingSet=cap_chown cap_dac_override cap_dac_read_search cap_fowner cap_fsetid cap_kill cap_setgid cap_setuid cap_setpcap cap_linux_immutable cap_net_bind_service cap_net_broadcast cap_net_admin cap_net_raw cap_ipc_lock cap_ipc_owner cap_sys_module cap_sys_rawio cap_sys_chroot cap_sys_ptrace cap_sys_pacct cap_sys_admin cap_sys_boot cap_sys_nice cap_sys_resource cap_sys_time cap_sys_tty_config cap_mknod cap_lease cap_audit_write cap_audit_control cap_setfcap cap_mac_override cap_mac_admin cap_syslog cap_wake_alarm cap_block_suspend cap_audit_read cap_perfmon cap_bpf cap_checkpoint_restore
+DynamicUser=no
+SetLoginEnvironment=no
+RemoveIPC=no
+PrivateTmp=no
+PrivateDevices=no
+ProtectClock=no
+ProtectKernelTunables=no
+ProtectKernelModules=no
+ProtectKernelLogs=no
+ProtectControlGroups=no
+PrivateNetwork=no
+PrivateUsers=no
+PrivateMounts=no
+PrivateIPC=no
+ProtectHome=no
+ProtectSystem=no
+SameProcessGroup=no
+UtmpMode=init
+IgnoreSIGPIPE=yes
+NoNewPrivileges=no
+SystemCallErrorNumber=2147483646
+LockPersonality=no
+RuntimeDirectoryPreserve=no
+RuntimeDirectoryMode=0755
+StateDirectoryMode=0755
+CacheDirectoryMode=0755
+LogsDirectoryMode=0755
+ConfigurationDirectoryMode=0755
+TimeoutCleanUSec=infinity
+MemoryDenyWriteExecute=no
+RestrictRealtime=no
+RestrictSUIDSGID=no
+RestrictNamespaces=no
+MountAPIVFS=no
+KeyringMode=private
+ProtectProc=default
+ProcSubset=all
+ProtectHostname=no
+MemoryKSM=no
+RootImagePolicy=root=verity+signed+encrypted+unprotected+absent:usr=verity+signed+encrypted+unprotected+absent:home=encrypted+unprotected+absent:srv=encrypted+unprotected+absent:tmp=encrypted+unprotected+absent:var=encrypted+unprotected+absent
+MountImagePolicy=root=verity+signed+encrypted+unprotected+absent:usr=verity+signed+encrypted+unprotected+absent:home=encrypted+unprotected+absent:srv=encrypted+unprotected+absent:tmp=encrypted+unprotected+absent:var=encrypted+unprotected+absent
+ExtensionImagePolicy=root=verity+signed+encrypted+unprotected+absent:usr=verity+signed+encrypted+unprotected+absent:home=encrypted+unprotected+absent:srv=encrypted+unprotected+absent:tmp=encrypted+unprotected+absent:var=encrypted+unprotected+absent
+KillMode=control-group
+KillSignal=15
+RestartKillSignal=15
+FinalKillSignal=9
+SendSIGKILL=yes
+SendSIGHUP=no
+WatchdogSignal=6
+Id=backup-nightly.service
+Names=backup-nightly.service
+Requires=sysinit.target system.slice
+Conflicts=shutdown.target
+Before=shutdown.target
+After=basic.target backup-nightly.timer systemd-journald.socket sysinit.target system.slice
+TriggeredBy=backup-nightly.timer
+Description=Sao lưu database hằng đêm
+LoadState=loaded
+ActiveState=failed
+FreezerState=running
+SubState=failed
+FragmentPath=/etc/systemd/system/backup-nightly.service
+UnitFileState=static
+UnitFilePreset=enabled
+StateChangeTimestamp=Tue 2026-12-29 15:36:12 +07
+StateChangeTimestampMonotonic=391929691
+InactiveExitTimestamp=Tue 2026-12-29 15:36:11 +07
+InactiveExitTimestampMonotonic=391444751
+ActiveEnterTimestampMonotonic=0
+ActiveExitTimestampMonotonic=0
+InactiveEnterTimestamp=Tue 2026-12-29 15:36:12 +07
+InactiveEnterTimestampMonotonic=391929691
+CanStart=yes
+CanStop=yes
+CanReload=no
+CanIsolate=no
+CanFreeze=yes
+StopWhenUnneeded=no
+RefuseManualStart=no
+RefuseManualStop=no
+AllowIsolate=no
+DefaultDependencies=yes
+SurviveFinalKillSignal=no
+OnSuccessJobMode=fail
+OnFailureJobMode=replace
+IgnoreOnIsolate=no
+NeedDaemonReload=no
+JobTimeoutUSec=infinity
+JobRunningTimeoutUSec=infinity
+JobTimeoutAction=none
+ConditionResult=yes
+AssertResult=yes
+ConditionTimestamp=Tue 2026-12-29 15:36:11 +07
+ConditionTimestampMonotonic=391346368
+AssertTimestamp=Tue 2026-12-29 15:36:11 +07
+AssertTimestampMonotonic=391346829
+Transient=no
+Perpetual=no
+StartLimitIntervalUSec=10s
+StartLimitBurst=5
+StartLimitAction=none
+FailureAction=none
+SuccessAction=none
+InvocationID=f634ecfd00004e488c519ec10a392582
+CollectMode=inactive
+
+@@xyz end show 0
+
+@@xyz unit
+# /etc/systemd/system/backup-nightly.service
+[Unit]
+Description=Sao lưu database hằng đêm
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/backup-nightly
+
+@@xyz end unit 0
+
+@@xyz log
+2026-12-29T15:33:45+07:00 shop-prod-01 systemd[1]: Starting backup-nightly.service - Sao lưu database hằng đêm...
+2026-12-29T15:33:45+07:00 shop-prod-01 backup-nightly[2480]: backup: bat dau, can khoang 48 GB, con trong 63 GB
+2026-12-29T15:33:45+07:00 shop-prod-01 runuser[2485]: pam_unix(runuser:session): session opened for user postgres(uid=107) by (uid=0)
+2026-12-29T15:33:50+07:00 shop-prod-01 runuser[2485]: pam_unix(runuser:session): session closed for user postgres
+2026-12-29T15:33:50+07:00 shop-prod-01 systemd[1]: backup-nightly.service: Deactivated successfully.
+2026-12-29T15:33:50+07:00 shop-prod-01 systemd[1]: Finished backup-nightly.service - Sao lưu database hằng đêm.
+2026-12-29T15:33:50+07:00 shop-prod-01 systemd[1]: backup-nightly.service: Consumed 3.435s CPU time.
+2026-12-29T15:36:11+07:00 shop-prod-01 systemd[1]: Starting backup-nightly.service - Sao lưu database hằng đêm...
+2026-12-29T15:36:12+07:00 shop-prod-01 backup-nightly[2838]: backup: bat dau, can khoang 48 GB, con trong 39 GB
+2026-12-29T15:36:12+07:00 shop-prod-01 backup-nightly[2838]: backup: /data khong du cho cho /data/backup/pg/shop-2026-12-29.dump
+2026-12-29T15:36:12+07:00 shop-prod-01 systemd[1]: backup-nightly.service: Main process exited, code=exited, status=28/n/a
+2026-12-29T15:36:12+07:00 shop-prod-01 systemd[1]: backup-nightly.service: Failed with result 'exit-code'.
+2026-12-29T15:36:12+07:00 shop-prod-01 systemd[1]: Failed to start backup-nightly.service - Sao lưu database hằng đêm.
+
+@@xyz end log 0
+
+@@xyz procs
+
+@@xyz end procs 0
+
+@@xyz cg
+
+@@xyz end cg 0
+
+@@xyz ps
+      1       1       0 root                             Ss    4.4 13468    1 /sbin/init
+      0       2       0 root                             S     0.0     0    1 [kthreadd]
+      0       3       2 root                             S     0.0     0    1 [pool_workqueue_release]
+      0       4       2 root                             I<    0.0     0    1 [kworker/R-rcu_g]
+      0       5       2 root                             I<    0.0     0    1 [kworker/R-rcu_p]
+      0       6       2 root                             I<    0.0     0    1 [kworker/R-slub_]
+      0       7       2 root                             I<    0.0     0    1 [kworker/R-netns]
+      0       8       2 root                             I<    0.0     0    1 [kworker/R-quota]
+      0      10       2 root                             I<    0.0     0    1 [kworker/0:0H-events_highpri]
+      0      13       2 root                             I<    0.0     0    1 [kworker/R-mm_pe]
+      0      14       2 root                             I     0.0     0    1 [rcu_tasks_kthread]
+      0      15       2 root                             I     0.0     0    1 [rcu_tasks_rude_kthread]
+      0      16       2 root                             I     0.0     0    1 [rcu_tasks_trace_kthread]
+      0      17       2 root                             S     0.1     0    1 [ksoftirqd/0]
+      0      18       2 root                             I     2.7     0    1 [rcu_preempt]
+      0      19       2 root                             S     0.0     0    1 [migration/0]
+      0      20       2 root                             S     0.0     0    1 [idle_inject/0]
+      0      21       2 root                             S     0.0     0    1 [cpuhp/0]
+      0      22       2 root                             S     0.0     0    1 [cpuhp/1]
+      0      23       2 root                             S     0.0     0    1 [idle_inject/1]
+      0      24       2 root                             S     0.0     0    1 [migration/1]
+      0      25       2 root                             S     0.1     0    1 [ksoftirqd/1]
+      0      27       2 root                             I<    0.0     0    1 [kworker/1:0H-kblockd]
+      0      28       2 root                             S     0.0     0    1 [cpuhp/2]
+      0      29       2 root                             S     0.0     0    1 [idle_inject/2]
+      0      30       2 root                             S     0.0     0    1 [migration/2]
+      0      31       2 root                             S     0.7     0    1 [ksoftirqd/2]
+      0      33       2 root                             I<    0.0     0    1 [kworker/2:0H-events_highpri]
+      0      34       2 root                             S     0.0     0    1 [cpuhp/3]
+      0      35       2 root                             S     0.0     0    1 [idle_inject/3]
+      0      36       2 root                             S     0.0     0    1 [migration/3]
+      0      37       2 root                             S     0.2     0    1 [ksoftirqd/3]
+      0      39       2 root                             I<    0.0     0    1 [kworker/3:0H-events_highpri]
+      0      40       2 root                             S     0.0     0    1 [kdevtmpfs]
+      0      41       2 root                             I<    0.0     0    1 [kworker/R-inet_]
+      0      42       2 root                             S     0.0     0    1 [kauditd]
+      0      43       2 root                             S     0.0     0    1 [khungtaskd]
+      0      45       2 root                             S     0.0     0    1 [oom_reaper]
+      0      47       2 root                             I<    0.0     0    1 [kworker/R-write]
+      0      48       2 root                             S     0.0     0    1 [kcompactd0]
+      0      49       2 root                             SN    0.0     0    1 [ksmd]
+      0      51       2 root                             SN    0.0     0    1 [khugepaged]
+      0      52       2 root                             I<    0.0     0    1 [kworker/R-kinte]
+      0      53       2 root                             I<    0.0     0    1 [kworker/R-kbloc]
+      0      54       2 root                             I<    0.0     0    1 [kworker/R-blkcg]
+      0      55       2 root                             S     0.0     0    1 [irq/9-acpi]
+      0      58       2 root                             I<    0.0     0    1 [kworker/R-tpm_d]
+      0      59       2 root                             I<    0.0     0    1 [kworker/R-ata_s]
+      0      60       2 root                             I<    0.0     0    1 [kworker/R-md]
+      0      61       2 root                             I<    0.0     0    1 [kworker/R-md_bi]
+      0      62       2 root                             I<    0.0     0    1 [kworker/R-edac-]
+      0      63       2 root                             I<    0.0     0    1 [kworker/R-devfr]
+      0      64       2 root                             S     0.0     0    1 [watchdogd]
+      0      65       2 root                             I<    0.0     0    1 [kworker/3:1H-kblockd]
+      0      66       2 root                             S     0.0     0    1 [kswapd0]
+      0      67       2 root                             S     0.0     0    1 [ecryptfs-kthread]
+      0      68       2 root                             I<    0.0     0    1 [kworker/R-kthro]
+      0      69       2 root                             I<    0.0     0    1 [kworker/R-acpi_]
+      0      70       2 root                             I<    0.0     0    1 [kworker/2:1H-kblockd]
+      0      71       2 root                             I<    0.0     0    1 [kworker/R-mld]
+      0      72       2 root                             I<    0.0     0    1 [kworker/R-ipv6_]
+      0      78       2 root                             I<    0.0     0    1 [kworker/1:1H]
+      0      81       2 root                             I<    0.0     0    1 [kworker/R-kstrp]
+      0      83       2 root                             I<    0.0     0    1 [kworker/u9:0]
+      0      96       2 root                             I<    0.0     0    1 [kworker/R-charg]
+      0     122       2 root                             I<    0.0     0    1 [kworker/0:1H-kblockd]
+      0     150       2 root                             S     0.0     0    1 [scsi_eh_0]
+      0     151       2 root                             I<    0.0     0    1 [kworker/R-scsi_]
+      0     152       2 root                             S     0.0     0    1 [scsi_eh_1]
+      0     153       2 root                             I<    0.0     0    1 [kworker/R-scsi_]
+      0     154       2 root                             S     0.0     0    1 [scsi_eh_2]
+      0     155       2 root                             I<    0.0     0    1 [kworker/R-scsi_]
+      0     156       2 root                             S     0.0     0    1 [scsi_eh_3]
+      0     157       2 root                             I<    0.0     0    1 [kworker/R-scsi_]
+      0     158       2 root                             S     0.0     0    1 [scsi_eh_4]
+      0     159       2 root                             I<    0.0     0    1 [kworker/R-scsi_]
+      0     160       2 root                             S     0.0     0    1 [scsi_eh_5]
+      0     161       2 root                             I<    0.0     0    1 [kworker/R-scsi_]
+      0     163       2 root                             I     0.1     0    1 [kworker/u8:5-flush-253:0]
+      0     185       2 root                             S     0.1     0    1 [jbd2/vda1-8]
+      0     186       2 root                             I<    0.0     0    1 [kworker/R-ext4-]
+    230     230       1 root                             S<s   1.2 23272    1 /usr/lib/systemd/systemd-journald
+    293     293       1 root                             Ss    0.8  6636    1 /usr/lib/systemd/systemd-udevd
+      0     317       2 root                             S     0.0     0    1 [psimon]
+    321     321       1 systemd-resolve                  Ss    0.6 12952    1 /usr/lib/systemd/systemd-resolved
+    326     326       1 systemd-network                  Ss    0.8  9760    1 /usr/lib/systemd/systemd-networkd
+      0     451       2 root                             I<    0.0     0    1 [kworker/R-crypt]
+    457     457       1 root                             Ss    0.0  2632    1 /usr/sbin/cron -f -P
+    458     458       1 messagebus                       Ss    1.0  4700    1 @dbus-daemon --system --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only
+    465     465       1 redis                            Rsl   5.2 13404    5 /usr/bin/redis-server 0.0.0.0:6379
+    468     468       1 root                             Ss    0.2  8004    1 /usr/lib/systemd/systemd-logind
+    474     474       1 root                             Ss+   0.0  1996    1 /sbin/agetty -o -p -- \u --noclear - linux
+    475     475       1 root                             Ss+   0.0  2048    1 /sbin/agetty -o -p -- \u --keep-baud 115200,57600,38400,9600 - vt220
+    498     498       1 root                             Ss    0.0  8128    1 sshd: /usr/sbin/sshd -D [listener] 0 of 10-100 startups
+    500     501       1 _chrony                          S     0.0  3700    1 /usr/sbin/chronyd -F 1
+    500     502     501 _chrony                          S     0.0  2236    1 /usr/sbin/chronyd -F 1
+    503     503       1 root                             Ss    0.0  6736    1 nginx: master process /usr/sbin/nginx -g daemon on; master_process on;
+    517     517       1 syslog                           Ssl   0.3  5688    4 /usr/sbin/rsyslogd -n -iNONE
+    540     540       1 postgres                         Ss    0.2 49556    1 /usr/lib/postgresql/16/bin/postgres -D /var/lib/postgresql/16/main -c config_file=/etc/postgresql/16/main/postgresql.conf
+      0     544       2 root                             I<    0.0     0    1 [kworker/R-kdmfl]
+    556     556     540 postgres                         Ss    0.0 31972    1 postgres: 16/main: checkpointer 
+    557     557     540 postgres                         Ss    0.0 10784    1 postgres: 16/main: background writer 
+    559     559     540 postgres                         Ss    0.0 22784    1 postgres: 16/main: walwriter 
+    560     560     540 postgres                         Ss    0.0  8824    1 postgres: 16/main: autovacuum launcher 
+    561     561     540 postgres                         Ss    0.0  8088    1 postgres: 16/main: logical replication launcher 
+      0     579       2 root                             S     0.1     0    1 [jbd2/vdc-8]
+      0     580       2 root                             I<    0.0     0    1 [kworker/R-ext4-]
+      0     588       2 root                             S     0.0     0    1 [jbd2/dm-0-8]
+      0     589       2 root                             I<    0.0     0    1 [kworker/R-ext4-]
+    622     622       1 root                             Ssl  11.0 70484   11 /usr/bin/containerd
+    693     693       1 root                             Ssl  17.1 100696  20 /usr/bin/dockerd -H fd:// --containerd=/run/containerd/containerd.sock
+   1066    1066       1 root                             Ss    0.0  4852    1 /usr/lib/postfix/sbin/master -w
+   1066    1069    1066 postfix                          S     0.0  7264    1 pickup -l -t unix -u -c
+   1066    1070    1066 postfix                          S     0.0  7300    1 qmgr -l -t unix -u
+    622    1189       1 root                             Sl    0.1 10936   11 /usr/bin/containerd-shim-runc-v2 -namespace moby -id 654bf49b73d032ec95c78e02244f2e43592374c1fdf09a92f470ba95142058ab -address /run/containerd/containerd.sock
+   1213    1213    1189 999                              Ssl   4.6  9240    6 redis-server *:6379
+    622    1266       1 root                             Sl    1.4 11684   11 /usr/bin/containerd-shim-runc-v2 -namespace moby -id 9b62b2a5c5a3836304148c2d285f31317fd2aaaa653d704492fecd055468f57c -address /run/containerd/containerd.sock
+   1291    1291    1266 messagebus                       Ss    4.1 46740    1 python serve.py
+    693    1318     693 root                             Sl   11.4  6720   12 /usr/bin/docker-proxy -proto tcp -host-ip 0.0.0.0 -host-port 8080 -container-ip 172.17.0.3 -container-port 8080 -use-listen-fd
+    693    1327     693 root                             Sl    0.0  4652    9 /usr/bin/docker-proxy -proto tcp -host-ip :: -host-port 8080 -container-ip 172.17.0.3 -container-port 8080 -use-listen-fd
+    622    1363       1 root                             Sl    0.4 10952   11 /usr/bin/containerd-shim-runc-v2 -namespace moby -id 7883ba77ed57a1016824dde5fc558035f4389e1ff6561fa15b1d968b144ee158 -address /run/containerd/containerd.sock
+   1388    1388    1363 messagebus                       Ss    5.6 46712    1 python serve.py
+    693    1414     693 root                             Sl    4.0  6184   11 /usr/bin/docker-proxy -proto tcp -host-ip 0.0.0.0 -host-port 3000 -container-ip 172.17.0.4 -container-port 8080 -use-listen-fd
+    693    1421     693 root                             Sl    0.0  4528    7 /usr/bin/docker-proxy -proto tcp -host-ip :: -host-port 3000 -container-ip 172.17.0.4 -container-port 8080 -use-listen-fd
+   1291    1522    1291 messagebus                       S     3.7 40776    1 python serve.py
+   1291    1523    1291 messagebus                       S     3.7 40776    1 python serve.py
+   1291    1526    1291 messagebus                       S     3.7 40776    1 python serve.py
+    622    1550       1 root                             Sl    0.1 10984   11 /usr/bin/containerd-shim-runc-v2 -namespace moby -id 74a75c2b6ea3a63d625478ced70db77db9fdd147e26a3e36ab51ad2c7d18939c -address /run/containerd/containerd.sock
+   1600    1600    1550 root                             Ss    0.4 16740    1 python shipper.py
+      0    3302       2 root                             I<    0.0     0    1 [kworker/R-tls-s]
+   3453    3453       1 deploy                           Ss    0.1 30116    1 /usr/bin/python3 /opt/shop-worker/worker.py --config /etc/shop/worker.yaml
+   3453    3476    3453 deploy                           S    12.1 72340    1 /usr/bin/python3 /opt/shop-worker/worker.py --config /etc/shop/worker.yaml
+   3453    3478    3453 deploy                           S    18.9 66236    1 /usr/bin/python3 /opt/shop-worker/worker.py --config /etc/shop/worker.yaml
+   3453    3479    3453 deploy                           S    24.4 86708    1 /usr/bin/python3 /opt/shop-worker/worker.py --config /etc/shop/worker.yaml
+   3453    3480    3453 deploy                           S    29.0 61092    1 /usr/bin/python3 /opt/shop-worker/worker.py --config /etc/shop/worker.yaml
+   3481    3481     540 postgres                         Ss   12.1 27876    1 postgres: 16/main: shop shop 127.0.0.1(33336) idle
+   3483    3483     540 postgres                         Ss   10.8 27872    1 postgres: 16/main: shop shop 127.0.0.1(33346) idle
+   3484    3484     540 postgres                         Rs    9.1 27848    1 postgres: 16/main: shop shop 127.0.0.1(33354) SELECT
+   3485    3485     540 postgres                         Ss    9.8 27856    1 postgres: 16/main: shop shop 127.0.0.1(33362) idle
+      0   13832       2 root                             I     0.1     0    1 [kworker/u8:2-flush-253:0]
+      0   13833       2 root                             I     0.0     0    1 [kworker/u8:4-flush-253:0]
+      0   14337       2 root                             I     0.0     0    1 [kworker/u8:7-flush-253:0]
+      0   19397       2 root                             S     0.0     0    1 [psimon]
+    503   19652     503 www-data                         S     2.3  6756    1 nginx: worker process
+    503   19653     503 www-data                         S     2.2  6740    1 nginx: worker process
+    503   19654     503 www-data                         S     2.1  6736    1 nginx: worker process
+    503   19655     503 www-data                         S     2.2  6736    1 nginx: worker process
+      0   20489       2 root                             I     0.1     0    1 [kworker/1:0-events]
+      0   29332       2 root                             I     0.1     0    1 [kworker/3:2-rcu_gp]
+      0   37934       2 root                             I     0.1     0    1 [kworker/3:1-inet_frag_wq]
+      0   38025       2 root                             I     0.2     0    1 [kworker/0:1-events]
+      0   40054       2 root                             I     0.0     0    1 [kworker/u8:0-events_unbound]
+      0   41505       2 root                             I     0.1     0    1 [kworker/0:3-rcu_gp]
+      0   44226       2 root                             I     0.2     0    1 [kworker/2:3-events]
+      0   44813       2 root                             I     0.2     0    1 [kworker/1:3-events]
+      0   50696       2 root                             I     0.0     0    1 [kworker/2:0-events]
+  53536   53536     498 root                             Ss    5.5  7392    1 sshd: root@notty
+      0   53770       2 root                             I     0.1     0    1 [kworker/u8:1-writeback]
+      0   57220       2 root                             I     0.0     0    1 [kworker/2:1]
+      0   58920       2 root                             I     0.3     0    1 [kworker/3:0-events]
+      0   59743       2 root                             I     0.0     0    1 [kworker/3:3-mm_percpu_wq]
+      0   61625       2 root                             I     0.0     0    1 [kworker/0:0]
+      0   61860       2 root                             I     0.0     0    1 [kworker/1:1-rcu_gp]
+  63560   63560       1 deploy                           Ss   11.9 219212   1 /usr/bin/python3 /opt/shop-worker/search_index.py
+  64019   64019     540 postgres                         Ss    0.0  5700    1 /usr/lib/postgresql/16/bin/postgres -D /var/lib/postgresql/16/main -c config_file=/etc/postgresql/16/main/postgresql.conf
+  64024   64024     498 root                             Ss    2.4  7232    1 sshd: root@notty
+  64027   64027     498 root                             Ss    2.4  7224    1 sshd: root@notty
+  64114   64114   64027 root                             SNs   3.6  1888    1 sh -s
+  64117   64117   64024 root                             SNs   3.3  1884    1 sh -s
+  64170   64170   53536 root                             SNs   5.3  1820    1 sh -s
+  64117   64200   64117 root                             SN    0.9  1060    1 sh -s
+    293   64205     293 root                             S     1.7  4008    1 (udev-worker)
+    293   64214     293 root                             S     0.2  3944    1 (udev-worker)
+    293   64216     293 root                             S     1.9  4008    1 (udev-worker)
+      0   64217       2 root                             I     0.0     0    1 [kworker/u8:3-ext4-rsv-conversion]
+  64232   64232   53536 root                             SNs   7.6  1820    1 sh -s
+    622   64241       1 root                             Sl    9.4 10876   10 /usr/bin/containerd-shim-runc-v2 -namespace moby -id 719c377df234e4a4ab7a1aee6dfa0b412cf9123eb48e1187e782b8d4b7de90ce -address /run/containerd/containerd.sock
+  64261   64261   53536 root                             SNs  10.3  1820    1 sh -s
+  64273   64273     498 root                             Ss    7.0  7216    1 sshd: root@notty
+  64282   64282   64241 root                             Ssl  27.8 14400    6 runc init
+  64114   64319   64114 root                             SN    3.8  1656    1 timeout 5 ps -e -o sid= -o pid= -o ppid= -o user:32= -o stat= -o pcpu= -o rss= -o nlwp= -o args=
+  64114   64321   64319 root                             RN   39.7  4088    1 ps -e -o sid= -o pid= -o ppid= -o user:32= -o stat= -o pcpu= -o rss= -o nlwp= -o args=
+  64322   64322   64273 root                             SNs  38.8  1820    1 sh -s
+    293   64335     293 root                             S     3.5  3944    1 (udev-worker)
+    293   64336     293 root                             S     7.6  3944    1 (udev-worker)
+    293   64339     293 root                             S     4.7  3944    1 (udev-worker)
+    293   64341     293 root                             S    13.3  3944    1 (udev-worker)
+    293   64342     293 root                             S     9.0  3944    1 (udev-worker)
+
+@@xyz end ps 0
+
+@@xyz listen
+udp UNCONN 0      0         127.0.0.54:53    0.0.0.0:* users:(("systemd-resolve",pid=321,fd=16))                                                                                         
+udp UNCONN 0      0      127.0.0.53%lo:53    0.0.0.0:* users:(("systemd-resolve",pid=321,fd=14))                                                                                         
+udp UNCONN 0      0          127.0.0.1:323   0.0.0.0:* users:(("chronyd",pid=501,fd=5))                                                                                                  
+udp UNCONN 0      0              [::1]:323      [::]:* users:(("chronyd",pid=501,fd=6))                                                                                                  
+tcp LISTEN 0      1024         0.0.0.0:8080  0.0.0.0:* users:(("docker-proxy",pid=1318,fd=7))                                                                                            
+tcp LISTEN 0      120        127.0.0.1:5432  0.0.0.0:* users:(("postgres",pid=540,fd=6))                                                                                                 
+tcp LISTEN 0      1024   127.0.0.53%lo:53    0.0.0.0:* users:(("systemd-resolve",pid=321,fd=15))                                                                                         
+tcp LISTEN 0      120       10.20.0.11:5432  0.0.0.0:* users:(("postgres",pid=540,fd=7))                                                                                                 
+tcp LISTEN 0      1024         0.0.0.0:3000  0.0.0.0:* users:(("docker-proxy",pid=1414,fd=7))                                                                                            
+tcp LISTEN 0      511          0.0.0.0:80    0.0.0.0:* users:(("nginx",pid=19655,fd=7),("nginx",pid=19654,fd=7),("nginx",pid=19653,fd=7),("nginx",pid=19652,fd=7),("nginx",pid=503,fd=7))
+tcp LISTEN 0      1024      127.0.0.54:53    0.0.0.0:* users:(("systemd-resolve",pid=321,fd=17))                                                                                         
+tcp LISTEN 0      100          0.0.0.0:25    0.0.0.0:* users:(("master",pid=1066,fd=13))                                                                                                 
+tcp LISTEN 0      511          0.0.0.0:6379  0.0.0.0:* users:(("redis-server",pid=465,fd=6))                                                                                             
+tcp LISTEN 0      511          0.0.0.0:443   0.0.0.0:* users:(("nginx",pid=19655,fd=8),("nginx",pid=19654,fd=8),("nginx",pid=19653,fd=8),("nginx",pid=19652,fd=8),("nginx",pid=503,fd=8))
+tcp LISTEN 0      1024       127.0.0.1:36903 0.0.0.0:* users:(("containerd",pid=622,fd=14))                                                                                              
+tcp LISTEN 0      1024            [::]:8080     [::]:* users:(("docker-proxy",pid=1327,fd=7))                                                                                            
+tcp LISTEN 0      1024            [::]:3000     [::]:* users:(("docker-proxy",pid=1421,fd=7))                                                                                            
+tcp LISTEN 0      1024               *:22          *:* users:(("sshd",pid=498,fd=3),("systemd",pid=1,fd=139))                                                                            
+
+@@xyz end listen 0
+
+@@xyz conf
+
+@@xyz end conf 0

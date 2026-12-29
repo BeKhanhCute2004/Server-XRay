@@ -1,0 +1,998 @@
+
+@@xyz who
+0
+1798537078 +0700
+69766
+
+@@xyz end who 0
+
+@@xyz inspect
+[
+    {
+        "Id": "9b62b2a5c5a3836304148c2d285f31317fd2aaaa653d704492fecd055468f57c",
+        "Created": "2026-12-29T08:32:23.12929542Z",
+        "Path": "python",
+        "Args": [
+            "serve.py"
+        ],
+        "State": {
+            "Status": "running",
+            "Running": true,
+            "Paused": false,
+            "Restarting": false,
+            "OOMKilled": false,
+            "Dead": false,
+            "Pid": 1291,
+            "ExitCode": 0,
+            "Error": "",
+            "StartedAt": "2026-12-29T08:32:23.73581334Z",
+            "FinishedAt": "0001-01-01T00:00:00Z",
+            "Health": {
+                "Status": "healthy",
+                "FailingStreak": 0,
+                "Log": [
+                    {
+                        "Start": "2026-12-29T09:33:32.74687153Z",
+                        "End": "2026-12-29T09:33:35.39879676Z",
+                        "ExitCode": 0,
+                        "Output": "{\"ok\":true}"
+                    },
+                    {
+                        "Start": "2026-12-29T09:34:35.41732407Z",
+                        "End": "2026-12-29T09:34:36.95351831Z",
+                        "ExitCode": 0,
+                        "Output": "{\"ok\":true}"
+                    },
+                    {
+                        "Start": "2026-12-29T09:35:37.07891568Z",
+                        "End": "2026-12-29T09:35:40.08545699Z",
+                        "ExitCode": 0,
+                        "Output": "{\"ok\":true}"
+                    },
+                    {
+                        "Start": "2026-12-29T09:36:40.15116201Z",
+                        "End": "2026-12-29T09:36:41.77741338Z",
+                        "ExitCode": 0,
+                        "Output": "{\"ok\":true}"
+                    },
+                    {
+                        "Start": "2026-12-29T09:37:41.83934858Z",
+                        "End": "2026-12-29T09:37:43.88934926Z",
+                        "ExitCode": 0,
+                        "Output": "{\"ok\":true}"
+                    }
+                ]
+            }
+        },
+        "Image": "sha256:df1f4e81b05d357520aaae9908c943d39a76e46f0d2354ab22c9aa45c9a90018",
+        "ResolvConfPath": "/var/lib/docker/containers/9b62b2a5c5a3836304148c2d285f31317fd2aaaa653d704492fecd055468f57c/resolv.conf",
+        "HostnamePath": "/var/lib/docker/containers/9b62b2a5c5a3836304148c2d285f31317fd2aaaa653d704492fecd055468f57c/hostname",
+        "HostsPath": "/var/lib/docker/containers/9b62b2a5c5a3836304148c2d285f31317fd2aaaa653d704492fecd055468f57c/hosts",
+        "LogPath": "/var/lib/docker/containers/9b62b2a5c5a3836304148c2d285f31317fd2aaaa653d704492fecd055468f57c/9b62b2a5c5a3836304148c2d285f31317fd2aaaa653d704492fecd055468f57c-json.log",
+        "Name": "/shop-api",
+        "RestartCount": 0,
+        "Driver": "overlayfs",
+        "Platform": "linux",
+        "MountLabel": "",
+        "ProcessLabel": "",
+        "AppArmorProfile": "docker-default",
+        "ExecIDs": null,
+        "HostConfig": {
+            "Binds": [
+                "api_uploads:/app/uploads",
+                "/etc/shop:/etc/shop:ro"
+            ],
+            "ContainerIDFile": "",
+            "LogConfig": {
+                "Type": "json-file",
+                "Config": {}
+            },
+            "NetworkMode": "bridge",
+            "PortBindings": {
+                "8080/tcp": [
+                    {
+                        "HostIp": "",
+                        "HostPort": "8080"
+                    }
+                ]
+            },
+            "RestartPolicy": {
+                "Name": "unless-stopped",
+                "MaximumRetryCount": 0
+            },
+            "AutoRemove": false,
+            "VolumeDriver": "",
+            "VolumesFrom": null,
+            "ConsoleSize": [
+                0,
+                0
+            ],
+            "CapAdd": null,
+            "CapDrop": null,
+            "CgroupnsMode": "private",
+            "Dns": null,
+            "DnsOptions": [],
+            "DnsSearch": [],
+            "ExtraHosts": null,
+            "GroupAdd": null,
+            "IpcMode": "private",
+            "Cgroup": "",
+            "Links": null,
+            "OomScoreAdj": 0,
+            "PidMode": "",
+            "Privileged": false,
+            "PublishAllPorts": false,
+            "ReadonlyRootfs": false,
+            "SecurityOpt": null,
+            "UTSMode": "",
+            "UsernsMode": "",
+            "ShmSize": 67108864,
+            "Runtime": "runc",
+            "Isolation": "",
+            "CpuShares": 0,
+            "Memory": 536870912,
+            "NanoCpus": 1500000000,
+            "CgroupParent": "",
+            "BlkioWeight": 0,
+            "BlkioWeightDevice": [],
+            "BlkioDeviceReadBps": [],
+            "BlkioDeviceWriteBps": [],
+            "BlkioDeviceReadIOps": [],
+            "BlkioDeviceWriteIOps": [],
+            "CpuPeriod": 0,
+            "CpuQuota": 0,
+            "CpuRealtimePeriod": 0,
+            "CpuRealtimeRuntime": 0,
+            "CpusetCpus": "",
+            "CpusetMems": "",
+            "Devices": [],
+            "DeviceCgroupRules": null,
+            "DeviceRequests": null,
+            "MemoryReservation": 0,
+            "MemorySwap": 1073741824,
+            "MemorySwappiness": null,
+            "OomKillDisable": null,
+            "PidsLimit": null,
+            "Ulimits": [],
+            "CpuCount": 0,
+            "CpuPercent": 0,
+            "IOMaximumIOps": 0,
+            "IOMaximumBandwidth": 0,
+            "MaskedPaths": [
+                "/proc/acpi",
+                "/proc/asound",
+                "/proc/interrupts",
+                "/proc/kcore",
+                "/proc/keys",
+                "/proc/latency_stats",
+                "/proc/sched_debug",
+                "/proc/scsi",
+                "/proc/timer_list",
+                "/proc/timer_stats",
+                "/sys/devices/virtual/powercap",
+                "/sys/firmware"
+            ],
+            "ReadonlyPaths": [
+                "/proc/bus",
+                "/proc/fs",
+                "/proc/irq",
+                "/proc/sys",
+                "/proc/sysrq-trigger"
+            ]
+        },
+        "Storage": {
+            "RootFS": {
+                "Snapshot": {
+                    "Name": "overlayfs"
+                }
+            }
+        },
+        "Mounts": [
+            {
+                "Type": "volume",
+                "Name": "api_uploads",
+                "Source": "/var/lib/docker/volumes/api_uploads/_data",
+                "Destination": "/app/uploads",
+                "Driver": "local",
+                "Mode": "z",
+                "RW": true,
+                "Propagation": ""
+            },
+            {
+                "Type": "bind",
+                "Source": "/etc/shop",
+                "Destination": "/etc/shop",
+                "Mode": "ro",
+                "RW": false,
+                "Propagation": "rprivate"
+            }
+        ],
+        "Config": {
+            "Hostname": "9b62b2a5c5a3",
+            "Domainname": "",
+            "User": "app",
+            "AttachStdin": false,
+            "AttachStdout": false,
+            "AttachStderr": false,
+            "ExposedPorts": {
+                "8080/tcp": {}
+            },
+            "Tty": false,
+            "OpenStdin": false,
+            "StdinOnce": false,
+            "Env": [
+                "DB_PASSWORD=Mau-khong-that-91",
+                "JWT_SECRET=mau-khong-that-c41",
+                "APP_NAME=shop-api",
+                "WORKERS=4",
+                "DB_HOST=172.17.0.1",
+                "PATH=/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                "LANG=C.UTF-8",
+                "GPG_KEY=7169605F62C751356D054A26A821E680E5FA6305",
+                "PYTHON_VERSION=3.12.16",
+                "PYTHON_SHA256=b5796915dc45ff745cfb4e990a7e7c93d6f546328a102ce31448d69ebc37575c"
+            ],
+            "Cmd": [
+                "python",
+                "serve.py"
+            ],
+            "Healthcheck": {
+                "Test": [
+                    "CMD-SHELL",
+                    "wget -qO- http://127.0.0.1:8080/health"
+                ],
+                "Interval": 60000000000
+            },
+            "Image": "shop-api:2.14.3",
+            "Volumes": null,
+            "WorkingDir": "/app",
+            "Entrypoint": null,
+            "Labels": {
+                "com.docker.compose.project": "shop"
+            }
+        },
+        "NetworkSettings": {
+            "SandboxID": "2b5ab0479c1d2c24b77b76317aaa5bc6ccb42d3ce9e16448acf5a0e3aebb3fc6",
+            "SandboxKey": "/var/run/docker/netns/2b5ab0479c1d",
+            "Ports": {
+                "8080/tcp": [
+                    {
+                        "HostIp": "0.0.0.0",
+                        "HostPort": "8080"
+                    },
+                    {
+                        "HostIp": "::",
+                        "HostPort": "8080"
+                    }
+                ]
+            },
+            "Networks": {
+                "bridge": {
+                    "IPAMConfig": null,
+                    "Links": null,
+                    "Aliases": null,
+                    "DriverOpts": null,
+                    "GwPriority": 0,
+                    "NetworkID": "c4890debde21f72963b735d14f9c6bc91d2e1da025dac8e671632f7c68483fa0",
+                    "EndpointID": "367340af62dcda6b22c0fc0b9a0b4253512131e0c7e71ed7a1c8deefe22228d9",
+                    "Gateway": "172.17.0.1",
+                    "IPAddress": "172.17.0.3",
+                    "MacAddress": "a2:51:c4:69:d1:fa",
+                    "IPPrefixLen": 16,
+                    "IPv6Gateway": "",
+                    "GlobalIPv6Address": "",
+                    "GlobalIPv6PrefixLen": 0,
+                    "DNSNames": null
+                }
+            }
+        },
+        "ImageManifestDescriptor": {
+            "mediaType": "application/vnd.oci.image.manifest.v1+json",
+            "digest": "sha256:a46126f1e1449d5c9c29e1a31f07547054f070d4a967b8ef82dd48ae36f6f4ad",
+            "size": 1996,
+            "platform": {
+                "architecture": "amd64",
+                "os": "linux"
+            }
+        }
+    }
+]
+
+@@xyz end inspect 0
+
+@@xyz history
+2026-12-29T15:27:29+07:00|0B|CMD ["python" "serve.py"]
+2026-12-29T15:27:29+07:00|0B|EXPOSE 8080/tcp
+2026-12-29T15:27:29+07:00|0B|USER app
+2026-12-29T15:27:29+07:00|12.3kB|COPY serve.py . # buildkit
+2026-12-29T15:27:29+07:00|6.3MB|RUN /bin/sh -c sh -c 'mkdir -p /app/vendor && dd if=/dev/urandom of=/app/vendor/deps.bin bs=1M count=6 2>/dev/null' # buildkit
+2026-12-29T15:27:29+07:00|12.3kB|COPY requirements.txt . # buildkit
+2026-12-29T15:27:29+07:00|8.19kB|WORKDIR /app
+2026-12-29T15:27:29+07:00|41kB|RUN /bin/sh -c addgroup -S app && adduser -S app -G app # buildkit
+2026-12-16T09:52:46+07:00|0B|CMD ["python3"]
+2026-12-16T09:52:46+07:00|16.4kB|RUN /bin/sh -c set -eux;  for src in idle3 pip3 pydoc3 python3 python3-config; do   dst="$(echo "$src" | tr -d 3)";   [ -s "/usr/local/bin/$src" ];   [ ! -e "/usr/local/bin/$dst" ];   ln -svT "$src" "/usr/local/bin/$dst";  done # buildkit
+2026-12-16T09:52:46+07:00|44.2MB|RUN /bin/sh -c set -eux;   apk add --no-cache --virtual .build-deps   bluez-dev   bzip2-dev   dpkg-dev dpkg   findutils   g++   gcc   gdbm-dev   gnupg   libc-dev   libffi-dev   libnsl-dev   libtirpc-dev   linux-headers   make   ncurses-dev   openssl-dev   pax-utils   readline-dev   sqlite-dev   tar   tcl-dev   tk   tk-dev   util-linux-dev   xz   xz-dev   zlib-dev  ;   wget -O python.tar.xz "https://www.python.org/ftp/python/${PYTHON_VERSION%%[a-z]*}/Python-$PYTHON_VERSION.tar.xz";  echo "$PYTHON_SHA256 *python.tar.xz" | sha256sum -c -;  wget -O python.tar.xz.asc "https://www.python.org/ftp/python/${PYTHON_VERSION%%[a-z]*}/Python-$PYTHON_VERSION.tar.xz.asc";  GNUPGHOME="$(mktemp -d)"; export GNUPGHOME;  gpg --batch --keyserver hkps://keys.openpgp.org --recv-keys "$GPG_KEY";  gpg --batch --verify python.tar.xz.asc python.tar.xz;  gpgconf --kill all;  rm -rf "$GNUPGHOME" python.tar.xz.asc;  mkdir -p /usr/src/python;  tar --extract --directory /usr/src/python --strip-components=1 --file python.tar.xz;  rm python.tar.xz;   cd /usr/src/python;  gnuArch="$(dpkg-architecture --query DEB_BUILD_GNU_TYPE)";  ./configure   --build="$gnuArch"   --enable-loadable-sqlite-extensions   --enable-option-checking=fatal   --enable-shared   $(test "${gnuArch%%-*}" != 'riscv64' && echo '--with-lto')   --with-ensurepip  ;  nproc="$(nproc)";  EXTRA_CFLAGS="-DTHREAD_STACK_SIZE=0x100000";  LDFLAGS="${LDFLAGS:-} -Wl,--strip-all";  arch="$(apk --print-arch)";  case "$arch" in   x86_64|aarch64)    EXTRA_CFLAGS="${EXTRA_CFLAGS:-} -fno-omit-frame-pointer -mno-omit-leaf-frame-pointer";    ;;   x86)    ;;   *)    EXTRA_CFLAGS="${EXTRA_CFLAGS:-} -fno-omit-frame-pointer";    ;;  esac;  make -j "$nproc"   "EXTRA_CFLAGS=${EXTRA_CFLAGS:-}"   "LDFLAGS=${LDFLAGS:-}"  ;  rm python;  make -j "$nproc"   "EXTRA_CFLAGS=${EXTRA_CFLAGS:-}"   "LDFLAGS=${LDFLAGS:-} -Wl,-rpath='\$\$ORIGIN/../lib'"   python  ;  make install;   cd /;  rm -rf /usr/src/python;   find /usr/local -depth   \(    \( -type d -a \( -name test -o -name tests -o -name idle_test \) \)    -o \( -type f -a \( -name '*.pyc' -o -name '*.pyo' -o -name 'libpython*.a' \) \)   \) -exec rm -rf '{}' +  ;   find /usr/local -type f -executable -not \( -name '*tkinter*' \) -exec scanelf --needed --nobanner --format '%n#p' '{}' ';'   | tr ',' '\n'   | sort -u   | awk 'system("[ -e /usr/local/lib/" $1 " ]") == 0 { next } { print "so:" $1 }'   | xargs -rt apk add --no-network --virtual .python-rundeps  ;  apk del --no-network .build-deps;   export PYTHONDONTWRITEBYTECODE=1;  python3 --version;  pip3 --version # buildkit
+2026-12-16T09:47:16+07:00|0B|ENV PYTHON_SHA256=b5796915dc45ff745cfb4e990a7e7c93d6f546328a102ce31448d69ebc37575c
+2026-12-16T09:47:16+07:00|0B|ENV PYTHON_VERSION=3.12.16
+2026-12-16T09:47:16+07:00|0B|ENV GPG_KEY=7169605F62C751356D054A26A821E680E5FA6305
+2026-12-16T09:47:16+07:00|2.81MB|RUN /bin/sh -c set -eux;  apk add --no-cache   ca-certificates   tzdata  ; # buildkit
+2026-12-16T09:47:16+07:00|0B|ENV LANG=C.UTF-8
+2026-12-16T09:47:16+07:00|0B|ENV PATH=/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+2026-12-16T08:13:48+07:00|0B|CMD ["/bin/sh"]
+2026-12-16T08:13:48+07:00|9.12MB|ADD alpine-minirootfs-3.25.1-x86_64.tar.gz / # buildkit
+
+@@xyz end history 0
+
+@@xyz logs
+2026-12-29T09:37:15.287891830Z shop-api ERROR report: relation "daily_totals" does not exist
+2026-12-29T09:37:15.388558540Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:15.687927160Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:15.723263330Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:16.184635390Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:16.241959900Z shop-api 172.17.0.1 "GET /api/products?page=3 HTTP/1.0" 200 -
+2026-12-29T09:37:16.256894060Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:16.622651820Z shop-api 172.17.0.1 "GET /api/products?page=66 HTTP/1.0" 200 -
+2026-12-29T09:37:16.724532130Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:17.354659220Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:17.405955900Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:17.417696150Z shop-api 172.17.0.1 "GET /api/products?page=72 HTTP/1.0" 200 -
+2026-12-29T09:37:17.550347700Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:17.707752130Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:17.898774770Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:18.041011040Z shop-api 172.17.0.1 "GET /api/products?page=77 HTTP/1.0" 200 -
+2026-12-29T09:37:18.186439010Z shop-api 172.17.0.1 "GET /api/products?page=19 HTTP/1.0" 200 -
+2026-12-29T09:37:18.192318820Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 500 -
+2026-12-29T09:37:18.202841300Z shop-api ERROR report: relation "daily_totals" does not exist
+2026-12-29T09:37:18.893713090Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:18.950176640Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:19.193607410Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:19.235381600Z shop-api 172.17.0.1 "GET /api/products?page=46 HTTP/1.0" 200 -
+2026-12-29T09:37:19.414715580Z shop-api 172.17.0.1 "GET /api/products?page=65 HTTP/1.0" 200 -
+2026-12-29T09:37:19.523757650Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:19.601125270Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:19.838497570Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:20.018756260Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 500 -
+2026-12-29T09:37:20.033454370Z shop-api ERROR report: relation "daily_totals" does not exist
+2026-12-29T09:37:20.085543650Z shop-api 172.17.0.1 "GET /api/products?page=69 HTTP/1.0" 200 -
+2026-12-29T09:37:20.179748930Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:20.484358030Z shop-api 172.17.0.1 "GET /api/products?page=21 HTTP/1.0" 200 -
+2026-12-29T09:37:20.484811240Z shop-api 172.17.0.1 "GET /api/products?page=62 HTTP/1.0" 200 -
+2026-12-29T09:37:20.717940390Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:20.844645030Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:20.917360250Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:21.295871640Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:21.401620700Z shop-api 172.17.0.1 "GET /api/products?page=72 HTTP/1.0" 200 -
+2026-12-29T09:37:21.412673170Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:21.543730920Z shop-api 172.17.0.1 "GET /api/products?page=9 HTTP/1.0" 200 -
+2026-12-29T09:37:21.786039920Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:21.787525350Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:21.913533130Z shop-api 172.17.0.1 "GET /api/products?page=31 HTTP/1.0" 200 -
+2026-12-29T09:37:22.353960300Z shop-api 172.17.0.1 "GET /api/products?page=32 HTTP/1.0" 200 -
+2026-12-29T09:37:22.405704450Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:22.447228090Z shop-api 172.17.0.1 "GET /api/products?page=15 HTTP/1.0" 200 -
+2026-12-29T09:37:22.531912220Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 500 -
+2026-12-29T09:37:22.546773390Z shop-api ERROR report: relation "daily_totals" does not exist
+2026-12-29T09:37:22.579469590Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:22.857430860Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:24.238439740Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:24.238815690Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:24.238859720Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:24.238904660Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:24.238934540Z shop-api 172.17.0.1 "GET /api/products?page=11 HTTP/1.0" 200 -
+2026-12-29T09:37:24.238962100Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:24.238986680Z shop-api 172.17.0.1 "GET /api/products?page=82 HTTP/1.0" 200 -
+2026-12-29T09:37:24.590757880Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:24.729946080Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:24.906455660Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:24.997134840Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:25.473580130Z shop-api 172.17.0.1 "GET /api/products?page=70 HTTP/1.0" 200 -
+2026-12-29T09:37:25.543770320Z shop-api 172.17.0.1 "GET /api/products?page=40 HTTP/1.0" 200 -
+2026-12-29T09:37:25.547873320Z shop-api 172.17.0.1 "GET /api/products?page=88 HTTP/1.0" 200 -
+2026-12-29T09:37:25.628764110Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:25.725905240Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:25.772859860Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:25.837458110Z shop-api 172.17.0.1 "GET /api/products?page=90 HTTP/1.0" 200 -
+2026-12-29T09:37:26.387188430Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:26.433267750Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:26.534425450Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:26.650542380Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:26.679734100Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 500 -
+2026-12-29T09:37:26.707642210Z shop-api ERROR report: relation "daily_totals" does not exist
+2026-12-29T09:37:26.943631460Z shop-api ERROR report: relation "daily_totals" does not exist
+2026-12-29T09:37:26.945837970Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 500 -
+2026-12-29T09:37:26.962636430Z shop-api 172.17.0.1 "GET /api/products?page=68 HTTP/1.0" 200 -
+2026-12-29T09:37:27.180651690Z shop-api 172.17.0.1 "GET /api/products?page=24 HTTP/1.0" 200 -
+2026-12-29T09:37:27.324878840Z shop-api 172.17.0.1 "GET /api/products?page=64 HTTP/1.0" 200 -
+2026-12-29T09:37:27.477648550Z shop-api 172.17.0.1 "GET /api/products?page=63 HTTP/1.0" 200 -
+2026-12-29T09:37:27.890120010Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:27.890934090Z shop-api 172.17.0.1 "GET /api/products?page=7 HTTP/1.0" 200 -
+2026-12-29T09:37:27.903541620Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:27.921651270Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:27.966583790Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:28.836342530Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:29.080703360Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:29.348650020Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:29.563798650Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:30.184832030Z shop-api 172.17.0.1 "GET /api/products?page=45 HTTP/1.0" 200 -
+2026-12-29T09:37:30.205569080Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:30.388428210Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:30.857548640Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:30.949333450Z shop-api 172.17.0.1 "GET /api/products?page=63 HTTP/1.0" 200 -
+2026-12-29T09:37:31.058770740Z shop-api 172.17.0.1 "GET /api/products?page=54 HTTP/1.0" 200 -
+2026-12-29T09:37:31.108986920Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:31.150020360Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:31.528882510Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:31.732844790Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:31.933907420Z shop-api 172.17.0.1 "GET /api/products?page=76 HTTP/1.0" 200 -
+2026-12-29T09:37:32.155757240Z shop-api 172.17.0.1 "GET /api/products?page=60 HTTP/1.0" 200 -
+2026-12-29T09:37:32.311974590Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:32.385182750Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:32.436696630Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:32.694774210Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:33.102814760Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:33.262654480Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:33.423201950Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:33.492457970Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:33.632607840Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:33.708782300Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:33.823711680Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:33.886498690Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:34.086693990Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:34.489470800Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:34.570785140Z shop-api 172.17.0.1 "GET /api/products?page=89 HTTP/1.0" 200 -
+2026-12-29T09:37:34.597642640Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:34.862675390Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 500 -
+2026-12-29T09:37:34.863489700Z shop-api ERROR report: relation "daily_totals" does not exist
+2026-12-29T09:37:35.083239930Z shop-api 172.17.0.1 "GET /api/products?page=73 HTTP/1.0" 200 -
+2026-12-29T09:37:35.098958360Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:35.424682940Z shop-api 172.17.0.1 "GET /api/products?page=18 HTTP/1.0" 200 -
+2026-12-29T09:37:35.425332350Z shop-api 172.17.0.1 "GET /api/products?page=85 HTTP/1.0" 200 -
+2026-12-29T09:37:35.553805300Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:35.643729160Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:35.644370510Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:35.804518570Z shop-api 172.17.0.1 "GET /api/products?page=83 HTTP/1.0" 200 -
+2026-12-29T09:37:35.809643630Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:35.824962330Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:36.596637800Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:36.789972400Z shop-api 172.17.0.1 "GET /api/products?page=77 HTTP/1.0" 200 -
+2026-12-29T09:37:36.922536950Z shop-api 172.17.0.1 "GET /api/products?page=50 HTTP/1.0" 200 -
+2026-12-29T09:37:36.955780380Z shop-api 172.17.0.1 "GET /api/products?page=86 HTTP/1.0" 200 -
+2026-12-29T09:37:37.111442530Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:37.267952500Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 500 -
+2026-12-29T09:37:37.268758170Z shop-api 172.17.0.1 "GET /api/products?page=49 HTTP/1.0" 200 -
+2026-12-29T09:37:37.328449700Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:37.328755680Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:37.328885830Z shop-api ERROR report: relation "daily_totals" does not exist
+2026-12-29T09:37:37.436897350Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:37.437401260Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:38.368428550Z shop-api 172.17.0.1 "GET /api/products?page=43 HTTP/1.0" 200 -
+2026-12-29T09:37:38.803986840Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:38.868409570Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:38.957744420Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:39.057995180Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:39.285838390Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:39.374522830Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:39.529460640Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:39.801544040Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:39.908192720Z shop-api 172.17.0.1 "GET /api/products?page=70 HTTP/1.0" 200 -
+2026-12-29T09:37:40.143153790Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:40.173409410Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 500 -
+2026-12-29T09:37:40.218360020Z shop-api ERROR report: relation "daily_totals" does not exist
+2026-12-29T09:37:40.365520690Z shop-api 172.17.0.1 "GET /api/products?page=45 HTTP/1.0" 200 -
+2026-12-29T09:37:40.963589750Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:41.288836600Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:41.372769980Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:41.408271920Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:41.462253000Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:41.523200760Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:41.624346620Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:41.756308390Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:41.997818820Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:41.998445480Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:42.059032680Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:42.294998010Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:42.515166430Z shop-api 172.17.0.1 "GET /api/products?page=32 HTTP/1.0" 200 -
+2026-12-29T09:37:42.577379550Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 500 -
+2026-12-29T09:37:42.607874610Z shop-api ERROR report: relation "daily_totals" does not exist
+2026-12-29T09:37:42.636869000Z shop-api 172.17.0.1 "GET /api/products?page=84 HTTP/1.0" 200 -
+2026-12-29T09:37:42.932360450Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:42.957717040Z shop-api 172.17.0.1 "GET /api/products?page=41 HTTP/1.0" 200 -
+2026-12-29T09:37:42.992527380Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:43.209500810Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:43.332081570Z shop-api 172.17.0.1 "GET /api/products?page=20 HTTP/1.0" 200 -
+2026-12-29T09:37:43.439536790Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:43.615854210Z shop-api 172.17.0.1 "GET /api/products?page=50 HTTP/1.0" 200 -
+2026-12-29T09:37:43.734919820Z shop-api 127.0.0.1 "GET /health HTTP/1.1" 200 -
+2026-12-29T09:37:43.785726390Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:44.265574950Z shop-api 172.17.0.1 "GET /api/products?page=14 HTTP/1.0" 200 -
+2026-12-29T09:37:44.273941190Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:44.778016430Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:44.861844060Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:44.905892970Z shop-api 172.17.0.1 "GET /api/products?page=37 HTTP/1.0" 200 -
+2026-12-29T09:37:45.263084650Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:45.268085520Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:45.338019980Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:45.880546590Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:45.902654890Z shop-api 172.17.0.1 "GET /api/products?page=65 HTTP/1.0" 200 -
+2026-12-29T09:37:45.970798270Z shop-api 172.17.0.1 "GET /api/products?page=60 HTTP/1.0" 200 -
+2026-12-29T09:37:46.169499960Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:46.478982190Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:46.759370850Z shop-api 172.17.0.1 "GET /api/products?page=78 HTTP/1.0" 200 -
+2026-12-29T09:37:46.792967570Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:46.889575920Z shop-api 172.17.0.1 "GET /api/products?page=85 HTTP/1.0" 200 -
+2026-12-29T09:37:47.665533380Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:47.665912490Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:47.665960050Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:47.737367510Z shop-api 172.17.0.1 "GET /api/products?page=13 HTTP/1.0" 200 -
+2026-12-29T09:37:47.935254190Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:48.286256760Z shop-api 172.17.0.1 "GET /api/products?page=6 HTTP/1.0" 200 -
+2026-12-29T09:37:48.348593880Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:48.502396150Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:49.272178600Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:49.520756670Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:49.634302230Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:49.976729620Z shop-api 172.17.0.1 "GET /api/products?page=45 HTTP/1.0" 200 -
+2026-12-29T09:37:50.021524780Z shop-api 172.17.0.1 "GET /api/products?page=30 HTTP/1.0" 200 -
+2026-12-29T09:37:50.356004130Z shop-api 172.17.0.1 "GET /api/products?page=27 HTTP/1.0" 200 -
+2026-12-29T09:37:50.496285610Z shop-api 172.17.0.1 "GET /api/products?page=10 HTTP/1.0" 200 -
+2026-12-29T09:37:51.022407740Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:51.122923740Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:51.579527710Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:51.661313160Z shop-api 172.17.0.1 "GET /api/products?page=57 HTTP/1.0" 200 -
+2026-12-29T09:37:51.704556190Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:51.884901270Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:51.955712460Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:52.045320090Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:52.279227430Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:52.329599980Z shop-api 172.17.0.1 "GET /api/products?page=17 HTTP/1.0" 200 -
+2026-12-29T09:37:52.472591620Z shop-api 172.17.0.1 "GET /api/products?page=11 HTTP/1.0" 200 -
+2026-12-29T09:37:52.523483400Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:52.947736290Z shop-api 172.17.0.1 "GET /api/products?page=50 HTTP/1.0" 200 -
+2026-12-29T09:37:53.061542860Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:53.137228060Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:53.262531280Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:53.655963500Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:53.656628160Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:53.956844240Z shop-api 172.17.0.1 "GET /api/products?page=36 HTTP/1.0" 200 -
+2026-12-29T09:37:53.957624980Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:54.123952870Z shop-api 172.17.0.1 "GET /api/products?page=75 HTTP/1.0" 200 -
+2026-12-29T09:37:54.124548460Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:54.271484100Z shop-api 172.17.0.1 "GET /api/products?page=41 HTTP/1.0" 200 -
+2026-12-29T09:37:54.311188180Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:54.452306240Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:55.173341630Z shop-api 172.17.0.1 "GET /api/products?page=21 HTTP/1.0" 200 -
+2026-12-29T09:37:55.200996820Z shop-api 172.17.0.1 "GET /api/products?page=4 HTTP/1.0" 200 -
+2026-12-29T09:37:55.289809030Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:55.445714620Z shop-api 172.17.0.1 "GET /api/products?page=7 HTTP/1.0" 200 -
+2026-12-29T09:37:55.603850300Z shop-api 172.17.0.1 "GET /api/products?page=75 HTTP/1.0" 200 -
+2026-12-29T09:37:55.624531130Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:55.919397950Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:56.135421030Z shop-api 172.17.0.1 "GET /api/products?page=8 HTTP/1.0" 200 -
+2026-12-29T09:37:56.527468000Z shop-api 172.17.0.1 "GET /api/products?page=42 HTTP/1.0" 200 -
+2026-12-29T09:37:56.729630320Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:57.538932400Z shop-api ERROR report: relation "daily_totals" does not exist
+2026-12-29T09:37:57.563149210Z shop-api ERROR report: relation "daily_totals" does not exist
+2026-12-29T09:37:57.524777650Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 500 -
+2026-12-29T09:37:57.564033590Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 500 -
+2026-12-29T09:37:57.564113340Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:57.814782420Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:57.910835740Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:58.105431680Z shop-api 172.17.0.1 "GET /api/products?page=18 HTTP/1.0" 200 -
+2026-12-29T09:37:58.679465980Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:58.753521060Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:58.783228950Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:59.186874500Z shop-api 172.17.0.1 "GET /api/products?page=51 HTTP/1.0" 200 -
+2026-12-29T09:37:59.300880840Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:59.382990440Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:37:59.455126590Z shop-api 172.17.0.1 "GET /api/products?page=69 HTTP/1.0" 200 -
+2026-12-29T09:37:59.472558090Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:37:59.797829710Z shop-api 172.17.0.1 "GET /api/products?page=34 HTTP/1.0" 200 -
+2026-12-29T09:37:59.949388480Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:38:00.185616410Z shop-api 172.17.0.1 "GET /api/products?page=39 HTTP/1.0" 200 -
+2026-12-29T09:38:00.401903180Z shop-api 172.17.0.1 "GET /api/products?page=20 HTTP/1.0" 200 -
+2026-12-29T09:38:00.402898100Z shop-api 172.17.0.1 "GET /api/products?page=33 HTTP/1.0" 200 -
+2026-12-29T09:38:00.549768590Z shop-api 172.17.0.1 "GET /api/products?page=5 HTTP/1.0" 200 -
+2026-12-29T09:38:00.874868740Z shop-api 172.17.0.1 "GET /api/products?page=52 HTTP/1.0" 200 -
+2026-12-29T09:38:01.015834940Z shop-api 172.17.0.1 "GET /api/products?page=82 HTTP/1.0" 200 -
+2026-12-29T09:38:01.196121370Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:38:01.490631920Z shop-api 172.17.0.1 "GET /api/products?page=74 HTTP/1.0" 200 -
+2026-12-29T09:38:01.525556830Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:38:01.551945640Z shop-api 172.17.0.1 "GET /api/products?page=6 HTTP/1.0" 200 -
+2026-12-29T09:38:02.317320960Z shop-api 172.17.0.1 "GET /api/products?page=81 HTTP/1.0" 200 -
+2026-12-29T09:38:02.333792150Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 500 -
+2026-12-29T09:38:02.382471140Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:38:02.405784510Z shop-api ERROR report: relation "daily_totals" does not exist
+2026-12-29T09:38:02.421668290Z shop-api 172.17.0.1 "GET /api/products?page=20 HTTP/1.0" 200 -
+2026-12-29T09:38:02.485574110Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:38:02.733827120Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:38:02.907658610Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:38:02.975726650Z shop-api 172.17.0.1 "GET /api/products?page=41 HTTP/1.0" 200 -
+2026-12-29T09:38:02.976335700Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:38:03.453842940Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:38:03.837477430Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:38:03.951205700Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:38:04.145881970Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:38:04.354550980Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:38:04.376851650Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:38:04.533954180Z shop-api 172.17.0.1 "GET /api/products?page=25 HTTP/1.0" 200 -
+2026-12-29T09:38:04.612604640Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:38:04.613492870Z shop-api 172.17.0.1 "GET /api/products?page=78 HTTP/1.0" 200 -
+2026-12-29T09:38:04.756917620Z shop-api 172.17.0.1 "GET /api/products?page=49 HTTP/1.0" 200 -
+2026-12-29T09:38:04.826701160Z shop-api 172.17.0.1 "GET /api/report/daily HTTP/1.0" 200 -
+2026-12-29T09:38:04.887588580Z shop-api 172.17.0.1 "GET /api/products?page=5 HTTP/1.0" 200 -
+2026-12-29T09:38:05.462933280Z shop-api 172.17.0.1 "GET /api/products?page=79 HTTP/1.0" 200 -
+2026-12-29T09:38:05.571987620Z shop-api 172.17.0.1 "GET /api/cart HTTP/1.0" 200 -
+2026-12-29T09:38:05.634452990Z shop-api 172.17.0.1 "GET /api/products?page=44 HTTP/1.0" 200 -
+2026-12-29T09:38:05.741974550Z shop-api 172.17.0.1 "GET /api/products?page=41 HTTP/1.0" 200 -
+
+@@xyz end logs 0
+
+@@xyz diff
+
+@@xyz end diff 0
+
+@@xyz top
+1291                1266                100                 Ss                  4.1                 46740               1                   python serve.py
+1522                1291                100                 S                   3.7                 40776               1                   python serve.py
+1523                1291                100                 S                   3.7                 40776               1                   python serve.py
+1526                1291                100                 S                   3.7                 40776               1                   python serve.py
+
+@@xyz end top 0
+
+@@xyz cg
+/sys/fs/cgroup/system.slice/docker-9b62b2a5c5a3836304148c2d285f31317fd2aaaa653d704492fecd055468f57c.scope/memory.current:47812608
+/sys/fs/cgroup/system.slice/docker-9b62b2a5c5a3836304148c2d285f31317fd2aaaa653d704492fecd055468f57c.scope/memory.max:536870912
+/sys/fs/cgroup/system.slice/docker-9b62b2a5c5a3836304148c2d285f31317fd2aaaa653d704492fecd055468f57c.scope/memory.events:low 0
+/sys/fs/cgroup/system.slice/docker-9b62b2a5c5a3836304148c2d285f31317fd2aaaa653d704492fecd055468f57c.scope/memory.events:high 0
+/sys/fs/cgroup/system.slice/docker-9b62b2a5c5a3836304148c2d285f31317fd2aaaa653d704492fecd055468f57c.scope/memory.events:max 0
+/sys/fs/cgroup/system.slice/docker-9b62b2a5c5a3836304148c2d285f31317fd2aaaa653d704492fecd055468f57c.scope/memory.events:oom 0
+/sys/fs/cgroup/system.slice/docker-9b62b2a5c5a3836304148c2d285f31317fd2aaaa653d704492fecd055468f57c.scope/memory.events:oom_kill 0
+/sys/fs/cgroup/system.slice/docker-9b62b2a5c5a3836304148c2d285f31317fd2aaaa653d704492fecd055468f57c.scope/memory.events:oom_group_kill 0
+/sys/fs/cgroup/system.slice/docker-9b62b2a5c5a3836304148c2d285f31317fd2aaaa653d704492fecd055468f57c.scope/cpu.max:150000 100000
+/sys/fs/cgroup/system.slice/docker-9b62b2a5c5a3836304148c2d285f31317fd2aaaa653d704492fecd055468f57c.scope/cpu.stat:usage_usec 640383662
+/sys/fs/cgroup/system.slice/docker-9b62b2a5c5a3836304148c2d285f31317fd2aaaa653d704492fecd055468f57c.scope/cpu.stat:user_usec 327922375
+/sys/fs/cgroup/system.slice/docker-9b62b2a5c5a3836304148c2d285f31317fd2aaaa653d704492fecd055468f57c.scope/cpu.stat:system_usec 312461286
+/sys/fs/cgroup/system.slice/docker-9b62b2a5c5a3836304148c2d285f31317fd2aaaa653d704492fecd055468f57c.scope/cpu.stat:core_sched.force_idle_usec 0
+/sys/fs/cgroup/system.slice/docker-9b62b2a5c5a3836304148c2d285f31317fd2aaaa653d704492fecd055468f57c.scope/cpu.stat:nr_periods 31410
+/sys/fs/cgroup/system.slice/docker-9b62b2a5c5a3836304148c2d285f31317fd2aaaa653d704492fecd055468f57c.scope/cpu.stat:nr_throttled 4
+/sys/fs/cgroup/system.slice/docker-9b62b2a5c5a3836304148c2d285f31317fd2aaaa653d704492fecd055468f57c.scope/cpu.stat:throttled_usec 16690
+/sys/fs/cgroup/system.slice/docker-9b62b2a5c5a3836304148c2d285f31317fd2aaaa653d704492fecd055468f57c.scope/cpu.stat:nr_bursts 0
+/sys/fs/cgroup/system.slice/docker-9b62b2a5c5a3836304148c2d285f31317fd2aaaa653d704492fecd055468f57c.scope/cpu.stat:burst_usec 0
+/sys/fs/cgroup/system.slice/docker-9b62b2a5c5a3836304148c2d285f31317fd2aaaa653d704492fecd055468f57c.scope/pids.current:5
+/sys/fs/cgroup/system.slice/docker-9b62b2a5c5a3836304148c2d285f31317fd2aaaa653d704492fecd055468f57c.scope/pids.max:4660
+
+@@xyz end cg 0
+
+@@xyz net
+tcp LISTEN    0      5         0.0.0.0:8080    0.0.0.0:*    
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49746
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49816
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37724
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51932
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35040
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35006
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51862
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:52070
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37316
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51884
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37626
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56136
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49650
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:55826
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35266
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:55850
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37636
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56066
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56322
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:52106
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37362
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56182
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35268
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:55884
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56456
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:55938
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49632
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49812
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49796
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56144
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49602
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56436
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37742
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49740
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56044
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51994
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56012
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49692
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51580
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37296
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:52054
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35122
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35356
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:52010
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56068
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37618
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49616
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35034
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51748
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37374
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51832
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49386
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:34992
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56076
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51850
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35670
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51692
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56240
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56046
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56202
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37470
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56040
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35216
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56028
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56228
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37328
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37534
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37544
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:55820
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35404
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49448
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49820
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35368
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51898
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56052
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35284
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:55786
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:55744
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35414
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35696
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49684
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:55800
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35072
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51532
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35440
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51954
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56092
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56048
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37708
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56278
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56264
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49484
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49564
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:55946
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56114
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51982
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51824
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51848
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:52120
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56308
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49780
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49766
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:55928
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56292
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51528
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49536
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35098
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35632
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37688
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:55984
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:34964
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49652
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:52094
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37662
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56124
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35158
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56502
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35252
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35064
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51788
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49570
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51970
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51558
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37736
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51874
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37514
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56156
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56484
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56390
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56478
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49478
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56194
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37404
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35640
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49434
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49378
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49754
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51708
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56404
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49586
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37502
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49474
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56318
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56126
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:55940
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35028
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35318
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56418
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37678
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56192
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56498
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49744
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37382
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49714
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56184
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:52082
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49506
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37576
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37394
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:55994
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35184
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51654
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56134
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37348
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:55762
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49532
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:34954
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35334
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37552
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51872
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56168
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49496
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35654
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51500
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56226
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:55962
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37602
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51596
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37474
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35084
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35214
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37650
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:55974
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51818
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51760
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56332
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51518
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56188
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49700
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51942
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:55816
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56348
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51782
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56446
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37444
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35200
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35392
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51534
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49646
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49440
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51680
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49460
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51542
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35116
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51784
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37484
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49704
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:52102
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35310
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49502
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51826
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56078
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51734
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49424
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51662
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56298
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35030
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51506
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49668
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:55862
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:52040
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56016
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:55910
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56462
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56072
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49576
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35012
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56110
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37420
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37700
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35150
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35100
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:55896
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49524
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:34990
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49550
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51570
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51610
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49530
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35232
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49612
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35058
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35172
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:52026
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49400
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:34984
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:34980
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35384
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:55894
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56006
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56356
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37592
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35646
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56376
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35426
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56198
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:55752
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35294
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51588
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35208
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49414
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56266
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:55920
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37496
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35682
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51530
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56090
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37586
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37406
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:55854
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56246
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37680
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49518
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56118
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35114
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37524
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56364
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37520
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35136
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:55840
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37540
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:55982
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51930
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51640
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37702
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56036
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51630
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51926
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56250
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:55874
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56054
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35248
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49748
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51666
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56400
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56204
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49730
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56152
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49520
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37432
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35344
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:55778
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37568
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37304
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56216
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35180
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51616
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:35054
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51910
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51718
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37344
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49538
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49670
+tcp TIME-WAIT 0      0       127.0.0.1:8080  127.0.0.1:60824
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:52090
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37356
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56020
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56098
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51804
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51648
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:34966
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56420
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:55732
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56086
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:37376
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49768
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:56106
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:49464
+tcp TIME-WAIT 0      0      172.17.0.3:8080 172.17.0.1:51786
+
+@@xyz end net 0

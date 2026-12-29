@@ -1,0 +1,345 @@
+
+@@XRAY c1
+cpu  100000 0 30000 900000 500 0 0 0 0 0
+cpu0 100000 0 30000 900000 500 0 0 0 0 0
+cpu1 100000 0 30000 900000 500 0 0 0 0 0
+cpu2 100000 0 30000 900000 500 0 0 0 0 0
+cpu3 100000 0 30000 900000 500 0 0 0 0 0
+cpu4 100000 0 30000 900000 500 0 0 0 0 0
+cpu5 100000 0 30000 900000 500 0 0 0 0 0
+cpu6 100000 0 30000 900000 500 0 0 0 0 0
+cpu7 100000 0 30000 900000 500 0 0 0 0 0
+now 1000 1.0
+ face |bytes packets
+    lo: 0 9 0 0 0 0 0 0 0 9 0 0 0 0 0 0
+  eth0: 0 9 0 0 0 0 0 0 0 9 0 0 0 0 0 0
+  eth1: 0 9 0 0 0 0 0 0 0 9 0 0 0 0 0 0
+docker0: 0 9 0 0 0 0 0 0 0 9 0 0 0 0 0 0
+@disk
+259 0 nvme0n1 10 0 0 5 10 0 0 5 0 0 9
+259 1 nvme0n1p2 10 0 0 5 10 0 0 5 0 0 9
+259 2 nvme1n1 10 0 0 5 10 0 0 5 0 0 9
+259 3 nvme2n1 10 0 0 5 10 0 0 5 0 0 9
+
+@@END c1 0
+
+@@XRAY host
+hostname=shop-prod-01
+kernel=6.8.0-49-generic
+cores=8
+uptime=3628800.12 20000000.00
+loadavg=5.42 4.90 4.10 3/612 48211
+uid=1000
+sid=48200
+PRETTY_NAME="Ubuntu 24.04.1 LTS"
+MemTotal:       32768000 kB
+MemFree:          614400 kB
+MemAvailable:    2949120 kB
+Buffers:          204800 kB
+Cached:          3276800 kB
+SReclaimable:     409600 kB
+Shmem:           1048576 kB
+SwapTotal:       4194304 kB
+SwapFree:        3145728 kB
+
+@@END host 0
+
+@@XRAY addr
+1: lo    inet 127.0.0.1/8 scope host lo
+2: eth0    inet 10.20.0.11/24 brd 10.20.0.255 scope global eth0
+3: eth1    inet 192.168.50.11/24 brd 192.168.50.255 scope global eth1
+4: docker0    inet 172.17.0.1/16 brd 172.17.255.255 scope global docker0
+
+@@END addr 0
+
+@@XRAY listen
+tcp   LISTEN 0 511 0.0.0.0:80 0.0.0.0:* users:(("nginx",pid=812,fd=6))
+tcp   LISTEN 0 511 0.0.0.0:443 0.0.0.0:* users:(("nginx",pid=812,fd=6))
+tcp   LISTEN 0 511 0.0.0.0:22 0.0.0.0:* users:(("sshd",pid=640,fd=6))
+tcp   LISTEN 0 511 127.0.0.1:5432 0.0.0.0:* users:(("postgres",pid=1100,fd=6))
+tcp   LISTEN 0 511 0.0.0.0:6379 0.0.0.0:* users:(("redis-server",pid=1220,fd=6))
+tcp   LISTEN 0 511 127.0.0.1:9090 0.0.0.0:* users:(("prometheus",pid=1900,fd=6))
+tcp   LISTEN 0 511 127.0.0.1:25 0.0.0.0:* users:(("master",pid=1700,fd=6))
+tcp   LISTEN 0 511 0.0.0.0:10050 0.0.0.0:* 
+udp   UNCONN 0 511 127.0.0.53%lo:53 0.0.0.0:* users:(("systemd-resolve",pid=600,fd=6))
+tcp   LISTEN 0 511 0.0.0.0:8080 0.0.0.0:* 
+tcp   LISTEN 0 511 0.0.0.0:3000 0.0.0.0:* 
+tcp   LISTEN 0 511 0.0.0.0:3001 0.0.0.0:* 
+tcp   LISTEN 0 511 0.0.0.0:9000 0.0.0.0:* 
+tcp   LISTEN 0 511 0.0.0.0:9001 0.0.0.0:* 
+tcp   LISTEN 0 511 0.0.0.0:9443 0.0.0.0:* 
+
+@@END listen 0
+
+@@XRAY conn
+0 0 10.20.0.11:443 10.20.0.5:40000 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40001 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40002 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40003 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40004 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40005 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40006 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40007 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40008 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40009 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40010 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40011 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40012 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40013 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40014 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40015 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40016 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40017 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40018 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40019 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40020 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40021 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40022 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40023 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40024 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40025 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40026 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40027 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40028 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40029 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40030 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40031 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40032 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40033 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40034 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40035 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40036 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40037 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40038 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40039 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40040 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40041 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40042 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40043 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40044 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40045 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40046 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40047 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40048 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40049 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40050 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40051 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40052 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40053 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40054 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40055 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40056 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40057 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40058 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.5:40059 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40000 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40001 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40002 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40003 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40004 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40005 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40006 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40007 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40008 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40009 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40010 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40011 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40012 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40013 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40014 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40015 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40016 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40017 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40018 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40019 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40020 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40021 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40022 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40023 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40024 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40025 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40026 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40027 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40028 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40029 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40030 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40031 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40032 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40033 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40034 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40035 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40036 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:443 10.20.0.6:40037 users:(("nginx",pid=813,fd=6))
+0 0 10.20.0.11:22 10.20.9.41:51044 
+0 0 127.0.0.1:41000 127.0.0.1:8080 users:(("nginx",pid=813,fd=6))
+0 0 127.0.0.1:41001 127.0.0.1:8080 users:(("nginx",pid=813,fd=6))
+0 0 127.0.0.1:41002 127.0.0.1:8080 users:(("nginx",pid=813,fd=6))
+0 0 127.0.0.1:41003 127.0.0.1:8080 users:(("nginx",pid=813,fd=6))
+0 0 127.0.0.1:41004 127.0.0.1:8080 users:(("nginx",pid=813,fd=6))
+0 0 127.0.0.1:41005 127.0.0.1:8080 users:(("nginx",pid=813,fd=6))
+0 0 127.0.0.1:41006 127.0.0.1:8080 users:(("nginx",pid=813,fd=6))
+0 0 127.0.0.1:41007 127.0.0.1:8080 users:(("nginx",pid=813,fd=6))
+0 0 127.0.0.1:41008 127.0.0.1:8080 users:(("nginx",pid=813,fd=6))
+0 0 127.0.0.1:41009 127.0.0.1:8080 users:(("nginx",pid=813,fd=6))
+0 0 127.0.0.1:41010 127.0.0.1:8080 users:(("nginx",pid=813,fd=6))
+0 0 127.0.0.1:41011 127.0.0.1:8080 users:(("nginx",pid=813,fd=6))
+0 0 127.0.0.1:41012 127.0.0.1:8080 users:(("nginx",pid=813,fd=6))
+0 0 127.0.0.1:41013 127.0.0.1:8080 users:(("nginx",pid=813,fd=6))
+0 0 127.0.0.1:42000 127.0.0.1:3000 users:(("nginx",pid=813,fd=6))
+0 0 127.0.0.1:42001 127.0.0.1:3000 users:(("nginx",pid=813,fd=6))
+0 0 127.0.0.1:42002 127.0.0.1:3000 users:(("nginx",pid=813,fd=6))
+0 0 127.0.0.1:42003 127.0.0.1:3000 users:(("nginx",pid=813,fd=6))
+0 0 127.0.0.1:42004 127.0.0.1:3000 users:(("nginx",pid=813,fd=6))
+0 0 127.0.0.1:42005 127.0.0.1:3000 users:(("nginx",pid=813,fd=6))
+0 0 127.0.0.1:42006 127.0.0.1:3000 users:(("nginx",pid=813,fd=6))
+0 0 127.0.0.1:42007 127.0.0.1:3000 users:(("nginx",pid=813,fd=6))
+0 0 127.0.0.1:42008 127.0.0.1:3000 users:(("nginx",pid=813,fd=6))
+0 0 127.0.0.1:43000 127.0.0.1:5432 users:(("python3",pid=1602,fd=6))
+0 0 127.0.0.1:43001 127.0.0.1:5432 users:(("python3",pid=1602,fd=6))
+0 0 127.0.0.1:43002 127.0.0.1:5432 users:(("python3",pid=1602,fd=6))
+0 0 127.0.0.1:43003 127.0.0.1:5432 users:(("python3",pid=1602,fd=6))
+0 0 127.0.0.1:43004 127.0.0.1:5432 users:(("python3",pid=1602,fd=6))
+0 0 127.0.0.1:43005 127.0.0.1:5432 users:(("python3",pid=1602,fd=6))
+0 0 127.0.0.1:44000 127.0.0.1:6379 users:(("python3",pid=1602,fd=6))
+0 0 127.0.0.1:44001 127.0.0.1:6379 users:(("python3",pid=1602,fd=6))
+0 0 127.0.0.1:44002 127.0.0.1:6379 users:(("python3",pid=1602,fd=6))
+0 0 127.0.0.1:44003 127.0.0.1:6379 users:(("python3",pid=1602,fd=6))
+0 0 10.20.0.11:45000 10.20.0.30:5432 users:(("postgres",pid=1105,fd=6))
+0 0 127.0.0.1:46000 127.0.0.1:9443 users:(("prometheus",pid=1900,fd=6))
+0 0 10.20.0.11:47001 10.20.0.40:587 users:(("python3",pid=1602,fd=6))
+0 0 10.20.0.11:10050 10.20.0.50:38000 
+0 0 10.20.0.11:10050 10.20.0.50:38001 
+0 0 10.20.0.11:10050 10.20.0.50:38002 
+
+@@END conn 0
+
+@@XRAY proc
+1 1 0 root S 0.0 12000 2 0::/init.scope /sbin/init
+812 812 1 root S 0.0 9000 1 0::/system.slice/nginx.service nginx: master process /usr/sbin/nginx
+813 813 812 www-data S 3.1 42000 2 0::/system.slice/nginx.service nginx: worker process
+640 640 1 root S 0 9000 4 0::/system.slice/ssh.service sshd: /usr/sbin/sshd -D
+655 655 1 root S 0 3000 5 0::/system.slice/cron.service /usr/sbin/cron -f
+600 600 1 systemd-resolve S 0 13000 6 0::/system.slice/systemd-resolved.service /usr/lib/systemd/systemd-resolved
+1100 1100 1 postgres R 8.2 6100000 4 0::/system.slice/postgresql@16-main.service /usr/lib/postgresql/16/bin/postgres -D /var/lib/postgresql/16/main
+1105 1105 1100 postgres S 1.1 240000 7 0::/system.slice/postgresql@16-main.service postgres: walsender
+1220 1220 1 redis S 1.4 1900000 7 0::/system.slice/redis-server.service /usr/bin/redis-server 0.0.0.0:6379
+1900 1900 1 prometheus S 2.0 1400000 10 0::/system.slice/prometheus.service /usr/bin/prometheus --storage.tsdb.path=/data/prometheus
+1602 1602 1 shop R 12.5 2100000 19 0::/system.slice/shop-worker.service python3 -m shop.worker --db postgres://shop:S3cret@127.0.0.1:5432/shop --smtp-password hunter2
+1700 1700 1 root S 0 6000 7 0::/system.slice/postfix.service /usr/lib/postfix/sbin/master -w
+700 700 1 root S 0.4 60000 1 0::/system.slice/docker.service /usr/bin/dockerd -H fd://
+4100 4100 1 khoi R 45.0 3900000 16 0::/user.slice/user-1001.slice/session-9.scope java -Xmx4g -jar /home/khoi/report-export.jar
+4200 4200 1 lan S 0 5200 1 0::/user.slice/user-1002.slice/session-12.scope -bash
+820 820 812 www-data S 1.0 38000 2 0::/system.slice/nginx.service nginx: worker process
+821 821 812 www-data S 1.7 38900 3 0::/system.slice/nginx.service nginx: worker process
+822 822 812 www-data S 2.4 39800 4 0::/system.slice/nginx.service nginx: worker process
+823 823 812 www-data S 3.0999999999999996 40700 5 0::/system.slice/nginx.service nginx: worker process
+824 824 812 www-data S 3.8 41600 6 0::/system.slice/nginx.service nginx: worker process
+1110 1110 1100 postgres S 0.4 310000 5 0::/system.slice/postgresql@16-main.service postgres: checkpointer
+1111 1111 1100 postgres S 0.2 120000 6 0::/system.slice/postgresql@16-main.service postgres: background writer
+1112 1112 1100 postgres S 0.6 24000 7 0::/system.slice/postgresql@16-main.service postgres: walwriter
+1113 1113 1100 postgres S 0 9000 1 0::/system.slice/postgresql@16-main.service postgres: autovacuum launcher
+1114 1114 1100 postgres R 9.1 420000 2 0::/system.slice/postgresql@16-main.service postgres: shop shop 127.0.0.1(43000) SELECT
+1115 1115 1100 postgres S 0.3 260000 3 0::/system.slice/postgresql@16-main.service postgres: shop shop 127.0.0.1(43001) idle
+1116 1116 1100 postgres D 6.4 380000 4 0::/system.slice/postgresql@16-main.service postgres: shop shop 127.0.0.1(43002) INSERT
+1610 1610 1602 shop S 5.0 420000 1 0::/system.slice/shop-worker.service python3 -m shop.worker --child
+1611 1611 1602 shop S 6.0 450000 2 0::/system.slice/shop-worker.service python3 -m shop.worker --child
+1612 1612 1602 shop S 7.0 480000 3 0::/system.slice/shop-worker.service python3 -m shop.worker --child
+4120 4120 4100 khoi Z 0 0 5 0::/user.slice/user-1001.slice/session-9.scope [report-helper]
+2001 2001 1 root S 0.7 4200000 19 0::/system.slice/docker-1111111111111111111111111111111111111111111111111111111111111111.scope /app/shop-api
+2002 2002 1 root S 1.4 900000 1 0::/system.slice/docker-2222222222222222222222222222222222222222222222222222222222222222.scope /app/shop-web
+2003 2003 1 root S 2.0999999999999996 310000 2 0::/system.slice/docker-3333333333333333333333333333333333333333333333333333333333333333.scope /app/grafana
+2004 2004 1 root S 2.8 1500000 7 0::/system.slice/docker-4444444444444444444444444444444444444444444444444444444444444444.scope /app/minio
+2006 2006 1 root S 4.199999999999999 120000 5 0::/system.slice/docker-6666666666666666666666666666666666666666666666666666666666666666.scope /app/portainer
+2100 2100 2001 root S 3.0 520000 1 0::/system.slice/docker-1111111111111111111111111111111111111111111111111111111111111111.scope node server.js --worker
+2101 2101 2001 root S 5.0 560000 2 0::/system.slice/docker-1111111111111111111111111111111111111111111111111111111111111111.scope node server.js --worker
+2102 2102 2001 root S 7.0 600000 3 0::/system.slice/docker-1111111111111111111111111111111111111111111111111111111111111111.scope node server.js --worker
+2103 2103 2001 root R 9.0 640000 4 0::/system.slice/docker-1111111111111111111111111111111111111111111111111111111111111111.scope node server.js --worker
+48200 48200 48199 admin S 0.3 1800 1 0::/user.slice/user-1000.slice/session-9.scope sh -s
+48200 48211 48200 admin R 240 4100 1 0::/user.slice/user-1000.slice/session-9.scope ps -e -o sid=
+
+@@END proc 0
+
+@@XRAY svc
+nginx.service loaded active running A high performance web server
+ssh.service loaded active running OpenBSD Secure Shell server
+cron.service loaded active running Regular background program processing daemon
+systemd-resolved.service loaded active running Network Name Resolution
+postgresql@16-main.service loaded active running PostgreSQL Cluster 16-main
+redis-server.service loaded active running Advanced key-value store
+prometheus.service loaded active running Monitoring system
+shop-worker.service loaded active running Shop background worker
+postfix.service loaded active running Mail transport agent
+docker.service loaded active running Docker Application Container Engine
+backup-nightly.service loaded failed failed Nightly database backup
+apt-daily.service loaded inactive dead Daily apt download
+
+@@END svc 0
+
+@@XRAY df
+Filesystem Type 1024-blocks Used Available Capacity Mounted on
+/dev/nvme0n1p2 ext4 102400000 63488000 38912000 62% /
+/dev/nvme0n1p1 vfat 1046508 6220 1040288 1% /boot/efi
+/dev/nvme1n1 xfs 524288000 477102080 47185920 91% /data
+/dev/nvme2n1 ext4 209715200 167772160 41943040 80% /var/lib/docker
+tmpfs tmpfs 3276800 2000 3274800 1% /run
+
+@@END df 0
+
+@@XRAY inode
+Filesystem Inodes IUsed IFree IUse% Mounted on
+/dev/nvme0n1p2 6553600 420000 6133600 7% /
+/dev/nvme1n1 262144000 310000 261834000 1% /data
+/dev/nvme2n1 13107200 2100000 11007200 17% /var/lib/docker
+
+@@END inode 0
+
+@@XRAY ctr
+1111111111111111111111111111111111111111111111111111111111111111|shop-api|registry.local/shop-api:2.14.0|running|Up 6 days (healthy)
+2222222222222222222222222222222222222222222222222222222222222222|shop-web|registry.local/shop-web:5.3.1|running|Up 6 days
+3333333333333333333333333333333333333333333333333333333333333333|grafana|grafana/grafana:11.2.0|running|Up 3 weeks
+4444444444444444444444444444444444444444444444444444444444444444|minio|minio/minio:RELEASE.2024-09-22|running|Up 3 weeks
+5555555555555555555555555555555555555555555555555555555555555555|image-resizer|registry.local/resizer:1.0.7|restarting|Restarting (137) 8 seconds ago
+6666666666666666666666666666666666666666666666666666666666666666|portainer|portainer/portainer-ce:2.21|running|Up 3 weeks
+
+@@END ctr 0
+
+@@XRAY ctrx
+1111111111111111111111111111111111111111111111111111111111111111|0|{"8080/tcp": [{"HostIp": "0.0.0.0", "HostPort": "8080"}]}|[{"Type": "volume", "Name": "api_uploads", "Source": "/var/lib/docker/volumes/api_uploads/_data", "Destination": "/data"}]
+2222222222222222222222222222222222222222222222222222222222222222|0|{"3000/tcp": [{"HostIp": "0.0.0.0", "HostPort": "3000"}]}|[]
+3333333333333333333333333333333333333333333333333333333333333333|1|{"3000/tcp": [{"HostIp": "0.0.0.0", "HostPort": "3001"}]}|[{"Type": "volume", "Name": "grafana_data", "Source": "/var/lib/docker/volumes/grafana_data/_data", "Destination": "/data"}]
+4444444444444444444444444444444444444444444444444444444444444444|0|{"9000/tcp": [{"HostIp": "0.0.0.0", "HostPort": "9000"}], "9001/tcp": [{"HostIp": "0.0.0.0", "HostPort": "9001"}]}|[{"Type": "bind", "Source": "/data/minio", "Destination": "/data/minio"}]
+5555555555555555555555555555555555555555555555555555555555555555|42|{}|[{"Type": "volume", "Name": "api_uploads", "Source": "/var/lib/docker/volumes/api_uploads/_data", "Destination": "/data"}]
+6666666666666666666666666666666666666666666666666666666666666666|0|{"9443/tcp": [{"HostIp": "0.0.0.0", "HostPort": "9443"}]}|[{"Type": "bind", "Source": "/var/run/docker.sock", "Destination": "/var/run/docker.sock"}, {"Type": "volume", "Name": "portainer_data", "Source": "/var/lib/docker/volumes/portainer_data/_data", "Destination": "/data"}]
+
+@@END ctrx 0
+
+@@XRAY log
+Hint: You are currently not seeing messages from other users and the system.
+2026-12-29T02:00:04+0700 shop-prod-01 systemd[1]: Failed to start backup-nightly.service - Nightly database backup.
+2026-12-29T05:41:17+0700 shop-prod-01 kernel: Out of memory: Killed process 39120 (resizer) total-vm:4210032kB
+
+@@END log 0
+
+@@XRAY c2
+cpu  100280 0 30068 900446 500 0 0 0 0 0
+cpu0 100065 0 30016 900018 500 0 0 0 0 0
+cpu1 100051 0 30012 900036 500 0 0 0 0 0
+cpu2 100024 0 30006 900069 500 0 0 0 0 0
+cpu3 100009 0 30002 900088 500 0 0 0 0 0
+cpu4 100076 0 30019 900005 500 0 0 0 0 0
+cpu5 100017 0 30004 900078 500 0 0 0 0 0
+cpu6 100006 0 30001 900092 500 0 0 0 0 0
+cpu7 100032 0 30008 900060 500 0 0 0 0 0
+now 1001 1.0
+ face |bytes packets
+    lo: 4000000 9 0 0 0 0 0 0 4000000 9 0 0 0 0 0 0
+  eth0: 18400000 9 0 0 0 0 0 0 46200000 9 0 0 0 0 0 0
+  eth1: 2100000 9 0 0 0 0 0 0 600000 9 0 0 0 0 0 0
+docker0: 3000000 9 0 0 0 0 0 0 3000000 9 0 0 0 0 0 0
+@disk
+259 0 nvme0n1 10 0 2343 5 10 0 9375 5 0 90 9
+259 1 nvme0n1p2 10 0 2343 5 10 0 9375 5 0 90 9
+259 2 nvme1n1 10 0 187500 5 10 0 80078 5 0 780 9
+259 3 nvme2n1 10 0 11718 5 10 0 42968 5 0 310 9
+
+@@END c2 0

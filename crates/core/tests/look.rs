@@ -1,0 +1,211 @@
+//! Each file in `look/` is the raw answer of the sample VM (see `samples/vm`) to one request.
+//! The VM has faults on purpose, and these tests check that the reader sees them.
+use xray_core::look::{plan, read, Ask, Detail, Row};
+use xray_core::{GroupStatus, Severity::Crit};
+
+macro_rules! answer {
+    ($file:literal, $id:expr) => {
+        read(&Ask::new($id), "xyz", include_bytes!(concat!("look/", $file, ".txt")), 5)
+    };
+}
+fn rows<'a>(d: &'a Detail, part: &str) -> &'a [Row] {
+    d.parts.iter().find(|p| p.id == part).and_then(|p| p.table.as_ref()).map(|t| t.rows.as_slice()).unwrap_or_else(|| panic!("{} has no table {part}", d.id))
+}
+fn body<'a>(d: &'a Detail, part: &str) -> &'a str {
+    &d.parts.iter().find(|p| p.id == part).and_then(|p| p.text.as_ref()).unwrap_or_else(|| panic!("{} has no text {part}", d.id)).body
+}
+fn fact<'a>(d: &'a Detail, label: &str) -> &'a str {
+    d.facts.iter().find(|f| f.label == label).map(|f| f.value.as_str()).unwrap_or_else(|| panic!("{} has no fact {label}: {:?}", d.id, d.facts))
+}
+fn link<'a>(d: &'a Detail, label: &str) -> Option<&'a str> {
+    d.facts.iter().find(|f| f.label == label).and_then(|f| f.link.as_deref())
+}
+fn says(d: &Detail, text: &str) -> bool {
+    d.notes.iter().any(|n| n.text.contains(text))
+}
+
+#[test]
+fn a_folder_leads_to_its_files() {
+    let d = answer!("dir", "dir:/etc/nginx");
+    let all = rows(&d, "entries");
+    assert_eq!(all.len(), 17);
+    let conf = all.iter().find(|r| r.cells[0] == "nginx.conf").unwrap();
+    assert_eq!((conf.link.as_deref(), conf.tag.as_str()), (Some("file:/etc/nginx/nginx.conf"), "conf"));
+    assert!(conf.weight > 100.0 && conf.at.is_some());
+    assert_eq!(all.iter().find(|r| r.cells[0] == "conf.d").unwrap().link.as_deref(), Some("dir:/etc/nginx/conf.d"));
+    assert_eq!((link(&d, "Nằm trên"), link(&d, "Gắn ở")), (Some("disk:vda"), Some("mnt:/")));
+}
+
+#[test]
+fn a_file_shows_its_text_but_not_its_secrets() {
+    let d = answer!("env", "file:/etc/shop/worker.env");
+    assert!(body(&d, "body").contains("LOG_LEVEL=info") && body(&d, "body").contains("SMTP_PASSWORD=***"));
+    assert_eq!(d.parts[0].text.as_ref().unwrap().masked, 2);
+    assert_eq!((fact(&d, "Quyền"), fact(&d, "Dung lượng")), ("rw-r----- (640)", "106 byte"));
+    // Only when asked in so many words
+    let open = read(&Ask { raw: true, ..Ask::new("file:/etc/shop/worker.env") }, "xyz", include_bytes!("look/env.txt"), 5);
+    assert!(!body(&open, "body").contains("***"));
+}
+
+#[test]
+fn a_file_that_may_not_be_read_still_has_metadata() {
+    let d = answer!("denied", "file:/etc/shadow");
+    assert!(d.found);
+    assert_eq!(d.parts.iter().find(|p| p.id == "body").unwrap().status, GroupStatus::Denied);
+    assert_eq!(fact(&d, "Quyền"), "rw-r----- (640)");
+}
+
+#[test]
+fn a_log_opens_at_its_end_and_says_who_writes_it() {
+    let d = answer!("log", "file:/var/log/nginx/shop.error.log");
+    let t = d.parts[0].text.as_ref().unwrap();
+    assert_eq!((t.lang.as_str(), t.page, t.pages), ("log", 2, 4));
+    assert!(t.body.trim_end().ends_with(r#"host: "shop.example""#));
+    assert!(d.facts.iter().any(|f| f.label == "Đang được mở bởi" && f.link.as_deref() == Some("pid:503")));
+}
+
+#[test]
+fn words_are_found_across_files() {
+    let d = answer!("grep", "grep:/etc:6379");
+    assert_eq!(d.id, "grep:/etc\n6379");
+    let hit = rows(&d, "hits").iter().find(|r| r.cells[2] == "port 6379").unwrap();
+    assert_eq!((hit.link.as_deref(), hit.cells[1].as_str()), (Some("file:/etc/redis/redis.conf"), "139"));
+}
+
+#[test]
+fn a_failed_service_says_why() {
+    let d = answer!("failed", "svc:backup-nightly.service");
+    assert!(d.notes[0].severity == Crit && d.notes[0].text.contains("hết chỗ trên ổ đĩa"), "{:?}", d.notes);
+    assert!(body(&d, "log").contains("can khoang 48 GB") && body(&d, "unit").contains("ExecStart=/usr/local/bin/backup-nightly"));
+    assert_eq!(link(&d, "File unit"), Some("file:/etc/systemd/system/backup-nightly.service"));
+    // Tue 2026-12-29 15:36:12 +07
+    assert_eq!(d.facts.iter().find(|f| f.label == "Dừng từ").unwrap().at, Some(1798533372));
+}
+
+#[test]
+fn a_log_this_account_may_not_see_is_not_an_empty_log() {
+    let hint = "Hint: You are currently not seeing messages from other users and the system.\n      Users in groups 'adm', 'systemd-journal' can see all messages.\n      Pass -q to turn off this notice.\n";
+    let log = |body: &str| {
+        let raw = format!("\n@@xyz who\n1001\n1798536873 +0700\n7\n\n@@xyz end who 0\n\n@@xyz show\nId=a.service\nLoadState=loaded\nActiveState=active\n\n@@xyz end show 0\n\n@@xyz log\n{hint}{body}\n\n@@xyz end log 0\n");
+        let d = read(&Ask::new("svc:a.service"), "xyz", raw.as_bytes(), 5);
+        let p = d.parts.into_iter().find(|p| p.id == "log").unwrap();
+        (p.status, p.text.unwrap().body)
+    };
+    assert_eq!(log("-- No entries --"), (GroupStatus::Denied, String::new()));
+    assert_eq!(log("2026-12-29T15:33:45+07:00 h a[1]: hello"), (GroupStatus::Partial, "2026-12-29T15:33:45+07:00 h a[1]: hello".into()));
+}
+
+#[test]
+fn a_full_partition_finds_the_removed_file() {
+    let d = answer!("mnt", "mnt:/data");
+    assert!(d.notes[0].severity == Crit && says(&d, "3.1 GB đang bị giữ bởi file đã xóa"), "{:?}", d.notes);
+    let held = rows(&d, "deleted");
+    // Five processes share one open file: it takes up its space once.
+    assert_eq!((held.len(), held[0].cells[0].as_str()), (1, "/data/logs/worker-trace.log"));
+    assert_eq!(link(&d, "Nằm trên ổ"), Some("disk:vdb"));
+}
+
+#[test]
+fn a_port_knows_its_program_callers_and_firewall_rules() {
+    let d = answer!("port", "port:tcp:public:443");
+    assert_eq!((link(&d, "Chương trình đang nghe"), link(&d, "Thuộc về")), (Some("pid:503"), Some("svc:nginx.service")));
+    assert_eq!((rows(&d, "peers")[0].cells[0].as_str(), rows(&d, "peers")[0].weight), ("10.20.0.5", 9.0));
+    assert!(rows(&d, "fw").iter().any(|r| r.cells[0] == "tcp dport 443 accept"));
+}
+
+#[test]
+fn guessing_passwords_stands_out() {
+    let d = answer!("peer", "peer:10.20.0.99");
+    assert!(says(&d, "Giống đang dò mật khẩu"), "{:?}", d.notes);
+    assert_eq!(link(&d, "Đi qua card"), Some("nic:eth0"));
+}
+
+#[test]
+fn a_process_has_family_files_and_sockets() {
+    let d = answer!("pid", "pid:503");
+    assert_eq!(rows(&d, "tree").iter().map(|r| r.tag.as_str()).collect::<Vec<_>>(), ["cha", "đang xem", "con", "con", "con", "con"]);
+    assert!(rows(&d, "fds").iter().any(|r| r.link.as_deref() == Some("file:/var/log/nginx/shop.error.log")));
+    assert!(rows(&d, "net").iter().any(|r| r.link.as_deref() == Some("port:tcp:public:443")));
+    assert!(rows(&d, "libs").iter().all(|r| r.tag != "deleted"), "shared memory is not a removed library");
+}
+
+#[test]
+fn a_container_opens_like_a_small_machine() {
+    let d = answer!("ctr", "ctr:shop-api");
+    assert!(rows(&d, "procs").len() >= 3);
+    assert!(d.facts.iter().any(|f| f.link.as_deref().is_some_and(|l| l.starts_with("dir:/proc/") && l.ends_with("/root"))), "{:?}", d.facts);
+    assert!(rows(&d, "mounts").iter().any(|r| r.link.as_deref().is_some_and(|l| l.starts_with("dir:/var/lib/docker/volumes/api_uploads"))));
+    // Docker writes UTC; the reader sees the server's own time, like in every other log.
+    assert!(body(&d, "log").lines().next().unwrap().contains("+07:00 "), "{:?}", body(&d, "log").lines().next());
+    let all = serde_json::to_string(&d).unwrap();
+    assert!(all.contains("***") || !all.to_lowercase().contains("password"), "environment values must be masked");
+}
+
+#[test]
+fn the_tool_is_not_on_its_own_cpu_list() {
+    let d = answer!("cpu", "cpu");
+    let raw = include_str!("look/cpu.txt");
+    let me = raw.split("@@xyz who\n").nth(1).unwrap().lines().nth(2).unwrap();
+    assert!(raw.lines().any(|l| l.split_whitespace().next() == Some(me) && l.contains(" ps -e ")));
+    assert!(rows(&d, "procs").iter().all(|r| !r.cells[0].starts_with("ps -e") && !r.cells[0].starts_with("timeout ")));
+    assert!(rows(&d, "procs")[0].cells[0].contains("worker.py") && rows(&d, "cores").len() == 4);
+}
+
+#[test]
+fn the_network_view_reads_routes_and_neighbours() {
+    let d = answer!("net", "net");
+    assert_eq!(link(&d, "Cổng ra ngoài"), Some("peer:10.20.0.1"));
+    assert!(rows(&d, "routes").len() == 4 && rows(&d, "neigh").iter().any(|r| r.cells[0] == "10.20.0.99"));
+}
+
+#[test]
+fn an_answer_cut_anywhere_never_panics() {
+    let raw = include_bytes!("look/failed.txt");
+    for cut in (0..raw.len()).step_by(997) {
+        read(&Ask::new("svc:backup-nightly.service"), "xyz", &raw[..cut], 5);
+    }
+    for id in ["dir:/x", "file:/x", "pid:1", "ctr:a", "port:tcp:public:1", "net", "cpu", "mem", "os", "disk:sda", "nic:eth0", "peer:10.0.0.1", "mnt:/", "size:/x", "big:/x", "grep:/x\ny"] {
+        read(&Ask::new(id), "xyz", b"", 5);
+        read(&Ask::new(id), "xyz", b"\n@@xyz who\n", 5);
+    }
+}
+
+#[test]
+fn file_contents_cannot_pretend_to_be_a_section() {
+    let mut raw = include_bytes!("look/env.txt").to_vec();
+    raw.extend_from_slice(b"\n@@other stat\nregular file|777|-rwxrwxrwx|evil\n\n@@other end stat 0\n");
+    assert_eq!(fact(&read(&Ask::new("file:/etc/shop/worker.env"), "xyz", &raw, 5), "Quyền"), "rw-r----- (640)");
+}
+
+/// What a line of shell would change on the server, if anything.
+fn harm(l: &str) -> Option<&'static str> {
+    const WORDS: [&str; 15] = ["rm", "mv", "cp", "tee", "kill", "chmod", "chown", "touch", "mkdir", "mktemp", "ln", "truncate", "reboot", "mount", "umount"];
+    const PHRASES: [&str; 7] = ["systemctl restart", "systemctl stop", "docker rm", "docker stop", "docker exec", " -delete", "sed -i"];
+    let first = |c: &str| c.split_whitespace().find(|w| !matches!(*w, "$T" | "$L" | "do" | "then" | "else" | "!")).unwrap_or("").to_string();
+    if let Some(w) = WORDS.into_iter().find(|w| l.split(['|', ';', '&', '(', ')', '`', '{']).any(|c| first(c) == *w)) {
+        return Some(w);
+    }
+    if let Some(p) = PHRASES.into_iter().find(|p| l.contains(p)) {
+        return Some(p);
+    }
+    // Output goes nowhere but back over SSH, or to /dev/null.
+    l.match_indices('>').any(|(i, _)| {
+        let to = l[i + 1..].trim_start_matches(['>', ' ']);
+        let quoted = l[..i].matches('\'').count() % 2 == 1 || l[..i].matches('"').count() % 2 == 1;
+        !quoted && !to.starts_with("/dev/null") && !to.starts_with('&')
+    }).then_some(">")
+}
+
+#[test]
+fn scripts_only_read() {
+    for bad in ["$T rm -f /a", "echo x > /etc/a", "has a && kill 1", "if a; then mv b c; fi", "echo 1 >>/a", "x=$(mktemp)"] {
+        assert!(harm(bad).is_some(), "the check itself misses: {bad}");
+    }
+    let ids = ["dir:/a", "size:/a", "big:/a", "file:/a", "grep:/a\nb", "mnt:/a", "pid:1", "svc:a", "ctr:a", "port:tcp:public:1", "nic:a", "net", "peer:10.0.0.1", "disk:sda", "cpu", "mem", "os"];
+    let looks = ids.map(|id| (id, String::from_utf8(plan(&Ask::new(id), "xyz").unwrap()).unwrap()));
+    for (id, s) in looks.iter().map(|(a, b)| (*a, b.as_str())).chain([("scan", xray_core::SCAN_SCRIPT)]) {
+        for l in s.lines().filter(|l| !l.trim_start().starts_with('#')) {
+            assert_eq!(harm(l), None, "{id}: {l}");
+        }
+    }
+}

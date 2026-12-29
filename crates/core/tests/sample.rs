@@ -1,0 +1,75 @@
+use xray_core::{model::*, parse, Snapshot};
+
+const RAW: &str = include_str!("scan.txt");
+
+fn sample() -> Snapshot {
+    parse(RAW, 0)
+}
+fn has(s: &Snapshot, from: &str, to: &str, kind: &str) -> bool {
+    s.edges.iter().any(|e| e.from == from && e.to == to && e.kind == kind)
+}
+
+#[test]
+fn joins_ports_processes_containers_and_disks() {
+    let s = sample();
+    for (f, t, k) in [
+        ("port:tcp:public:443", "svc:nginx.service", "listens"),
+        ("port:tcp:public:8080", "ctr:shop-api", "listens"),
+        ("svc:nginx.service", "port:tcp:public:8080", "calls"),
+        ("svc:shop-worker.service", "port:tcp:local:5432", "calls"),
+        ("ctr:shop-api", "vol:api_uploads", "uses"),
+        ("vol:api_uploads", "mnt:/var/lib/docker", "stored_on"),
+        ("bind:/data/minio", "mnt:/data", "stored_on"),
+        ("peer:10.20.0.5", "port:tcp:public:443", "connects"),
+        ("svc:shop-worker.service", "peer:10.20.0.40", "connects"),
+    ] {
+        assert!(has(&s, f, t, k), "{f} -{k}-> {t}");
+    }
+}
+
+#[test]
+fn secrets_never_reach_the_snapshot() {
+    let j = serde_json::to_string(&sample()).unwrap();
+    assert!(RAW.contains("S3cret") && RAW.contains("hunter2"));
+    assert!(!j.contains("S3cret") && !j.contains("hunter2"));
+}
+
+#[test]
+fn the_scan_leaves_itself_out() {
+    let s = sample();
+    assert!(RAW.contains(" sh -s") && RAW.contains(" ps -e "));
+    assert!(s.nodes.iter().all(|n| n.members.iter().all(|m| m.name != "sh" && m.name != "ps")));
+}
+
+#[test]
+fn scores_and_explains() {
+    let s = sample();
+    let t: Vec<&str> = s.health.findings.iter().map(|f| f.title.as_str()).collect();
+    for want in ["/data đã dùng 91%", "backup-nightly", "image-resizer", "Redis", "OOM"] {
+        assert!(t.iter().any(|x| x.contains(want)), "{want} missing in {t:?}");
+    }
+    let lost: u32 = s.health.findings.iter().map(|f| f.penalty).sum();
+    assert_eq!(s.health.score, 100u32.saturating_sub(lost));
+}
+
+#[test]
+fn missing_rights_degrade_one_group_only() {
+    let s = sample();
+    assert_eq!(s.groups["network"], GroupStatus::Partial);
+    assert_eq!(s.groups["logs"], GroupStatus::Partial);
+    let (a, rest) = RAW.split_once("@@XRAY ctr\n").unwrap();
+    let (_, b) = rest.split_once("@@END ctr 0").unwrap();
+    let s = parse(&format!("{a}@@XRAY ctr\npermission denied while trying to connect to the docker API\n@@END ctr 1{b}"), 0);
+    assert_eq!(s.groups["containers"], GroupStatus::Denied);
+    assert_eq!(s.groups["storage"], GroupStatus::Ok);
+    assert!(s.nodes.iter().any(|n| n.kind == Kind::Service));
+}
+
+#[test]
+fn survives_cut_input() {
+    for i in (0..RAW.len()).step_by(97) {
+        parse(&RAW[..i], 0);
+        parse(&RAW[i..], 0);
+    }
+    parse("", 0);
+}

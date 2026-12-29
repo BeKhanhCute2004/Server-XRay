@@ -1,0 +1,11 @@
+r blk lsblk -b -P -o NAME,TYPE,SIZE,FSTYPE,MOUNTPOINT,LABEL,MODEL,SERIAL,ROTA,TRAN,VENDOR,PKNAME "/dev/$A"
+b queue; for f in scheduler nr_requests rotational logical_block_size read_ahead_kb write_cache; do echo "$f=$(cat "/sys/block/$A/queue/$f" 2>/dev/null)"; done; echo "inflight=$(cat "/sys/block/$A/inflight" 2>/dev/null)"; e queue 0
+io() { grep -w "$A" /proc/diskstats; cat /proc/uptime; grep -H _bytes /proc/[0-9]*/io 2>/dev/null; }
+b io1; io; e io1 0; sleep 1; b io2; io; e io2 0
+b names; grep -H . /proc/[0-9]*/comm 2>/dev/null; e names 0
+r df df -PTk
+r pvs pvs --noheadings --separator '|' -o pv_name,vg_name,pv_size,pv_free --units g
+r lvs lvs --noheadings --separator '|' -o lv_name,vg_name,lv_size,lv_attr --units g
+b raid; cat /proc/mdstat 2>/dev/null; e raid 0
+r smart smartctl -H -A "/dev/$A"
+b kernel; if has journalctl; then $T journalctl -k --no-pager -o short-iso -n 3000 2>/dev/null | grep -wE -- "$A|EXT4-fs error|XFS.*error|I/O error" | tail -n 60; fi; e kernel 0

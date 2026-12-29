@@ -1,0 +1,62 @@
+
+@@xyz who
+1001
+1798536926 +0700
+65854
+
+@@xyz end who 0
+
+@@xyz stat
+regular file|640|-rw-r-----|root|0|shadow|42|788|8|512|1|1083|1798534843|1794450000|1798534837|1798532974
+
+@@xyz end stat 0
+
+@@xyz real
+/etc/shadow
+
+@@xyz end real 0
+
+@@xyz mime
+regular file, no read permission
+
+@@xyz end mime 0
+
+@@xyz what
+regular file, no read permission
+
+@@xyz end what 0
+
+@@xyz acl
+user::rw-
+group::r--
+other::---
+
+
+@@xyz end acl 0
+
+@@xyz attr
+lsattr: Permission denied While reading flags on /etc/shadow
+
+@@xyz end attr 1
+
+@@xyz cap
+
+@@xyz end cap 0
+
+@@xyz pkg
+
+
+@@xyz end pkg 0
+
+@@xyz users
+
+@@xyz end users 0
+
+@@xyz sha
+
+@@xyz end sha 0
+
+@@xyz body
+Permission denied
+
+@@xyz end body 1

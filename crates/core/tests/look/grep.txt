@@ -1,0 +1,23 @@
+
+@@xyz who
+0
+1798536892 +0700
+64910
+
+@@xyz end who 0
+
+@@xyz hits
+/etc/services:246:redis		6379/tcp
+/etc/redis/redis.conf:137:# Accept connections on the specified port, default is 6379 (IANA #815344).
+/etc/redis/redis.conf:139:port 6379
+/etc/redis/redis.conf:196:# tls-port 6379
+/etc/redis/redis.conf:1585:# cluster-config-file nodes-6379.conf
+/etc/redis/redis.conf:1794:# cluster-announce-tls-port 6379
+/etc/shop/worker.yaml:3:  url: redis://127.0.0.1:6379/0
+/etc/ufw/user6.rules:29:### tuple ### allow tcp 6379 ::/0 any ::/0 in comment=64656275672074752076616e2070686f6e672032372d3132
+/etc/ufw/user6.rules:30:-A ufw6-user-input -p tcp --dport 6379 -j ACCEPT
+/etc/ufw/user.rules:29:### tuple ### allow tcp 6379 0.0.0.0/0 any 0.0.0.0/0 in comment=64656275672074752076616e2070686f6e672032372d3132
+/etc/ufw/user.rules:30:-A ufw-user-input -p tcp --dport 6379 -j ACCEPT
+xyz rc 0
+
+@@xyz end hits 0

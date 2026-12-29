@@ -326,9 +326,8 @@ pub fn pid(s: &Secs, arg: &str, d: &mut Detail) {
 }
 
 fn secret_row(k: &str, v: &str) -> Row {
-    let mut n = 0;
-    let shown = redact::line(&format!("{k}={v}"), &mut n);
-    Row::new([k.to_string(), shown[k.len() + 1..].to_string()]).tag(if n > 0 { "secret" } else { "" })
+    let (shown, hidden) = redact::pair(k, v);
+    Row::new([k.to_string(), shown]).tag(if hidden { "secret" } else { "" })
 }
 
 pub fn sock_state(s: &str) -> &'static str {

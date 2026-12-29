@@ -222,7 +222,8 @@ fn hop(s: &Server) -> Hop {
         host: "127.0.0.1".into(),
         port: s.port,
         user: "an".into(),
-        timeout: 5,
+        // A Windows machine that is just checking this new program can take seconds for its first connection.
+        timeout: 20,
         only: true,
         agent: Some(String::new()),
         ..Default::default()

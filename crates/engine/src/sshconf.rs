@@ -37,6 +37,10 @@ impl Spec {
             Some((u, r)) => (Some(u.to_string()).filter(|u| !u.is_empty()), r),
             None => (None, s),
         };
+        // user:password@host, as in a web address: this would end up in the list of servers.
+        if user.as_ref().is_some_and(|u| u.contains(':')) {
+            return Err(fail("bad_request", "Đừng gõ mật khẩu vào địa chỉ. Chỉ cần user@host, server hỏi mật khẩu thì app sẽ hỏi bạn."));
+        }
         let number = |p: &str| p.parse::<u16>().ok().filter(|p| *p > 0).ok_or_else(|| fail("bad_request", format!("port không hợp lệ: {p}")));
         let (host, port) = if let Some(r) = rest.strip_prefix('[') {
             let (h, tail) = r.split_once(']').ok_or_else(|| fail("bad_request", "thiếu dấu ] ở địa chỉ IPv6"))?;
@@ -147,11 +151,13 @@ pub fn untilde(p: &str) -> PathBuf {
 /// A file somebody wrote by hand. Notepad may have put a mark in front, PowerShell may have made it UTF-16,
 /// and a comment in an old code page must not hide all the rest.
 pub fn read_text(path: &Path) -> std::io::Result<String> {
-    let b = std::fs::read(path)?;
-    Ok(match &b[..] {
+    std::fs::read(path).map(|b| decode(&b))
+}
+pub fn decode(b: &[u8]) -> String {
+    match b {
         [0xff, 0xfe, r @ ..] => String::from_utf16_lossy(&r.as_chunks().0.iter().map(|c| u16::from_le_bytes(*c)).collect::<Vec<_>>()),
         [0xef, 0xbb, 0xbf, r @ ..] | r => String::from_utf8_lossy(r).into_owned(),
-    })
+    }
 }
 
 impl Config {
@@ -383,7 +389,8 @@ mod tests {
         assert_eq!((spec("web1:2222").port, spec("[fe80::1]:23").port, spec("fe80::1").port), (Some(2222), Some(23), None));
         assert_eq!(spec("[fe80::1]:23").host, "fe80::1");
         assert_eq!(spec("a@b@host").user.as_deref(), Some("a@b"), "a domain account may hold an @");
-        for bad in ["", "an@", "host:0", "host:x", "-oProxyCommand=x", "a b", "[::1"] {
+        assert!(!Spec::parse("an:Bi-mat@host").unwrap_err().to_string().contains("Bi-mat"));
+        for bad in ["", "an@", "an:x@host", "host:0", "host:x", "-oProxyCommand=x", "a b", "[::1"] {
             assert!(Spec::parse(bad).is_err(), "{bad}");
         }
     }

@@ -67,6 +67,7 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
     // Many small steps are compared with how it was before the first of them, a scan by hand with the one just before.
     setBase(b => (!auto || b === null || b === x.replaced ? (old === x.replaced ? x.scan ?? null : old) : b));
     setSrc(x); setInfo(x.info); setRounds({}); onChange(x);
+    if (x.said) say(x.said);
   };
 
   useEffect(() => { document.title = `${h.hostname}${info?.production ? ' [production]' : ''} - server-xray`; return () => { document.title = 'server-xray'; }; }, [h.hostname, info?.production]);

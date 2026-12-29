@@ -20,6 +20,13 @@ mkdir -p /opt/noisy; printf '#!/bin/sh\necho "Welcome! @@XRAY host"; echo "Last 
 P=$(command -v python3 || command -v python || true)
 mkdir -p /srv/app /var/log/app; echo 'DB_PASSWORD=Bi-mat-trong-file-77' > /srv/app/.env; chmod 640 /srv/app/.env
 printf 'listen_addresses = *\npassword = "Bi-mat-cau-hinh-88"\n' > /etc/app.conf
+# The shapes in which people really leave their secrets lying around
+mkdir -p /etc/wireguard /etc/cron.daily /srv/app/secrets
+printf "<?php\ndefine('DB_NAME', 'shop');\ndefine('DB_PASSWORD', 'Bi-mat-wordpress-22');\n" > /srv/app/wp-config.php
+printf '[Interface]\nPrivateKey = Bi-mat-wireguard-33333333333333=\nAddress = 10.8.0.1/24\n' > /etc/wireguard/wg0.conf
+printf '#!/bin/sh\ncurl -s -u admin:Bi-mat-curl-44 http://127.0.0.1:9000/ >/dev/null\nmysqldump -uroot -pBi-mat-mysql-55 shop\n' > /etc/cron.daily/backup-db
+printf 'env:\n- name: DB_PASSWORD\n  value: Bi-mat-kube-11\n- name: MODE\n  value: prod\n' > /srv/app/deploy.yaml
+echo Bi-mat-docker-12 > /srv/app/secrets/db; echo 'db:5432:shop:shop:Bi-mat-pgpass-13' > /srv/app/.pgpass
 cat > /srv/app/app.py <<'PY'
 import socket, sys, time, threading
 def serve(host, port):

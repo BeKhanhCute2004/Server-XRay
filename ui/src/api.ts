@@ -113,7 +113,7 @@ export type Hello = {
   store: string | null; store_trouble: string | null;
 };
 /** `replaced`: a scan that showed the same and made way for this one. */
-export type Scan = { id: number; target: string; snapshot: Snapshot; replaced: number | null; session: Info };
+export type Scan = { /** null when it could not be saved, `trouble` says why */ id: number | null; trouble: string | null; target: string; snapshot: Snapshot; replaced: number | null; session: Info };
 
 export async function call<M extends keyof Calls>(method: M, args: Calls[M][0]): Promise<Calls[M][1]> {
   try { return (await send(method, args)) as Calls[M][1]; } catch (e) {

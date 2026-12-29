@@ -53,7 +53,8 @@ pub fn now() -> u64 {
 
 /// The newest scan of a session.
 struct Last {
-    id: i64,
+    /// None when it could not be saved
+    id: Option<i64>,
     snap: Arc<Snapshot>,
     auto: bool,
 }
@@ -540,14 +541,17 @@ impl Engine {
         let raw = work::scan_raw(&s.conn, if patient { work::PATIENT } else { work::WAIT }).await?;
         let snap = Arc::new(work::parse(&raw)?);
         *s.names.lock().unwrap() = work::names(&snap);
-        let id = self.store.add_scan(&s.target, s.conn.user(), s.conn.is_root(), &snap)?;
+        // With no room left on this computer the server can still be looked at, there is just no history of it.
+        let kept = self.store.add_scan(&s.target, s.conn.user(), s.conn.is_root(), &snap);
+        let id = kept.as_ref().ok().copied();
         let last = s.last.lock().unwrap().replace(Last { id, snap: snap.clone(), auto });
         // Scans that follow every command would soon push the older history out, so one that shows nothing new takes
         // the place of the one before it.
-        let same = last.filter(|l| auto && l.auto && xray_core::diff::diff(&l.snap, &snap).changes.is_empty()).map(|l| l.id);
+        let same = last.filter(|l| id.is_some() && auto && l.auto && xray_core::diff::diff(&l.snap, &snap).changes.is_empty()).and_then(|l| l.id);
         let replaced = same.filter(|old| self.store.drop_plain(*old).unwrap_or(false));
+        let trouble = kept.err().map(|e| format!("Đã quét xong nhưng không lưu được vào lịch sử trên máy này: {e:#}"));
         // The state of the session comes along: rights and the gate may have changed since it was last asked for.
-        Ok(json!({ "id": id, "target": s.target, "snapshot": *snap, "replaced": replaced, "session": s.info() }))
+        Ok(json!({ "id": id, "target": s.target, "snapshot": *snap, "replaced": replaced, "trouble": trouble, "session": s.info() }))
     }
 
     /// Closes every connection properly, at the end of the program.

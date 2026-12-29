@@ -5,6 +5,7 @@ mod fs;
 mod host;
 mod net;
 mod run;
+pub(crate) use fs::base64;
 
 use crate::act::Act;
 use crate::model::{GroupStatus, Severity};

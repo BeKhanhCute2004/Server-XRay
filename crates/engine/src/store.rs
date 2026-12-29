@@ -183,7 +183,7 @@ impl Store {
         db.execute(
             "INSERT INTO profile(id, name, spec, sudo, production, note, used) VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7)
              ON CONFLICT(id) DO UPDATE SET name = ?2, spec = ?3, sudo = ?4, production = ?5, note = ?6",
-            params![id, p.name, serde_json::to_string(&p.spec)?, p.sudo, p.production, p.note, p.used],
+            params![id, p.name, serde_json::to_string(&p.spec)?, p.sudo, p.production, hide(&p.note), p.used],
         )?;
         Ok(id.unwrap_or_else(|| db.last_insert_rowid()))
     }
@@ -349,7 +349,7 @@ mod tests {
         assert_eq!(s.trouble, None);
         let mut p = Profile { name: "Web".into(), spec: Spec::parse("an@web1:2200").unwrap(), production: true, ..Default::default() };
         p.id = s.save_profile(&p).unwrap();
-        p.note = "máy chính".into();
+        p.note = "máy chính, password: hunter2".into();
         assert_eq!(s.save_profile(&p).unwrap(), p.id);
         let line = s.note("web1", "an", "restart", "PASSWORD=hunter2 systemctl restart x", false, "đang chạy").unwrap();
         let never = s.note("web1", "an", "stop", "systemctl stop x", false, "đang chạy").unwrap();
@@ -357,7 +357,7 @@ mod tests {
         s.noted(never, None).unwrap();
         drop(s);
         let s = Store::open(Some(dir.clone()));
-        assert_eq!(s.profiles().unwrap(), [p.clone()]);
+        assert_eq!(s.profiles().unwrap(), [Profile { note: "máy chính, password: ***".into(), ..p.clone() }]);
         let a = s.actions(Some("web1")).unwrap();
         assert!(a.len() == 1 && a[0].ok && !a[0].command.contains("hunter2") && !a[0].result.contains("abcdef"), "{a:?}");
         #[cfg(unix)]

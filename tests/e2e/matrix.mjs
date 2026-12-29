@@ -4,7 +4,8 @@ import { execFile, execFileSync, spawn } from 'node:child_process';
 const XRAY = process.env.XRAY ?? 'target/release/xray', OUT = process.env.OUT ?? '/tmp/e2e';
 const NAMES = ['ubuntu2404', 'ubuntu2204', 'ubuntu2004', 'ubuntu1804', 'ubuntu1604', 'debian12', 'debian11', 'debian10', 'rockylinux9', 'rockylinux8', 'centos7', 'alpine', 'openrc'];
 const pick = process.argv.slice(2), secrets = /Bi-mat|Mat-khau/;
-const PLACES = ['os', 'net', 'cpu', 'mem', 'disk:vda', 'nic:eth0', 'mnt:/', 'dir:/etc', 'dir:/', 'file:/etc/passwd', 'file:/srv/app/.env', 'file:/etc/app.conf', 'size:/etc', 'big:/', 'grep:/etc:root', 'pid:1', 'svc:shop-api.service', 'svc:backup.service', 'port:tcp:public:8080', 'peer:10.77.0.1'];
+const PLACES = ['os', 'net', 'cpu', 'mem', 'disk:vda', 'nic:eth0', 'mnt:/', 'dir:/etc', 'dir:/', 'file:/etc/passwd', 'file:/srv/app/.env', 'file:/etc/app.conf', 'file:/srv/app/wp-config.php', 'file:/etc/wireguard/wg0.conf', 'file:/etc/cron.daily/backup-db', 'file:/srv/app/deploy.yaml', 'file:/srv/app/secrets/db', 'file:/srv/app/.pgpass',
+  'size:/etc', 'big:/', 'grep:/etc:root', 'grep:/srv/app:define', 'grep:/srv/app:db', 'grep:/etc:mysqldump', 'grep:/srv/app/deploy.yaml:value', 'pid:1', 'svc:shop-api.service', 'svc:backup.service', 'port:tcp:public:8080', 'peer:10.77.0.1'];
 
 const run = (args, ms = 60000) => new Promise(done => {
   const t = Date.now();

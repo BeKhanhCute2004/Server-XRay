@@ -59,7 +59,7 @@ export default function Start() {
     try {
       const s = live(await call('scan', { session: session.id }));
       if (off.signal.aborted) { void drop(); return null; }
-      return { ...s, said: sudo_trouble ? `Chưa dùng được sudo: ${sudo_trouble}` : undefined };
+      return sudo_trouble ? { ...s, said: `Chưa dùng được sudo: ${sudo_trouble}` } : s;
     } catch (e) { void drop(); throw e; }
   }), [work]);
   const back = useCallback((i: Info) => {
@@ -133,7 +133,7 @@ export default function Start() {
               <label className="tick"><input type="checkbox" checked={form.sudo} onChange={e => setForm({ ...form, sudo: e.target.checked })} /><span>Đọc bằng sudo<small>Thấy đủ log, port của ai, file của root</small></span></label>
               <label className="tick"><input type="checkbox" checked={form.production} onChange={e => setForm({ ...form, production: e.target.checked })} /><span>Server production<small>Muốn thao tác phải gõ lại tên server</small></span></label>
               <label>Lưu với tên<input type="text" value={form.name} placeholder={form.id ? typed : 'để trống thì không lưu'} autoComplete="off" onChange={e => setForm({ ...form, name: e.target.value })} /></label>
-              <label>Ghi chú<input type="text" value={form.note} autoComplete="off" onChange={e => setForm({ ...form, note: e.target.value })} /></label>
+              <label>Ghi chú<input type="text" value={form.note} autoComplete="off" placeholder="đừng ghi mật khẩu ở đây" onChange={e => setForm({ ...form, note: e.target.value })} /></label>
               {(form.id > 0 || form.name.trim()) && <div className="btns"><button type="button" disabled={!typed} onClick={() => void submit('save')}>Chỉ lưu</button>{form.id > 0 && <button type="button" onClick={() => { setForm(BLANK); setMore(false); }}>Thôi sửa</button>}</div>}
               <p className="hint">Mật khẩu không bao giờ được lưu lại.</p>
             </div>

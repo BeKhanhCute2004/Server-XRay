@@ -37,12 +37,13 @@ jobs:
         working-directory: ui
         run: npm ci; npm run build
       - name: Rust tests
-        run: cargo test --locked --release --no-fail-fast
+        run: cargo test --locked --no-fail-fast
       # From here on a step that fails does not keep the others from telling what they know.
       - name: Installer
         if: ${{ !cancelled() }}
         working-directory: crates/desktop
-        run: ../../ui/node_modules/.bin/tauri build --ci --bundles nsis -- --locked
+        # Through node, because PowerShell keeps the "--" of its own scripts to itself.
+        run: node ../../ui/node_modules/@tauri-apps/cli/tauri.js build --ci --bundles nsis -- --locked
       - name: Command line
         if: ${{ !cancelled() }}
         run: cargo build --locked --release -p xray

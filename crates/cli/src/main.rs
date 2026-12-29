@@ -3,6 +3,7 @@ mod compare;
 mod serve;
 
 use anyhow::{anyhow, bail, Context, Result};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
@@ -15,7 +16,7 @@ use xray_engine::{work, Engine};
 const USAGE: &str = "xray: soi một server Linux qua SSH
 
   xray open   [SERVER]                      mở giao diện, kết nối ngay nếu có SERVER
-  xray scan   SERVER                        quét một lần, in ra JSON
+  xray scan   SERVER [-o FILE]              quét một lần, in ra JSON
   xray look   SERVER CHỖ                    đọc kỹ một chỗ, in ra JSON
   xray record SERVER -o FILE                ghi lại cả phiên để xem lúc không có mạng
   xray diff   SERVER                        quét rồi so với lần quét đã lưu gần nhất
@@ -27,6 +28,7 @@ SERVER là [user@]host[:port] hoặc một tên trong ~/.ssh/config
 CHỖ là một trong: os net cpu mem disk:sda nic:eth0 mnt:/data dir:/etc file:/etc/hosts
   size:/var big:/ grep:/etc:6379 pid:1 svc:nginx.service ctr:TÊN port:tcp:public:443 peer:10.0.0.5
 
+  -o FILE       ghi kết quả ra file thay vì in ra
   -i KHÓA       dùng khóa SSH này
   -J MÁY        đi qua máy trung gian (user@host:port, nhiều máy cách nhau bằng dấu phẩy)
   --sudo        đọc bằng quyền root qua sudo (server sẽ ghi lại trong log sudo)
@@ -74,6 +76,13 @@ async fn run() -> Result<()> {
             _ => free.push(x),
         }
     }
+    // The ">" of PowerShell garbles anything that is not English, so there is a way around it.
+    let give = |text: String| -> Result<()> {
+        match &out {
+            Some(p) => std::fs::write(p, text).with_context(|| format!("không ghi được {}", p.display())),
+            None => std::io::stdout().write_all(text.as_bytes()).context("không in ra được"),
+        }
+    };
     let mut free = free.into_iter();
     let mut need = || free.next().ok_or_else(|| anyhow!("thiếu tham số\n\n{USAGE}"));
     match cmd.as_str() {
@@ -102,11 +111,11 @@ async fn run() -> Result<()> {
             let (old, server) = match b {
                 Some(b) if file(&a) && file(&b) => {
                     let (a, b) = (compare::read(a.as_ref())?, compare::read(b.as_ref())?);
-                    return show(&a, &b, json);
+                    return give(compare::show(&a, &b, json)?);
                 }
                 Some(b) if file(&a) => (Some(compare::read(a.as_ref())?), b),
                 Some(b) if file(&b) => (Some(compare::read(b.as_ref())?), a),
-                Some(_) => bail!("so hai server với nhau thì quét từng máy ra file trước: xray scan SERVER > a.json"),
+                Some(_) => bail!("so hai server với nhau thì quét từng máy ra file trước: xray scan SERVER -o a.json"),
                 None if file(&a) => bail!("cần thêm một file hoặc một server để so với {a}"),
                 None => (None, a),
             };
@@ -121,8 +130,8 @@ async fn run() -> Result<()> {
             store.add_scan(&c.target(), c.user(), c.is_root(), &new)?;
             c.close().await;
             match (old, last) {
-                (Some(old), _) => show(&old, &new, json)?,
-                (None, Some(id)) => show(&store.scan(id)?.2, &new, json)?,
+                (Some(old), _) => give(compare::show(&old, &new, json)?)?,
+                (None, Some(id)) => give(compare::show(&store.scan(id)?.2, &new, json)?)?,
                 (None, None) => eprintln!("Chưa có lần quét nào của {server} để so. Đã lưu lần này, lần sau chạy lại là so được."),
             }
         }
@@ -142,42 +151,26 @@ async fn run() -> Result<()> {
                     let t = Instant::now();
                     let r = work::scan_raw(&c, work::WAIT).await?;
                     eprintln!("Quét xong trong {} ms, nhận {} KB", t.elapsed().as_millis(), r.len() / 1024);
-                    if raw {
-                        print!("{r}")
-                    } else {
-                        println!("{}", serde_json::to_string_pretty(&work::parse(&r)?)?)
-                    }
                     c.close().await;
+                    give(if raw { r } else { serde_json::to_string_pretty(&work::parse(&r)?)? + "\n" })?;
                 }
                 "look" => {
                     let d = work::look(&c, &Ask { raw, ..Ask::new(&place.unwrap()) }, &work::Names::new()).await?;
-                    println!("{}", serde_json::to_string_pretty(&d)?);
                     c.close().await;
+                    give(serde_json::to_string_pretty(&d)? + "\n")?;
                 }
                 _ => {
                     let c = Arc::new(c);
                     let s = work::record(c.clone(), also, only, minutes, |t| eprintln!("{t}")).await?;
                     c.close().await;
-                    let p = out.unwrap();
-                    std::fs::write(&p, serde_json::to_vec(&s)?)?;
-                    eprintln!("Đã ghi {} chỗ vào {}", s.details.len(), p.display());
+                    give(serde_json::to_string(&s)?)?;
+                    eprintln!("Đã ghi {} chỗ vào {}", s.details.len(), out.as_deref().unwrap_or(Path::new("")).display());
                 }
             }
         }
         "" | "help" | "--help" | "-h" => println!("{USAGE}"),
         "version" | "--version" | "-V" => println!("xray {}", xray_engine::VERSION),
         _ => bail!("không có lệnh {cmd}\n\n{USAGE}"),
-    }
-    Ok(())
-}
-
-fn show(a: &xray_core::Snapshot, b: &xray_core::Snapshot, json: bool) -> Result<()> {
-    let d = xray_core::diff::diff(a, b);
-    let new = if a.taken_at <= b.taken_at { b } else { a };
-    if json {
-        println!("{}", serde_json::to_string_pretty(&d)?)
-    } else {
-        print!("{}", compare::text(&d, new))
     }
     Ok(())
 }

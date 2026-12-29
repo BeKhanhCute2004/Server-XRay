@@ -42,7 +42,9 @@ export async function unpack(url: string): Promise<Session> {
 /** A file made by "Lưu ra file", xray scan or xray record. */
 export async function openFile(f: File): Promise<Source> {
   try {
-    const x = JSON.parse(await (f.name.endsWith('.gz') ? new Response(f.stream().pipeThrough(new DecompressionStream('gzip'))).text() : f.text()));
+    const b = await (f.name.endsWith('.gz') ? new Response(f.stream().pipeThrough(new DecompressionStream('gzip'))) : f).arrayBuffer(), [m, n] = new Uint8Array(b);
+    // The ">" of PowerShell writes UTF-16.
+    const x = JSON.parse(new TextDecoder(m === 0xff && n === 0xfe ? 'utf-16le' : 'utf-8').decode(b));
     const session: Session = isSnapshot(x) ? { schema: 3, snapshot: x } : x;
     if (isSnapshot(session.snapshot)) return recorded(session, false);
   } catch { /* said below */ }
@@ -87,7 +89,7 @@ export function live(got: Scan, kept = new Map<string, Detail>()): Source {
   // Measuring and searching walk through many files, so those are repeated only when asked for.
   const stale = (id: string) => !/^(size|big|grep):/.test(id) && !local(id, s) && Date.now() - (read.get(id) ?? 0) > 30_000;
   return {
-    live: true, sample: false, name: info.name, snapshot: s, info, target: got.target, scan: got.id, replaced: got.replaced, kept, stale,
+    live: true, sample: false, name: info.name, snapshot: s, info, target: got.target, scan: got.id ?? undefined, said: got.trouble ?? undefined, replaced: got.replaced, kept, stale,
     peek: id => kept.get(id) ?? local(id, s),
     look: async (id, o = {}) => {
       const mine = local(id, s), plain = o.at === undefined && !o.raw;

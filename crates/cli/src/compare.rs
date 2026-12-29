@@ -16,7 +16,8 @@ pub fn read(p: &Path) -> Result<Snapshot> {
         b = v;
     }
     let bad = || anyhow!("{} không phải kết quả của xray scan hay xray record", p.display());
-    let mut v: serde_json::Value = serde_json::from_slice(&b).map_err(|_| bad())?;
+    // The ">" of PowerShell writes UTF-16.
+    let mut v: serde_json::Value = serde_json::from_str(&xray_engine::sshconf::decode(&b)).map_err(|_| bad())?;
     if v.get("snapshot").is_some() {
         v = v["snapshot"].take();
     }
@@ -29,7 +30,12 @@ fn zone(tz: &str) -> i64 {
     (n(1, 3) * 3600 + n(3, 5) * 60) * if tz.starts_with('-') { -1 } else { 1 }
 }
 
-pub fn text(d: &Diff, b: &Snapshot) -> String {
+pub fn show(a: &Snapshot, b: &Snapshot, json: bool) -> Result<String> {
+    let d = xray_core::diff::diff(a, b);
+    Ok(if json { serde_json::to_string_pretty(&d)? + "\n" } else { text(&d, if a.taken_at <= b.taken_at { b } else { a }) })
+}
+
+fn text(d: &Diff, b: &Snapshot) -> String {
     let at = |t: i64| xray_core::look::stamp(t, zone(&b.host.tz))[..16].replace('T', " ");
     let mut o = String::new();
     let _ = writeln!(o, "{}: {} so với {}, cách nhau {}", b.host.hostname, at(d.to as i64), at(d.from as i64), span(d.to - d.from));

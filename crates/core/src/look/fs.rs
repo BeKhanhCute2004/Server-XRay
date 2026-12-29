@@ -1,5 +1,6 @@
 use super::*;
 use crate::parse::whole_disk;
+use crate::redact::Veil;
 
 const MAX_ROWS: usize = 3000;
 const PAGE: u64 = 65536;
@@ -302,7 +303,7 @@ pub fn big(s: &Secs, path: &str, d: &mut Detail) {
     d.table("big", "File lớn nhất", format!("find {path} -xdev -type f -size +20M"), st, &["File", "Dung lượng", "Chủ"], rows);
 }
 
-fn base64(s: &str) -> Vec<u8> {
+pub(crate) fn base64(s: &str) -> Vec<u8> {
     let (mut out, mut acc, mut bits) = (Vec::with_capacity(s.len() * 3 / 4), 0u32, 0);
     for c in s.bytes() {
         let v = match c {
@@ -493,7 +494,7 @@ pub fn file(s: &Secs, path: &str, raw: bool, d: &mut Detail) {
                 if raw {
                     (text, 0)
                 } else {
-                    crate::redact::text(&text)
+                    crate::redact::file(path, &text)
                 }
             };
             if unpacked {
@@ -525,7 +526,6 @@ pub fn grep(s: &Secs, (path, text): (&str, &str), raw: bool, d: &mut Detail) {
     d.title = format!("\"{text}\"");
     let got = s.get("hits");
     let mut masked = 0;
-    let mut hide = |l: &str| if raw { l.to_string() } else { crate::redact::line(l, &mut masked) };
     let cmd = |f: &str| format!("grep {f} -e '{}' {path}", text.replace('\'', "'\\''"));
     let (mut rows, mut done) = (vec![], None);
     let top = format!("{}/", path.trim_end_matches('/'));
@@ -545,7 +545,10 @@ pub fn grep(s: &Secs, (path, text): (&str, &str), raw: bool, d: &mut Detail) {
                 (!n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())).then_some((&at[..i], n, rest))
             });
             if let Some((name, n, line)) = cut {
-                rows.push(Row::new([name.to_string(), n.to_string(), hide(line.trim())]).link(format!("file:{top}{name}")).tag(family(name)));
+                let mut veil = Veil::torn(name);
+                let shown = if raw { line.trim().to_string() } else { veil.line(line.trim()) };
+                masked += veil.hidden;
+                rows.push(Row::new([name.to_string(), n.to_string(), shown]).link(format!("file:{top}{name}")).tag(family(name)));
             }
         }
         rows.truncate(1000);
@@ -567,7 +570,18 @@ pub fn grep(s: &Secs, (path, text): (&str, &str), raw: bool, d: &mut Detail) {
     };
     if !folder {
         d.found = !got.contains("No such file") || s.st("hits") == GOT;
-        let body: String = got.trim_start_matches('\n').lines().map(|l| hide(l) + "\n").collect();
+        let mut veil = Veil::torn(path);
+        let mut hide = |l: &str| {
+            // "12:text" and "13-text" around it; "--" between two places
+            let at = l.find(|c: char| !c.is_ascii_digit()).filter(|&i| i > 0 && matches!(l.as_bytes()[i], b':' | b'-')).map_or(0, |i| i + 1);
+            if raw || l == "--" {
+                masked += std::mem::replace(&mut veil, Veil::torn(path)).hidden;
+                return format!("{l}\n");
+            }
+            format!("{}{}\n", &l[..at], veil.line(&l[at..]))
+        };
+        let body: String = got.trim_start_matches('\n').lines().map(&mut hide).collect();
+        masked += veil.hidden;
         let text = Text { body, lang: "grep".into(), masked, ..Default::default() };
         d.parts.push(Part { id: "hits".into(), title: "Dòng khớp".into(), status: st, command: cmd("-niF -C 2"), table: None, text: Some(text) });
         return;

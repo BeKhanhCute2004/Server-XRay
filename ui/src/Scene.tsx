@@ -24,7 +24,7 @@ function painter(p: Palette) {
   const c = new THREE.Color(), base = new THREE.Color(), bg = new THREE.Color(p.deck), hot = new THREE.Color(p.hot), hotter = new THREE.Color(p.hotter);
   return (tone: Tone, heat: number | undefined, dim: boolean) => {
     c.set(p[tone]);
-    if (heat !== undefined) heat < 0.5 ? c.lerp(hot, heat * 2) : c.copy(hot).lerp(hotter, heat * 2 - 1);
+    if (heat !== undefined) { if (heat < 0.5) c.lerp(hot, heat * 2); else c.copy(hot).lerp(hotter, heat * 2 - 1); }
     if (dim) c.lerp(bg, 0.85);
     return base.copy(c);
   };

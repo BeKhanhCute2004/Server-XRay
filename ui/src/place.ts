@@ -1,6 +1,6 @@
 import { ago, bytes, day, dayNumber, value } from './format';
 import { Stage, bar, board, city, columns, compose, layers, tank, tiles, type Item, type Plot, type Section, type Seg } from './kit';
-import { clean, inside, nameOf } from './source';
+import { clean, inside, nameOf } from './names';
 import type { Detail, Row, Severity, Snapshot } from './types';
 import { sum, type Tone, type World } from './world';
 

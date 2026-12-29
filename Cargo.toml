@@ -8,3 +8,9 @@ version = "1.0.0"
 [profile.release]
 strip = true
 lto = "thin"
+
+# For trying things out: starts building again in seconds.
+[profile.quick]
+inherits = "release"
+lto = false
+incremental = true

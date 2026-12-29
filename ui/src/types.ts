@@ -10,11 +10,13 @@ export type Host = {
   hostname: string; os: string; kernel: string; uptime_s: number; cores: number; load1: number; cpu_pct: number | null; core_pct: number[];
   mem_total_kb: number; mem_available_kb: number; mem_free_kb: number; mem_cache_kb: number; swap_total_kb: number; swap_free_kb: number;
   nics: Nic[]; disks: Disk[]; states: Record<string, number>; threads: number;
-  addresses: string[]; process_count: number; connection_count: number; now: number; tz: string;
+  addresses: string[]; process_count: number; connection_count: number; now: number; tz: string; boxed?: boolean;
 };
+export type FileMark = { mtime: number; size: number; mode: string; owner: string; sum: number | null };
+export type Marks = { files: Record<string, FileMark>; users: Record<string, string>; groups: Record<string, string[]> };
 export type Snapshot = {
-  schema: number; taken_at: number; host: Host; groups: Record<string, string>; nodes: XNode[]; edges: XEdge[];
-  health: { score: number; findings: Finding[]; not_assessed: string[] };
+  schema: number; taken_at: number; host: Host; groups: Record<string, string>; reasons?: Record<string, string>; nodes: XNode[]; edges: XEdge[];
+  health: { score: number; findings: Finding[]; not_assessed: string[] }; marks?: Marks;
 };
 export type Chapter = 'all' | 'net' | 'app' | 'hw' | 'disk';
 
@@ -27,3 +29,17 @@ export type Text = { body: string; lang: string; masked: number; page: number; p
 export type Part = { id: string; title: string; status: string; command: string; table?: Table; text?: Text };
 export type Detail = { id: string; kind: string; title: string; taken_at: number; took_ms: number; found: boolean; moved?: string; facts: Fact[]; notes: Note[]; parts: Part[] };
 export type Session = { schema: number; target?: string; snapshot: Snapshot; details?: Record<string, Detail> };
+
+// ---- What the engine keeps on this computer
+
+/** One open connection. */
+export type Info = { id: string; name: string; address: string; target: string; user: string; root: boolean; production: boolean; operate: boolean; banner: string; via: string[] };
+export type Profile = { id: number; name: string; host: string; user: string | null; port: number | null; key: string | null; jump: string | null; sudo: boolean; production: boolean; note: string; used: number };
+/** One past scan. */
+export type Entry = { id: number; taken: number; user: string; root: boolean; hostname: string; label: string; pinned: boolean; crit: number; warn: number };
+export type Question =
+  | { kind: 'host_key'; host: string; port: number; algorithm: string; fingerprint: string }
+  | { kind: 'old_crypto'; host: string; what: string }
+  | { kind: 'passphrase'; host: string; path: string; again: boolean }
+  | { kind: 'password' | 'sudo'; host: string; user: string; again: boolean }
+  | { kind: 'prompts'; host: string; user: string; title: string; text: string; prompts: { text: string; echo: boolean }[]; again: boolean };

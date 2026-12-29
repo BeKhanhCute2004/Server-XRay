@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { type Case, type Clue, judge } from './cases';
 import { ago, moment, span } from './format';
 import { Copy } from './Reader';
-import { Absent, PLACE, type Source, clean, inside, nameOf, needle, placeOf, split } from './source';
+import { PLACE, clean, inside, nameOf, needle, placeOf, split } from './names';
+import { Absent, type Source } from './source';
 import type { Detail, Snapshot, XNode } from './types';
 
 export type Go = (id: string, part?: string) => void;
@@ -53,7 +54,7 @@ export function PlaceSide({ d, src, go, can, again, follow }: { d: Detail; src: 
       <h2>{path ? clean(arg.replace(/\/$/, '').split('/').pop() || nameOf(d.id, s)) : clean(d.title)}</h2>
       {path && arg !== '/' && <Path id={d.id} s={s} go={go} can={can} />}
       {(up || again) && <div className="btns">{up && can(up) && <button onClick={() => go(up)}>Thư mục chứa nó</button>}{again && <button onClick={again}>Đọc lại</button>}{again && follow && <button aria-pressed={auto} onClick={() => setAuto(!auto)}>{auto ? 'Đang tự đọc lại' : 'Tự đọc mỗi 5 giây'}</button>}</div>}
-      {!d.found && <p className="note warn">Không còn thấy trên server. Có thể nó vừa bị xóa hoặc vừa dừng.</p>}
+      {!d.found && <p className="note warn">Không thấy trên server. Có thể đã bị xóa, đã dừng, hoặc tên gõ chưa đúng.</p>}
       {d.notes.map(n => n.part
         ? <button key={n.text} className={`note ${n.severity}`} onClick={() => go(d.id, n.part)}>{n.text}</button>
         : <p key={n.text} className={`note ${n.severity}`}>{n.text}</p>)}

@@ -22,3 +22,13 @@ Người khác trên cùng máy có thể thấy đường dẫn trong danh sác
 
 ## Lịch sử gom theo máy và đường đi tới máy, không theo user
 `10.0.0.5 qua bastion-a` và `10.0.0.5 qua bastion-b` là hai máy khác nhau. User nào quét được ghi kèm từng lần.
+
+## Giao diện biết mình đang chạy ở đâu
+Cùng một file HTML dùng cho ba nơi: mở từ ổ đĩa (chỉ có máy mẫu), trang của `xray open`, và app desktop. `xray open` đánh dấu trang bằng `data-xray="web"`,
+Tauri có sẵn dấu của nó. Lý do: không phải đoán theo địa chỉ, và mở lại trang khi vé đã dùng thì báo rõ chứ không lặng lẽ hiện máy mẫu.
+
+## Lint không dùng bộ luật của React Compiler
+Dự án không dùng React Compiler, còn cảnh 3D phải sửa thẳng vào đối tượng của three.js. Vẫn giữ luật về hooks và khả năng tiếp cận.
+
+## Hồ sơ build `quick`
+Chỉ để thử trong lúc làm: bỏ LTO, build lại sau khi sửa giao diện mất vài giây thay vì hơn hai phút. Bản phát hành vẫn dùng `release`.

@@ -149,7 +149,12 @@ impl Engine {
         Ok(match method {
             "hello" => self.hello()?,
             "profile_save" => {
+                // "to" is an address as typed, in place of host, user and port.
+                let to = v.get("to").and_then(Value::as_str).map(str::to_string);
                 let mut p: Profile = args(v)?;
+                if let Some(to) = to {
+                    p.spec = Spec { key: p.spec.key, jump: p.spec.jump, ..Spec::parse(&to)? };
+                }
                 p.name = p.name.trim().into();
                 p.spec.host = p.spec.host.trim().into();
                 // Checks the address as well.

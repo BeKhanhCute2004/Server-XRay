@@ -5,7 +5,7 @@ Làm từ trên xuống. Một task chỉ được đánh dấu xong khi test, c
 ## A. Nền
 - [x] A1. Clippy sạch với `-D warnings`, một kiểu định dạng cho Rust (`rustfmt.toml`)
 - [x] A2. Tách `crates/engine` khỏi CLI: SSH, phiên, một bộ API dùng chung cho trình duyệt và desktop
-- [ ] A3. Giao diện: tách `main.tsx`, một lớp gọi API duy nhất, thêm lint và unit test cho phần thuần tính toán
+- [x] A3. Giao diện: tách `main.tsx`, một lớp gọi API duy nhất, thêm lint và unit test cho phần thuần tính toán
 - [ ] A4. CI: test, clippy, typecheck, build cho pull request; build bản cài khi gắn tag
 
 ## B. Chạy đúng trên nhiều distro
@@ -18,7 +18,7 @@ Làm từ trên xuống. Một task chỉ được đánh dấu xong khi test, c
 - [x] C1. Đăng nhập từng bước có hỏi đáp: host key, passphrase, mật khẩu, OTP, sudo
 - [x] C2. Đọc `~/.ssh/config`: Host, HostName, User, Port, IdentityFile, ProxyJump, ProxyCommand, Include
 - [x] C3. Tối đa 4 kênh, tự giảm khi server siết `MaxSessions`, tự nối lại, hủy được giữa chừng
-- [ ] C4. Màn hình kết nối: hồ sơ đã lưu, nhãn production, danh sách từ ssh config, phiên mẫu
+- [x] C4. Màn hình kết nối: hồ sơ đã lưu, nhãn production, danh sách từ ssh config, phiên mẫu
 
 ## D. Lịch sử và so sánh
 - [x] D1. SQLite: lưu mỗi lần quét đã che bí mật, tự tỉa bớt bản cũ, ghim, đặt tên, xóa

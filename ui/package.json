@@ -2,7 +2,13 @@
   "name": "server-xray-ui",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "vite", "build": "tsc --noEmit && vite build" },
+  "scripts": {
+    "dev": "vite",
+    "lint": "oxlint src",
+    "test": "vitest run",
+    "check": "tsc --noEmit && oxlint src --deny-warnings && vitest run",
+    "build": "tsc --noEmit && vite build"
+  },
   "dependencies": {
     "@react-three/fiber": "^9.8.0",
     "react": "^19.3.0",
@@ -14,8 +20,11 @@
     "@types/react-dom": "^19.0.0",
     "@types/three": "*",
     "@vitejs/plugin-react": "*",
+    "oxlint": "^1.100.0",
     "typescript": "^5.9.0",
     "vite": "^8.4.0",
-    "vite-plugin-singlefile": "^2.3.0"
-  }
+    "vite-plugin-singlefile": "^2.3.0",
+    "vitest": "^5.1.2"
+  },
+  "version": "1.0.0"
 }

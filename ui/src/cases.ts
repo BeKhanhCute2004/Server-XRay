@@ -1,4 +1,4 @@
-import { clean } from './source';
+import { clean } from './names';
 import type { Detail, Kind, Row, Severity, Snapshot } from './types';
 
 /**

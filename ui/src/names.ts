@@ -1,0 +1,54 @@
+import type { Snapshot, XNode } from './types';
+
+/** What each kind of place is called. Ids are "kind:argument". */
+export const PLACE: Record<string, string> = {
+  dir: 'Thư mục', file: 'File', mnt: 'Phân vùng', svc: 'Service', ctr: 'Container', pid: 'Tiến trình', proc: 'Nhóm tiến trình', port: 'Port', peer: 'Máy kết nối',
+  grep: 'Tìm chữ', nic: 'Card mạng', net: 'Mạng', disk: 'Ổ đĩa', cpu: 'CPU', mem: 'RAM', os: 'Hệ điều hành', case: 'Điều tra',
+};
+export const split = (id: string): [string, string] => { const i = id.indexOf(':'); return i < 0 ? [id, ''] : [id.slice(0, i), id.slice(i + 1)]; };
+/** A search is "grep:<path>\n<text>". */
+export const needle = (a: string): [string, string] => { const i = a.lastIndexOf('\n'); return [a.slice(0, i), a.slice(i + 1)]; };
+/** Bytes that are not valid text travel as private characters; people see a question mark. */
+export const clean = (s: string) => s.replace(/[\u{10fe00}-\u{10feff}]/gu, '\ufffd');
+
+/** The container whose files live under /proc/PID/root */
+export const inside = (path: string, s: Snapshot): { box: XNode; path: string; top: string } | null => {
+  const m = /^\/proc\/(\d+)\/root(\/.*)?$/.exec(path), box = m && s.nodes.find(n => n.kind === 'container' && n.members.some(x => x.pid === Number(m[1])));
+  return m && box ? { box, path: m[2] || '/', top: `/proc/${m[1]}/root` } : null;
+};
+
+export function nameOf(id: string, s: Snapshot): string {
+  const [k, a] = split(id);
+  if (k === 'grep') { const [path, text] = needle(a); return `"${text}" trong ${nameOf(`dir:${path}`, s)}`; }
+  if (k === 'dir' || k === 'file' || k === 'mnt') {
+    const c = inside(a, s);
+    return clean(c ? `${c.box.label}:${c.path}` : a);
+  }
+  if (k === 'pid') { const m = s.nodes.flatMap(n => n.members).find(m => String(m.pid) === a); return m ? `${m.name} (${a})` : `PID ${a}`; }
+  if (k === 'port') { const [proto, , ...p] = a.split(':'); return `Port ${p.at(-1)}${proto === 'udp' ? ' udp' : ''}`; }
+  if (k === 'svc') return a.replace(/\.service$/, '');
+  return a || (PLACE[k] ?? id);
+}
+
+/** Turns an item of the scan into the place that shows it closely. */
+export function placeOf(id: string, s: Snapshot): string {
+  const n = s.nodes.find(x => x.id === id), path = n?.detail.path;
+  if (n?.kind === 'volume' && path) return `${/\.\w+$/.test(path) ? 'file' : 'dir'}:${path}`;
+  if (n?.kind === 'process' && n.members.length === 1) return `pid:${n.members[0].pid}`;
+  return id;
+}
+
+/** What the scan said about a node, for the small box that follows the mouse. */
+export function tip(n: XNode): string {
+  const d = n.detail;
+  const say: Record<string, (string | undefined)[]> = {
+    port: [d.address && `nghe ở ${d.address}`, d.connections && `${d.connections} kết nối`],
+    peer: [`${d.connections} kết nối`],
+    service: [d.description, d.memory && `RAM ${d.memory}, CPU ${d.cpu}`],
+    container: [d.image, d.status, d.memory && `RAM ${d.memory}, CPU ${d.cpu}`],
+    process: [d.memory && `RAM ${d.memory}, CPU ${d.cpu}`],
+    volume: [d.path],
+    mount: [`đã dùng ${d.used} của ${d.size}`],
+  };
+  return [n.label, ...say[n.kind].filter(Boolean)].join('\n');
+}

@@ -117,7 +117,8 @@ pub async fn open(engine: Arc<Engine>, to: Option<&str>, port: u16, browser: boo
         hosts: [format!("127.0.0.1:{port}"), format!("localhost:{port}")],
     });
     let r = Router::new()
-        .route("/", get(|| async { Html(PAGE) }))
+        // The same page also works as a plain file, so it is told that there is a program behind it.
+        .route("/", get(|| async { Html(PAGE.replacen("<html ", "<html data-xray=\"web\" ", 1)) }))
         .route("/api/enter", post(enter))
         .route("/api/{method}", post(call))
         .layer(DefaultBodyLimit::max(24 * 1024 * 1024))

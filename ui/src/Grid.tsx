@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ago, moment, value } from './format';
 import { FAMILY } from './place';
-import { clean } from './source';
+import { clean } from './names';
 import type { Table } from './types';
 
 /** Any table that was read: sort by a heading, narrow it by typing, and click a row to go there. */

@@ -1,0 +1,107 @@
+/**
+ * The only way to the engine: HTTP from the page of `xray open`, IPC in the desktop app.
+ * A page that was merely saved to disk has no engine and shows what was recorded in it.
+ */
+import type { Entry, Info, Profile, Question, Snapshot } from './types';
+
+type Ipc = { invoke: (cmd: string, args?: unknown) => Promise<unknown> };
+const ipc = (globalThis as { __TAURI_INTERNALS__?: Ipc }).__TAURI_INTERNALS__;
+export const MODE: 'desktop' | 'web' | 'page' = ipc ? 'desktop' : globalThis.document?.documentElement.dataset.xray === 'web' ? 'web' : 'page';
+
+/** `code` says what can be done about it; the text is for people. */
+export class Fail extends Error {
+  code: string;
+  constructor(code: string, text: string) { super(text); this.code = code; }
+}
+export const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+let key = '';
+/** What `xray open SERVER` was asked to open. */
+export let wanted: string | null = null;
+
+/** Trades the one-time ticket behind the # for the key of this run, kept until this tab closes. */
+export async function enter(): Promise<void> {
+  if (MODE !== 'web') return;
+  const said = new URLSearchParams(location.hash.slice(1)), ticket = said.get('t');
+  if (ticket) {
+    wanted = said.get('to');
+    history.replaceState(null, '', location.pathname);
+    const r = await fetch('/api/enter', { method: 'POST', headers: { 'x-xray-ticket': ticket } });
+    if (r.ok) sessionStorage.setItem('xray-key', (await r.json()).key);
+  }
+  key = sessionStorage.getItem('xray-key') ?? '';
+  if (!key) throw new Fail('key', 'Đường dẫn này đã được dùng rồi. Chạy lại xray open để có đường dẫn mới.');
+}
+
+async function send(method: string, args: object): Promise<unknown> {
+  if (ipc) {
+    try { return await ipc.invoke('call', { method, args }); } catch (e) {
+      const f = e as { code?: string; text?: string };
+      throw new Fail(f.code ?? 'error', f.text ?? String(e));
+    }
+  }
+  let r: Response;
+  try { r = await fetch(`/api/${method}`, { method: 'POST', headers: { 'x-xray-key': key, 'content-type': 'application/json' }, body: JSON.stringify(args) }); } catch { throw new Fail('offline', 'Mất liên lạc với chương trình xray trên máy bạn. Nó còn đang chạy không?'); }
+  const x = await r.json().catch(() => ({ code: 'error', error: `Lỗi ${r.status}` }));
+  if (!r.ok) throw new Fail(x.code, x.error);
+  return x;
+}
+
+/** Shows a question and waits for the answer; null when the person gives up. Set by the screen. */
+type Askers = { question: (q: Question) => Promise<string[] | null> };
+let asker: Askers['question'] = async () => null;
+export const setAsker = (f: Askers['question']) => { asker = f; };
+
+type Step<T> = { ticket: string; ask: Question } | (T & { ask?: undefined });
+/** A call that may come back with questions first, such as a password or a host key. */
+export async function talk<T>(method: string, args: object, off?: AbortSignal): Promise<T> {
+  let r = (await send(method, args)) as Step<T>;
+  while (r.ask) {
+    const values = off?.aborted ? null : await asker(r.ask);
+    if (!values) {
+      void send('cancel', { ticket: r.ticket });
+      throw new Fail('cancelled', 'Đã hủy.');
+    }
+    r = (await send('answer', { ticket: r.ticket, values })) as Step<T>;
+  }
+  return r;
+}
+
+// Several readings may find the line dead at once; the person is asked for one login only.
+const again = new Map<string, Promise<unknown>>();
+/** The server wants a login again, with a new one-time code for example. */
+const relogin = (session: string) => {
+  const p = again.get(session) ?? talk('relogin', { session }).finally(() => again.delete(session));
+  again.set(session, p);
+  return p;
+};
+
+type Calls = {
+  hello: [object, Hello];
+  profile_save: [Partial<Profile> & { to?: string }, { id: number }];
+  profile_delete: [{ id: number }, object];
+  lower: [{ session: string }, { session: Info }];
+  disconnect: [{ session: string }, object];
+  scan: [{ session: string; patient?: boolean }, Scan];
+  look: [{ session: string; id: string; at?: string; raw?: boolean }, import('./types').Detail];
+  targets: [object, { target: string; count: number; last: Entry }[]];
+  history: [{ target: string }, Entry[]];
+  snapshot: [{ id: number }, { entry: Entry; target: string; snapshot: Snapshot }];
+  snapshot_label: [{ id: number; label?: string; pinned?: boolean }, object];
+  snapshot_delete: [{ id: number }, object];
+  forget: [{ target: string }, object];
+};
+export type Hello = {
+  version: string; user: string; profiles: Profile[]; hosts: { name: string; host: string; user: string; port: number }[]; sessions: Info[];
+  store: string | null; store_trouble: string | null;
+};
+export type Scan = { id: number; target: string; snapshot: Snapshot };
+
+export async function call<M extends keyof Calls>(method: M, args: Calls[M][0]): Promise<Calls[M][1]> {
+  try { return (await send(method, args)) as Calls[M][1]; } catch (e) {
+    const session = (args as { session?: string }).session;
+    if (!(e instanceof Fail) || e.code !== 'login' || !session) throw e;
+    await relogin(session);
+    return (await send(method, args)) as Calls[M][1];
+  }
+}

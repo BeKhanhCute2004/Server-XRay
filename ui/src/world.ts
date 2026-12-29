@@ -1,5 +1,5 @@
 import { gb, rate } from './format';
-import { tip } from './source';
+import { tip } from './names';
 import type { Chapter, Snapshot, XNode } from './types';
 
 /**

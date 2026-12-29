@@ -69,6 +69,8 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
     setSrc(x); setInfo(x.info); setRounds({}); onChange(x);
   };
 
+  useEffect(() => { document.title = `${h.hostname}${info?.production ? ' [production]' : ''} - server-xray`; return () => { document.title = 'server-xray'; }; }, [h.hostname, info?.production]);
+
   // ---- What is known about the place on screen
   const { d, error: failed, busy } = useLook(src, place, place ? rounds[place] : 0);
   const folder = kind === 'dir' || kind === 'mnt', dirId = kind === 'mnt' ? `dir:${arg}` : null, sizeId = `size:${arg}`, bigId = `big:${arg}`;

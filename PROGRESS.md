@@ -96,3 +96,7 @@ Không máy nào còn file hay tiến trình sau khi quét, kể cả khi ngắt
 | Quét lại trong lúc terminal đang tràn 80 MB | vẫn 0,72 giây |
 
   Lỗi thật đã sửa: shell không biết kích thước thật của khung terminal lúc mới mở; shell do chính app mở bị báo là "tiến trình mới"; đóng tab hay về Chỉ xem khi lệnh còn chạy thì mất lệnh mà không hỏi.
+- **G1** xong. App desktop là một cửa sổ riêng dùng chung engine và trang với `xray open`, không mở port nào. Lưu file bằng hộp thoại của máy, phóng to thu nhỏ chữ bằng Ctrl +, Ctrl -, Ctrl 0,
+  đóng khi còn terminal, file chưa ghi hoặc lệnh đang chạy thì hỏi lại. `tests/ui/desktop.mjs`: 26 kiểm tra trên cửa sổ thật với bàn phím, chuột và clipboard thật (bản build trên Linux).
+  Mở cửa sổ trong 0,2 tới 0,7 giây, từ lúc đồng ý vân tay tới khi thấy cảnh 3D khoảng 0,9 giây.
+  Lỗi thật đã sửa: server trả lời nhanh hơn trang kịp vẽ thì câu hỏi vân tay bị bỏ qua lặng lẽ; rời màn hình khi đang có câu hỏi thì lần đăng nhập đó treo mãi; app tắt giữa lúc chạy lệnh thì nhật ký không có dấu vết.

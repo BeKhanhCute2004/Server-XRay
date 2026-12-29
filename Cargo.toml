@@ -1,5 +1,7 @@
 [workspace]
-members = ["crates/core", "crates/engine", "crates/cli"]
+members = ["crates/core", "crates/engine", "crates/cli", "crates/desktop"]
+# The desktop app needs the web view libraries of the system, everything else builds without them.
+default-members = ["crates/core", "crates/engine", "crates/cli"]
 resolver = "2"
 
 [workspace.package]

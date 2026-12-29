@@ -5,7 +5,7 @@ import App from './App';
 import { Tags } from './bits';
 import { ago } from './format';
 import { Confirm, Questions } from './Modal';
-import { CLOSING } from './ops';
+import { CLOSING, hold } from './leave';
 import { type Source, live, openFile, past, recorded, unpack } from './source';
 import type { Info, Profile } from './types';
 
@@ -79,6 +79,9 @@ export default function Start() {
       if (wanted) { setForm({ ...BLANK, to: wanted }); void connect(wanted, { to: wanted }); } else if (last) back(last);
     }).catch(e => setFatal(why(e)));
   }, [refresh, connect, back, show]);
+
+  const other = (hello?.sessions ?? []).filter(s => s.shells > 0 && s.id !== src?.info?.id), away = other.reduce((n, s) => n + s.shells, 0), where = other.map(s => s.name).join(', ');
+  useEffect(() => hold('term-away', away ? `Đang mở ${away} terminal trên ${where}.` : null), [away, where]);
 
   const typed = form.to.trim(), spec = { key: form.key.trim() || null, jump: form.jump.trim() || null };
   const save = async () => {

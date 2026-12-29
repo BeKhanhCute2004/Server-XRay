@@ -14,6 +14,7 @@ import { EditorView, drawSelection, highlightActiveLine, highlightActiveLineGutt
 import { tags } from '@lezer/highlight';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Fail, call, talk, why } from './api';
+import { hold } from './leave';
 import { around, compare } from './lines';
 import { Confirm, Modal } from './Modal';
 import { split } from './names';
@@ -23,9 +24,9 @@ import type { Info, OpenFile, Saved } from './types';
 const colours = syntaxHighlighting(HighlightStyle.define([
   { tag: tags.comment, color: 'var(--dim)', fontStyle: 'italic' },
   { tag: [tags.keyword, tags.definitionKeyword, tags.propertyName, tags.atom, tags.heading], color: 'var(--link)' },
-  { tag: [tags.string, tags.special(tags.string)], color: 'light-dark(#8a4b00,#f2c14e)' },
-  { tag: [tags.number, tags.bool, tags.null], color: 'light-dark(#7a2ea0,#d59bf6)' },
-  { tag: [tags.variableName, tags.definition(tags.variableName)], color: 'light-dark(#00695a,#5fd0b8)' },
+  { tag: [tags.string, tags.special(tags.string)], color: 'var(--said)' },
+  { tag: [tags.number, tags.bool, tags.null], color: 'var(--count)' },
+  { tag: [tags.variableName, tags.definition(tags.variableName)], color: 'var(--own)' },
   { tag: tags.invalid, color: 'var(--crit)' },
 ]));
 const look = EditorView.theme({
@@ -106,12 +107,7 @@ export function Editor({ path, ops, onInfo, onSaved, onClose, say }: Props) {
     setBusy('');
   }, [info.id, path]);
   useEffect(() => { void read(); }, [read]);
-  useEffect(() => {
-    if (!dirty) return;
-    const f = (e: BeforeUnloadEvent) => e.preventDefault();
-    addEventListener('beforeunload', f);
-    return () => removeEventListener('beforeunload', f);
-  }, [dirty]);
+  useEffect(() => { hold('edit', dirty ? `Chữ bạn vừa sửa trong ${path} chưa được ghi vào server.` : null); return () => hold('edit', null); }, [dirty, path]);
   const text = () => box.current?.state.doc.toString() ?? draft;
   const review = () => { const t = text(); if (t === file!.text) return; setDraft(t); setGot(null); setView('check'); };
   const act = async (what: string, job: () => Promise<Saved>, then: (r: Saved) => void) => {

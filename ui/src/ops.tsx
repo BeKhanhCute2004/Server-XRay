@@ -1,6 +1,7 @@
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Fail, call, talk, why } from './api';
 import { moment } from './format';
+import { CLOSING, hold } from './leave';
 import { Confirm, Modal } from './Modal';
 import { Copy } from './Reader';
 import type { Act, Action, Done, Info } from './types';
@@ -65,6 +66,8 @@ function Press({ info, id, a, onInfo, onLocked, onDone, onClose }: { info: Info;
     }
     setBusy(false);
   };
+  const running = busy ? `Lệnh ${typed(info, a.command)} đang chạy trên ${info.word}.` : null;
+  useEffect(() => { hold('act', running); return () => hold('act', null); }, [running]);
   const raise = async () => {
     try { onInfo((await talk<{ session: Info }>('elevate', { session: info.id })).session); setGot(null); } catch (e) { setGot({ ok: false, denied: true, said: '', text: why(e) }); }
   };
@@ -126,7 +129,6 @@ export function Operator({ info, onInfo, onDone, shell, edit, children }: Props)
 }
 
 /** What closing terminals costs, said the same way everywhere. */
-export const CLOSING = 'Lệnh nào đang chạy trong đó sẽ bị ngắt giữa chừng, trừ khi bạn chạy nó trong tmux hay screen.';
 
 /** Which of the two ways this server is open in. Every server opens in the first. */
 export function Mode({ ops, onInfo, terms }: { ops: Ops; onInfo: (i: Info) => void; terms: number }) {

@@ -65,3 +65,18 @@ lần quét không thấy gì mới thì thay cho lần trước nên lịch s�
 ## Terminal luôn nền tối, vẽ bằng DOM
 Phần lớn chương trình chọn màu cho nền tối. Không dùng bộ vẽ WebGL của xterm vì trình duyệt giới hạn số ngữ cảnh đồ họa và cảnh 3D cần nó hơn; bộ vẽ DOM vẫn chịu được 23 MB chữ trong 5 giây.
 
+
+## Chỉ đóng gói cho Windows
+Người dùng chốt ngày 29/12/2026: app chỉ cần chạy trên Windows. Bỏ bản cài Linux và macOS cùng các đường vòng cho card đồ họa trên Linux. Vỏ app vẫn build được trên Linux vì đó là nơi kiểm thử với server thật nhanh nhất.
+Server được soi thì vẫn là Linux.
+
+## Vỏ app chỉ mở đúng sáu lệnh cho trang
+`call`, `wanted`, `save`, `hold`, `leave`, `zoom`. Trang không gọi được gì của Tauri, không đọc ghi file được, không mở port nào. Hộp thoại lưu file do phía Rust mở và ghi, trang chỉ đưa tên và nội dung.
+Trình hiển thị chạy ở chế độ ẩn danh nên không để lại bộ nhớ đệm hay dữ liệu form trên ổ đĩa.
+
+## Câu hỏi trước khi đóng cửa sổ nằm trong trang
+Hộp thoại của hệ điều hành đặt sẵn con trỏ ở nút "Vẫn đóng", bấm Enter bừa là mất terminal. Hộp thoại trong trang đặt con trỏ ở "Thôi" như mọi câu hỏi khác của app.
+Bấm đóng lần thứ hai trong lúc đang hỏi thì hệ điều hành mới hỏi, để trang có bị đơ thì vẫn đóng được.
+
+## Nhật ký ghi trước khi chạy
+Dòng nhật ký được ghi trước khi gửi lệnh rồi cập nhật kết quả sau. Máy sập hay app bị tắt giữa chừng thì vẫn còn dấu là đã gửi lệnh nào.

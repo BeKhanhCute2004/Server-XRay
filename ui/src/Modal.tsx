@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { setAsker, why } from './api';
+import { leave, losses, onClosing } from './leave';
 import { Copy } from './Reader';
 import type { Question } from './types';
 
@@ -89,13 +90,21 @@ function Ask({ q, end }: { q: Question; end: (a: string[] | null) => void }) {
   );
 }
 
-/** Every question the engine asks lands here, one at a time. */
+/** Every question from outside of the page lands here: those of the engine one at a time, and that of the window before it closes. */
 export function Questions() {
+  const [closing, setClosing] = useState(false);
+  useEffect(() => onClosing(() => setClosing(true)), []);
   const [list, set] = useState<{ n: number; q: Question; done: (a: string[] | null) => void }[]>([]), count = useRef(0);
   useEffect(() => {
-    setAsker(q => new Promise(done => set(l => [...l, { n: ++count.current, q, done }])));
-    return () => setAsker(async () => null);
+    // Leaving the screen is an answer too: whoever asked must not wait forever.
+    const open = new Set<() => void>();
+    setAsker(q => new Promise(ok => {
+      const done = (a: string[] | null) => { open.delete(quit); ok(a); }, quit = () => done(null);
+      open.add(quit); set(l => [...l, { n: ++count.current, q, done }]);
+    }));
+    return () => { setAsker(null); open.forEach(quit => quit()); };
   }, []);
   const now = list[0];
+  if (closing) return <Confirm title="Đóng server-xray?" yes="Vẫn đóng" danger onYes={() => leave(true)} onClose={() => { setClosing(false); void leave(false); }}><p>{losses()}</p></Confirm>;
   return now ? <Ask key={now.n} q={now.q} end={a => { set(l => l.slice(1)); now.done(a); }} /> : null;
 }

@@ -5,7 +5,7 @@
 --service:light-dark(#5a68b8,#5a68b8);--container:light-dark(#0f9fb0,#25b5c6);--process:light-dark(#8a63a8,#8a63a8);
 --net:light-dark(#1a66e0,#5a9cff);--local:light-dark(#75809a,#717c96);--store:light-dark(#6f7fa6,#8494bb);--crate:light-dark(#c69a63,#b98d57);--cache:light-dark(#b9c7e8,#93a3c9);
 --dir:light-dark(#348af5,#4ba3f7);--log:light-dark(#f07fb0,#e564a0);--conf:light-dark(#00806a,#007f69);--data:light-dark(#5a35c8,#6a45d8);
---ink:light-dark(#10131a,#fff);--hot:#f59b23;--hotter:#e02b1d;--warn:light-dark(#e08a00,#f5a623);--crit:light-dark(#d92316,#f0483b);--more:light-dark(#1c7a45,#52c480);
+--ink:light-dark(#10131a,#fff);--hot:#f59b23;--hotter:#e02b1d;--warn:light-dark(#e08a00,#f5a623);--crit:light-dark(#d92316,#f0483b);--more:light-dark(#1c7a45,#52c480);--said:light-dark(#8a4b00,#f2c14e);--count:light-dark(#7a2ea0,#d59bf6);--own:light-dark(#00695a,#5fd0b8);
 --ram0:#4353ae;--ram1:#0d8896;--ram2:#7c5599;--ram3:#a8562f;--ram4:#38699c;--ram5:#5d6b3e;
 --sans:Inter,"Segoe UI",system-ui,sans-serif;--mono:"JetBrains Mono","Cascadia Mono",Consolas,ui-monospace,monospace}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}

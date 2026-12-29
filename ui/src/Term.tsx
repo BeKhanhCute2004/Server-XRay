@@ -2,9 +2,10 @@ import { FitAddon } from '@xterm/addon-fit';
 import { type ILink, Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
 import { type PointerEvent as Drag, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MODE, why } from './api';
+import { why } from './api';
 import { Confirm } from './Modal';
-import { CLOSING, type Wish } from './ops';
+import { CLOSING, hold } from './leave';
+import type { Wish } from './ops';
 import { copy } from './Reader';
 import { Shells } from './shell';
 import type { Info } from './types';
@@ -91,13 +92,7 @@ export function Term({ info, wish, shown, onShow, onEnd, go, say, count }: Props
   useEffect(() => { if (info.shells) { void shells.listen(); onShow(true); } return () => shells.leave(); }, [shells]); // eslint-disable-line
   useEffect(() => { if (wish.n) void open(wish); }, [wish.n]); // eslint-disable-line
   useEffect(() => { count(alive); }, [alive, count]);
-  // In a browser Ctrl+W closes the tab where a shell would only delete a word.
-  useEffect(() => {
-    if (MODE !== 'web' || !alive) return;
-    const f = (e: BeforeUnloadEvent) => e.preventDefault();
-    addEventListener('beforeunload', f);
-    return () => removeEventListener('beforeunload', f);
-  }, [alive]);
+  useEffect(() => { hold('term', alive ? `Đang mở ${alive} terminal trên ${info.word}.` : null); return () => hold('term', null); }, [alive, info.word]);
   const drag = (e: Drag<HTMLDivElement>) => {
     e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId);
     const from = e.clientY, was = high, el = e.currentTarget, move = (m: PointerEvent) => size(was + from - m.clientY), end = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', end); el.removeEventListener('pointercancel', end); };

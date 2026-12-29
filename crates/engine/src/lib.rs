@@ -552,10 +552,11 @@ impl Engine {
 
     /// Closes every connection properly, at the end of the program.
     pub async fn close(&self) {
-        let all: Vec<_> = self.sessions.lock().unwrap().drain().map(|x| x.1).collect();
-        for s in all {
+        let mut all = tokio::task::JoinSet::new();
+        for (_, s) in self.sessions.lock().unwrap().drain() {
             s.shells.close_all();
-            let _ = tokio::time::timeout(Duration::from_secs(2), s.conn.close()).await;
+            all.spawn(async move { tokio::time::timeout(Duration::from_secs(2), s.conn.close()).await });
         }
+        all.join_all().await;
     }
 }

@@ -91,9 +91,16 @@ impl Session {
 }
 
 impl Engine {
+    // Work that is done is done, even when this computer has no room left to write it down: hence no errors here.
     pub(crate) fn journal(&self, s: &Session, what: &str, command: &str, ok: bool, result: &str) {
-        // Work that is done is done, even when this computer has no room left to write it down.
         let _ = self.store.note(&s.target, s.conn.user(), what, command, ok, result);
+    }
+    /// A line for work that is about to start, so that it is there even when this computer dies half way.
+    fn begins(&self, s: &Session, what: &str, command: &str) -> Option<i64> {
+        self.store.note(&s.target, s.conn.user(), what, command, false, "Chưa biết kết quả: app đã đóng trước khi server trả lời.").ok()
+    }
+    fn ended(&self, line: Option<i64>, end: Option<(bool, &str)>) {
+        let _ = line.map(|id| self.store.noted(id, end));
     }
 
     pub(crate) fn operate(&self, s: &Session, on: bool, name: Option<&str>) -> Result<()> {
@@ -116,14 +123,18 @@ impl Engine {
         s.changing()?;
         let n = nonce();
         let script = act::plan(id, verb, command, guard, &n).map_err(|e| fail("bad_request", e))?;
+        let name = id.split_once(':').map_or(id, |x| x.1).trim_end_matches(".service");
+        let line = self.begins(s, &format!("{} {name}", act::label(id, verb)), &s.shown(command));
         let done = match s.change(&script).await {
             Ok(out) => act::read(id, verb, &n, &out),
-            Err(e) if unsent(&e) => return Err(e),
+            Err(e) if unsent(&e) => {
+                self.ended(line, None);
+                return Err(e);
+            }
             Err(e) => Done { text: explain(&e).text, ..Default::default() },
         };
-        let name = id.split_once(':').map_or(id, |x| x.1).trim_end_matches(".service");
         let result = format!("{}\n{}", done.text, if done.ok { "" } else { &done.said });
-        self.journal(s, &format!("{} {name}", act::label(id, verb)), &s.shown(command), done.ok, result.trim());
+        self.ended(line, Some((done.ok, result.trim())));
         Ok(done)
     }
 
@@ -180,14 +191,18 @@ impl Engine {
             Ok(x) => x,
             Err(e) => return Ok(Saved { text: format!("{}.", e.trim_end_matches('.')), sum: w.sum.into(), checked: true, ..Default::default() }),
         };
+        let line = self.begins(s, what, w.path);
         let r = match s.change(&script).await {
             Ok(out) => edit::saved(w, &n, &out),
-            Err(e) if unsent(&e) => return Err(e),
+            Err(e) if unsent(&e) => {
+                self.ended(line, None);
+                return Err(e);
+            }
             Err(e) => Saved { text: explain(&e).text, ..Default::default() },
         };
         let copy = if r.copy.is_empty() { String::new() } else { format!("bản cũ ở {}", r.copy) };
         let result: Vec<&str> = [size, &r.text, if r.ok { "" } else { &r.said }, &copy].into_iter().filter(|x| !x.is_empty()).collect();
-        self.journal(s, what, w.path, r.ok, &result.join("\n"));
+        self.ended(line, Some((r.ok, &result.join("\n"))));
         Ok(r)
     }
 }

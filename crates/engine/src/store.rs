@@ -124,6 +124,10 @@ fn unpack(b: &[u8]) -> Result<Snapshot> {
     serde_json::from_slice(&v).context("bản quét đã lưu không đọc được")
 }
 
+fn hide(s: &str) -> String {
+    s.lines().map(|l| xray_core::redact::line(l, &mut 0)).collect::<Vec<_>>().join("\n")
+}
+
 fn entry(r: &Row) -> rusqlite::Result<Entry> {
     Ok(Entry {
         id: r.get(0)?,
@@ -250,14 +254,22 @@ impl Store {
         Ok(())
     }
 
-    pub fn note(&self, target: &str, user: &str, what: &str, command: &str, ok: bool, result: &str) -> Result<()> {
-        let mut n = 0;
-        let hide = |s: &str, n: &mut usize| s.lines().map(|l| xray_core::redact::line(l, n)).collect::<Vec<_>>().join("\n");
-        let (command, result) = (hide(command, &mut n), hide(result, &mut n));
-        self.db.lock().unwrap().execute(
+    /// A line in the journal; its number is for `noted`.
+    pub fn note(&self, target: &str, user: &str, what: &str, command: &str, ok: bool, result: &str) -> Result<i64> {
+        let db = self.db.lock().unwrap();
+        db.execute(
             "INSERT INTO action(at, target, user, what, command, ok, result) VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            params![now(), target, user, what, command, ok, result],
+            params![now(), target, user, what, hide(command), ok, hide(result)],
         )?;
+        Ok(db.last_insert_rowid())
+    }
+    /// How it ended. None when it never started: then the line goes away.
+    pub fn noted(&self, id: i64, end: Option<(bool, &str)>) -> Result<()> {
+        let db = self.db.lock().unwrap();
+        match end {
+            Some((ok, result)) => db.execute("UPDATE action SET ok = ?2, result = ?3 WHERE id = ?1", params![id, ok, hide(result)])?,
+            None => db.execute("DELETE FROM action WHERE id = ?1", [id])?,
+        };
         Ok(())
     }
     pub fn actions(&self, target: Option<&str>) -> Result<Vec<Action>> {
@@ -339,12 +351,15 @@ mod tests {
         p.id = s.save_profile(&p).unwrap();
         p.note = "máy chính".into();
         assert_eq!(s.save_profile(&p).unwrap(), p.id);
-        s.note("web1", "an", "restart", "PASSWORD=hunter2 systemctl restart x", true, "token=abcdef123456").unwrap();
+        let line = s.note("web1", "an", "restart", "PASSWORD=hunter2 systemctl restart x", false, "đang chạy").unwrap();
+        let never = s.note("web1", "an", "stop", "systemctl stop x", false, "đang chạy").unwrap();
+        s.noted(line, Some((true, "token=abcdef123456"))).unwrap();
+        s.noted(never, None).unwrap();
         drop(s);
         let s = Store::open(Some(dir.clone()));
         assert_eq!(s.profiles().unwrap(), [p.clone()]);
         let a = s.actions(Some("web1")).unwrap();
-        assert!(a.len() == 1 && !a[0].command.contains("hunter2") && !a[0].result.contains("abcdef"), "{a:?}");
+        assert!(a.len() == 1 && a[0].ok && !a[0].command.contains("hunter2") && !a[0].result.contains("abcdef"), "{a:?}");
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;

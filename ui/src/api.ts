@@ -5,7 +5,7 @@
 import type { Action, Diff, Done, Entry, Info, News, OpenFile, Profile, Question, Saved, Snapshot } from './types';
 
 type Ipc = { invoke: (cmd: string, args?: unknown) => Promise<unknown> };
-const ipc = (globalThis as { __TAURI_INTERNALS__?: Ipc }).__TAURI_INTERNALS__;
+export const ipc = (globalThis as { __TAURI_INTERNALS__?: Ipc }).__TAURI_INTERNALS__;
 export const MODE: 'desktop' | 'web' | 'page' = ipc ? 'desktop' : globalThis.document?.documentElement.dataset.xray === 'web' ? 'web' : 'page';
 
 /** `code` says what can be done about it; the text is for people. */
@@ -16,11 +16,12 @@ export class Fail extends Error {
 export const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 let key = '';
-/** What `xray open SERVER` was asked to open. */
+/** The server named on the command line, for `xray open SERVER` and for the desktop app. */
 export let wanted: string | null = null;
 
 /** Trades the one-time ticket behind the # for the key of this run, kept until this tab closes. */
 export async function enter(): Promise<void> {
+  if (ipc) wanted = (await ipc.invoke('wanted')) as string | null;
   if (MODE !== 'web') return;
   const said = new URLSearchParams(location.hash.slice(1)), ticket = said.get('t');
   if (ticket) {
@@ -47,16 +48,25 @@ async function send(method: string, args: object): Promise<unknown> {
   return x;
 }
 
+/** Writes a file where the person wants it. Only the desktop app can ask; elsewhere this gives undefined. */
+export const keep = async (name: string, data: Blob): Promise<string | null | undefined> => {
+  if (!ipc) return undefined;
+  const url = await new Promise<string>((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.onerror = () => bad(r.error); r.readAsDataURL(data); });
+  try { return (await ipc.invoke('save', { name, data: url.slice(url.indexOf(',') + 1) })) as string | null; } catch (e) { throw new Fail('error', (e as { text?: string }).text ?? String(e)); }
+};
+
 /** Shows a question and waits for the answer; null when the person gives up. Set by the screen. */
-type Askers = { question: (q: Question) => Promise<string[] | null> };
-let asker: Askers['question'] = async () => null;
-export const setAsker = (f: Askers['question']) => { asker = f; };
+type Asker = (q: Question) => Promise<string[] | null>;
+let asker: Asker | null = null, early: (() => void)[] = [];
+/** With null no one is there to ask; a question then waits for the next screen, since a server can answer before the page is drawn. */
+export const setAsker = (f: Asker | null) => { asker = f; if (f) { early.forEach(go => go()); early = []; } };
 
 type Step<T> = { ticket: string; ask: Question } | (T & { ask?: undefined });
 /** A call that may come back with questions first, such as a password or a host key. */
 export async function talk<T>(method: string, args: object, off?: AbortSignal): Promise<T> {
   let r = (await send(method, args)) as Step<T>;
   while (r.ask) {
+    while (!asker) await new Promise<void>(go => early.push(go));
     const values = off?.aborted ? null : await asker(r.ask);
     if (!values) {
       void send('cancel', { ticket: r.ticket });

@@ -6,7 +6,7 @@ Làm từ trên xuống. Một task chỉ được đánh dấu xong khi test, c
 - [x] A1. Clippy sạch với `-D warnings`, một kiểu định dạng cho Rust (`rustfmt.toml`)
 - [x] A2. Tách `crates/engine` khỏi CLI: SSH, phiên, một bộ API dùng chung cho trình duyệt và desktop
 - [x] A3. Giao diện: tách `main.tsx`, một lớp gọi API duy nhất, thêm lint và unit test cho phần thuần tính toán
-- [ ] A4. CI: test, clippy, typecheck, build cho pull request; build bản cài khi gắn tag
+- [ ] A4. CI: test, clippy, typecheck cho pull request; build bản cài Windows khi gắn tag
 
 ## B. Chạy đúng trên nhiều distro
 - [x] B1. Ma trận container có sshd thật: Ubuntu, Debian, Rocky, CentOS 7, Alpine; user root, sudo, không quyền
@@ -37,8 +37,10 @@ Làm từ trên xuống. Một task chỉ được đánh dấu xong khi test, c
 - [x] F3. Sửa file: xem trước khác biệt, chống ghi đè người khác, kiểm tra cú pháp, hoàn tác
 - [x] F4. Điều khiển service, container, tiến trình có xác nhận và hiện đúng lệnh sẽ chạy
 
-## G. Đóng gói
-- [ ] G1. Vỏ Tauri 2: IPC, hộp thoại lưu file, icon, đường lui đồ họa trên Linux
-- [ ] G2. Bản cài Linux (.deb, .rpm, .AppImage), Windows, binary `xray` chạy độc lập; mở thật để kiểm
-- [ ] G3. Kiểm toán bảo mật: dấu vết trên server, bí mật trong SQLite và file xuất, trần thời gian và dung lượng
-- [ ] G4. README đầy đủ, dọn code thừa, Release Report
+## G. Đóng gói cho Windows
+- [x] G1. Vỏ Tauri 2: IPC, hộp thoại lưu file, icon, hỏi trước khi đóng, phóng to chữ
+- [ ] G2. Bản cài Windows (.exe) và binary `xray.exe` chạy thẳng không cần cài
+- [ ] G3. Phần riêng của Windows: khóa `.ppk` của PuTTY, ssh-agent và Pageant, file cấu hình có BOM và CRLF, tên người dùng có dấu, chuột phải để dán, phím của trình duyệt không cướp phím của terminal, không nháy cửa sổ console
+- [ ] G4. Mở bản cài trên Windows thật và chạy hết luồng lõi
+- [ ] G5. Kiểm toán bảo mật: dấu vết trên server, bí mật trong SQLite và file xuất, trần thời gian và dung lượng
+- [ ] G6. README đầy đủ, dọn code thừa, Release Report

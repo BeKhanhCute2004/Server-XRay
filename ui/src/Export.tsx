@@ -42,11 +42,11 @@ type Props = {
 };
 export function Export({ shown, session, signs, shoot, onClose }: Props) {
   const [hide, setHide] = useState(false), [names, setNames] = useState(false), [busy, setBusy] = useState(false), [done, setDone] = useState(''), [error, setError] = useState('');
-  const act = async (job: (s: Snapshot, m: ReturnType<typeof masker> | null, name: string) => Promise<string>) => {
+  const act = async (job: (s: Snapshot, m: ReturnType<typeof masker> | null, name: string) => Promise<string | null>) => {
     setBusy(true); setDone(''); setError('');
     try {
       const m = hide ? masker(shown, names) : null, s = m?.snapshot ?? shown;
-      setDone(await job(s, m, `${s.host.hostname.replace(/[^\w.-]+/g, '_')}-${moment(s.host.now || s.taken_at).slice(0, 16).replace(/(\d+)\/(\d+)\/(\d+) (\d+):(\d+)/, '$3$2$1-$4$5')}`));
+      setDone((await job(s, m, `${s.host.hostname.replace(/[^\w.-]+/g, '_')}-${moment(s.host.now || s.taken_at).slice(0, 16).replace(/(\d+)\/(\d+)\/(\d+) (\d+):(\d+)/, '$3$2$1-$4$5')}`)) ?? '');
     } catch (e) { setError(why(e)); }
     setBusy(false);
   };

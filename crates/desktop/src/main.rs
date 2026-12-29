@@ -4,11 +4,13 @@
 use base64::Engine as _;
 use serde::Serialize;
 use serde_json::Value;
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::{AppHandle, Manager, RunEvent, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+use tauri_plugin_dialog::{DialogExt, FilePath, MessageDialogButtons, MessageDialogKind};
+use xray_engine::sshconf::home;
 use xray_engine::store::{data_dir, Store};
 use xray_engine::{explain, Engine};
 
@@ -38,22 +40,70 @@ async fn call(engine: State<'_, Arc<Engine>>, method: String, args: Value) -> Re
     })
 }
 
-/// A server named on the command line, to connect to right away.
+/// Small choices such as the height of the terminal, kept in a file next to the store.
+struct Choices(Mutex<BTreeMap<String, String>>);
+impl Choices {
+    fn file() -> Option<PathBuf> {
+        Some(data_dir()?.join("choices.json"))
+    }
+    fn kept() -> Self {
+        let said = Self::file().and_then(|f| std::fs::read(f).ok()).and_then(|b| serde_json::from_slice(&b).ok());
+        Choices(Mutex::new(said.unwrap_or_default()))
+    }
+    fn keep(&self, key: String, value: String) {
+        let mut all = self.0.lock().unwrap();
+        all.insert(key, value);
+        let _ = Self::file().map(|f| std::fs::write(f, serde_json::to_vec_pretty(&*all).unwrap_or_default()));
+    }
+    fn zoom(&self) -> f64 {
+        self.0.lock().unwrap().get("zoom").and_then(|z| z.parse().ok()).filter(|z| (0.5..=3.).contains(z)).unwrap_or(1.)
+    }
+}
+
+/// What the page starts with: a server named on the command line, to connect to right away, and the choices made before.
 #[tauri::command]
-fn wanted() -> Option<String> {
-    std::env::args().nth(1).filter(|a| !a.starts_with('-'))
+fn wanted(choices: State<Choices>) -> Value {
+    let to = std::env::args().nth(1).filter(|a| !a.starts_with('-'));
+    serde_json::json!({ "to": to, "choices": *choices.0.lock().unwrap() })
+}
+
+#[tauri::command]
+fn keep(choices: State<Choices>, key: String, value: String) {
+    choices.keep(key, value);
+}
+
+/// Makes the page larger or smaller, 0 puts it back.
+#[tauri::command]
+fn zoom(window: WebviewWindow, choices: State<Choices>, way: i32) {
+    let to = if way == 0 { 1. } else { (choices.zoom() * 1.1f64.powi(way.signum())).clamp(0.5, 3.) };
+    let _ = window.set_zoom(to);
+    choices.keep("zoom".into(), to.to_string());
+}
+
+/// The place somebody chose in a dialog of the system; None when they changed their mind.
+async fn chosen(ask: impl FnOnce(Box<dyn FnOnce(Option<FilePath>) + Send>)) -> Result<Option<PathBuf>, Trouble> {
+    let (tell, told) = tokio::sync::oneshot::channel();
+    ask(Box::new(move |p| {
+        let _ = tell.send(p);
+    }));
+    told.await.ok().flatten().map(|p| p.into_path().map_err(trouble)).transpose()
+}
+
+/// Asks for a private key. Only its place goes back to the page, never what is in it.
+#[tauri::command]
+async fn pick(app: AppHandle) -> Result<Option<PathBuf>, Trouble> {
+    let mut d = app.dialog().file().set_title("Chọn file khóa riêng");
+    if let Some(ssh) = home().map(|h| h.join(".ssh")).filter(|d| d.is_dir()) {
+        d = d.set_directory(ssh);
+    }
+    chosen(|done| d.pick_file(done)).await
 }
 
 /// Asks where a finished file should go and writes it there. None when the person changed their mind.
 #[tauri::command]
 async fn save(app: AppHandle, name: String, data: String) -> Result<Option<String>, Trouble> {
     let bytes = base64::engine::general_purpose::STANDARD.decode(data).map_err(trouble)?;
-    let (tell, told) = tokio::sync::oneshot::channel();
-    app.dialog().file().set_title("Lưu ra file").set_file_name(name).save_file(move |p| {
-        let _ = tell.send(p);
-    });
-    let Some(path) = told.await.ok().flatten() else { return Ok(None) };
-    let path = path.into_path().map_err(trouble)?;
+    let Some(path) = chosen(|done| app.dialog().file().set_title("Lưu ra file").set_file_name(name).save_file(done)).await? else { return Ok(None) };
     std::fs::write(&path, bytes).map_err(|e| trouble(format!("Không ghi được {}: {e}", path.display())))?;
     Ok(Some(path.display().to_string()))
 }
@@ -72,26 +122,6 @@ fn leave(window: WebviewWindow, held: Held, yes: bool) {
     }
 }
 
-/// How large the page is drawn. Kept for the next time.
-struct Zoom(Mutex<f64>);
-impl Zoom {
-    fn file() -> Option<PathBuf> {
-        Some(data_dir()?.join("zoom"))
-    }
-    fn kept() -> f64 {
-        let said = Self::file().and_then(|f| std::fs::read_to_string(f).ok());
-        said.and_then(|s| s.trim().parse().ok()).filter(|z| (0.5..=3.).contains(z)).unwrap_or(1.)
-    }
-}
-/// Makes the page larger or smaller, 0 puts it back.
-#[tauri::command]
-fn zoom(window: WebviewWindow, now: State<Zoom>, way: i32) {
-    let mut z = now.0.lock().unwrap();
-    *z = if way == 0 { 1. } else { (*z * 1.1f64.powi(way.signum())).clamp(0.5, 3.) };
-    let _ = window.set_zoom(*z);
-    let _ = Zoom::file().map(|f| std::fs::write(f, z.to_string()));
-}
-
 fn main() {
     let engine = Engine::new(Store::open(data_dir()));
     let kept = engine.clone();
@@ -99,8 +129,8 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .manage(engine)
         .manage(Mutex::<Hold>::default())
-        .manage(Zoom(Mutex::new(Zoom::kept())))
-        .invoke_handler(tauri::generate_handler![call, wanted, save, hold, leave, zoom])
+        .manage(Choices::kept())
+        .invoke_handler(tauri::generate_handler![call, wanted, keep, pick, save, hold, leave, zoom])
         .setup(|app| {
             // Large enough for the scene and a terminal below it, and never larger than the screen.
             let (w, h) = app.primary_monitor()?.map_or((1440., 900.), |m| {
@@ -109,8 +139,13 @@ fn main() {
             });
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("server-xray")
-                // The web view keeps nothing on the disk: everything worth keeping is in the store. The driver of the tests cannot reach such a view.
+                // The web view keeps nothing on the disk: what is worth keeping is in the store. The driver of the tests cannot reach such a view.
                 .incognito(std::env::var_os("TAURI_WEBVIEW_AUTOMATION").is_none())
+                .general_autofill_enabled(false)
+                // Ctrl+R searches the history of a shell; it must not load the page again. The page zooms by itself.
+                .browser_accelerator_keys(false)
+                // For pasting into a terminal with the right mouse button.
+                .enable_clipboard_access()
                 .inner_size(w, h)
                 .min_inner_size(380., 480.)
                 .center()
@@ -118,7 +153,7 @@ fn main() {
                     let _ = w.set_title(&t);
                 })
                 .build()?;
-            window.set_zoom(*app.state::<Zoom>().0.lock().unwrap())?;
+            window.set_zoom(app.state::<Choices>().zoom())?;
             Ok(())
         })
         .on_window_event(|w, e| {

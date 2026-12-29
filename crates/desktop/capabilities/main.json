@@ -3,5 +3,5 @@
   "identifier": "main",
   "description": "The one window may call the engine and nothing of Tauri itself.",
   "windows": ["main"],
-  "permissions": ["allow-call", "allow-wanted", "allow-save", "allow-hold", "allow-leave", "allow-zoom"]
+  "permissions": ["allow-call", "allow-wanted", "allow-keep", "allow-pick", "allow-save", "allow-hold", "allow-leave", "allow-zoom"]
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { call, talk, why } from './api';
+import { call, ipc, talk, why } from './api';
 import { Tags } from './bits';
 import Blueprint from './Blueprint';
 import { Editor } from './Editor';
@@ -135,6 +135,8 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
     if (e.key === 'Escape') { if (typing) (e.target as HTMLElement).blur(); else if (focus || only || query) { setFocus(null); setOnly(null); setQuery(''); } else if (trail.length) up(trail.length - 1); }
     if (e.ctrlKey && e.key === '`') { e.preventDefault(); document.getElementById('term')?.click(); }
     if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+    // In a browser F5 loads the page again, and the page finds its way back by itself.
+    if (e.key === 'F5' && ipc && src.live && !scanning) void rescan();
     if (e.key === '/') { e.preventDefault(); search.current?.focus(); }
     if (e.key === 'v') setPaper(!paper);
     if (!here && CHAPTERS[Number(e.key) - 1]) turn(CHAPTERS[Number(e.key) - 1].id);

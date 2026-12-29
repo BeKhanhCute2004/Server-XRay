@@ -136,6 +136,8 @@ fn known_files(hop: &Hop) -> Vec<PathBuf> {
     if v.is_empty() {
         v = home().map(|h| vec![h.join(".ssh/known_hosts"), h.join(".ssh/known_hosts2")]).unwrap_or_default();
     }
+    #[cfg(windows)]
+    v.push(PathBuf::from(std::env::var_os("PROGRAMDATA").unwrap_or_default()).join("ssh/ssh_known_hosts"));
     #[cfg(not(windows))]
     v.push("/etc/ssh/ssh_known_hosts".into());
     v
@@ -312,10 +314,20 @@ async fn dial(hop: &Hop, via: Option<&Line>, m: &HopMemory, seen: &Arc<Mutex<See
             })?;
             client::connect_stream(config, ch.into_stream(), watch).await
         } else if let Some(cmd) = &hop.proxy {
-            let mut c = if cfg!(windows) { tokio::process::Command::new("cmd") } else { tokio::process::Command::new("sh") };
-            // As OpenSSH does: the shell is replaced, so ending the program ends all of it.
-            let line = if cfg!(windows) { cmd.clone() } else { format!("exec {cmd}") };
-            c.args([if cfg!(windows) { "/C" } else { "-c" }, &line]);
+            #[cfg(windows)]
+            let mut c = {
+                let mut c = tokio::process::Command::new("cmd");
+                // The line as it stands, quotes and all, and no console window (CREATE_NO_WINDOW).
+                c.raw_arg(format!("/D /S /C \"{cmd}\"")).creation_flags(0x0800_0000);
+                c
+            };
+            #[cfg(not(windows))]
+            let mut c = {
+                let mut c = tokio::process::Command::new("sh");
+                // As OpenSSH does: the shell is replaced, so ending the program ends all of it.
+                c.arg("-c").arg(format!("exec {cmd}"));
+                c
+            };
             c.stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null()).kill_on_drop(true);
             let mut child = c.spawn().map_err(|e| fail("network", format!("Không chạy được ProxyCommand: {e}")))?;
             let pipe = Pipe(child.stdout.take().unwrap(), child.stdin.take().unwrap());
@@ -474,15 +486,39 @@ async fn agent(hop: &Hop) -> Option<Agent> {
         #[cfg(unix)]
         None => AgentClient::connect_env().await.ok().map(|a| a.dynamic()),
         #[cfg(windows)]
-        p => match AgentClient::connect_named_pipe(p.unwrap_or(r"\\.\pipe\openssh-ssh-agent")).await {
-            Ok(a) => Some(a.dynamic()),
-            Err(_) => AgentClient::connect_pageant().await.ok().map(|a| a.dynamic()),
-        },
+        p => {
+            let mut a = AgentClient::connect_named_pipe(p.unwrap_or(r"\\.\pipe\openssh-ssh-agent")).await.ok().map(|a| a.dynamic());
+            let full = match &mut a {
+                Some(a) => a.request_identities().await.is_ok_and(|v| !v.is_empty()),
+                None => false,
+            };
+            if full {
+                return a;
+            }
+            // Nothing in there: the keys may be in Pageant, which comes with PuTTY.
+            AgentClient::connect_pageant().await.ok().map(|a| a.dynamic()).or(a)
+        }
     }
 }
 
-/// The public half: in the file itself for keys made since 2014, otherwise in the .pub next to it.
+const PUTTY: &str = "PuTTY-User-Key-File-";
+/// Whether a key file has to be opened with a passphrase.
+fn sealed(text: &str) -> bool {
+    match russh::keys::decode_secret_key(text, None) {
+        Err(russh::keys::Error::KeyIsEncrypted) => true,
+        // A PuTTY key says so in its own way.
+        Err(_) => text.trim_start().starts_with(PUTTY) && !text.lines().any(|l| l.trim() == "Encryption: none"),
+        Ok(_) => false,
+    }
+}
+
+/// The public half: in the file itself for keys of PuTTY and for others made since 2014, otherwise in the .pub next to it.
 fn public_half(p: &Path, text: &str) -> Option<PublicKey> {
+    if text.trim_start().starts_with(PUTTY) {
+        let mut l = text.lines().skip_while(|l| !l.starts_with("Public-Lines:"));
+        let n = l.next()?.split_once(':')?.1.trim().parse().ok()?;
+        return russh::keys::parse_public_key_base64(&l.take(n).map(str::trim).collect::<String>()).ok();
+    }
     PrivateKey::from_openssh(text).ok().map(|k| k.public_key().clone()).or_else(|| {
         let mut n = p.as_os_str().to_owned();
         n.push(".pub");
@@ -536,9 +572,7 @@ impl Doing<'_> {
                 self.keys.insert(p.into(), k.clone());
                 return Ok(Some(k));
             }
-            Err(russh::keys::Error::KeyIsEncrypted) => {}
-            // A PuTTY key says so in its own way.
-            Err(_) if text.trim_start().starts_with("PuTTY-User-Key-File-") => {}
+            Err(_) if sealed(&text) => {}
             Err(e) => {
                 self.notes.push(format!("{} không phải khóa đọc được: {e}", p.display()));
                 return Ok(None);
@@ -653,7 +687,7 @@ impl Doing<'_> {
             .into_iter()
             .filter_map(|p| {
                 let text = Zeroizing::new(std::fs::read_to_string(&p).unwrap_or_default());
-                let locked = matches!(russh::keys::decode_secret_key(&text, None), Err(russh::keys::Error::KeyIsEncrypted));
+                let locked = sealed(&text);
                 let known = public_half(&p, &text).is_some_and(|k| in_agent.contains(&print_of(&k)));
                 (!known).then_some((locked, p))
             })

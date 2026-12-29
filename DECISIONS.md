@@ -80,3 +80,11 @@ Bấm đóng lần thứ hai trong lúc đang hỏi thì hệ điều hành mớ
 
 ## Nhật ký ghi trước khi chạy
 Dòng nhật ký được ghi trước khi gửi lệnh rồi cập nhật kết quả sau. Máy sập hay app bị tắt giữa chừng thì vẫn còn dấu là đã gửi lệnh nào.
+
+## Trình hiển thị trên Windows bị tắt các phím của trình duyệt
+Trong WebView2, Ctrl+R và F5 tải lại trang, Ctrl+P mở hộp in. Trong terminal thì Ctrl+R là tìm lệnh cũ. App tắt hết phím của trình duyệt, tự làm lại phần cần: Ctrl +, Ctrl -, Ctrl 0 để đổi cỡ chữ, F5 để quét lại.
+Chuột phải trong terminal làm như Windows Terminal: đang bôi đen thì chép, không thì dán. Chương trình tự dùng chuột (htop, vim) thì nhận cú bấm đó, giữ Shift để dán.
+
+## Kiểm bản Windows bằng ba cách
+Bản biên dịch chéo chạy qua Wine ngay trên máy Linux có 13 container (đăng nhập, quét, thao tác). App có cửa sổ thì cần WebView2 nên chạy trên máy Windows của GitHub Actions, nối tới một Linux trong WSL, bấm bằng phím và chuột thật.
+Máy Windows của GitHub tính gấp đôi số phút, nên trong lúc làm chỉ commit nào có chữ [windows] mới chạy.

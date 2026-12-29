@@ -1,0 +1,88 @@
+# Builds the installer on Windows, installs it, and uses the installed app against a real Linux in WSL.
+name: Windows
+on:
+  push:
+    branches: [agent/release-v1]
+    paths: [.github/workflows/windows.yml, 'crates/**', 'ui/**', 'tests/ui/**', Cargo.lock]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  installer:
+    # Minutes on Windows cost double, so while work goes on only commits that ask for it get a run.
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[windows]')
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: ui/package-lock.json }
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: windows-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: windows-${{ hashFiles('Cargo.lock') }}-
+
+      - name: Page
+        working-directory: ui
+        run: npm ci; npm run build
+      - name: Rust tests
+        run: cargo test --locked --release
+      - name: Installer
+        working-directory: crates/desktop
+        run: ../../ui/node_modules/.bin/tauri build --ci --bundles nsis -- --locked
+      - name: Command line
+        run: cargo build --locked --release -p xray
+
+      - name: A Linux to connect to
+        run: |
+          wsl --install Ubuntu-24.04 --no-launch
+          wsl -d Ubuntu-24.04 -u root -e sh -c 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq openssh-server >/dev/null && systemctl enable --now ssh && uname -a'
+          ssh-keygen -q -t ed25519 -N '""' -f "$HOME\id_thu"
+          Get-Content "$HOME\id_thu.pub" | wsl -d Ubuntu-24.04 -u root -e sh -c 'mkdir -p /root/.ssh && cat > /root/.ssh/authorized_keys && chmod 700 /root/.ssh && chmod 600 /root/.ssh/authorized_keys'
+          # Linux goes to sleep when nobody holds it.
+          Start-Process -WindowStyle Hidden wsl -ArgumentList '-d', 'Ubuntu-24.04', '-u', 'root', '-e', 'sleep', '3600'
+          $ip = (wsl -d Ubuntu-24.04 -u root -e hostname -I).Trim().Split(' ')[0]
+          "SERVER=root@$ip" >> $env:GITHUB_ENV
+          "WSL=Ubuntu-24.04" >> $env:GITHUB_ENV
+          "IDENTITY=$HOME\id_thu" >> $env:GITHUB_ENV
+          Test-NetConnection $ip -Port 22 | Select-Object RemoteAddress, TcpTestSucceeded
+      - name: Command line against it
+        run: |
+          target/release/xray.exe scan $env:SERVER -i $env:IDENTITY --accept-new --no-store | Out-File -Encoding utf8 scan.json
+          Get-Content scan.json -TotalCount 12
+      - name: Install
+        run: |
+          $setup = Get-ChildItem target/release/bundle/nsis/*-setup.exe
+          Start-Process -Wait $setup -ArgumentList '/S'
+          Get-ChildItem "$env:LOCALAPPDATA\server-xray" | Select-Object Name, Length
+          Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter server-xray* | Select-Object FullName
+          "APP=$env:LOCALAPPDATA\server-xray\server-xray.exe" >> $env:GITHUB_ENV
+      - name: Use it
+        env: { SHOTS: shots }
+        run: node tests/ui/desktop.mjs | Tee-Object desktop.log; exit $LASTEXITCODE
+      - name: Uninstall
+        if: ${{ !cancelled() }}
+        run: |
+          Start-Process -Wait "$env:LOCALAPPDATA\server-xray\uninstall.exe" -ArgumentList '/S'; Start-Sleep 3
+          if (Test-Path "$env:LOCALAPPDATA\server-xray\server-xray.exe") { throw 'still there' }
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: installer, path: 'target/release/bundle/nsis/*.exe', if-no-files-found: error }
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: xray-command-line, path: target/release/xray.exe }
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: pictures, path: 'shots', if-no-files-found: ignore }

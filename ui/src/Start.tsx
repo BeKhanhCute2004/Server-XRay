@@ -5,7 +5,7 @@ import App from './App';
 import { Tags } from './bits';
 import { ago } from './format';
 import { Confirm, Questions } from './Modal';
-import { CLOSING, hold } from './leave';
+import { CLOSING, hold, pickKey } from './desktop';
 import { type Source, live, openFile, past, recorded, unpack } from './source';
 import type { Info, Profile } from './types';
 
@@ -128,7 +128,7 @@ export default function Start() {
           <button type="button" className="mini fold" aria-expanded={more} onClick={() => setMore(!more)}>{more ? '▾' : '▸'} Khóa, bastion, sudo, lưu lại</button>
           {more && (
             <div className="fields">
-              <label>File khóa riêng<input type="text" value={form.key} placeholder="để trống thì tự tìm như lệnh ssh" autoComplete="off" spellCheck={false} onChange={e => setForm({ ...form, key: e.target.value })} /></label>
+              <label>File khóa riêng<span className="with"><input type="text" value={form.key} placeholder="để trống thì tự tìm như lệnh ssh" autoComplete="off" spellCheck={false} onChange={e => setForm({ ...form, key: e.target.value })} />{pickKey && <button type="button" onClick={() => void pickKey!().then(key => { if (key) setForm(f => ({ ...f, key })); }, e => setError(why(e)))}>Chọn...</button>}</span></label>
               <label>Đi qua bastion<input type="text" value={form.jump} placeholder="user@bastion:22" autoComplete="off" spellCheck={false} onChange={e => setForm({ ...form, jump: e.target.value })} /></label>
               <label className="tick"><input type="checkbox" checked={form.sudo} onChange={e => setForm({ ...form, sudo: e.target.checked })} /><span>Đọc bằng sudo<small>Thấy đủ log, port của ai, file của root</small></span></label>
               <label className="tick"><input type="checkbox" checked={form.production} onChange={e => setForm({ ...form, production: e.target.checked })} /><span>Server production<small>Muốn thao tác phải gõ lại tên server</small></span></label>

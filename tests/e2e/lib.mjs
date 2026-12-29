@@ -2,6 +2,8 @@
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';
 export const XRAY = process.env.XRAY ?? 'target/release/xray', OUT = process.env.OUT ?? '/tmp/e2e';
+/** With WINE=1 the program under test is the Windows one, which sees this disk as Z: (see xray-wine.sh). */
+export const WINE = process.env.WINE === '1', here = p => p.replace(/^Z:/, '').replaceAll('\\', '/');
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 export const sh = (box, cmd) => execFileSync('docker', ['exec', `xe-${box}`, 'sh', '-c', cmd], { encoding: 'utf8' });
 export const put = (box, path, text) => execFileSync('docker', ['exec', '-i', `xe-${box}`, 'sh', '-c', `cat > '${path}'`], { input: text });

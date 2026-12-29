@@ -2,9 +2,9 @@ import { FitAddon } from '@xterm/addon-fit';
 import { type ILink, Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
 import { type PointerEvent as Drag, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { why } from './api';
+import { ipc, why } from './api';
 import { Confirm } from './Modal';
-import { CLOSING, hold } from './leave';
+import { CLOSING, hold } from './desktop';
 import type { Wish } from './ops';
 import { copy } from './Reader';
 import { Shells } from './shell';
@@ -50,8 +50,18 @@ function One({ id, shells, shown, over, onEnd, go, onHide }: Screen) {
       return !(e.ctrlKey && e.shiftKey && e.code === 'KeyV');
     });
     // A shell without bracketed paste runs each pasted line at once.
-    const guard = (e: ClipboardEvent) => { const x = e.clipboardData?.getData('text') ?? ''; if (/[\r\n]./.test(x) && !t.modes.bracketedPasteMode) { e.preventDefault(); e.stopPropagation(); setPaste(x); } };
+    const runs = (x: string) => /[\r\n]./.test(x) && !t.modes.bracketedPasteMode;
+    const guard = (e: ClipboardEvent) => { const x = e.clipboardData?.getData('text') ?? ''; if (runs(x)) { e.preventDefault(); e.stopPropagation(); setPaste(x); } };
     el.addEventListener('paste', guard, true);
+    // The right button copies what is selected, and pastes when nothing is. A program that uses the mouse itself gets it instead, unless Shift is down.
+    const right = (e: MouseEvent) => {
+      if (!ipc) return;
+      e.preventDefault(); e.stopPropagation();
+      if (t.modes.mouseTrackingMode !== 'none' && !e.shiftKey) return;
+      if (t.hasSelection()) { void copy(t.getSelection()).then(() => { t.clearSelection(); t.focus(); }); return; }
+      void navigator.clipboard.readText().then(x => { if (runs(x)) setPaste(x); else { t.paste(x); t.focus(); } }, () => {});
+    };
+    el.addEventListener('contextmenu', right, true);
     const links = t.registerLinkProvider({
       provideLinks(y, give) {
         const line = t.buffer.active.getLine(y - 1)?.translateToString(true) ?? '';
@@ -60,7 +70,7 @@ function One({ id, shells, shown, over, onEnd, go, onHide }: Screen) {
     });
     const ro = new ResizeObserver(() => { if (el.clientHeight > 20) f.fit(); });
     ro.observe(el);
-    return () => { closed = true; clearTimeout(quiet); detach(); drawing.forEach(d => d()); ro.disconnect(); links.dispose(); el.removeEventListener('paste', guard, true); t.dispose(); };
+    return () => { closed = true; clearTimeout(quiet); detach(); drawing.forEach(d => d()); ro.disconnect(); links.dispose(); el.removeEventListener('paste', guard, true); el.removeEventListener('contextmenu', right, true); t.dispose(); };
   }, [id, shells]);
   useEffect(() => { if (shown) { fit.current?.fit(); term.current?.focus(); } }, [shown]);
   useEffect(() => { if (over) term.current?.write(`\r\n\x1b[2m[${over}]\x1b[0m\r\n`); }, [over]);

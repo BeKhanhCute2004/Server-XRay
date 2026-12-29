@@ -18,10 +18,12 @@ export const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 let key = '';
 /** The server named on the command line, for `xray open SERVER` and for the desktop app. */
 export let wanted: string | null = null;
+/** What the desktop app remembers for the page, whose own memory ends with the window. */
+export let choices: Record<string, string> = {};
 
 /** Trades the one-time ticket behind the # for the key of this run, kept until this tab closes. */
 export async function enter(): Promise<void> {
-  if (ipc) wanted = (await ipc.invoke('wanted')) as string | null;
+  if (ipc) ({ to: wanted, choices } = (await ipc.invoke('wanted')) as { to: string | null; choices: Record<string, string> });
   if (MODE !== 'web') return;
   const said = new URLSearchParams(location.hash.slice(1)), ticket = said.get('t');
   if (ticket) {
@@ -47,13 +49,6 @@ async function send(method: string, args: object): Promise<unknown> {
   if (!r.ok) throw new Fail(x.code, x.error);
   return x;
 }
-
-/** Writes a file where the person wants it. Only the desktop app can ask; elsewhere this gives undefined. */
-export const keep = async (name: string, data: Blob): Promise<string | null | undefined> => {
-  if (!ipc) return undefined;
-  const url = await new Promise<string>((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.onerror = () => bad(r.error); r.readAsDataURL(data); });
-  try { return (await ipc.invoke('save', { name, data: url.slice(url.indexOf(',') + 1) })) as string | null; } catch (e) { throw new Fail('error', (e as { text?: string }).text ?? String(e)); }
-};
 
 /** Shows a question and waits for the answer; null when the person gives up. Set by the screen. */
 type Asker = (q: Question) => Promise<string[] | null>;

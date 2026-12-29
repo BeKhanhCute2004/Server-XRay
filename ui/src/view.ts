@@ -1,8 +1,12 @@
 import { useCallback, useState } from 'react';
+import { choices, ipc } from './api';
 
-/** Small choices that outlive the tab. A page opened from a file may not be allowed to keep any. */
-export const recall = (k: string) => { try { return localStorage.getItem(`xray-${k}`); } catch { return null; } };
-export const remember = (k: string, v: string) => { try { localStorage.setItem(`xray-${k}`, v); } catch { /* it asks again next time */ } };
+/** Small choices that outlive the window. A page opened from a file may not be allowed to keep any. */
+export const recall = (k: string) => { if (ipc) return choices[k] ?? null; try { return localStorage.getItem(`xray-${k}`); } catch { return null; } };
+export function remember(k: string, v: string) {
+  if (ipc) { choices[k] = v; void ipc.invoke('keep', { key: k, value: v }); return; }
+  try { localStorage.setItem(`xray-${k}`, v); } catch { /* it asks again next time */ }
+}
 
 /** three.js needs WebGL 2. Asked once, on a canvas of its own that gives its place back at once. */
 export const WEBGL = (() => {

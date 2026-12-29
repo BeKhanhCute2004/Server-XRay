@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { setAsker, why } from './api';
-import { leave, losses, onClosing } from './leave';
+import { leave, losses, onClosing } from './desktop';
 import { Copy } from './Reader';
 import type { Question } from './types';
 

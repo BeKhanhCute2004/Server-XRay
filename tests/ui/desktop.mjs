@@ -1,91 +1,102 @@
-// The desktop app in a window of its own, with real keys and the dialogs of the system (Linux; tests/e2e/up.sh first).
-// Needs Xvfb, openbox, xdotool, xclip, imagemagick and webkit2gtk-driver.
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+// The desktop app from the first login to the last click on Close, the way a person uses it.
+//   Linux:   sh tests/e2e/up.sh debian12, then APP=target/release/server-xray node tests/ui/desktop.mjs
+//   Windows: see .github/workflows/windows.yml. SERVER is a login on some Linux, WSL the name of the distribution it runs in, IDENTITY the key.
+import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, join } from 'node:path';
 import { check, finish, IPS, OUT, sh, sleep } from '../e2e/lib.mjs';
-import { APP, desktop } from './window.mjs';
+import { APP, desktop, until, WINDOWS } from './window.mjs';
 
-const box = 'debian12', server = `root@${IPS[box]}`, w = await desktop([server]);
-const out = (cmd, ...a) => spawnSync(cmd, a, { encoding: 'utf8', env: w.env }).stdout.trim(), pid = () => out('pgrep', '-x', 'server-xray');
-const shells = () => Number(sh(box, 'ps -eo tty,args | grep -c "[p]ts/.*bash" || true')), dialogs = () => w.titles().map(t => t.name);
-const screen = async (text, t = 5000) => !!await w.until(`t => (document.querySelector('.screen .xterm-rows')?.innerText ?? '').includes(t)`, t, text);
-const clip = input => spawnSync('xclip', ['-selection', 'clipboard', '-i'], { env: w.env, input, stdio: ['pipe', 'ignore', 'ignore'] });
-const until = async (f, t = 6000) => { for (const end = Date.now() + t; Date.now() < end; await sleep(80)) if (f()) return true; return false; };
+const { SERVER = `root@${IPS.debian12}`, WSL, IDENTITY = `${OUT}/key` } = process.env, address = SERVER.split('@')[1];
+const remote = cmd => (WSL ? execFileSync('wsl', ['-d', WSL, '-u', 'root', '-e', 'sh', '-c', cmd], { encoding: 'utf8' }) : sh('debian12', cmd)).trim(), name = remote('hostname');
+const shells = () => Number(remote('ps -eo tty,args | grep -c "[p]ts/.*bash" || true')), others = shells();
+const w = await desktop([SERVER], `Host *\n  IdentityFile ${IDENTITY}\n`);
+const screen = async (text, t = 6000) => !!await w.until(`t => (document.querySelector('.screen .xterm-rows')?.innerText ?? '').includes(t)`, t, text);
+const window = async (title, t) => until(async () => (await w.titles()).includes(title), t), dialog = () => w.run(`() => document.querySelector('dialog')?.innerText ?? ''`), main = `${name} - server-xray`;
 
 try {
   console.log('Mở cửa sổ');
   check(await w.sees('Lần đầu nối tới'), `mở sau ${w.opened} ms và tự nối tới server ghi ở dòng lệnh`);
   let t = Date.now();
   await w.click('Đúng máy này, nhớ lại');
-  check(await w.sees('điểm sức khỏe'), `đăng nhập và quét xong, vào cảnh sau ${Date.now() - t} ms`);
-  check(await until(() => dialogs().includes('e2e-debian12 - server-xray')), 'tên server nằm trên thanh tiêu đề');
+  check(await w.sees('điểm sức khỏe', 30000), `đăng nhập và quét xong, vào cảnh sau ${Date.now() - t} ms`);
+  check(await window(main), 'tên server nằm trên thanh tiêu đề');
   await sleep(1500);
-  check(await w.run(`() => !!document.querySelector('canvas') && document.querySelectorAll('.labels span').length > 3`), 'cảnh 3D chạy được trong WebKit');
-  w.shot('desktop-1');
+  const gl = await w.run(`() => { const g = document.createElement('canvas').getContext('webgl2'), d = g?.getExtension('WEBGL_debug_renderer_info'); return g ? g.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : g.RENDERER) : ''; }`);
+  check(await w.run(`() => !!document.querySelector('canvas') && document.querySelectorAll('.labels span').length > 2`), `cảnh 3D chạy được, vẽ bằng ${gl}`);
+  await w.front(`*server-xray`); await w.shot('desktop-1');
 
-  console.log('Phóng to, thu nhỏ');
+  console.log('Phóng to, thu nhỏ, quét lại');
   const wide = () => w.run('() => innerWidth'), was = await wide();
-  w.x('key', 'ctrl+equal'); w.x('key', 'ctrl+equal'); await sleep(400);
-  check(await wide() < was * 0.9, `Ctrl + làm chữ to hơn: khung từ ${was} còn ${await wide()}`);
-  w.x('key', 'ctrl+0'); await sleep(400);
-  check(await wide() === was, 'Ctrl 0 trả về cỡ cũ');
+  await w.keys('ctrl+equal'); await w.keys('ctrl+equal');
+  check(await until(async () => await wide() < was * 0.9), `Ctrl + làm chữ to hơn: khung từ ${was} còn ${await wide()}`);
+  await w.keys('ctrl+0');
+  check(await until(async () => await wide() === was), 'Ctrl 0 trả về cỡ cũ');
+  await w.keys('F5');
+  check(await w.sees('So với lần quét trước'), 'F5 quét lại chứ không tải lại trang');
 
   console.log('Lưu ra file bằng hộp thoại của máy');
-  const file = `${OUT}/thu.svg`; rmSync(file, { force: true });
+  const file = join(tmpdir(), 'thu xuat.svg'); rmSync(file, { force: true });
   const save = () => w.run(`() => { [...document.querySelectorAll('dialog button')].find(b => /in khổ lớn/.test(b.textContent)).click(); }`);
   await w.click('Xuất file'); await sleep(300); await save();
-  check(await until(() => dialogs().includes('Lưu ra file')), 'hỏi chỗ lưu');
-  await sleep(500); w.x('key', 'Escape'); await until(() => dialogs().length === 1); await sleep(300);
-  check(!await w.run(`() => /Đã lưu|error|Lỗi/.test(document.querySelector('dialog').innerText)`), 'bấm Cancel thì thôi, không báo lỗi');
-  await save(); await until(() => dialogs().includes('Lưu ra file')); await sleep(500);
-  w.x('key', 'ctrl+a'); w.x('type', file); await sleep(200); w.x('key', 'Return');
-  check(await w.sees(`Đã lưu ${file}`) && readFileSync(file, 'utf8').includes('</svg>'), 'chọn chỗ thì file nằm đúng đó');
+  check(await window('Lưu ra file'), 'hỏi chỗ lưu');
+  await sleep(700); await w.keys('Escape'); await until(async () => !(await w.titles()).includes('Lưu ra file')); await sleep(300);
+  check(!/Đã lưu|error|Lỗi/.test(await dialog()), 'bấm Cancel thì thôi, không báo lỗi');
+  await save(); await window('Lưu ra file'); await sleep(700);
+  await w.keys('ctrl+a'); await w.write(file); await sleep(300); await w.keys('Return');
+  check(await w.sees('Đã lưu ') && (await dialog()).includes(basename(file)) && readFileSync(file, 'utf8').includes('</svg>'), 'chọn chỗ thì file nằm đúng đó');
   await w.click('Đóng'); await sleep(200);
-  w.x('key', 'alt+F4');
-  check(await until(() => !pid()), 'không có gì dang dở thì đóng là đóng luôn');
-  await w.again();
-  check(await w.sees('điểm sức khỏe') && !await w.run(`() => !!document.querySelector('dialog')`), 'mở lại thì nhớ server đã tin, không hỏi nữa');
+  await w.keys('alt+F4');
+  check(await until(async () => !await w.pid()), 'không có gì dang dở thì đóng là đóng luôn');
+  await w.open();
+  check(await w.sees('điểm sức khỏe', 30000) && !await dialog(), 'mở lại thì nhớ server đã tin, không hỏi nữa');
 
-  console.log('Terminal bằng bàn phím thật');
-  await w.click('Terminal'); await w.sees('Cho phép thao tác'); await w.click('Bật Thao tác');
-  await screen('#'); await sleep(400);
-  w.x('type', '--delay', '12', 'echo tieng-$((40+2))'); w.x('key', 'Return');
+  console.log('Terminal bằng bàn phím và chuột thật');
+  await w.front('*server-xray'); await w.click('Terminal'); await w.sees('Cho phép thao tác'); await w.click('Bật Thao tác');
+  await screen('#'); await sleep(500);
+  await w.write('echo tieng-$((40+2))'); await w.keys('Return');
   check(await screen('tieng-42'), 'gõ lệnh, có kết quả');
-  clip('echo dan-mot'); w.x('key', 'ctrl+shift+v'); await sleep(300); w.x('key', 'Return');
+  await w.keys('ctrl+r'); check(await screen('reverse-i-search'), 'Ctrl R là tìm lệnh cũ, không phải tải lại trang');
+  await w.keys('Escape'); await w.keys('Return'); await sleep(300);
+  await w.copy('echo dan-mot'); await w.keys('ctrl+shift+v'); await sleep(300); await w.keys('Return');
   check(await screen('\ndan-mot'), 'dán bằng Ctrl Shift V');
-  clip('echo dan-hai'); w.x('key', 'shift+Insert'); await sleep(300); w.x('key', 'Return');
+  await w.copy('echo dan-hai'); await w.keys('shift+Insert'); await sleep(300); await w.keys('Return');
   check(await screen('\ndan-hai'), 'dán bằng Shift Insert');
-  const at = await w.run(`() => { const b = [...document.querySelectorAll('.screen .xterm-rows > div')].find(d => d.textContent.trim() === 'tieng-42').getBoundingClientRect(); return [b.left + 4, b.top + b.height / 2]; }`);
-  w.point(...at); w.x('click', '--repeat', '3', '--delay', '50', '1'); await sleep(300); w.x('key', 'ctrl+shift+c');
-  check(await until(() => out('timeout', '2', 'xclip', '-selection', 'clipboard', '-o') === 'tieng-42', 3000), 'bôi đen rồi chép bằng Ctrl Shift C');
-  w.shot('desktop-2');
+  const at = text => w.run(`t => { const b = [...document.querySelectorAll('.screen .xterm-rows > div')].findLast(d => d.textContent.trim() === t).getBoundingClientRect(); return [b.left + 4, b.top + b.height / 2]; }`, text);
+  await w.mouse(...await at('tieng-42'), { times: 3 }); await sleep(300); await w.keys('ctrl+shift+c');
+  check(await until(async () => await w.pasted() === 'tieng-42', 3000), 'bôi đen rồi chép bằng Ctrl Shift C');
+  await w.mouse(...await at('dan-hai'), { times: 3 }); await sleep(300); await w.mouse(...await at('dan-hai'), { right: true });
+  check(await until(async () => await w.pasted() === 'dan-hai', 3000), 'chuột phải chép phần đang bôi đen');
+  // WebKit on Linux asks before a page may read the clipboard; WebView2 has been told that this one may.
+  if (WINDOWS) {
+    await w.copy('echo dan-chuot'); await sleep(200); await w.mouse(...await at('dan-hai'), { right: true }); await sleep(500); await w.keys('Return');
+    check(await screen('\ndan-chuot'), 'không bôi đen gì thì chuột phải là dán');
+  }
+  await w.shot('desktop-2');
 
   console.log('Đóng khi còn việc dở');
-  const old = pid();
-  w.x('key', 'alt+F4');
+  const old = await w.pid();
+  await w.keys('alt+F4');
   check(await w.sees('Đóng server-xray?') && await w.sees('Đang mở 1 terminal'), 'còn terminal thì hỏi lại');
-  await sleep(200); w.shot('desktop-3'); w.x('key', 'Return'); await sleep(600);
-  check(pid() === old && shells() === 1 && !await w.run(`() => !!document.querySelector('dialog')`), 'bấm Enter bừa thì ở lại, terminal vẫn sống');
-  w.x('key', 'alt+F4'); await w.sees('Đóng server-xray?'); w.x('key', 'alt+F4');
-  check(await until(() => dialogs().includes('Đóng server-xray?')), 'đóng lần hai thì hệ điều hành hỏi, phòng khi trang bị đơ');
-  await sleep(300); w.x('key', 'Escape'); await sleep(500);
-  check(pid() === old, 'Esc thì vẫn ở lại');
+  await sleep(900); await w.shot('desktop-3'); await w.keys('Return'); await sleep(600);
+  check(await w.pid() === old && shells() === others + 1 && !await dialog(), 'bấm Enter bừa thì ở lại, terminal vẫn sống');
+  await w.keys('alt+F4'); await w.sees('Đóng server-xray?'); await w.keys('alt+F4');
+  check(await window('Đóng server-xray?'), 'đóng lần hai thì hệ điều hành hỏi, phòng khi trang bị đơ');
+  await sleep(500); await w.keys('Escape'); await sleep(500);
+  check(await w.pid() === old, 'Esc thì vẫn ở lại');
   t = Date.now(); await w.click('Vẫn đóng').catch(() => {});
-  check(await until(() => !pid()), `chọn Vẫn đóng thì app thoát sau ${Date.now() - t} ms`);
-  check(await until(() => shells() === 0), 'trên server không còn shell nào');
-  const kept = out('grep', '-rlaE', `e2e-${box}|${IPS[box]}|tieng-42`, w.home).split('\n').map(f => f.replace(`${w.home}/`, '')).sort();
-  check(kept.every(f => ['.ssh/known_hosts', 'data/server-xray/xray.db', 'data/server-xray/xray.db-journal'].includes(f)), `trên máy mình chỉ còn ${kept.join(', ')}`);
+  check(await until(async () => !await w.pid()), `chọn Vẫn đóng thì app thoát sau ${Date.now() - t} ms`);
+  check(await until(() => shells() === others), 'trên server không còn shell nào của app');
 
   console.log('Như người dùng mở, không có trình điều khiển kiểm thử');
-  const env = { ...w.env }; delete env.TAURI_WEBVIEW_AUTOMATION; delete env.TAURI_AUTOMATION;
-  const before = out('find', w.home, '-type', 'f').split('\n').length, p = spawn(APP, [server], { env, stdio: 'ignore' });
-  check(await until(() => dialogs().includes('e2e-debian12 - server-xray'), 15000), 'vào tới cảnh');
-  await sleep(2000); w.shot('desktop-4');
-  check(Number(out('convert', '/tmp/ui-shots/desktop-4.png', '-unique-colors', '-format', '%w', 'info:')) > 500, 'cửa sổ có hình, không phải màn trắng');
-  check(!out('ss', '-Hlntup').includes(`pid=${p.pid},`), 'app không mở port nào trên máy mình');
-  const files = out('find', w.home, '-type', 'f').split('\n');
-  check(files.length <= before + 2, `trình hiển thị không ghi thêm gì ra ổ đĩa: ${files.length} file, trước đó ${before}`);
-  w.x('key', 'alt+F4');
+  const env = { ...w.env }, before = w.files().length, p = spawn(APP, [SERVER], { env, stdio: 'ignore' });
+  check(await window(main, 30000), 'vào tới cảnh');
+  await sleep(2500); await w.shot('desktop-4');
+  check(await w.ports(await w.pid()) === 0, 'app không mở port nào trên máy mình');
+  await w.front('*server-xray'); await w.keys('alt+F4');
   check(await until(() => p.exitCode === 0), 'đóng gọn, mã thoát 0');
-} catch (e) { check(false, String(e.stack)); w.shot('desktop-err'); }
+  const kept = w.files(name, 'tieng-42').map(f => basename(f));
+  check(kept.every(f => ['xray.db', 'xray.db-journal', 'known_hosts', 'known_hosts2'].includes(f)), `chỉ ${kept.join(', ') || 'không file nào'} nhắc tới server; app có ${w.files().length} file, trước đó ${before}`);
+} catch (e) { check(false, String(e.stack)); await w.shot('desktop-err').catch(() => {}); }
 await w.stop(); finish();

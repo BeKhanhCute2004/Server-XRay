@@ -4,7 +4,7 @@ use russh::keys::{Algorithm, PrivateKey, PublicKey};
 use russh::server::{Auth, ChannelOpenHandle, Msg, PublicKeyOffer, Response, Session, VerifiedPublicKey};
 use russh::{Channel, ChannelId, ChannelOpenFailure, MethodKind, MethodSet, Preferred};
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
@@ -299,6 +299,25 @@ async fn a_passphrase_is_only_asked_for_when_the_server_wants_that_key() {
     let asked = p.asked.lock().unwrap();
     assert!(matches!(&asked[1], Question::Passphrase { path, again: false, .. } if path.ends_with("locked")));
     assert!(matches!(&asked[2], Question::Passphrase { again: true, .. }));
+}
+
+/// Keys made by PuTTY 0.81 for this test only; the passphrase is "Mat-khau-khoa".
+#[tokio::test]
+async fn keys_of_putty_open_the_door_too() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/keys");
+    for (name, questions) in [("putty-3-open", 0), ("putty-3", 1), ("putty-2", 1), ("putty-3-rsa", 1)] {
+        let file = dir.join(format!("{name}.ppk"));
+        // Windows writes its own line endings.
+        let text = std::fs::read_to_string(&file).unwrap().replace('\n', "\r\n");
+        let public = russh::keys::decode_secret_key(&text, Some("Mat-khau-khoa")).unwrap().public_key().clone();
+        let key = home().join(name);
+        std::fs::write(&key, &text).unwrap();
+        let s = server(Rules { steps: vec!["key"], keys: vec![public], ..Default::default() }, new_key(), None).await;
+        let p = Person::new(&["Mat-khau-khoa"]);
+        let other = dir.join(if name == "putty-3" { "putty-2.ppk" } else { "putty-3.ppk" });
+        Conn::open(vec![Hop { keys: vec![other, key], ..hop(&s) }], &p).await.unwrap_or_else(|e| panic!("{name}: {e:#}"));
+        assert_eq!(p.kinds().len(), 1 + questions, "{name}: {:?}, and never about the key this server does not want", p.kinds());
+    }
 }
 
 #[tokio::test]

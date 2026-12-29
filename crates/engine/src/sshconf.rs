@@ -7,7 +7,9 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 pub fn home() -> Option<PathBuf> {
-    std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).map(PathBuf::from).filter(|p| !p.as_os_str().is_empty())
+    // On Windows a HOME left behind by Git or Cygwin may not even be a Windows path.
+    let names = if cfg!(windows) { ["USERPROFILE", "HOME"] } else { ["HOME", "USERPROFILE"] };
+    names.iter().find_map(|n| std::env::var_os(n).filter(|p| !p.is_empty())).map(PathBuf::from)
 }
 pub fn local_user() -> String {
     ["USER", "LOGNAME", "USERNAME"].iter().find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty())).unwrap_or_default()
@@ -136,9 +138,20 @@ fn listed<'a>(patterns: impl Iterator<Item = &'a str>, s: &str) -> bool {
 
 pub fn untilde(p: &str) -> PathBuf {
     match (p.strip_prefix("~/").or_else(|| p.strip_prefix("~\\")), home()) {
+        (Some(r), Some(h)) if cfg!(windows) => h.join(r.replace('/', "\\")),
         (Some(r), Some(h)) => h.join(r),
         _ => PathBuf::from(p),
     }
+}
+
+/// A file somebody wrote by hand. Notepad may have put a mark in front, PowerShell may have made it UTF-16,
+/// and a comment in an old code page must not hide all the rest.
+pub fn read_text(path: &Path) -> std::io::Result<String> {
+    let b = std::fs::read(path)?;
+    Ok(match &b[..] {
+        [0xff, 0xfe, r @ ..] => String::from_utf16_lossy(&r.as_chunks().0.iter().map(|c| u16::from_le_bytes(*c)).collect::<Vec<_>>()),
+        [0xef, 0xbb, 0xbf, r @ ..] | r => String::from_utf8_lossy(r).into_owned(),
+    })
 }
 
 impl Config {
@@ -161,7 +174,7 @@ impl Config {
     }
 
     fn read(&mut self, path: &Path, outer: &[When], depth: usize) {
-        if let Ok(text) = std::fs::read_to_string(path) {
+        if let Ok(text) = read_text(path) {
             self.add(&text, path.parent().unwrap_or(Path::new("/")), outer, depth);
         }
     }
@@ -402,6 +415,22 @@ mod tests {
         let odd = c.route(&spec("odd")).unwrap();
         assert_eq!((odd.len(), odd[0].proxy.as_deref()), (1, Some("nc -X 5 odd 22")), "the first of the two settings counts");
         assert!(c.route(&spec("loop")).is_err());
+    }
+
+    #[test]
+    fn files_written_on_windows() {
+        let p = std::env::temp_dir().join(format!("xray-note-{}", std::process::id()));
+        let text = "Host web\r\n  User an\r\n  # máy chính\r\n  Port 2200\r\n";
+        let wide: Vec<u8> = [0xff, 0xfe].into_iter().chain(text.encode_utf16().flat_map(u16::to_le_bytes)).collect();
+        let old_code_page: Vec<u8> = text.chars().map(|c| if c.is_ascii() { c as u8 } else { 0xe1 }).collect();
+        for bytes in [text.as_bytes().to_vec(), [b"\xef\xbb\xbf", text.as_bytes()].concat(), wide, old_code_page] {
+            std::fs::write(&p, &bytes).unwrap();
+            let mut c = Config::default();
+            c.read(&p, &[], 0);
+            let h = c.hop(&spec("web"));
+            assert_eq!((h.user.as_str(), h.port, c.names.len()), ("an", 2200, 1), "{:?}", &bytes[..4]);
+        }
+        std::fs::remove_file(&p).unwrap();
     }
 
     #[test]

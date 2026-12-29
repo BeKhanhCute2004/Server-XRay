@@ -14,7 +14,7 @@ import { EditorView, drawSelection, highlightActiveLine, highlightActiveLineGutt
 import { tags } from '@lezer/highlight';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Fail, call, talk, why } from './api';
-import { hold } from './leave';
+import { hold } from './desktop';
 import { around, compare } from './lines';
 import { Confirm, Modal } from './Modal';
 import { split } from './names';

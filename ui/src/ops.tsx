@@ -1,7 +1,7 @@
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Fail, call, talk, why } from './api';
 import { moment } from './format';
-import { CLOSING, hold } from './leave';
+import { CLOSING, hold } from './desktop';
 import { Confirm, Modal } from './Modal';
 import { Copy } from './Reader';
 import type { Act, Action, Done, Info } from './types';

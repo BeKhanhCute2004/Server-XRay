@@ -1,9 +1,9 @@
-import { keep } from './api';
+import { ipc } from './api';
+import { saveHere } from './desktop';
 
 /** Hands a finished file to the person and says where it went; a browser puts it where downloads go. Null when they changed their mind. */
 export async function saveAs(name: string, data: Blob): Promise<string | null> {
-  const path = await keep(name, data);
-  if (path !== undefined) return path;
+  if (ipc) return saveHere(name, data);
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(data), download: name });
   document.body.append(a);
   a.click();

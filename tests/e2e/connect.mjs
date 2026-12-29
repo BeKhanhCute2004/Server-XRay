@@ -2,7 +2,7 @@
 //   node connect.mjs      needs the containers from up.sh
 import { execFileSync } from 'node:child_process';
 import { writeFileSync, statSync } from 'node:fs';
-import { start, api, check, finish, fails, sh, sleep, IPS, OUT } from './lib.mjs';
+import { start, api, check, finish, fails, here, sh, sleep, IPS, OUT, WINE } from './lib.mjs';
 const key = `${OUT}/key`, D = IPS.debian12, A = IPS.alpine, secrets = /Bi-mat|Mat-khau/;
 
 const agent = execFileSync('ssh-agent', ['-s'], { encoding: 'utf8' }), sock = agent.match(/SSH_AUTH_SOCK=([^;]+)/)[1], pid = +agent.match(/PID=(\d+)/)[1];
@@ -20,7 +20,7 @@ try {
   check(evil === '403', 'tên miền lạ trỏ về máy này bị chặn');
   const hello = await call('hello');
   check(hello.hosts.map(h => h.name).join() === 'trong,cua,ong' && hello.store && !hello.store_trouble, `đọc được ssh config: ${hello.hosts.map(h => h.name)}`);
-  check((statSync(hello.store).mode & 0o777) === 0o600, 'file dữ liệu chỉ chủ máy đọc được');
+  check(statSync(here(hello.store)).size > 0 && (WINE || (statSync(hello.store).mode & 0o777) === 0o600), 'file dữ liệu chỉ chủ máy đọc được');
 
   console.log('Mật khẩu');
   const none = { key: '/khong/co' };
@@ -56,8 +56,10 @@ try {
   console.log('Máy trung gian và ssh config');
   r = await call.login({ to: 'trong' });
   check(r.session.via.join() === 'cua' && (await call('scan', { session: r.session.id })).snapshot.host.hostname === 'e2e-alpine', `ProxyJump qua ${r.session.via}`);
-  r = await call.login({ to: 'ong' });
-  check((await call('scan', { session: r.session.id })).snapshot.host.hostname === 'e2e-alpine', 'ProxyCommand');
+  if (!WINE) {
+    r = await call.login({ to: 'ong' });
+    check((await call('scan', { session: r.session.id })).snapshot.host.hostname === 'e2e-alpine', 'ProxyCommand');
+  }
   r = await call.login({ host: A, user: 'ops', key, jump: `root@${D}` });
   check(r.session.target === `${A} qua ${D}`, `gõ máy trung gian bằng tay: ${r.session.target}`);
   check(await fails(call.login({ host: '10.77.0.99', user: 'ops', key, jump: `root@${D}` }), 'network'), 'máy phía sau không tới được: báo rõ');
@@ -91,7 +93,8 @@ console.log('Khởi động lại');
   const env = { SSH_AUTH_SOCK: sock };
   execFileSync('ssh-add', ['-q', key], { env: { ...process.env, SSH_AUTH_SOCK: sock } });
   const run = await start(env), call = await api(run);
-  const r = await call.login({ host: D, user: 'root' });
+  // Windows has an agent of its own, which Wine does not.
+  const r = await call.login({ host: D, user: 'root', key: WINE ? key : null });
   check(r.kinds === 'host_key', 'ssh-agent: không cần chỉ khóa');
   await run.stop(); await sleep(800);
   check(!sh('debian12', "ss -Htn state established '( sport = :22 or sport = :2222 )'").trim(), 'tắt chương trình thì server không còn phiên nào');

@@ -72,7 +72,7 @@ mod tests {
         let mut b = a.clone();
         b.taken_at += 7200;
         b.host.uptime_s = 300;
-        b.host.now += 7200;
+        b.host.now = b.taken_at as i64;
         b.host.tz = "+0700".into();
         let t = text(&xray_core::diff::diff(&a, &b), &b);
         assert!(t.starts_with(&format!("{}: 2026-12-29 ", b.host.hostname)) && t.contains("cách nhau 2 giờ"), "{t}");

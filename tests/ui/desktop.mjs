@@ -90,7 +90,7 @@ try {
   check(await until(() => shells() === others), 'trên server không còn shell nào của app');
 
   console.log('Như người dùng mở, không có trình điều khiển kiểm thử');
-  const env = { ...w.env }, before = w.files().length, p = spawn(APP, [SERVER], { env, stdio: 'ignore' });
+  w.plain(); const env = { ...w.env }, before = w.files().length, p = spawn(APP, [SERVER], { env, stdio: 'ignore' });
   check(await window(main, 30000), 'vào tới cảnh');
   await sleep(2500); await w.shot('desktop-4');
   check(await w.ports(await w.pid()) === 0, 'app không mở port nào trên máy mình');

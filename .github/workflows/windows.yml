@@ -1,12 +1,14 @@
 # Builds the installer on Windows, installs it, and uses the installed app against a real Linux in WSL.
+# When everything holds, both programs wait in a draft release that only people who may write to this repository see.
 name: Windows
 on:
   push:
     branches: [agent/release-v1]
+    tags: ['v*']
     paths: [.github/workflows/windows.yml, 'crates/**', 'ui/**', 'tests/ui/**', Cargo.lock]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
   actions: read
 concurrency:
   group: windows-${{ github.ref }}
@@ -61,7 +63,10 @@ jobs:
         run: node ../../ui/node_modules/@tauri-apps/cli/tauri.js build --ci --bundles nsis -- --locked
       - name: Command line
         if: ${{ !cancelled() && !steps.before.outputs.run }}
-        run: cargo build --locked --release -p xray
+        run: |
+          cargo build --locked --release -p xray; if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # Neither program may need the Visual C++ runtime, which a fresh Windows does not have.
+          foreach ($x in 'xray.exe', 'server-xray.exe') { if (Select-String 'VCRUNTIME140' "target/release/$x" -Encoding ascii -Quiet) { throw "$x needs vcruntime140.dll" } }
       - uses: actions/cache/save@v6
         if: ${{ !cancelled() && !steps.before.outputs.run }}
         with:
@@ -129,7 +134,18 @@ jobs:
         env: { SHOTS: shots }
         run: |
           try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { "$_" }
+          # The command line has met this server already; the app has to ask as if it had not.
+          Remove-Item "$HOME\.ssh\known_hosts*"
           node tests/ui/desktop.mjs | Tee-Object desktop.log; exit $LASTEXITCODE
+      - name: Pictures
+        if: ${{ !cancelled() }}
+        shell: powershell
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          foreach ($f in Get-ChildItem shots/*.png) {
+            $m = New-Object IO.MemoryStream; [Drawing.Image]::FromFile($f.FullName).Save($m, [Drawing.Imaging.ImageFormat]::Jpeg)
+            $s = [Convert]::ToBase64String($m.ToArray()); "PICTURE $($f.BaseName)"; for ($k = 0; $k -lt $s.Length; $k += 4000) { 'P ' + $s.Substring($k, [Math]::Min(4000, $s.Length - $k)) }
+          }
       - name: Uninstall
         if: ${{ !cancelled() }}
         timeout-minutes: 4
@@ -151,3 +167,29 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with: { name: pictures, path: 'shots', if-no-files-found: ignore }
+
+      - name: Draft release
+        if: ${{ success() && !steps.before.outputs.run }}
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $files = @(Get-ChildItem target/release/bundle/nsis/*-setup.exe) + (Get-Item target/release/xray.exe)
+          $tag = 'v' + ($files[0].Name -split '_')[1]
+          $sums = $files | ForEach-Object { "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $($_.Name)" }
+          @"
+          Cần Windows 10 hoặc 11, 64-bit.
+
+          - ``$($files[0].Name)``: bản cài, không cần quyền admin. Chưa ký số nên Windows sẽ hỏi: bấm More info rồi Run anyway.
+          - ``xray.exe``: lệnh chạy trong PowerShell, không cần cài.
+
+          SHA-256:
+
+          ``````
+          $($sums -join "`n")
+          ``````
+          "@ | Set-Content notes.md
+          # A draft of the same version is replaced; one that is out in the open is left alone.
+          $old = gh release list --json tagName,isDraft | ConvertFrom-Json | Where-Object tagName -eq $tag
+          if ($old -and !$old.isDraft) { throw "$tag is already published" }
+          if ($old) { gh release delete $tag --yes }
+          gh release create $tag --draft --target $env:GITHUB_SHA --title "server-xray $($tag.Substring(1))" --notes-file notes.md @($files.FullName)

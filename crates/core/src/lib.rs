@@ -7,7 +7,7 @@ mod parse;
 pub mod redact;
 
 pub use model::{GroupStatus, Kind, Severity, Snapshot};
-pub use parse::parse;
+pub use parse::{other_system, parse};
 
 /// The exact script sent to the server. Print it with `xray script` to audit it.
 pub const SCAN_SCRIPT: &str = concat!(include_str!("ps.sh"), include_str!("scan.sh"));

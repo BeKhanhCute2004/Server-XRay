@@ -13,4 +13,5 @@ e deleted 0
 case "$A" in /|/var|/var/*) ;; *) exit 0;; esac
 b journal; if has journalctl; then $T journalctl --disk-usage 2>/dev/null; fi; e journal 0
 D=docker; has docker || D=podman
-b ctr; if has $D; then $L $D system df 2>&1; e ctr $?; else e ctr 127; fi
+# Adding up the space of containers may take long, so first see within two seconds whether the daemon answers at all.
+b ctr; if has $D; then O=$(${T:+${T% *} 2} $D version 2>&1); C=$?; if [ $C = 0 ]; then $L $D system df 2>&1; C=$?; else printf '%s\n' "$O"; fi; e ctr $C; else e ctr 127; fi

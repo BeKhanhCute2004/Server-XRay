@@ -1,6 +1,8 @@
 D=docker; has docker || D=podman
-r inspect $D inspect --type container -- "$A"
-I=$($D inspect --type container --format '{{.State.Pid}} {{.Image}}' -- "$A" 2>/dev/null)
+b inspect; if has $D; then $T $D inspect --type container -- "$A" 2>&1; C=$?; else C=127; fi; e inspect $C
+# A daemon that gives no answer is asked once, not six times.
+[ $C = 0 ] || exit 0
+I=$($T $D inspect --type container --format '{{.State.Pid}} {{.Image}}' -- "$A" 2>/dev/null)
 P=${I%% *}; I=${I#* }
 b history; [ -n "$I" ] && $T $D history --no-trunc --format '{{.CreatedAt}}|{{.Size}}|{{.CreatedBy}}' "$I" 2>&1; e history $?
 r logs $D logs --tail 300 --timestamps -- "$A"
@@ -12,4 +14,4 @@ case "$P" in ''|0) ;; *)
   [ -f "$C/memory.current" ] && grep -H . "$C/memory.current" "$C/memory.max" "$C/memory.events" "$C/cpu.max" "$C/cpu.stat" "$C/pids.current" "$C/pids.max" 2>/dev/null;;
 esac; e cg 0
 # Joins only the network view of the container; nothing runs from its image.
-b net; case "$P" in ''|0) e net 0;; *) if has nsenter && has ss; then $T nsenter -t "$P" -n ss -H -tuna 2>&1; e net $?; else e net 127; fi;; esac
+b net; case "$P" in ''|0) e net 0;; *) if has nsenter && has ss; then $T nsenter -t "$P" -n ss -tuna 2>&1; e net $?; else e net 127; fi;; esac

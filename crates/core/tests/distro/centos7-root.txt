@@ -1,0 +1,310 @@
+
+@@XRAY c1
+cpu  135718 2253 22542 647757 5830 0 1506 808 0 0
+cpu0 34767 550 5589 161082 1697 0 335 196 0 0
+cpu1 34275 568 5648 161899 1308 0 229 204 0 0
+cpu2 33598 606 5608 161979 1666 0 400 209 0 0
+cpu3 33077 527 5696 162796 1158 0 541 198 0 0
+now 2046.50 6477.58
+Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+    lo:     988      15    0    0    0     0          0         0      988      15    0    0    0     0       0          0
+  eth0: 1431203    4677    0    0    0     0          0         0  1836942    6382    0    0    0     0       0          0
+@disk
+   7       0 loop0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       1 loop1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       2 loop2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       3 loop3 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       4 loop4 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       5 loop5 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       6 loop6 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       7 loop7 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ 254       0 vda 221074 22200 10699546 60098 57181 792372 36747688 393627 0 60484 460267 8642 0 3671888 6541 1 0
+ 254      16 vdb 191 0 20752 30 0 0 0 0 0 4 30 0 0 0 0 0 0
+ 254      32 vdc 4235 594 416474 24677 0 0 0 0 0 396 24677 0 0 0 0 0 0
+ 254      48 vdd 1091 1 39682 3416 0 0 0 0 0 48 3416 0 0 0 0 0 0
+ 254      64 vde 9 0 26 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ 254      80 vdf 9 0 26 2 0 0 0 0 0 0 2 0 0 0 0 0 0
+ 254      96 vdg 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ 254     112 vdh 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ 253       0 zram0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+@proc
+1 11
+116 2
+130 7
+19 3
+222 3
+5266 0
+5269 0
+5271 0
+5282 0
+5283 0
+
+@@END c1 0
+
+@@XRAY host
+system=Linux
+hostname=e2e-centos7
+kernel=6.18.44-fc-v5796
+cores=4
+uptime=2046.51 6477.61
+loadavg=1.12 1.37 1.06 1/1997 5289
+uid=0
+sid=5271
+now=1798542706 +0000
+hz=100
+PRETTY_NAME="CentOS Linux 7 (Core)"
+init=13:net_cls,net_prio:/ 12:hugetlb:/ 10:perf_event:/ 9:name=systemd:/docker/d32b5adc797e578c711b13a0a7de058ff214c304b9815cac92457b60b613d1a5 8:pids:/docker/d32b5adc797e578c711b13a0a7de058ff214c304b9815cac92457b60b613d1a5 7:blkio:/docker/d32b5adc797e578c711b13a0a7de058ff214c304b9815cac92457b60b613d1a5 6:freezer:/docker/d32b5adc797e578c711b13a0a7de058ff214c304b9815cac92457b60b613d1a5 5:devices:/docker/d32b5adc797e578c711b13a0a7de058ff214c304b9815cac92457b60b613d1a5 4:memory:/docker/d32b5adc797e578c711b13a0a7de058ff214c304b9815cac92457b60b613d1a5 3:cpuset:/docker/d32b5adc797e578c711b13a0a7de058ff214c304b9815cac92457b60b613d1a5 2:cpuacct:/docker/d32b5adc797e578c711b13a0a7de058ff214c304b9815cac92457b60b613d1a5 1:cpu:/docker/d32b5adc797e578c711b13a0a7de058ff214c304b9815cac92457b60b613d1a5 0::/docker/d32b5adc797e578c711b13a0a7de058ff214c304b9815cac92457b60b613d1a5 
+MemTotal:       16473216 kB
+MemFree:        12865888 kB
+MemAvailable:   14962096 kB
+Buffers:            3896 kB
+Cached:           824296 kB
+SwapTotal:             0 kB
+SwapFree:              0 kB
+Shmem:             58452 kB
+SReclaimable:    1762608 kB
+
+@@END host 0
+
+@@XRAY addr
+1: lo    inet 127.0.0.1/8 scope host lo\       valid_lft forever preferred_lft forever
+2: eth0    inet 10.77.0.21/24 brd 10.77.0.255 scope global eth0\       valid_lft forever preferred_lft forever
+
+@@END addr 0
+
+@@XRAY listen
+Netid  State      Recv-Q Send-Q Local Address:Port               Peer Address:Port              
+udp    UNCONN     0      0      127.0.0.11:59838                 *:*                  
+tcp    LISTEN     0      16        *:6379                  *:*                   users:(("python",pid=116,fd=5))
+tcp    LISTEN     0      16        *:8080                  *:*                   users:(("python",pid=116,fd=3))
+tcp    LISTEN     0      4096   127.0.0.11:34653                 *:*                  
+tcp    LISTEN     0      128       *:22                    *:*                   users:(("ld-linux-x86-64",pid=130,fd=4))
+tcp    LISTEN     0      16     127.0.0.1:9000                  *:*                   users:(("python",pid=116,fd=7))
+
+@@END listen 0
+
+@@XRAY conn
+Recv-Q Send-Q Local Address:Port               Peer Address:Port              
+0      0        10.77.0.21:22                    10.77.0.1:52502               users:(("ld-linux-x86-64",pid=5269,fd=5))
+0      0         127.0.0.1:9000                  127.0.0.1:51340               users:(("python",pid=116,fd=8))
+0      0         127.0.0.1:51340                 127.0.0.1:9000                users:(("python",pid=116,fd=9))
+
+@@END conn 0
+
+@@XRAY sock
+
+@@END sock 0
+
+@@XRAY proc
+1 1 0 root Ss 0.0 4876 1 /docker/d32b5adc797e578c711b13a0a7de058ff214c304b9815cac92457b60b613d1a5 /usr/lib/systemd/systemd
+19 19 1 root Ss 0.0 6468 1 /docker/d32b5adc797e578c711b13a0a7de058ff214c304b9815cac92457b60b613d1a5/system.slice/systemd-journald.service /usr/lib/systemd/systemd-journald
+116 116 1 ops Ssl 0.0 10252 4 /docker/d32b5adc797e578c711b13a0a7de058ff214c304b9815cac92457b60b613d1a5/system.slice/shop-api.service /usr/bin/python /srv/app/app.py --name shop --db-password=Bi-mat-dong-lenh-99
+130 130 1 root Ss 0.0 4432 1 /docker/d32b5adc797e578c711b13a0a7de058ff214c304b9815cac92457b60b613d1a5 /xsshd/lib/ld-linux-x86-64.so.2
+222 222 1 dbus Ss 0.0 4132 1 /docker/d32b5adc797e578c711b13a0a7de058ff214c304b9815cac92457b60b613d1a5/system.slice/dbus.service /usr/bin/dbus-daemon --system --address=systemd: --nofork --nopidfile --systemd-activation
+5266 5266 1 root Ss 0.0 2732 1 /docker/d32b5adc797e578c711b13a0a7de058ff214c304b9815cac92457b60b613d1a5/system.slice/systemd-logind.service /usr/lib/systemd/systemd-logind
+5269 5269 130 root Ss 0.0 5932 1 /docker/d32b5adc797e578c711b13a0a7de058ff214c304b9815cac92457b60b613d1a5 /xsshd/lib/ld-linux-x86-64.so.2 --library-path /xsshd/lib sshd.bin: root@notty
+5271 5271 5269 root SNs 0.0 2716 1 /docker/d32b5adc797e578c711b13a0a7de058ff214c304b9815cac92457b60b613d1a5 sh -s
+5271 5305 5271 root SN 0.0 2156 1 /docker/d32b5adc797e578c711b13a0a7de058ff214c304b9815cac92457b60b613d1a5 sh -s
+5271 5306 5271 root SN 0.0 1292 1 /docker/d32b5adc797e578c711b13a0a7de058ff214c304b9815cac92457b60b613d1a5 cut -c 1-800
+5271 5308 5305 root SN 0.0 2304 1 /docker/d32b5adc797e578c711b13a0a7de058ff214c304b9815cac92457b60b613d1a5 sh -s
+5271 5309 5305 root SN 0.0 2056 1 /docker/d32b5adc797e578c711b13a0a7de058ff214c304b9815cac92457b60b613d1a5 awk -v n=9 -v p=2        !go {         if ($0 == "@") { go = 1; next }         i = index($0, ":"); split(substr($0, 1, i), a, "/"); s = substr($0, i + 1); sub(/^[0-9]+:[^:]*:/, "", s); sub(/ \(deleted\)$/, "", s); gsub(/ /, "_", s)         if (length(g[a[3]]) < length(s)) g[a[3]] = s         next       }       {         r = $0; h = ""; id = $p         for (j = 1; j < n; j++) { sub(/^[ \t]+/, "", r); k = index(r, " "); h = h substr(r, 1, k); r = substr(r, k + 1) }         sub(/^[ \t]+/, "", r); print h (g[id] == "" ? "-" : g[id]) " " r       }
+5271 5311 5308 root SN 0.0 1568 1 - timeout -k 1 2 ps -e -o sid= -o pid= -o ppid= -o user:32= -o stat= -o pcpu= -o rss= -o nlwp= -o args=
+5271 5312 5311 root RN 0.0 3368 1 - ps -e -o sid= -o pid= -o ppid= -o user:32= -o stat= -o pcpu= -o rss= -o nlwp= -o args=
+
+@@END proc 0
+
+@@XRAY svc
+auditd.service                       not-found inactive dead    auditd.service
+backup.service                       loaded    failed   failed  Nightly backup
+console-getty.service                loaded    inactive dead    Console Getty
+dbus.service                         loaded    active   running D-Bus System Message Bus
+display-manager.service              not-found inactive dead    display-manager.service
+dracut-shutdown.service              loaded    inactive dead    Restore /run/initramfs
+emergency.service                    loaded    inactive dead    Emergency Shell
+getty@tty1.service                   loaded    inactive dead    Getty on tty1
+ip6tables.service                    not-found inactive dead    ip6tables.service
+iptables.service                     not-found inactive dead    iptables.service
+network.service                      loaded    failed   failed  LSB: Bring up/down networking
+NetworkManager-wait-online.service   not-found inactive dead    NetworkManager-wait-online.service
+NetworkManager.service               not-found inactive dead    NetworkManager.service
+plymouth-quit-wait.service           not-found inactive dead    plymouth-quit-wait.service
+plymouth-start.service               not-found inactive dead    plymouth-start.service
+rc-local.service                     loaded    inactive dead    /etc/rc.d/rc.local Compatibility
+rescue.service                       loaded    inactive dead    Rescue Shell
+rhel-autorelabel-mark.service        loaded    active   exited  Mark the need to relabel after reboot
+rhel-autorelabel.service             loaded    inactive dead    Relabel all filesystems, if necessary
+rhel-configure.service               loaded    inactive dead    Reconfigure the system on administrator request
+rhel-dmesg.service                   loaded    inactive dead    Dump dmesg to /var/log/dmesg
+rhel-domainname.service              loaded    active   exited  Read and set NIS domainname from /etc/sysconfig/network
+rhel-import-state.service            loaded    inactive dead    Import network configuration from initramfs
+rhel-loadmodules.service             loaded    inactive dead    Load legacy module configuration
+rhel-readonly.service                loaded    active   exited  Configure read-only root support
+shop-api.service                     loaded    active   running Shop API
+syslog.service                       not-found inactive dead    syslog.service
+systemd-fsck-root.service            loaded    inactive dead    File System Check on Root Device
+systemd-journald.service             loaded    active   running Journal Service
+systemd-logind.service               loaded    active   running Login Service
+systemd-random-seed.service          loaded    inactive dead    Load/Save Random Seed
+systemd-readahead-collect.service    loaded    inactive dead    Collect Read-Ahead Data
+systemd-readahead-done.service       loaded    inactive dead    Stop Read-Ahead Data Collection
+systemd-readahead-replay.service     loaded    inactive dead    Replay Read-Ahead Data
+systemd-reboot.service               loaded    inactive dead    Reboot
+systemd-remount-fs.service           loaded    inactive dead    Remount Root and Kernel File Systems
+systemd-shutdownd.service            loaded    inactive dead    Delayed Shutdown Service
+systemd-sysusers.service             not-found inactive dead    systemd-sysusers.service
+systemd-tmpfiles-clean.service       loaded    inactive dead    Cleanup of Temporary Directories
+systemd-tmpfiles-setup.service       loaded    active   exited  Create Volatile Files and Directories
+systemd-update-utmp-runlevel.service loaded    inactive dead    Update UTMP about System Runlevel Changes
+systemd-update-utmp.service          loaded    inactive dead    Update UTMP about System Boot/Shutdown
+systemd-user-sessions.service        loaded    inactive dead    Permit User Sessions
+ypbind.service                       not-found inactive dead    ypbind.service
+yppasswdd.service                    not-found inactive dead    yppasswdd.service
+ypserv.service                       not-found inactive dead    ypserv.service
+ypxfrd.service                       not-found inactive dead    ypxfrd.service
+
+@@END svc 0
+
+@@XRAY df
+Filesystem     Type    1024-blocks     Used Available Capacity Mounted on
+overlay        overlay   264212084 35216880  37183308      49% /
+tmpfs          tmpfs         65536        0     65536       0% /dev
+shm            tmpfs         65536        0     65536       0% /dev/shm
+tmpfs          tmpfs       8236608     8252   8228356       1% /run
+tmpfs          tmpfs       8236608        0   8236608       0% /tmp
+/dev/vda       ext4      264212084 35216880  37183308      49% /xsshd
+tmpfs          tmpfs          4096        0      4096       0% /sys/fs/cgroup
+
+@@END df 0
+
+@@XRAY inode
+Filesystem       Inodes  IUsed    IFree IUse% Mounted on
+overlay        16777216 983383 15793833    6% /
+tmpfs           2059152    130  2059022    1% /dev
+shm             2059152      1  2059151    1% /dev/shm
+tmpfs           2059152     67  2059085    1% /run
+tmpfs           2059152      7  2059145    1% /tmp
+/dev/vda       16777216 983383 15793833    6% /xsshd
+tmpfs              1024     17     1007    2% /sys/fs/cgroup
+
+@@END inode 0
+
+@@XRAY dm
+
+@@END dm 0
+
+@@XRAY ctr
+
+@@END ctr 127
+
+@@XRAY ctrx
+
+@@END ctrx 127
+
+@@XRAY log
+-- Logs begin at Tue 2026-12-29 10:50:45 UTC, end at Tue 2026-12-29 11:10:34 UTC. --
+2026-12-29T10:50:45+0000 e2e-centos7 systemd[1]: Failed to look up module alias 'autofs4': Function not implemented
+2026-12-29T10:50:45+0000 e2e-centos7 systemd[1]: Failed to create symlink /sys/fs/cgroup/cpu: File exists
+2026-12-29T10:50:45+0000 e2e-centos7 systemd[1]: Failed to create symlink /sys/fs/cgroup/cpuacct: File exists
+2026-12-29T10:50:45+0000 e2e-centos7 systemd[1]: Failed to look up module alias 'autofs4': Function not implemented
+2026-12-29T10:50:45+0000 e2e-centos7 systemd[1]: Failed to create symlink /sys/fs/cgroup/cpu: File exists
+2026-12-29T10:50:45+0000 e2e-centos7 systemd[1]: Failed to create symlink /sys/fs/cgroup/cpuacct: File exists
+2026-12-29T10:50:45+0000 e2e-centos7 systemd[1]: Failed to lookup module alias 'autofs4': Function not implemented
+2026-12-29T10:50:45+0000 e2e-centos7 systemd[1]: Failed to create symlink /sys/fs/cgroup/cpu: File exists
+2026-12-29T10:50:45+0000 e2e-centos7 systemd[1]: Failed to create symlink /sys/fs/cgroup/cpuacct: File exists
+2026-12-29T10:50:45+0000 e2e-centos7 systemd[1]: Failed to look up module alias 'autofs4': Function not implemented
+2026-12-29T10:50:45+0000 e2e-centos7 systemd[1]: Failed to create symlink /sys/fs/cgroup/cpu: File exists
+2026-12-29T10:50:45+0000 e2e-centos7 systemd[1]: Failed to create symlink /sys/fs/cgroup/cpuacct: File exists
+2026-12-29T10:50:45+0000 e2e-centos7 systemd[1]: Failed to look up module alias 'autofs4': Function not implemented
+2026-12-29T10:50:45+0000 e2e-centos7 systemd[1]: Failed to create symlink /sys/fs/cgroup/cpuacct: File exists
+2026-12-29T10:50:45+0000 e2e-centos7 systemd[1]: Failed to create symlink /sys/fs/cgroup/cpu: File exists
+2026-12-29T10:50:45+0000 e2e-centos7 systemd[1]: Failed to lookup module alias 'autofs4': Function not implemented
+2026-12-29T10:50:45+0000 e2e-centos7 systemd[1]: Failed to create symlink /sys/fs/cgroup/cpu: File exists
+2026-12-29T10:50:45+0000 e2e-centos7 systemd[1]: Failed to create symlink /sys/fs/cgroup/cpuacct: File exists
+2026-12-29T10:50:45+0000 e2e-centos7 systemd[1]: Failed to start LSB: Bring up/down networking.
+2026-12-29T10:50:48+0000 e2e-centos7 systemd[1]: Failed to start Nightly backup.
+
+@@END log 0
+
+@@XRAY marks
+s|1798541448|841|644|root|/etc/passwd
+s|1798541448|424|644|root|/etc/group
+s|1798541834|714|0|root|/etc/shadow
+s|1639276137|4328|440|root|/etc/sudoers
+s|1798541448|21|440|root|/etc/sudoers.d/deploy
+s|1798541448|90|600|root|/root/.ssh/authorized_keys
+s|1798541448|90|600|deploy|/home/deploy/.ssh/authorized_keys
+s|1798541448|90|600|locked|/home/locked/.ssh/authorized_keys
+s|1798541448|90|600|noisy|/home/noisy/.ssh/authorized_keys
+s|1798541448|90|600|ops|/home/ops/.ssh/authorized_keys
+s|1798541445|43|644|root|/etc/hosts
+s|1798541445|353|644|root|/etc/resolv.conf
+s|1605543616|449|644|root|/etc/sysctl.conf
+s|1605543616|449|644|root|/etc/sysctl.d/99-sysctl.conf
+s|1639276053|19070976|644|root|/var/lib/rpm/Packages
+k|1194476042 841 /etc/passwd
+k|2431545303 424 /etc/group
+k|2563720608 714 /etc/shadow
+k|4257444762 4328 /etc/sudoers
+k|2217640646 21 /etc/sudoers.d/deploy
+k|3565850524 90 /root/.ssh/authorized_keys
+k|3565850524 90 /home/deploy/.ssh/authorized_keys
+k|3565850524 90 /home/locked/.ssh/authorized_keys
+k|3565850524 90 /home/noisy/.ssh/authorized_keys
+k|3565850524 90 /home/ops/.ssh/authorized_keys
+k|4225951878 43 /etc/hosts
+k|1646867280 353 /etc/resolv.conf
+k|3316971429 449 /etc/sysctl.conf
+k|3316971429 449 /etc/sysctl.d/99-sysctl.conf
+u|root|0|/bin/bash
+u|deploy|1000|/bin/sh
+u|ops|1001|/bin/sh
+u|noisy|1003|/opt/noisy/sh
+g|root|
+g|adm|
+g|wheel|
+
+@@END marks 0
+
+@@XRAY c2
+cpu  135718 2256 22549 647985 5831 0 1509 808 0 0
+cpu0 34767 552 5590 161138 1697 0 336 196 0 0
+cpu1 34275 569 5650 161956 1308 0 229 204 0 0
+cpu2 33598 606 5609 162036 1666 0 402 209 0 0
+cpu3 33077 527 5698 162853 1158 0 541 198 0 0
+now 2047.10 6479.85
+Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+    lo:     988      15    0    0    0     0          0         0      988      15    0    0    0     0       0          0
+  eth0: 1433117    4706    0    0    0     0          0         0  1859430    6442    0    0    0     0       0          0
+@disk
+   7       0 loop0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       1 loop1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       2 loop2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       3 loop3 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       4 loop4 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       5 loop5 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       6 loop6 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       7 loop7 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ 254       0 vda 221194 22200 10706930 60116 57181 792372 36747688 393627 0 60496 460285 8642 0 3671888 6541 1 0
+ 254      16 vdb 191 0 20752 30 0 0 0 0 0 4 30 0 0 0 0 0 0
+ 254      32 vdc 4235 594 416474 24677 0 0 0 0 0 396 24677 0 0 0 0 0 0
+ 254      48 vdd 1091 1 39682 3416 0 0 0 0 0 48 3416 0 0 0 0 0 0
+ 254      64 vde 9 0 26 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ 254      80 vdf 9 0 26 2 0 0 0 0 0 0 2 0 0 0 0 0 0
+ 254      96 vdg 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ 254     112 vdh 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ 253       0 zram0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+@proc
+1 11
+116 2
+130 7
+19 3
+222 3
+5266 0
+5269 0
+5271 1
+5344 0
+5345 0
+
+@@END c2 0

@@ -342,9 +342,15 @@ pub fn svc(s: &Secs, name: &str, d: &mut Detail) {
     let show: HashMap<&str, &str> = s.get("show").lines().filter_map(|l| l.split_once('=')).collect();
     let g = |k: &str| show.get(k).copied().filter(|v| *v != "[not set]" && *v != "infinity").unwrap_or("");
     d.title = name.trim_end_matches(".service").into();
-    if s.st("show") != GOT || g("LoadState") == "not-found" {
+    // An ordinary user on an old or cut-down server may not be allowed to ask systemd anything.
+    let asked = s.st("show") == GOT;
+    let traces = !s.get("unit").trim().is_empty() || !s.get("procs").trim().is_empty();
+    if g("LoadState") == "not-found" || !asked && !traces {
         d.found = false;
         return;
+    }
+    if !asked {
+        d.note(Warn, "", "Thiếu quyền đọc chi tiết: systemd không trả lời user này, nên chỉ có file unit và danh sách tiến trình.");
     }
     d.some("Mô tả", g("Description"));
     let active = match g("ActiveState") {
@@ -356,7 +362,9 @@ pub fn svc(s: &Secs, name: &str, d: &mut Detail) {
         x => x,
     };
     let failed = g("ActiveState") == "failed";
-    d.fact("Trạng thái", format!("{active} ({})", g("SubState"))).severity = if failed { Crit } else { FINE };
+    if asked {
+        d.fact("Trạng thái", format!("{active} ({})", g("SubState"))).severity = if failed { Crit } else { FINE };
+    }
     let code = num(g("ExecMainStatus")) as i64;
     let why = match g("Result") {
         "oom-kill" => "bị kernel dừng vì hết RAM".to_string(),
@@ -390,17 +398,19 @@ pub fn svc(s: &Secs, name: &str, d: &mut Detail) {
             d.note(Warn, "log", format!("systemd đã phải khởi động lại service này {restarts} lần."));
         }
     }
-    d.fact(
+    d.some(
         "Khi bật máy",
         match g("UnitFileState") {
-            "enabled" | "enabled-runtime" => "tự chạy".to_string(),
-            "disabled" => "không tự chạy".into(),
-            "static" => "do service khác gọi".into(),
-            "masked" => "bị khóa, không cho chạy".into(),
-            x => x.into(),
+            "enabled" | "enabled-runtime" => "tự chạy",
+            "disabled" => "không tự chạy",
+            "static" => "do service khác gọi",
+            "masked" => "bị khóa, không cho chạy",
+            x => x,
         },
     );
-    d.fact("User", if g("User").is_empty() { "root" } else { g("User") });
+    if asked {
+        d.fact("User", if g("User").is_empty() { "root" } else { g("User") });
+    }
     let big = |k: &str| Some(num(g(k))).filter(|v| *v > 0.0 && *v < 9e18);
     if let Some(m) = big("MemoryCurrent") {
         let max = big("MemoryMax");

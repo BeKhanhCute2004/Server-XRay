@@ -20,7 +20,7 @@ elif has dpkg; then
   Q=$($T dpkg -S "$R" 2>/dev/null || $T dpkg -S "${R#/usr}" 2>/dev/null); echo "$Q"
   K=${Q%%:*}; K=${K%%,*}
   if [ -n "$K" ]; then dpkg-query -W -f='version ${Version}\n${Conffiles}\n' "$K" 2>/dev/null | grep -F -e version -e " $R "; [ -r "$R" ] && echo "md5 $($T md5sum < "$R")"; fi
-elif has rpm; then $T rpm -qf -- "$R"; $T rpm -Vf -- "$R" 2>/dev/null | grep -F -- "$R"
+elif has rpm; then ask_rpm -qf -- "$R"; ask_rpm -Vf -- "$R" 2>/dev/null | grep -F -- "$R"
 elif has apk; then $T apk info -W "$R"; fi
 e pkg 0
 b users

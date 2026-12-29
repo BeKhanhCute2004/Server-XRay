@@ -1,4 +1,4 @@
-b conns; if has ss; then $T ss -H -tanpi "dst $A" 2>/dev/null | head -c 800000; e conns 0; else e conns 127; fi
+b conns; if has ss; then $T ss -tanpi "dst $A" 2>/dev/null | head -c 800000; e conns 0; else e conns 127; fi
 r route ip route get "$A"
 b neigh; ip neigh show "$A" 2>/dev/null; e neigh 0
 b hosts; grep -wF -- "$A" /etc/hosts; e hosts 0

@@ -1,0 +1,93 @@
+// Runs the real program over real SSH against every container from up.sh, and checks what must hold everywhere.
+//   node matrix.mjs [name...]      XRAY=path to the binary, OUT=folder used by up.sh
+import { execFile, execFileSync, spawn } from 'node:child_process';
+const XRAY = process.env.XRAY ?? 'target/release/xray', OUT = process.env.OUT ?? '/tmp/e2e';
+const NAMES = ['ubuntu2404', 'ubuntu2204', 'ubuntu2004', 'ubuntu1804', 'ubuntu1604', 'debian12', 'debian11', 'debian10', 'rockylinux9', 'rockylinux8', 'centos7', 'alpine', 'openrc'];
+const pick = process.argv.slice(2), secrets = /Bi-mat|Mat-khau/;
+const PLACES = ['os', 'net', 'cpu', 'mem', 'disk:vda', 'nic:eth0', 'mnt:/', 'dir:/etc', 'dir:/', 'file:/etc/passwd', 'file:/srv/app/.env', 'file:/etc/app.conf', 'size:/etc', 'big:/', 'grep:/etc:root', 'pid:1', 'svc:shop-api.service', 'svc:backup.service', 'port:tcp:public:8080', 'peer:10.77.0.1'];
+
+const run = (args, ms = 60000) => new Promise(done => {
+  const t = Date.now();
+  execFile(XRAY, args, { maxBuffer: 64e6, timeout: ms }, (e, out, err) => done({ ok: !e, out, err, ms: Date.now() - t }));
+});
+const sh = (name, cmd) => execFileSync('docker', ['exec', `xe-${name}`, 'sh', '-c', cmd], { encoding: 'utf8' });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let bad = 0;
+
+async function one(name) {
+  const ip = `10.77.0.${11 + NAMES.indexOf(name)}`, on = user => [`${user}@${ip}`, '-i', `${OUT}/key`, '--accept-new'];
+  const say = [], check = (ok, what) => { if (!ok) { bad++; say.push(`  SAI  ${what}`); } };
+  const bare = ['alpine', 'openrc'].includes(name), row = { name };
+  // What a visit may leave behind: only the login records that sshd itself keeps.
+  sh(name, 'touch /tmp/mark; sleep 1');
+  const files = () => sh(name, "find / -xdev \\( -path /proc -o -path /sys \\) -prune -o -newer /tmp/mark -type f -print 2>/dev/null; find /tmp /run /dev/shm -xdev -newer /tmp/mark -type f 2>/dev/null").split('\n').filter(f => f && !/^\/(run\/xsshd.log|run\/utmp|var\/run\/utmp|var\/log\/|tmp\/mark|run\/systemd|run\/log|run\/dbus|srv\/app)/.test(f));
+
+  const root = await run(['scan', ...on('root')]), ops = await run(['scan', ...on('ops')]);
+  check(root.ok && ops.ok, `quét được: ${root.err}${ops.err}`);
+  if (!root.ok || !ops.ok) return { row, say };
+  const s = JSON.parse(root.out), o = JSON.parse(ops.out), node = (x, id) => x.nodes.find(n => n.id === id), owner = (x, port) => x.edges.filter(e => e.from === port && e.kind === 'listens').map(e => e.to).join();
+  row.os = s.host.os; row.ms = root.ms; row.kb = Math.round(Buffer.byteLength(root.out) / 1024);
+  row.root = Object.entries(s.groups).filter(([, v]) => v !== 'ok').map(x => x.join(' ')).join(', ') || 'đủ';
+  row.ops = Object.entries(o.groups).filter(([, v]) => v !== 'ok').map(x => x.join(' ')).join(', ') || 'đủ';
+  check(!secrets.test(root.out + ops.out), 'bí mật lọt ra trong kết quả quét');
+  check(s.host.hostname === `e2e-${name}` && s.host.os && s.host.cores > 0 && s.host.mem_total_kb > 0 && s.host.mem_available_kb > 0 && s.host.addresses.includes(ip), 'thông tin máy');
+  check(s.host.boxed && !s.nodes.some(n => n.kind === 'container'), 'máy chủ là container thì không được tự vẽ mình thành container');
+  for (const p of ['port:tcp:public:8080', 'port:tcp:public:6379', 'port:tcp:public:22']) check(node(s, p) && node(o, p), `thiếu ${p}`);
+  check(node(s, 'mnt:/')?.load > 0, 'phân vùng /');
+  check(s.marks.users.ops && s.marks.files['/etc/passwd']?.sum && s.marks.files['/etc/shadow']?.mode, 'dấu vân tay');
+  check(o.marks.files['/etc/passwd']?.sum && !o.marks.files['/etc/shadow']?.sum, 'user thường không được có dấu của shadow');
+  if (name !== 'alpine') check(node(s, 'svc:backup.service')?.detail.state === 'failed' && /active|running/.test(node(s, 'svc:shop-api.service')?.detail.state), 'service đang chạy và service lỗi');
+  if (bare) check(owner(s, 'port:tcp:public:8080').startsWith('proc:'), 'chủ của port 8080 khi không có ss');
+  else {
+    check(owner(s, 'port:tcp:public:8080') === 'svc:shop-api.service', `chủ của port 8080: ${owner(s, 'port:tcp:public:8080')}`);
+    check(owner(o, 'port:tcp:public:8080') === 'svc:shop-api.service', `user thường: chủ của port 8080: ${owner(o, 'port:tcp:public:8080')}`);
+    check(s.edges.some(e => e.from === 'svc:shop-api.service' && e.to === 'port:tcp:local:9000' && e.kind === 'calls'), 'đường gọi nội bộ');
+    check(o.groups.logs === 'denied' && o.reasons.logs, `user thường: log phải báo thiếu quyền, nhận được ${o.groups.logs}`);
+  }
+  check(o.groups.network === 'partial', `user thường: mạng phải là thiếu quyền, nhận được ${o.groups.network}`);
+
+  const locked = await run(['scan', ...on('locked')]), noisy = await run(['scan', ...on('noisy')]);
+  check(!locked.ok && /không được phép chạy lệnh/.test(locked.err), `tài khoản bị khóa shell: ${locked.err.slice(-200)}`);
+  check(noisy.ok && JSON.parse(noisy.out).host.hostname === `e2e-${name}`, 'shell hay nói nhiều');
+
+  const places = [];
+  for (const user of ['root', 'ops']) for (const p of PLACES) {
+    const r = await run(['look', on(user)[0], p, ...on(user).slice(1)]);
+    if (!r.ok) { check(false, `${user} ${p}: ${r.err.slice(-160)}`); continue; }
+    const d = JSON.parse(r.out);
+    check(!secrets.test(r.out), `${user} ${p}: bí mật lọt ra`);
+    for (const x of d.parts) if (x.status === 'failed') places.push(`${user} ${p} ${x.id}`);
+    if (!d.found && !(name === 'alpine' && p.startsWith('svc:'))) places.push(`${user} ${p} không thấy`);
+  }
+  row.failed = places.join('; ') || 'không';
+
+  // Cut off half way: the server must fall quiet by itself.
+  const cut = spawn(XRAY, ['scan', ...on('root')], { stdio: 'ignore' });
+  await sleep(450); cut.kill('SIGKILL'); await sleep(4000);
+  const left = sh(name, "for p in /proc/[0-9]*; do tr '\\0' ' ' < $p/cmdline 2>/dev/null; echo; done").split('\n').filter(l => /sh -s|nice -n 19/.test(l));
+  check(!left.length, `còn tiến trình sau khi ngắt giữa chừng: ${left.join(' | ')}`);
+  const f = files();
+  check(!f.length, `còn file: ${f.join(' ')}`);
+  return { row, say };
+}
+
+const todo = NAMES.filter(n => !pick.length || pick.includes(n)), rows = [];
+await Promise.all(Array.from({ length: 4 }, async () => {
+  for (let n; (n = todo.shift());) {
+    let r;
+    try { r = await one(n); } catch (e) { bad++; r = { row: { name: n }, say: [`  SAI  ${e.message}`] }; }
+    rows.push(r.row);
+    console.log(`${n}: ${r.say.length ? `\n${r.say.join('\n')}` : 'đạt'}`);
+  }
+}));
+// Speed is measured on its own: one scan at a time, the middle one of three.
+for (const r of rows.filter(r => r.os)) {
+  const t = [];
+  for (let i = 0; i < 3; i++) t.push((await run(['scan', `root@10.77.0.${11 + NAMES.indexOf(r.name)}`, '-i', `${OUT}/key`, '--accept-new'])).ms);
+  r.ms = t.sort((a, b) => a - b)[1];
+}
+rows.sort((a, b) => NAMES.indexOf(a.name) - NAMES.indexOf(b.name));
+console.log('\n| Distro | Thời gian | Kết quả | root thiếu gì | user thường thiếu gì | Chỗ đọc sâu bị lỗi |\n| --- | --- | --- | --- | --- | --- |');
+for (const r of rows) console.log(`| ${r.os} | ${(r.ms / 1000).toFixed(2)} s | ${r.kb} KB | ${r.root} | ${r.ops} | ${r.failed} |`);
+console.log(bad ? `\n${bad} chỗ sai` : '\nTất cả đều đạt');
+process.exit(bad ? 1 : 0);

@@ -46,7 +46,8 @@ fn status(s: Option<&Section>) -> GroupStatus {
             match s.code {
                 Some(0) => GroupStatus::Ok,
                 Some(127) => GroupStatus::Missing,
-                Some(124) => GroupStatus::Timeout,
+                // 124 from coreutils, 143 from BusyBox, 137 when the command had to be killed
+                Some(124 | 137 | 143) => GroupStatus::Timeout,
                 _ if low.contains("not been booted with systemd") => GroupStatus::Missing,
                 _ if low.contains("permission denied") || low.contains("insufficient permissions") => GroupStatus::Denied,
                 _ => GroupStatus::Failed,
@@ -71,13 +72,64 @@ pub(crate) fn scope(addr: &str) -> String {
     }
 }
 
-/// All pids in `users:(("nginx",pid=12,fd=6),...)`.
+/// All pids in `users:(("nginx",pid=12,fd=6),...)`, or `users:(("nginx",12,6))` as versions before 2014 write it.
 pub(crate) fn pids(s: &str) -> Vec<u32> {
-    s.split("pid=").skip(1).filter_map(|r| r.split(|c: char| !c.is_ascii_digit()).next()?.parse().ok()).collect()
+    let mark = if s.contains("pid=") { "pid=" } else { "\"," };
+    s.split(mark).skip(1).filter_map(|r| r.split(|c: char| !c.is_ascii_digit()).next()?.parse().ok()).collect()
 }
 
+/// "0100007F:1F90" -> ("127.0.0.1", 8080). The kernel prints each group of four bytes in the machine's own order.
+fn kernel_addr(s: &str) -> Option<(String, u16)> {
+    let (a, p) = s.split_once(':')?;
+    let words: Vec<u32> = a.as_bytes().chunks(8).map(|c| u32::from_str_radix(std::str::from_utf8(c).ok()?, 16).ok()).collect::<Option<_>>()?;
+    let ip = match words[..] {
+        [w] => std::net::Ipv4Addr::from(w.swap_bytes()).to_string(),
+        [a, b, c, d] => {
+            let v6 = std::net::Ipv6Addr::from([a, b, c, d].iter().fold(0u128, |n, w| n << 32 | w.swap_bytes() as u128));
+            v6.to_ipv4_mapped().map(|v4| v4.to_string()).unwrap_or_else(|| v6.to_string())
+        }
+        _ => return None,
+    };
+    Some((ip, u16::from_str_radix(p, 16).ok()?))
+}
+
+/// Writes /proc/net/tcp and friends the way ss would, so everything after this reads one format. Returns (listening, connected).
+fn from_kernel(sock: &str) -> (String, String) {
+    let (tables, fds) = sock.split_once("@fd").unwrap_or((sock, ""));
+    let (mut pid, mut owner) = ("", HashMap::<&str, Vec<&str>>::new());
+    for l in fds.lines() {
+        match l.split_once(' ') {
+            Some(("p", p)) => pid = p,
+            Some(("s", inode)) => owner.entry(inode).or_default().push(pid),
+            _ => {}
+        }
+    }
+    let (mut proto, mut listen, mut conn) = ("", String::new(), String::new());
+    for l in tables.lines() {
+        if let Some(p) = l.strip_prefix('@') {
+            proto = p.trim_end_matches('6');
+            continue;
+        }
+        let f: Vec<&str> = l.split_whitespace().collect();
+        let (Some(here), Some(there)) = (f.get(1).and_then(|x| kernel_addr(x)), f.get(2).and_then(|x| kernel_addr(x))) else { continue };
+        let show = |(ip, port): &(String, u16)| if ip.contains(':') { format!("[{ip}]:{port}") } else { format!("{ip}:{port}") };
+        let who: Vec<String> = f.get(9).and_then(|i| owner.get(i)).into_iter().flatten().map(|p| format!("(\"\",pid={p},fd=0)")).collect();
+        let who = if who.is_empty() { String::new() } else { format!("users:({})", who.join(",")) };
+        match (proto, f[3]) {
+            ("tcp", "0A") => listen.push_str(&format!("tcp LISTEN 0 0 {} *:* {who}\n", show(&here))),
+            ("udp", "07") if there.1 == 0 => listen.push_str(&format!("udp UNCONN 0 0 {} *:* {who}\n", show(&here))),
+            ("tcp", "01") => conn.push_str(&format!("0 0 {} {} {who}\n", show(&here), show(&there))),
+            _ => {}
+        }
+    }
+    (listen, conn)
+}
+
+pub(crate) fn container_ids(cgroup: &str) -> impl Iterator<Item = &str> {
+    cgroup.split(|c: char| !c.is_ascii_hexdigit()).filter(|p| p.len() == 64)
+}
 pub(crate) fn container_id(cgroup: &str) -> Option<&str> {
-    cgroup.split(|c: char| !c.is_ascii_hexdigit()).find(|p| p.len() == 64)
+    container_ids(cgroup).last()
 }
 
 pub(crate) fn service_name(cgroup: &str) -> Option<&str> {
@@ -224,8 +276,47 @@ fn set(n: &mut Node, k: &str, v: impl ToString) {
     n.detail.insert(k.into(), v.to_string());
 }
 
+fn marks(text: &str) -> Marks {
+    let mut m = Marks::default();
+    for l in text.lines() {
+        let Some((kind, rest)) = l.split_once('|') else { continue };
+        let f: Vec<&str> = rest.splitn(5, '|').collect();
+        match (kind, &f[..]) {
+            ("s", [mtime, size, mode, owner, path]) => {
+                let e = m.files.entry(path.to_string()).or_default();
+                (e.mtime, e.size, e.mode, e.owner) = (mtime.parse().unwrap_or(0), size.parse().unwrap_or(0), mode.to_string(), owner.to_string());
+            }
+            ("k", _) => {
+                // "<sum> <size> <path>"
+                let mut w = rest.splitn(3, ' ');
+                if let (Some(sum), Some(_), Some(path)) = (w.next().and_then(|x| x.parse().ok()), w.next(), w.next()) {
+                    m.files.entry(path.to_string()).or_default().sum = Some(sum);
+                }
+            }
+            ("u", [name, uid, shell]) => {
+                m.users.insert(name.to_string(), format!("{uid} {shell}"));
+            }
+            ("g", [name, members]) => {
+                m.groups.insert(name.to_string(), members.split(',').filter(|x| !x.is_empty()).map(String::from).collect());
+            }
+            _ => {}
+        }
+    }
+    m
+}
+
+/// The raw scan of something that is not a Linux server, such as a Mac or a BSD machine.
+pub fn other_system(raw: &str) -> Option<&str> {
+    raw.lines().find_map(|l| l.strip_prefix("system=")).filter(|s| *s != "Linux" && !s.is_empty())
+}
+
 pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
-    let secs = sections(raw);
+    let mut secs = sections(raw);
+    if let Some(s) = secs.get("sock").filter(|s| !s.body.trim().is_empty()) {
+        let (listen, conn) = from_kernel(&s.body);
+        secs.insert("listen".into(), Section { body: listen, code: Some(0) });
+        secs.insert("conn".into(), Section { body: conn, code: Some(0) });
+    }
     let body = |n: &str| secs.get(n).map(|s| s.body.as_str()).unwrap_or("");
     let mut g = Graph::default();
     let mut groups: BTreeMap<String, GroupStatus> = BTreeMap::new();
@@ -237,6 +328,8 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
     let mut me = "";
     let mut shmem = 0;
     let mut hz = 100.0;
+    // The container ids every process of this server carries, when the server is a container itself.
+    let mut own_box: Vec<&str> = Vec::new();
     for l in body("host").lines() {
         let kb = |v: &str| v.split_whitespace().next().and_then(|x| x.parse().ok()).unwrap_or(0);
         if let Some((k, v)) = l.split_once('=') {
@@ -248,6 +341,10 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
                 "loadavg" => host.load1 = v.split_whitespace().next().and_then(|x| x.parse().ok()).unwrap_or(0.0),
                 "uid" => uid = v.into(),
                 "sid" => me = v,
+                "init" => {
+                    own_box = v.split(|c: char| !c.is_ascii_hexdigit()).filter(|p| p.len() == 64).collect();
+                    host.boxed = !own_box.is_empty() || v.contains(":/lxc");
+                }
                 "hz" => hz = v.parse().unwrap_or(100.0),
                 "now" => {
                     let (t, z) = v.split_once(' ').unwrap_or((v, ""));
@@ -272,6 +369,10 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
         }
     }
     host.mem_cache_kb = host.mem_cache_kb.saturating_sub(shmem);
+    if host.mem_available_kb == 0 {
+        // Kernels before 3.14 do not say it; free memory plus what the cache can hand back comes close.
+        host.mem_available_kb = host.mem_free_kb + host.mem_cache_kb;
+    }
     let (c1, c2) = (Counters::read(body("c1")), Counters::read(body("c2")));
     let secs_apart = c2.now - c1.now;
     if secs_apart > 0.05 {
@@ -399,7 +500,6 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
             set(n, "description", f[4..].join(" "));
         }
     }
-    groups.insert("services".into(), svc_status);
 
     // Processes, folded into the service or container that owns them
     let mut procs: HashMap<u32, String> = HashMap::new();
@@ -424,14 +524,19 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
             continue; // kernel threads
         }
         let args = redact::args(rest);
-        let owner = if let Some(c) = container_id(f[7]) {
+        let owner = if let Some(c) = container_ids(f[7]).find(|c| !own_box.contains(c)) {
             match by_id.get(c) {
                 Some(id) => id.clone(),
                 None => {
                     hidden = true;
                     let id = format!("ctr:{}", &c[..12]);
-                    let n = g.node(&id, Kind::Container, &c[..12]);
-                    set(n, "note", "Thiếu quyền đọc chi tiết");
+                    if !g.nodes.contains_key(&id) {
+                        // Without docker's own list, the first program inside is the best name there is.
+                        let prog = rest.split_whitespace().next().unwrap_or("?").rsplit('/').next().unwrap_or("?").trim_end_matches(':').to_string();
+                        let n = g.node(&id, Kind::Container, &format!("{prog} ({})", &c[..6]));
+                        set(n, "id", &c[..12]);
+                        set(n, "note", if f[7].contains("kubepods") { "Container của Kubernetes" } else { "Thiếu quyền đọc chi tiết" });
+                    }
                     id
                 }
             }
@@ -474,6 +579,10 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
         }
         procs.insert(pid, owner);
     }
+    // systemctl may be closed to this account while the control groups still name the services.
+    let svc_status =
+        if svc_status != GroupStatus::Ok && g.nodes.values().any(|n| n.kind == Kind::Service) { GroupStatus::Partial } else { svc_status };
+    groups.insert("services".into(), svc_status);
     host.process_count = procs.len();
     let mut proc_status = status(secs.get("proc"));
     if proc_status == GroupStatus::Ok && procs.is_empty() {
@@ -494,7 +603,7 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
     let mut listen_status = status(secs.get("listen"));
     for l in body("listen").lines() {
         let f: Vec<&str> = l.split_whitespace().collect();
-        if f.len() < 6 {
+        if f.len() < 6 || f[0] == "Netid" {
             continue;
         }
         let Some((addr, port)) = split_addr(f[4]) else { continue };
@@ -537,7 +646,7 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
     let mut per_port: BTreeMap<String, usize> = BTreeMap::new();
     for l in body("conn").lines() {
         let f: Vec<&str> = l.split_whitespace().collect();
-        if f.len() < 4 {
+        if f.len() < 4 || f[0] == "Recv-Q" {
             continue;
         }
         let (Some((la, lp)), Some((pa, pp))) = (split_addr(f[2]), split_addr(f[3])) else { continue };
@@ -687,6 +796,26 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
     }
     groups.insert("logs".into(), st);
 
+    // In the server's own words, so that "could not read" is never the whole story.
+    let mut reasons = BTreeMap::new();
+    for (group, section) in [
+        ("network", "listen"),
+        ("connections", "conn"),
+        ("processes", "proc"),
+        ("services", "svc"),
+        ("storage", "df"),
+        ("containers", "ctr"),
+        ("logs", "log"),
+    ] {
+        if matches!(groups[group], GroupStatus::Ok | GroupStatus::Missing | GroupStatus::Timeout) || status(secs.get(section)) == GroupStatus::Ok {
+            continue;
+        }
+        if let Some(l) = body(section).lines().map(str::trim).find(|l| !l.is_empty()) {
+            let l = redact::line(l, &mut 0);
+            reasons.insert(group.to_string(), l[..l.floor_char_boundary(200)].to_string());
+        }
+    }
+
     // Edges to nodes that were folded away are dropped.
     let nodes = &g.nodes;
     g.edges.retain(|e, _| nodes.contains_key(&e.0) && nodes.contains_key(&e.1));
@@ -697,6 +826,8 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
         taken_at,
         host,
         groups,
+        reasons,
+        marks: marks(body("marks")),
         nodes: g.nodes.into_values().collect(),
         edges: g.edges.into_iter().map(|((from, to, kind), count)| Edge { from, to, kind, count }).collect(),
         health,
@@ -705,7 +836,19 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
 
 #[cfg(test)]
 mod tests {
-    use super::{whole_disk, Below};
+    use super::{from_kernel, kernel_addr, pids, whole_disk, Below};
+    #[test]
+    fn reads_the_kernel_tables_without_ss() {
+        assert_eq!(kernel_addr("0100007F:1F90"), Some(("127.0.0.1".into(), 8080)));
+        assert_eq!(kernel_addr("00000000000000000000000001000000:0050"), Some(("::1".into(), 80)));
+        assert_eq!(kernel_addr("0000000000000000FFFF00000100000A:0050"), Some(("10.0.0.1".into(), 80)));
+        let (listen, conn) = from_kernel(
+            "@tcp\n sl local\n 0: 00000000:0050 00000000:0000 0A 0:0 0:0 0 0 0 77 1\n 1: 0100007F:0050 0100007F:C000 01 0:0 0:0 0 0 0 78 1\n@udp\n 9: 00000000:0035 00000000:0000 07 0:0 0:0 0 0 0 79 1\n@fd\np 12\ns 77\ns 78\n",
+        );
+        assert_eq!(listen, "tcp LISTEN 0 0 0.0.0.0:80 *:* users:((\"\",pid=12,fd=0))\nudp UNCONN 0 0 0.0.0.0:53 *:* \n");
+        assert_eq!(conn, "0 0 127.0.0.1:80 127.0.0.1:49152 users:((\"\",pid=12,fd=0))\n");
+        assert_eq!((pids("users:((\"a\",pid=5,fd=1),(\"b\",pid=6,fd=1))"), pids("users:((\"a\",5,1),(\"b\",6,1))")), (vec![5, 6], vec![5, 6]));
+    }
     #[test]
     fn partition_names() {
         for (p, d) in [

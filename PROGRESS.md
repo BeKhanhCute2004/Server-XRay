@@ -24,3 +24,40 @@ host key dạng certificate bị từ chối; `ui/src/main.tsx` ôm quá nhiều
 
 - **A1** xong. Clippy 0 lỗi, định dạng một kiểu, 36 test vẫn qua.
 - **Pha 2** xong. Kết quả nghiên cứu ở `RESEARCH.md`, thêm vào TASKS: dấu vân tay cấu hình, đo tốc độ vẽ, gom khối, điều tiết terminal.
+- **B1 tới B4** xong. Dựng 13 server test có sshd thật (`tests/e2e/up.sh`), mỗi server có user root, user thường, user bị khóa shell, shell nói nhiều,
+  service hỏng, bí mật nằm ở dòng lệnh, file và unit. `matrix.mjs` quét, đọc sâu 20 chỗ bằng hai user, tìm bí mật lọt, ngắt giữa chừng, tìm file và tiến trình còn sót.
+  Lỗi thật đã tìm ra và sửa:
+  - Máy cgroup v1 (CentOS 7, Ubuntu 20.04 trở xuống): `ps` cắt cụt tên cgroup nên port không về đúng service. Giờ đọc từ `/proc`.
+  - `rpm` chạy bằng root để lại file khóa trong `/var/lib/rpm`. Giờ hỏi bằng user `nobody`.
+  - Docker treo làm trang container đứng 36 giây. Giờ hỏi một lần rồi dừng: 5 giây, có ghi rõ quá thời gian.
+  - `systemctl --value` không có trên systemd đời cũ nên mất danh sách tiến trình của service.
+  - Alpine: có mạng, chủ của port và service OpenRC dù thiếu `ss` và systemd.
+
+### Ma trận distro (đo từng máy một, lấy số giữa của ba lần)
+
+| Distro | Thời gian | Kết quả | root thiếu gì | user thường thiếu gì | Chỗ đọc sâu bị lỗi |
+| --- | --- | --- | --- | --- | --- |
+| Ubuntu 24.04.5 LTS | 0.69 s | 14 KB | không có Docker | không có Docker, log, chủ của port | không |
+| Ubuntu 22.04.5 LTS | 0.68 s | 15 KB | không có Docker | không có Docker, log, chủ của port | không |
+| Ubuntu 20.04.6 LTS | 0.70 s | 16 KB | không có Docker | không có Docker, log, chủ của port | không |
+| Ubuntu 18.04.6 LTS | 0.68 s | 15 KB | không có Docker | không có Docker, log, chủ của port, trạng thái service | không |
+| Ubuntu 16.04.7 LTS | 0.68 s | 14 KB | không có Docker | không có Docker, log, chủ của port, trạng thái service | không |
+| Debian GNU/Linux 12 (bookworm) | 0.71 s | 12 KB | không có Docker | không có Docker, log, chủ của port | không |
+| Debian GNU/Linux 11 (bullseye) | 0.70 s | 12 KB | không có Docker | không có Docker, log, chủ của port | không |
+| Debian GNU/Linux 10 (buster) | 0.68 s | 11 KB | không có Docker | không có Docker, log, chủ của port, trạng thái service | không |
+| Rocky Linux 9.9 (Blue Onyx) | 0.77 s | 12 KB | không có Docker | không có Docker, log, chủ của port | không |
+| Rocky Linux 8.10 (Green Obsidian) | 0.76 s | 11 KB | không có Docker | không có Docker, log, chủ của port | không |
+| CentOS Linux 7 (Core) | 0.70 s | 12 KB | không có Docker | không có Docker, log, chủ của port | không |
+| Alpine Linux v3.20 | 0.65 s | 10 KB | không có Docker, không có journal, không có service | không có Docker, không có journal, chủ của port, không có service | không |
+| Alpine Linux v3.25 | 0.65 s | 11 KB | không có Docker, không có journal | không có Docker, không có journal, chủ của port | không |
+
+Không máy nào còn file hay tiến trình sau khi quét, kể cả khi ngắt giữa chừng. Trong 0,7 giây có 0,5 giây là chờ để đo tốc độ CPU, mạng, đĩa.
+
+### Tình huống khó (`tests/e2e/hard.mjs`, máy Ubuntu 24.04)
+
+| Tình huống | Kết quả |
+| --- | --- |
+| Docker không trả lời | quét 2,7 giây, nhóm container ghi "quá thời gian", các nhóm khác đủ |
+| Không có quyền dùng Docker | nhóm container ghi "thiếu quyền" kèm câu báo của Docker |
+| `hidepid=2` | nhóm tiến trình ghi "thiếu quyền", port và service vẫn thấy |
+| 1.500 tiến trình, 6.000 đầu kết nối | 1,0 giây, nhận 824 KB |

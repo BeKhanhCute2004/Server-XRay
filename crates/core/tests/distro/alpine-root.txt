@@ -1,0 +1,286 @@
+
+@@XRAY c1
+cpu  135745 2260 22573 648637 5833 0 1513 808 0 0
+cpu0 34769 553 5596 161307 1698 0 337 196 0 0
+cpu1 34275 570 5658 162122 1308 0 230 204 0 0
+cpu2 33608 608 5614 162198 1667 0 403 209 0 0
+cpu3 33092 528 5702 163009 1159 0 542 198 0 0
+now 2048.89 6486.37
+Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+    lo:    1088      16    0    0    0     0          0         0     1088      16    0    0    0     0       0          0
+  eth0: 1942499    6330    0    0    0     0          0         0  2112977    9014    0    0    0     0       0          0
+@disk
+   7       0 loop0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       1 loop1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       2 loop2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       3 loop3 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       4 loop4 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       5 loop5 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       6 loop6 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       7 loop7 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ 254       0 vda 221345 22229 10715674 60139 57181 792372 36747688 393627 0 60524 460308 8642 0 3671888 6541 1 0
+ 254      16 vdb 191 0 20752 30 0 0 0 0 0 4 30 0 0 0 0 0 0
+ 254      32 vdc 4235 594 416474 24677 0 0 0 0 0 396 24677 0 0 0 0 0 0
+ 254      48 vdd 1091 1 39682 3416 0 0 0 0 0 48 3416 0 0 0 0 0 0
+ 254      64 vde 9 0 26 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ 254      80 vdf 9 0 26 2 0 0 0 0 0 0 2 0 0 0 0 0 0
+ 254      96 vdg 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ 254     112 vdh 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ 253       0 zram0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+@proc
+1 14
+61 0
+62 0
+63 0
+65 0
+6575 0
+6577 0
+6580 0
+6585 0
+6586 0
+7 0
+73 9
+
+@@END c1 0
+
+@@XRAY host
+system=Linux
+hostname=e2e-alpine
+kernel=6.18.44-fc-v5796
+cores=4
+uptime=2048.89 6486.39
+loadavg=1.03 1.34 1.05 1/1998 6592
+uid=0
+sid=6577
+now=1798542709 +0000
+hz=100
+PRETTY_NAME="Alpine Linux v3.20"
+init=13:net_cls,net_prio:/ 12:hugetlb:/ 10:perf_event:/ 9:name=systemd:/docker/21754a58bab65de66a306777a1932500ab6f3c4ace8bdcb80d5f12c7812189cf 8:pids:/docker/21754a58bab65de66a306777a1932500ab6f3c4ace8bdcb80d5f12c7812189cf 7:blkio:/docker/21754a58bab65de66a306777a1932500ab6f3c4ace8bdcb80d5f12c7812189cf 6:freezer:/docker/21754a58bab65de66a306777a1932500ab6f3c4ace8bdcb80d5f12c7812189cf 5:devices:/docker/21754a58bab65de66a306777a1932500ab6f3c4ace8bdcb80d5f12c7812189cf 4:memory:/docker/21754a58bab65de66a306777a1932500ab6f3c4ace8bdcb80d5f12c7812189cf 3:cpuset:/docker/21754a58bab65de66a306777a1932500ab6f3c4ace8bdcb80d5f12c7812189cf 2:cpuacct:/docker/21754a58bab65de66a306777a1932500ab6f3c4ace8bdcb80d5f12c7812189cf 1:cpu:/docker/21754a58bab65de66a306777a1932500ab6f3c4ace8bdcb80d5f12c7812189cf 0::/docker/21754a58bab65de66a306777a1932500ab6f3c4ace8bdcb80d5f12c7812189cf 
+MemTotal:       16473216 kB
+MemFree:        12858196 kB
+MemAvailable:   14962300 kB
+Buffers:            4084 kB
+Cached:           831912 kB
+SwapTotal:             0 kB
+SwapFree:              0 kB
+Shmem:             58456 kB
+SReclaimable:    1762880 kB
+
+@@END host 0
+
+@@XRAY addr
+1: lo    inet 127.0.0.1/8 scope host lo\       valid_lft forever preferred_lft forever
+2: eth0    inet 10.77.0.22/24 brd 10.77.0.255 scope global eth0\       valid_lft forever preferred_lft forever
+
+@@END addr 0
+
+@@XRAY listen
+
+@@END listen 127
+
+@@XRAY conn
+
+@@END conn 127
+
+@@XRAY sock
+@tcp
+  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode                                                     
+   0: 00000000:0016 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 47874 1 0000000000000000 100 0 0 10 0                     
+   1: 0B00007F:84C9 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 41954 2 0000000000000000 100 0 0 10 0                     
+   2: 00000000:1F90 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 46608 1 0000000000000000 100 0 0 10 0                     
+   3: 00000000:18EB 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 44869 1 0000000000000000 100 0 0 10 0                     
+   4: 16004D0A:0016 01004D0A:8922 01 00000000:00000000 02:000AFC6A 00000000     0        0 230233 4 0000000000000000 20 4 15 58 -1                   
+@tcp6
+@udp
+   sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode ref pointer drops            
+ 2389: 0B00007F:A3C9 00000000:0000 07 00000000:00000000 00:00000000 00000000     0        0 41953 2 0000000000000000 0         
+@udp6
+@fd
+p 1
+p 61
+p 62
+p 63
+s 46608
+p 65
+s 44869
+p 6575
+s 230233
+s 230971
+p 6577
+p 6580
+p 6602
+p 6607
+p 6608
+p 7
+p 73
+s 47874
+
+@@END sock 0
+
+@@XRAY proc
+1 1 0 root S 0.0 544 1 /docker/21754a58bab65de66a306777a1932500ab6f3c4ace8bdcb80d5f12c7812189cf /sbin/docker-init
+8 61 1 root S 0.0 548 1 /docker/21754a58bab65de66a306777a1932500ab6f3c4ace8bdcb80d5f12c7812189cf sh
+8 62 1 root S 0.0 548 1 /docker/21754a58bab65de66a306777a1932500ab6f3c4ace8bdcb80d5f12c7812189cf sh
+8 63 61 root S 0.0 884 1 /docker/21754a58bab65de66a306777a1932500ab6f3c4ace8bdcb80d5f12c7812189cf nc
+8 65 62 root S 0.0 828 1 /docker/21754a58bab65de66a306777a1932500ab6f3c4ace8bdcb80d5f12c7812189cf nc
+6575 6575 73 root S 0.0 5264 1 /docker/21754a58bab65de66a306777a1932500ab6f3c4ace8bdcb80d5f12c7812189cf /xsshd/lib/ld-linux-x86-64.so.2
+6577 6577 6575 root S 0.0 844 1 /docker/21754a58bab65de66a306777a1932500ab6f3c4ace8bdcb80d5f12c7812189cf sh
+6580 6580 1 root S 0.0 384 1 /docker/21754a58bab65de66a306777a1932500ab6f3c4ace8bdcb80d5f12c7812189cf timeout
+6602 6602 1 root S 0.0 460 1 /docker/21754a58bab65de66a306777a1932500ab6f3c4ace8bdcb80d5f12c7812189cf timeout
+6577 6609 6577 root S 0.0 728 1 /docker/21754a58bab65de66a306777a1932500ab6f3c4ace8bdcb80d5f12c7812189cf sh
+6577 6610 6577 root S 0.0 760 1 /docker/21754a58bab65de66a306777a1932500ab6f3c4ace8bdcb80d5f12c7812189cf cut
+6577 6612 6609 root S 0.0 544 1 /docker/21754a58bab65de66a306777a1932500ab6f3c4ace8bdcb80d5f12c7812189cf sh
+6577 6613 6609 root R 0.0 400 1 /docker/21754a58bab65de66a306777a1932500ab6f3c4ace8bdcb80d5f12c7812189cf awk
+1 7 1 root S 0.0 564 1 /docker/21754a58bab65de66a306777a1932500ab6f3c4ace8bdcb80d5f12c7812189cf sleep
+73 73 1 root S 0.0 4372 1 /docker/21754a58bab65de66a306777a1932500ab6f3c4ace8bdcb80d5f12c7812189cf /xsshd/lib/ld-linux-x86-64.so.2
+
+@@END proc 0
+
+@@XRAY svc
+
+@@END svc 127
+
+@@XRAY df
+Filesystem           Type       1024-blocks    Used Available Capacity Mounted on
+overlay              overlay    264212084  35216928  37183260  49% /
+tmpfs                tmpfs          65536         0     65536   0% /dev
+tmpfs                tmpfs        8236608         0   8236608   0% /sys/fs/cgroup
+shm                  tmpfs          65536         0     65536   0% /dev/shm
+/dev/vda             ext4       264212084  35216928  37183260  49% /sbin/docker-init
+/dev/vda             ext4       264212084  35216928  37183260  49% /xsshd
+/dev/vda             ext4       264212084  35216928  37183260  49% /etc/hostname
+/dev/vda             ext4       264212084  35216928  37183260  49% /etc/hosts
+/dev/vda             ext4       264212084  35216928  37183260  49% /etc/resolv.conf
+tmpfs                tmpfs              4         0         4   0% /proc/acpi
+tmpfs                tmpfs          65536         0     65536   0% /proc/interrupts
+tmpfs                tmpfs          65536         0     65536   0% /proc/keys
+tmpfs                tmpfs          65536         0     65536   0% /proc/timer_list
+tmpfs                tmpfs              4         0         4   0% /sys/firmware
+
+@@END df 0
+
+@@XRAY inode
+Filesystem              Inodes      Used Available Capacity Mounted on
+overlay               16777216    983386  15793830   6% /
+tmpfs                  2059152        15   2059137   0% /dev
+tmpfs                  2059152        10   2059142   0% /sys/fs/cgroup
+shm                    2059152         1   2059151   0% /dev/shm
+/dev/vda              16777216    983386  15793830   6% /sbin/docker-init
+/dev/vda              16777216    983386  15793830   6% /xsshd
+/dev/vda              16777216    983386  15793830   6% /etc/hostname
+/dev/vda              16777216    983386  15793830   6% /etc/hosts
+/dev/vda              16777216    983386  15793830   6% /etc/resolv.conf
+tmpfs                        1         1         0 100% /proc/acpi
+tmpfs                  2059152        15   2059137   0% /proc/interrupts
+tmpfs                  2059152        15   2059137   0% /proc/keys
+tmpfs                  2059152        15   2059137   0% /proc/timer_list
+tmpfs                        1         1         0 100% /sys/firmware
+
+@@END inode 0
+
+@@XRAY dm
+
+@@END dm 0
+
+@@XRAY ctr
+
+@@END ctr 127
+
+@@XRAY ctrx
+
+@@END ctrx 127
+
+@@XRAY log
+
+@@END log 127
+
+@@XRAY marks
+s|1798541448|922|644|root|/etc/passwd
+s|1798541448|566|644|root|/etc/group
+s|1798541834|578|640|root|/etc/shadow
+s|1798541448|21|440|root|/etc/sudoers.d/deploy
+s|1714981135|283|600|root|/var/spool/cron/crontabs/root
+s|1798541448|90|600|root|/root/.ssh/authorized_keys
+s|1798541448|90|600|deploy|/home/deploy/.ssh/authorized_keys
+s|1798541448|90|600|locked|/home/locked/.ssh/authorized_keys
+s|1798541448|90|600|noisy|/home/noisy/.ssh/authorized_keys
+s|1798541448|90|600|ops|/home/ops/.ssh/authorized_keys
+s|1798541445|42|644|root|/etc/hosts
+s|1798541445|353|644|root|/etc/resolv.conf
+s|1714981135|89|644|root|/etc/fstab
+s|1714981135|53|644|root|/etc/sysctl.conf
+s|1776269392|14206|644|root|/lib/apk/db/installed
+k|737882270 922 /etc/passwd
+k|90984956 566 /etc/group
+k|968333436 578 /etc/shadow
+k|2217640646 21 /etc/sudoers.d/deploy
+k|2969207152 283 /var/spool/cron/crontabs/root
+k|3565850524 90 /root/.ssh/authorized_keys
+k|3565850524 90 /home/deploy/.ssh/authorized_keys
+k|3565850524 90 /home/locked/.ssh/authorized_keys
+k|3565850524 90 /home/noisy/.ssh/authorized_keys
+k|3565850524 90 /home/ops/.ssh/authorized_keys
+k|2577977386 42 /etc/hosts
+k|1646867280 353 /etc/resolv.conf
+k|223536181 89 /etc/fstab
+k|2395609439 53 /etc/sysctl.conf
+u|root|0|/bin/sh
+u|deploy|1000|/bin/sh
+u|ops|1001|/bin/sh
+u|noisy|1003|/opt/noisy/sh
+g|root|root
+g|adm|root,daemon
+g|wheel|root
+
+@@END marks 0
+
+@@XRAY c2
+cpu  135747 2262 22578 648851 5833 0 1513 808 0 0
+cpu0 34769 553 5598 161360 1698 0 337 196 0 0
+cpu1 34277 570 5660 162175 1309 0 231 204 0 0
+cpu2 33608 609 5615 162252 1667 0 403 209 0 0
+cpu3 33092 529 5704 163062 1159 0 542 198 0 0
+now 2049.44 6488.52
+Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+    lo:    1088      16    0    0    0     0          0         0     1088      16    0    0    0     0       0          0
+  eth0: 1944809    6365    0    0    0     0          0         0  2131081    9090    0    0    0     0       0          0
+@disk
+   7       0 loop0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       1 loop1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       2 loop2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       3 loop3 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       4 loop4 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       5 loop5 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       6 loop6 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       7 loop7 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ 254       0 vda 221369 22229 10716074 60142 57181 792372 36747688 393627 0 60528 460311 8642 0 3671888 6541 1 0
+ 254      16 vdb 191 0 20752 30 0 0 0 0 0 4 30 0 0 0 0 0 0
+ 254      32 vdc 4235 594 416474 24677 0 0 0 0 0 396 24677 0 0 0 0 0 0
+ 254      48 vdd 1091 1 39682 3416 0 0 0 0 0 48 3416 0 0 0 0 0 0
+ 254      64 vde 9 0 26 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ 254      80 vdf 9 0 26 2 0 0 0 0 0 0 2 0 0 0 0 0 0
+ 254      96 vdg 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ 254     112 vdh 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ 253       0 zram0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+@proc
+1 14
+61 0
+62 0
+63 0
+65 0
+6575 0
+6577 0
+6580 0
+6602 0
+6628 0
+6631 0
+6643 0
+6647 0
+6656 0
+6657 0
+7 0
+73 9
+
+@@END c2 0

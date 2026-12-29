@@ -19,6 +19,9 @@ pub fn parse(raw: &str) -> Result<Snapshot> {
     if !raw.contains("@@XRAY host") {
         bail!("server không trả về dữ liệu quét. Tài khoản này có thể không được phép chạy lệnh");
     }
+    if let Some(x) = xray_core::other_system(raw) {
+        bail!("server này chạy {x}. Bản này chỉ soi được server Linux");
+    }
     Ok(xray_core::parse(raw, SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs()))
 }
 

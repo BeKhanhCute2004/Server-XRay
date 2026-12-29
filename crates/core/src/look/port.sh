@@ -1,7 +1,7 @@
 case "$K" in udp) O="-unlpe";; *) O="-tnlpe";; esac
 if has ss; then
-  b listen; $T ss -H $O "sport = :$P" 2>&1; e listen $?
-  b conns; [ "$K" = udp ] || $T ss -H -tanpi "sport = :$P" 2>/dev/null | head -c 800000; e conns 0
+  b listen; $T ss $O "sport = :$P" 2>&1; e listen $?
+  b conns; [ "$K" = udp ] || $T ss -tanpi "sport = :$P" 2>/dev/null | head -c 800000; e conns 0
 else b listen; e listen 127; fi
 b limits; cat /proc/sys/net/core/somaxconn; cat /proc/net/netstat; e limits 0
 b fw

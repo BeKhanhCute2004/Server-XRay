@@ -1,13 +1,17 @@
 # server-xray: a read-only look at one thing. Sent over stdin, never written to disk.
 LC_ALL=C; export LC_ALL
 PATH="$PATH:/usr/sbin:/sbin"; export PATH
-if command -v timeout >/dev/null 2>&1; then T="timeout 5"; L="timeout 15"; else T=""; L=""; fi
+# Old BusyBox wants "timeout -t 5"
+if timeout -k 1 1 true >/dev/null 2>&1; then T="timeout -k 1 5"; L="timeout -k 1 15"; elif timeout 1 true >/dev/null 2>&1; then T="timeout 5"; L="timeout 15"
+elif timeout -t 1 true >/dev/null 2>&1; then T="timeout -t 5"; L="timeout -t 15"; else T=""; L=""; fi
 if command -v ionice >/dev/null 2>&1; then L="ionice -c3 $L"; fi
 has() { command -v "$1" >/dev/null 2>&1; }
 # N is a random word chosen for this one request, so file contents cannot fake a section.
 b() { printf '\n@@%s %s\n' "$N" "$1"; }
 e() { printf '\n@@%s end %s %s\n' "$N" "$1" "$2"; }
 r() { n=$1; shift; b "$n"; if has "$1"; then $T "$@" 2>&1; e "$n" $?; else e "$n" 127; fi; }
+# Asked by root, rpm leaves lock files next to its database. Asked by nobody, it only reads.
+ask_rpm() { if [ "$(id -u)" != 0 ]; then $T rpm "$@"; elif has setpriv; then $T setpriv --reuid=65534 --regid=65534 --clear-groups rpm "$@"; fi; }
 # Files of a container are read through /proc/PID/root. A link inside it that starts with "/"
 # must be followed from the container's own root, or the host's file would be shown instead.
 inside() {

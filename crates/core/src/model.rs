@@ -1,7 +1,7 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-#[derive(Serialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
 #[serde(rename_all = "snake_case")]
 pub enum GroupStatus {
     Ok,
@@ -13,7 +13,7 @@ pub enum GroupStatus {
     Failed,
 }
 
-#[derive(Serialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
     Port,
@@ -25,7 +25,7 @@ pub enum Kind {
     Mount,
 }
 
-#[derive(Serialize, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Default)]
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum Severity {
     #[default]
@@ -35,7 +35,7 @@ pub enum Severity {
     Crit,
 }
 
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Node {
     pub id: String,
     pub kind: Kind,
@@ -48,7 +48,7 @@ pub struct Node {
     pub members: Vec<Member>,
 }
 
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Member {
     pub pid: u32,
     pub name: String,
@@ -60,7 +60,7 @@ pub struct Member {
     pub threads: u32,
 }
 
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Nic {
     pub name: String,
     pub addresses: Vec<String>,
@@ -68,7 +68,7 @@ pub struct Nic {
     pub tx_bps: f64,
 }
 
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Disk {
     pub name: String,
     pub read_bps: f64,
@@ -77,7 +77,7 @@ pub struct Disk {
     pub mounts: Vec<String>,
 }
 
-#[derive(Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Edge {
     pub from: String,
     pub to: String,
@@ -87,7 +87,8 @@ pub struct Edge {
     pub count: usize,
 }
 
-#[derive(Serialize, Clone, Debug, Default)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
 pub struct Host {
     pub hostname: String,
     /// The server's own clock when it answered, and its time zone such as "+0700".
@@ -115,9 +116,34 @@ pub struct Host {
     pub addresses: Vec<String>,
     pub process_count: usize,
     pub connection_count: usize,
+    /// The server is itself a container (Docker, LXC), so hardware numbers may be those of the machine around it.
+    pub boxed: bool,
 }
 
-#[derive(Serialize, Clone, Debug)]
+/// What a file that decides who may do what looked like, without its contents.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+#[serde(default)]
+pub struct FileMark {
+    pub mtime: i64,
+    pub size: u64,
+    pub mode: String,
+    pub owner: String,
+    /// CRC of the contents, when this account may read the file.
+    pub sum: Option<u32>,
+}
+
+/// Fingerprints that make "what changed since yesterday" cheap to answer.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+#[serde(default)]
+pub struct Marks {
+    pub files: BTreeMap<String, FileMark>,
+    /// People who can log in: name to "uid shell".
+    pub users: BTreeMap<String, String>,
+    /// Members of the powerful groups, such as sudo and docker.
+    pub groups: BTreeMap<String, Vec<String>>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Finding {
     pub severity: Severity,
     pub penalty: u32,
@@ -125,7 +151,7 @@ pub struct Finding {
     pub node: Option<String>,
 }
 
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Health {
     pub score: u32,
     pub findings: Vec<Finding>,
@@ -133,13 +159,18 @@ pub struct Health {
     pub not_assessed: Vec<String>,
 }
 
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Snapshot {
     pub schema: u32,
     pub taken_at: u64,
     pub host: Host,
     pub groups: BTreeMap<String, GroupStatus>,
+    /// Why a group could not be read, in the server's own words.
+    #[serde(default)]
+    pub reasons: BTreeMap<String, String>,
     pub nodes: Vec<Node>,
     pub edges: Vec<Edge>,
     pub health: Health,
+    #[serde(default)]
+    pub marks: Marks,
 }

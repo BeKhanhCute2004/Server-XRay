@@ -344,6 +344,13 @@ impl Secs {
         if let Some((n, start)) = open {
             map.insert(n, (raw[start..].to_string(), None));
         }
+        // ss prints a heading that only newer versions can leave out.
+        for (body, _) in map.values_mut() {
+            let first = body.trim_start_matches('\n').lines().next().unwrap_or("");
+            if ["Netid ", "State ", "Recv-Q "].iter().any(|h| first.starts_with(h)) {
+                *body = body.trim_start_matches('\n').split_once('\n').map(|x| x.1.to_string()).unwrap_or_default();
+            }
+        }
         // The log says so in a hint above its lines. That is about rights, not something the server logged.
         let mut short = Vec::new();
         for (n, (body, _)) in map.iter_mut().filter(|x| x.1 .0.contains("not seeing messages from other users")) {
@@ -397,9 +404,9 @@ impl Secs {
             Some(0) if head.contains("insufficient permissions") => GroupStatus::Denied,
             Some(0) => GroupStatus::Ok,
             Some(127) => GroupStatus::Missing,
-            Some(124) => GroupStatus::Timeout,
+            Some(124 | 137 | 143) => GroupStatus::Timeout,
             _ if head.contains("not been booted with systemd") => GroupStatus::Missing,
-            _ if denied => GroupStatus::Denied,
+            _ if denied || !self.root && (head.contains("connect to bus") || head.contains("d-bus connection")) => GroupStatus::Denied,
             _ => GroupStatus::Failed,
         }
     }

@@ -9,10 +9,10 @@ Làm từ trên xuống. Một task chỉ được đánh dấu xong khi test, c
 - [ ] A4. CI: test, clippy, typecheck, build cho pull request; build bản cài khi gắn tag
 
 ## B. Chạy đúng trên nhiều distro
-- [ ] B1. Ma trận container có sshd thật: Ubuntu, Debian, Rocky, CentOS 7, Alpine; user root, sudo, không quyền
-- [ ] B2. Đường lui khi thiếu `ss`, thiếu cờ `-H`, thiếu `ip`, thiếu `journalctl`, `timeout` đời cũ
-- [ ] B3. `hidepid`, không có quyền Docker, shell bị khóa, server không phải Linux: báo rõ, không văng
-- [ ] B4. Đo tốc độ, dung lượng, timeout và dấu vết để lại trên từng distro, ghi vào `PROGRESS.md`
+- [x] B1. Ma trận container có sshd thật: Ubuntu, Debian, Rocky, CentOS 7, Alpine; user root, sudo, không quyền
+- [x] B2. Đường lui khi thiếu `ss`, thiếu cờ `-H`, thiếu `ip`, thiếu `journalctl`, `timeout` đời cũ
+- [x] B3. `hidepid`, không có quyền Docker, shell bị khóa, server không phải Linux: báo rõ, không văng
+- [x] B4. Đo tốc độ, dung lượng, timeout và dấu vết để lại trên từng distro, ghi vào `PROGRESS.md`
 
 ## C. Kết nối
 - [ ] C1. Đăng nhập từng bước có hỏi đáp: host key, passphrase, mật khẩu, OTP, sudo

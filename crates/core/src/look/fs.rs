@@ -263,7 +263,7 @@ pub fn size(s: &Secs, path: &str, d: &mut Detail) {
     rows.truncate(MAX_ROWS);
     let st = match code {
         0 => GOT,
-        124 => Timeout,
+        124 | 137 | 143 => Timeout,
         _ => Partial,
     };
     d.table("sizes", "Dung lượng từng thư mục", format!("du -xh -d 2 {path}"), st, &["Thư mục", "Dung lượng"], rows);
@@ -295,7 +295,7 @@ pub fn big(s: &Secs, path: &str, d: &mut Detail) {
     } else {
         match code {
             0 => GOT,
-            124 => Timeout,
+            124 | 137 | 143 => Timeout,
             _ => Partial,
         }
     };
@@ -561,7 +561,7 @@ pub fn grep(s: &Secs, (path, text): (&str, &str), raw: bool, d: &mut Detail) {
     d.fact("Tìm trong", path).link = Some(format!("{}:{path}", if folder { "dir" } else { "file" }));
     d.fact("Cách tìm", "đúng nguyên chữ, không phân biệt hoa thường");
     let st = match (s.st("hits"), done) {
-        (GOT, Some(124)) => Timeout,
+        (GOT, Some(124 | 137 | 143)) => Timeout,
         (GOT, Some(2)) => Partial,
         (st, _) => st,
     };

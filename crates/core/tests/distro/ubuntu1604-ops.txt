@@ -1,0 +1,263 @@
+
+@@XRAY c1
+cpu  135735 2258 22565 648344 5832 0 1510 808 0 0
+cpu0 34768 553 5594 161231 1698 0 336 196 0 0
+cpu1 34275 569 5656 162048 1308 0 230 204 0 0
+cpu2 33599 607 5613 162129 1667 0 402 209 0 0
+cpu3 33091 528 5701 162934 1158 0 541 198 0 0
+now 2048.10 6483.44
+Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+    lo:    2092      27    0    0    0     0          0         0     2092      27    0    0    0     0       0          0
+  eth0: 1440313    4600    0    0    0     0          0         0  1835180    5743    0    0    0     0       0          0
+@disk
+   7       0 loop0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       1 loop1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       2 loop2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       3 loop3 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       4 loop4 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       5 loop5 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       6 loop6 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       7 loop7 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ 254       0 vda 221225 22200 10708634 60122 57181 792372 36747688 393627 0 60504 460291 8642 0 3671888 6541 1 0
+ 254      16 vdb 191 0 20752 30 0 0 0 0 0 4 30 0 0 0 0 0 0
+ 254      32 vdc 4235 594 416474 24677 0 0 0 0 0 396 24677 0 0 0 0 0 0
+ 254      48 vdd 1091 1 39682 3416 0 0 0 0 0 48 3416 0 0 0 0 0 0
+ 254      64 vde 9 0 26 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ 254      80 vdf 9 0 26 2 0 0 0 0 0 0 2 0 0 0 0 0 0
+ 254      96 vdg 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ 254     112 vdh 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ 253       0 zram0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+@proc
+1 15
+133 3
+144 7
+24 4
+31 1
+37 1
+4560 0
+4562 0
+4563 0
+4570 0
+4571 0
+
+@@END c1 0
+
+@@XRAY host
+system=Linux
+hostname=e2e-ubuntu1604
+kernel=6.18.44-fc-v5796
+cores=4
+uptime=2048.11 6483.47
+loadavg=1.03 1.34 1.05 1/1998 4577
+uid=1001
+sid=4563
+now=1798542708 +0000
+hz=100
+PRETTY_NAME="Ubuntu 16.04.7 LTS"
+init=13:net_cls,net_prio:/ 12:hugetlb:/ 10:perf_event:/ 9:name=systemd:/docker/a8f40b07162fb7a1f78660f7f86d7da2033d92ec9014638042cb3357c8e6d37e/init.scope 8:pids:/docker/a8f40b07162fb7a1f78660f7f86d7da2033d92ec9014638042cb3357c8e6d37e 7:blkio:/docker/a8f40b07162fb7a1f78660f7f86d7da2033d92ec9014638042cb3357c8e6d37e 6:freezer:/docker/a8f40b07162fb7a1f78660f7f86d7da2033d92ec9014638042cb3357c8e6d37e 5:devices:/docker/a8f40b07162fb7a1f78660f7f86d7da2033d92ec9014638042cb3357c8e6d37e/init.scope 4:memory:/docker/a8f40b07162fb7a1f78660f7f86d7da2033d92ec9014638042cb3357c8e6d37e 3:cpuset:/docker/a8f40b07162fb7a1f78660f7f86d7da2033d92ec9014638042cb3357c8e6d37e 2:cpuacct:/docker/a8f40b07162fb7a1f78660f7f86d7da2033d92ec9014638042cb3357c8e6d37e 1:cpu:/docker/a8f40b07162fb7a1f78660f7f86d7da2033d92ec9014638042cb3357c8e6d37e 0::/docker/a8f40b07162fb7a1f78660f7f86d7da2033d92ec9014638042cb3357c8e6d37e 
+MemTotal:       16473216 kB
+MemFree:        12860876 kB
+MemAvailable:   14961372 kB
+Buffers:            3924 kB
+Cached:           828732 kB
+SwapTotal:             0 kB
+SwapFree:              0 kB
+Shmem:             58452 kB
+SReclaimable:    1762836 kB
+
+@@END host 0
+
+@@XRAY addr
+1: lo    inet 127.0.0.1/8 scope host lo\       valid_lft forever preferred_lft forever
+2: eth0    inet 10.77.0.15/24 brd 10.77.0.255 scope global eth0\       valid_lft forever preferred_lft forever
+
+@@END addr 0
+
+@@XRAY listen
+Netid  State      Recv-Q Send-Q Local Address:Port               Peer Address:Port              
+udp    UNCONN     0      0      127.0.0.11:57679                 *:*                  
+tcp    LISTEN     0      16        *:8080                  *:*                   users:(("python3",pid=133,fd=3))
+tcp    LISTEN     0      16        *:6379                  *:*                   users:(("python3",pid=133,fd=5))
+tcp    LISTEN     0      4096   127.0.0.11:41055                 *:*                  
+tcp    LISTEN     0      128       *:22                    *:*                  
+tcp    LISTEN     0      16     127.0.0.1:9000                  *:*                   users:(("python3",pid=133,fd=6))
+
+@@END listen 0
+
+@@XRAY conn
+Recv-Q Send-Q Local Address:Port               Peer Address:Port              
+0      0        10.77.0.15:22                    10.77.0.1:52976              
+0      0         127.0.0.1:51306                 127.0.0.1:9000                users:(("python3",pid=133,fd=9))
+0      0         127.0.0.1:9000                  127.0.0.1:51306               users:(("python3",pid=133,fd=8))
+
+@@END conn 0
+
+@@XRAY sock
+
+@@END sock 0
+
+@@XRAY proc
+1 1 0 root Ss 0.0 4928 1 /docker/a8f40b07162fb7a1f78660f7f86d7da2033d92ec9014638042cb3357c8e6d37e/init.scope /lib/systemd/systemd
+24 24 1 root Ss 0.0 8352 1 /docker/a8f40b07162fb7a1f78660f7f86d7da2033d92ec9014638042cb3357c8e6d37e/system.slice/systemd-journald.service /lib/systemd/systemd-journald
+31 31 1 systemd-timesync Ssl 0.0 2672 2 /docker/a8f40b07162fb7a1f78660f7f86d7da2033d92ec9014638042cb3357c8e6d37e/system.slice/systemd-timesyncd.service /lib/systemd/systemd-timesyncd
+37 37 1 syslog Ssl 0.0 3072 4 /docker/a8f40b07162fb7a1f78660f7f86d7da2033d92ec9014638042cb3357c8e6d37e/system.slice/rsyslog.service /usr/sbin/rsyslogd -n
+133 133 1 ops Ssl 0.0 9892 4 /docker/a8f40b07162fb7a1f78660f7f86d7da2033d92ec9014638042cb3357c8e6d37e/system.slice/shop-api.service /usr/bin/python3 /srv/app/app.py --name shop --db-password=Bi-mat-dong-lenh-99
+144 144 1 root Ss 0.0 4476 1 /docker/a8f40b07162fb7a1f78660f7f86d7da2033d92ec9014638042cb3357c8e6d37e /xsshd/lib/ld-linux-x86-64.so.2
+4560 4560 144 root Ss 0.0 4920 1 /docker/a8f40b07162fb7a1f78660f7f86d7da2033d92ec9014638042cb3357c8e6d37e /xsshd/lib/ld-linux-x86-64.so.2 --library-path /xsshd/lib sshd.bin: ops [priv]
+4560 4562 4560 ops S 0.0 5216 1 /docker/a8f40b07162fb7a1f78660f7f86d7da2033d92ec9014638042cb3357c8e6d37e /xsshd/lib/ld-linux-x86-64.so.2 --library-path /xsshd/lib sshd.bin: ops@notty
+4563 4563 4562 ops SNs 0.0 1620 1 /docker/a8f40b07162fb7a1f78660f7f86d7da2033d92ec9014638042cb3357c8e6d37e sh -s
+4563 4592 4563 ops SN 0.0 1276 1 /docker/a8f40b07162fb7a1f78660f7f86d7da2033d92ec9014638042cb3357c8e6d37e sh -s
+4563 4593 4563 ops SN 0.0 1336 1 /docker/a8f40b07162fb7a1f78660f7f86d7da2033d92ec9014638042cb3357c8e6d37e cut -c 1-800
+4563 4595 4592 ops SN 0.0 1612 1 /docker/a8f40b07162fb7a1f78660f7f86d7da2033d92ec9014638042cb3357c8e6d37e timeout -k 1 2 ps -e -o sid= -o pid= -o ppid= -o user:32= -o stat= -o pcpu= -o rss= -o nlwp= -o args=
+4563 4596 4592 ops SN 0.0 1544 1 /docker/a8f40b07162fb7a1f78660f7f86d7da2033d92ec9014638042cb3357c8e6d37e awk -v n=9 -v p=2        !go {         if ($0 == "@") { go = 1; next }         i = index($0, ":"); split(substr($0, 1, i), a, "/"); s = substr($0, i + 1); sub(/^[0-9]+:[^:]*:/, "", s); sub(/ \(deleted\)$/, "", s); gsub(/ /, "_", s)         if (length(g[a[3]]) < length(s)) g[a[3]] = s         next       }       {         r = $0; h = ""; id = $p         for (j = 1; j < n; j++) { sub(/^[ \t]+/, "", r); k = index(r, " "); h = h substr(r, 1, k); r = substr(r, k + 1) }         sub(/^[ \t]+/, "", r); print h (g[id] == "" ? "-" : g[id]) " " r       }
+4563 4598 4595 ops RN 0.0 2800 1 - ps -e -o sid= -o pid= -o ppid= -o user:32= -o stat= -o pcpu= -o rss= -o nlwp= -o args=
+
+@@END proc 0
+
+@@XRAY svc
+Failed to connect to bus: No such file or directory
+
+@@END svc 1
+
+@@XRAY df
+Filesystem     Type    1024-blocks     Used Available Capacity Mounted on
+overlay        overlay   264212084 35216912  37183276      49% /
+tmpfs          tmpfs         65536        0     65536       0% /dev
+shm            tmpfs         65536        0     65536       0% /dev/shm
+tmpfs          tmpfs       8236608     8260   8228348       1% /run
+tmpfs          tmpfs       8236608        0   8236608       0% /tmp
+/dev/vda       ext4      264212084 35216912  37183276      49% /xsshd
+tmpfs          tmpfs          4096        0      4096       0% /sys/fs/cgroup
+tmpfs          tmpfs          5120        0      5120       0% /run/lock
+
+@@END df 0
+
+@@XRAY inode
+Filesystem       Inodes  IUsed    IFree IUse% Mounted on
+overlay        16777216 983385 15793831    6% /
+tmpfs           2059152    132  2059020    1% /dev
+shm             2059152      1  2059151    1% /dev/shm
+tmpfs           2059152     70  2059082    1% /run
+tmpfs           2059152      9  2059143    1% /tmp
+/dev/vda       16777216 983385 15793831    6% /xsshd
+tmpfs              1024     17     1007    2% /sys/fs/cgroup
+tmpfs           2059152      2  2059150    1% /run/lock
+
+@@END inode 0
+
+@@XRAY dm
+
+@@END dm 0
+
+@@XRAY ctr
+
+@@END ctr 127
+
+@@XRAY ctrx
+
+@@END ctrx 127
+
+@@XRAY log
+Hint: You are currently not seeing messages from other users and the system.
+      Users in the 'systemd-journal' group can see all messages. Pass -q to
+      turn off this notice.
+No journal files were opened due to insufficient permissions.
+
+@@END log 1
+
+@@XRAY marks
+s|1798541445|1492|644|root|/etc/passwd
+s|1798541445|651|644|root|/etc/group
+s|1798541834|982|640|root|/etc/shadow
+s|1611162534|755|440|root|/etc/sudoers
+s|1611162534|958|440|root|/etc/sudoers.d/README
+s|1798541445|21|440|root|/etc/sudoers.d/deploy
+s|1445984076|1056|644|root|/etc/crontab
+s|1798541445|90|600|ops|/home/ops/.ssh/authorized_keys
+s|1798541442|46|644|root|/etc/hosts
+s|1798541442|353|644|root|/etc/resolv.conf
+s|1628103659|37|644|root|/etc/fstab
+s|1441517420|2084|644|root|/etc/sysctl.conf
+s|1452685735|77|644|root|/etc/sysctl.d/10-console-messages.conf
+s|1452685735|490|644|root|/etc/sysctl.d/10-ipv6-privacy.conf
+s|1452685735|726|644|root|/etc/sysctl.d/10-kernel-hardening.conf
+s|1452685735|257|644|root|/etc/sysctl.d/10-link-restrictions.conf
+s|1452685735|1184|644|root|/etc/sysctl.d/10-magic-sysrq.conf
+s|1452685735|509|644|root|/etc/sysctl.d/10-network-security.conf
+s|1452685735|1292|644|root|/etc/sysctl.d/10-ptrace.conf
+s|1452685735|506|644|root|/etc/sysctl.d/10-zeropage.conf
+s|1441517420|2084|644|root|/etc/sysctl.d/99-sysctl.conf
+s|1452685735|519|644|root|/etc/sysctl.d/README
+s|1632015439|175977|644|root|/var/lib/dpkg/status
+k|2745342386 1492 /etc/passwd
+k|3603946283 651 /etc/group
+k|2628700512 1056 /etc/crontab
+k|3565850524 90 /home/ops/.ssh/authorized_keys
+k|3318354034 46 /etc/hosts
+k|1646867280 353 /etc/resolv.conf
+k|1254516640 37 /etc/fstab
+k|3595017663 2084 /etc/sysctl.conf
+k|4285822374 77 /etc/sysctl.d/10-console-messages.conf
+k|3647465050 490 /etc/sysctl.d/10-ipv6-privacy.conf
+k|1668244312 726 /etc/sysctl.d/10-kernel-hardening.conf
+k|2071254174 257 /etc/sysctl.d/10-link-restrictions.conf
+k|3845859653 1184 /etc/sysctl.d/10-magic-sysrq.conf
+k|202528943 509 /etc/sysctl.d/10-network-security.conf
+k|1985817568 1292 /etc/sysctl.d/10-ptrace.conf
+k|3782713160 506 /etc/sysctl.d/10-zeropage.conf
+k|3595017663 2084 /etc/sysctl.d/99-sysctl.conf
+k|3942353590 519 /etc/sysctl.d/README
+u|root|0|/bin/bash
+u|deploy|1000|/bin/sh
+u|ops|1001|/bin/sh
+u|noisy|1003|/opt/noisy/sh
+g|root|
+g|adm|syslog
+g|sudo|
+
+@@END marks 0
+
+@@XRAY c2
+cpu  135737 2260 22570 648566 5833 0 1512 808 0 0
+cpu0 34769 553 5595 161287 1698 0 336 196 0 0
+cpu1 34275 570 5658 162102 1308 0 230 204 0 0
+cpu2 33600 608 5614 162185 1667 0 402 209 0 0
+cpu3 33091 528 5701 162990 1159 0 542 198 0 0
+now 2048.68 6485.66
+Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+    lo:    2092      27    0    0    0     0          0         0     2092      27    0    0    0     0       0          0
+  eth0: 1442095    4627    0    0    0     0          0         0  1851092    5791    0    0    0     0       0          0
+@disk
+   7       0 loop0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       1 loop1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       2 loop2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       3 loop3 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       4 loop4 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       5 loop5 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       6 loop6 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       7 loop7 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ 254       0 vda 221335 22200 10715354 60137 57181 792372 36747688 393627 0 60524 460306 8642 0 3671888 6541 1 0
+ 254      16 vdb 191 0 20752 30 0 0 0 0 0 4 30 0 0 0 0 0 0
+ 254      32 vdc 4235 594 416474 24677 0 0 0 0 0 396 24677 0 0 0 0 0 0
+ 254      48 vdd 1091 1 39682 3416 0 0 0 0 0 48 3416 0 0 0 0 0 0
+ 254      64 vde 9 0 26 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ 254      80 vdf 9 0 26 2 0 0 0 0 0 0 2 0 0 0 0 0 0
+ 254      96 vdg 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ 254     112 vdh 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ 253       0 zram0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+@proc
+1 15
+133 3
+144 7
+24 4
+31 1
+37 1
+4560 0
+4562 0
+4563 1
+4630 0
+4631 0
+
+@@END c2 0

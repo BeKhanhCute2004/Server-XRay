@@ -26,10 +26,10 @@ Làm từ trên xuống. Một task chỉ được đánh dấu xong khi test, c
 - [x] D3. Giao diện: dòng thời gian, chọn hai lần quét, làm nổi trên cảnh 3D và trong danh sách
 
 ## E. Đọc nhanh và xuất
-- [ ] E1. Bản vẽ 2D của cùng dữ liệu, tự dùng khi máy không có WebGL
-- [ ] E2. Xuất PNG của cảnh 3D, Blueprint SVG và PNG, JSON ẩn danh nhất quán
-- [ ] E3. Lọc, làm mờ, góc nhìn sẵn, nhãn không chồng nhau với 300 tới 500 khối; gom phần không có vấn đề khi quá đông
-- [ ] E4. Đo tốc độ vẽ thật và mời chuyển sang 2D khi chậm; kiểm tra không rò rỉ bộ nhớ khi đổi cảnh nhiều lần
+- [x] E1. Bản vẽ 2D của cùng dữ liệu, tự dùng khi máy không có WebGL
+- [x] E2. Xuất PNG của cảnh 3D, Blueprint SVG và PNG, JSON ẩn danh nhất quán
+- [x] E3. Lọc, làm mờ, góc nhìn sẵn, nhãn không chồng nhau với 300 tới 500 khối; gom phần không có vấn đề khi quá đông
+- [x] E4. Đo tốc độ vẽ thật và mời chuyển sang 2D khi chậm; kiểm tra không rò rỉ bộ nhớ khi đổi cảnh nhiều lần
 
 ## F. Thao tác
 - [ ] F1. Cổng Chỉ xem / Thao tác ở engine, nhật ký thao tác trong máy

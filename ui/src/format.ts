@@ -1,4 +1,4 @@
-export const gb = (kb: number) => (kb >= 1048576 ? `${(kb / 1048576).toFixed(1)} GB` : `${Math.round(kb / 1024)} MB`);
+export const gb = (kb: number) => (kb >= 1048000 ? `${(kb / 1048576).toFixed(1)} GB` : `${Math.round(kb / 1024)} MB`);
 export const rate = (bps: number) => (bps >= 1e6 ? `${(bps / 1e6).toFixed(bps >= 1e7 ? 0 : 1)} MB/s` : bps >= 1e3 ? `${Math.round(bps / 1e3)} KB/s` : `${Math.round(bps)} B/s`);
 export const bytes = (b: number) => {
   const u = ['B', 'KB', 'MB', 'GB', 'TB'];

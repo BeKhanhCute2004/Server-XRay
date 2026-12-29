@@ -75,3 +75,9 @@ Không máy nào còn file hay tiến trình sau khi quét, kể cả khi ngắt
   `tests/e2e/diff.mjs` đổi thật trên server test rồi so: 15 kiểm tra đều đạt, và khi không đổi gì thì không báo gì. 67 unit test qua.
 - **D3** xong. Bấm Quét lại là thấy ngay khác gì so với lần trước, trên cảnh 3D (mới, đổi, không còn) và trong danh sách. Phần Lịch sử so được với lần quét bất kỳ, đặt tên, ghim, xóa,
   mở lại nguyên lần cũ. `tests/ui/history.mjs`: 23 kiểm tra với server thật đều đạt.
+- **E1, E2, E3, E4** xong. Bản vẽ 2D (`ui/src/plan.ts`, `Blueprint.tsx`) dựng từ cùng dữ liệu, tự dùng khi máy không có WebGL hoặc khi card đồ họa ngắt giữa chừng, nhớ lựa chọn cho lần sau.
+  Xuất ảnh cảnh 3D, bản vẽ PNG và SVG, JSON; có chế độ ẩn danh đổi tên server, người dùng, IP, tên miền thành tên giả nhất quán. Lọc theo vấn đề, port mở ra ngoài, kết nối, container;
+  nút "Ai cần nó, nó cần ai" đưa một thứ về toàn cảnh cùng cả chuỗi phụ thuộc. Nhãn cảnh báo gọi đúng tên, chữ quá nhỏ tự mờ đi, server trên 40 phần mềm thì gom những thứ yên ắng vào một khay.
+  Cảnh 503 mục: 1.245 khối, 10 lệnh vẽ, 20 tới 31 hình mỗi giây khi vẽ hoàn toàn bằng CPU (chưa đo được trên card thật vì máy thử không có). Dưới 12 hình mỗi giây thì mời sang 2D.
+  60 lần vào ra các chỗ khác nhau: số vùng nhớ trên card và bộ nhớ trang đứng yên. `tests/ui/view.mjs` 35 kiểm tra, cộng `page`, `connect`, `history` đều đạt; 22 unit test giao diện.
+  Lỗi thật đã sửa: khung nhìn lệch hẳn khỏi cảnh khi server lớn; mở file thứ hai trong trang thì không có gì xảy ra.

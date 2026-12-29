@@ -41,7 +41,7 @@ function Related({ id, s, go }: { id: string; s: Snapshot; go: Go }) {
 }
 
 /** The panel beside a place: what is wrong, what it is, and where it leads. */
-export function PlaceSide({ d, src, go, can, again, follow }: { d: Detail; src: Source; go: Go; can: (id: string) => boolean; again?: () => void; follow?: boolean }) {
+export function PlaceSide({ d, src, go, can, again, follow, onShow }: { d: Detail; src: Source; go: Go; can: (id: string) => boolean; again?: () => void; follow?: boolean; onShow?: () => void }) {
   const [auto, setAuto] = useState(false), [word, setWord] = useState('');
   // Waits for each answer before asking again, so a slow server is never asked twice at once.
   useEffect(() => { if (!auto || !again) return; const t = setTimeout(() => { if (!document.hidden) again(); }, 5000); return () => clearTimeout(t); }, [auto, d]); // eslint-disable-line
@@ -53,7 +53,7 @@ export function PlaceSide({ d, src, go, can, again, follow }: { d: Detail; src: 
       {PLACE[kind] !== d.title && <p className="kind">{PLACE[kind] ?? kind}</p>}
       <h2>{path ? clean(arg.replace(/\/$/, '').split('/').pop() || nameOf(d.id, s)) : clean(d.title)}</h2>
       {path && arg !== '/' && <Path id={d.id} s={s} go={go} can={can} />}
-      {(up || again) && <div className="btns">{up && can(up) && <button onClick={() => go(up)}>Thư mục chứa nó</button>}{again && <button onClick={again}>Đọc lại</button>}{again && follow && <button aria-pressed={auto} onClick={() => setAuto(!auto)}>{auto ? 'Đang tự đọc lại' : 'Tự đọc mỗi 5 giây'}</button>}</div>}
+      {(up || again || onShow) && <div className="btns">{up && can(up) && <button onClick={() => go(up)}>Thư mục chứa nó</button>}{onShow && <button onClick={onShow}>Ai cần nó, nó cần ai</button>}{again && <button onClick={again}>Đọc lại</button>}{again && follow && <button aria-pressed={auto} onClick={() => setAuto(!auto)}>{auto ? 'Đang tự đọc lại' : 'Tự đọc mỗi 5 giây'}</button>}</div>}
       {!d.found && <p className="note warn">Không thấy trên server. Có thể đã bị xóa, đã dừng, hoặc tên gõ chưa đúng.</p>}
       {d.notes.map(n => n.part
         ? <button key={n.text} className={`note ${n.severity}`} onClick={() => go(d.id, n.part)}>{n.text}</button>

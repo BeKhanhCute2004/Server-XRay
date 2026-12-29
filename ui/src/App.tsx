@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { call, talk, why } from './api';
 import { Tags } from './bits';
+import Blueprint from './Blueprint';
+import { Export } from './Export';
+import { FILTERS, chain, filtered, part as only_ } from './filter';
 import { CASES } from './cases';
-import { mark, merge, useSince, useVersus } from './compare';
+import { mark, merge, signs, useSince, useVersus } from './compare';
 import { gb, moment, setZone, span } from './format';
 import { CompareSide, Since } from './History';
 import { Waiting, absent, useLook } from './look';
@@ -10,19 +13,24 @@ import { Overview } from './Overview';
 import { usePalette } from './palette';
 import { CHAPTERS } from './Panels';
 import { PartView, filled, worst } from './PartView';
+import { plan } from './plan';
 import { type Extra, LEGEND, READ, buildPlace } from './place';
 import { Results, useFind } from './Search';
 import Scene, { type Api, type Entry, type Pose } from './Scene';
 import { CaseSide, type Go, PlaceSide } from './Side';
 import { PLACE, clean, nameOf, placeOf, split } from './names';
 import { type Source, live, openFile, past } from './source';
-import type { Chapter, Info, Part, Session } from './types';
+import type { Chapter, Info, Part, Session, Snapshot } from './types';
+import { WEBGL, recall, remember, useView } from './view';
 import { build, stress } from './world';
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const touch = () => matchMedia('(hover: none)').matches;
 /** Parts of a scene that open the tab holding the same data. */
 const ALIAS: Record<string, string> = { core: 'cores', use: 'uses', gate: 'conns', tower: 'conns', card: 'raw', platter: 'parts' };
+
+/** What each chapter is about, for the drawing, where everything is on one sheet. */
+const ZONE: Record<Chapter, string[]> = { all: [], net: ['peer', 'port'], app: ['service', 'container', 'process'], hw: [], disk: ['volume', 'mount'] };
 
 type Props = { first: Source; onChange: (s: Source) => void; onOpen: (s: Source) => void; onLeave?: () => void };
 
@@ -33,7 +41,7 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
   const [rounds, setRounds] = useState<Record<string, number>>({}), [asked, setAsked] = useState<string[]>([]), [only, setOnly] = useState<string | null>(null);
   const [query, setQuery] = useState(''), [chapter, setChapter] = useState<Chapter>('all'), [hovered, setHovered] = useState<string | null>(null), [near, setNear] = useState<string | null>(null);
   const [caseLit, setCaseLit] = useState<Set<string>>(new Set()), [toast, setToast] = useState(''), [scanning, setScanning] = useState(false);
-  const [playing, setPlaying] = useState(() => !calm()), palette = usePalette(), [labels, setLabels] = useState<HTMLDivElement | null>(null);
+  const [playing, setPlaying] = useState(() => !calm()), [paper, setPaper] = useView(), [top, setTop] = useState(false), [focus, setFocus] = useState<string | null>(null), [slow, setSlow] = useState<number | null>(null), [out, setOut] = useState(false), [mask, setMask] = useState<Snapshot | null>(null), palette = usePalette(), [labels, setLabels] = useState<HTMLDivElement | null>(null);
   const api = useRef<Api>(null), poses = useRef(new Map<string, Pose>()), tipBox = useRef<HTMLDivElement>(null), side = useRef<HTMLElement>(null), search = useRef<HTMLInputElement>(null);
 
   const s = src.snapshot, h = s.host, now = h.now || s.taken_at, info = src.info;
@@ -69,10 +77,10 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
   const entries = (dir.d ?? d)?.parts.find(p => p.id === 'entries')?.table?.rows;
 
   // ---- The world on screen
-  const shown = useMemo(() => (heavy ? stress(s) : cmp.v ? merge(s, cmp.v.old, cmp.v.diff) : s), [s, heavy, cmp.v]);
+  const real = useMemo(() => (heavy ? stress(s) : cmp.v ? merge(s, cmp.v.old, cmp.v.diff) : s), [s, heavy, cmp.v]), shown = mask ?? real;
   const { world: root, ids: moved } = useMemo(() => mark(build(shown), cmp.v?.diff), [shown, cmp.v]);
   const placeWorld = useMemo(() => (d && place ? buildPlace(d, extra, s) : null), [d, extra, s, place]);
-  const world = place ? placeWorld ?? root : root, scene3 = !place || !!placeWorld;
+  const world = place ? placeWorld ?? root : root, scene3 = !place || (!paper && !!placeWorld);
   const firstText = parts.find(p => filled(p)) ?? parts[0], tab = place && d ? (tabs[place] && (tabs[place] === '3d' ? scene3 : parts.some(p => p.id === tabs[place])) ? tabs[place] : scene3 ? '3d' : firstText?.id) : '3d';
   const flat = place !== null && tab !== '3d', part = flat ? parts.find(p => p.id === tab) : undefined;
 
@@ -81,13 +89,14 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
   const travel = (t: string[], from: Entry['from']) => {
     if (api.current && !flat) poses.current.set(here ?? '', api.current.pose());
     setEntry({ from, pose: from === 'out' ? poses.current.get(t.at(-1) ?? '') : undefined });
-    setTrail(t); setHovered(null); setNear(null); setOnly(null); setQuery('');
+    setTrail(t); setHovered(null); setNear(null); setOnly(null); setQuery(''); setFocus(null); setTop(false);
     if (src.live) history[t.length > trail.length ? 'pushState' : 'replaceState'](t, '');
     side.current?.scrollTo(0, 0);
     if (innerWidth <= 820) scrollTo(0, 0);
   };
   const up = (n: number) => travel(trail.slice(0, n), 'out');
   const go: Go = (raw, tabId) => {
+    if (heavy) return say('Đây là cảnh thử tải với số liệu giả lập, bên trong không có gì để xem.');
     const id = placeOf(raw, s);
     if (id !== here && !/^(case|diff):/.test(id) && !can(id)) return say(absent(src, nameOf(id, s)));
     if (tabId) setTabs(t => ({ ...t, [id]: tabId }));
@@ -109,12 +118,19 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = e => {
     const typing = /INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName);
-    if (e.key === 'Escape') { if (typing) (e.target as HTMLElement).blur(); else if (trail.length) up(trail.length - 1); }
-    if (e.key === '/' && !typing) { e.preventDefault(); search.current?.focus(); }
+    if (e.key === 'Escape') { if (typing) (e.target as HTMLElement).blur(); else if (focus || only || query) { setFocus(null); setOnly(null); setQuery(''); } else if (trail.length) up(trail.length - 1); }
+    if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === '/') { e.preventDefault(); search.current?.focus(); }
+    if (e.key === 'v') setPaper(!paper);
+    if (!here && CHAPTERS[Number(e.key) - 1]) turn(CHAPTERS[Number(e.key) - 1].id);
+    if (e.key === 't' && !here && !paper) above(!top);
   };
   useEffect(() => { const f = (e: KeyboardEvent) => keys.current(e); addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, []);
 
-  const turn = (c: Chapter) => { setChapter(c); setQuery(''); api.current?.go(c); };
+  const turn = (c: Chapter) => { setChapter(c); setQuery(''); setFocus(null); api.current?.go(c, top); };
+  const above = (on: boolean) => { setTop(on); api.current?.go(chapter, on); };
+  /** Back to the whole server, with one thing and all it is tied to standing out. */
+  const show = (id: string) => { travel([], null); setChapter('all'); setFocus(id); };
   const pick = (id: string | null) => {
     if (!id) return;
     if (id[0] === '#') return turn(id.slice(1) as Chapter);
@@ -130,15 +146,25 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
   // Relations light up only once the mouse has settled, otherwise the scene flickers.
   useEffect(() => { const t = setTimeout(() => setNear(hovered), hovered ? 160 : 60); return () => clearTimeout(t); }, [hovered]);
 
-  const found = useFind(query, src, shown, can);
+  const found = useFind(query, src, shown, can), around = useMemo(() => (focus ? chain(focus, shown) : null), [focus, shown]), tied = useMemo(() => (around ? new Set([focus!, ...around.needs, ...around.users]) : null), [around, focus]);
   const lit = useMemo(() => {
     if (place) return only && entries ? new Set(entries.filter(r => LEGEND.find(l => l.tone === only)!.tags.includes(r.tag ?? '')).map(r => r.link ?? '')) : null;
     if (theCase) return caseLit.size && [...caseLit].some(id => root.at.has(id)) ? caseLit : null;
-    if (versus !== null && moved.size && !near) return moved;
     if (found.q) return new Set(found.hits.map(n => n.id));
-    if (near && s.nodes.some(n => n.id === near)) return new Set([near, ...s.edges.flatMap(e => (e.from === near ? [e.to] : e.to === near ? [e.from] : []))]);
+    if (near && shown.nodes.some(n => n.id === near)) return new Set([near, ...shown.edges.flatMap(e => (e.from === near ? [e.to] : e.to === near ? [e.from] : []))]);
+    if (versus !== null && moved.size) return moved;
+    if (tied) return tied;
+    if (only) return filtered(only, shown);
+    if (paper && chapter !== 'all') return new Set(shown.nodes.filter(n => ZONE[chapter].includes(n.kind)).map(n => n.id));
     return null;
-  }, [place, only, entries, theCase, caseLit, root, versus, moved, found, near, s]);
+  }, [place, only, entries, theCase, caseLit, root, versus, moved, found, near, shown, tied, paper, chapter]);
+  const sieve = useMemo(() => FILTERS.map(f => ({ ...f, n: f.pick(shown).ids.length })).filter(f => f.n && f.n < shown.nodes.length), [shown]);
+  // On paper there is no camera to come closer with, so a choice redraws the sheet with only what was chosen.
+  const chosen = !place && (only || focus || found.q) && lit?.size && !near ? lit : null, kept = useRef(chosen);
+  if (!near) kept.current = chosen;
+  const few = kept.current, sheet = useMemo(() => (paper ? plan(few ? only_(shown, few) : shown) : null), [paper, shown, few]), marks = useMemo(() => signs(cmp.v?.diff), [cmp.v]);
+  /** The item of the whole picture that this place looks into. */
+  const spot = place ? s.nodes.find(n => n.id === place || placeOf(n.id, s) === place)?.id : undefined;
 
   // ---- The server
   const work = async (job: () => Promise<Source>) => {
@@ -155,15 +181,23 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
 
   // ---- Files, measuring
   const pickFile = async (f?: File) => { if (!f) return; try { setError(''); onOpen(await openFile(f)); } catch (e) { setError(why(e)); } };
-  const save = () => {
-    const x: Session = { schema: 3, target: src.name, snapshot: s, details: Object.fromEntries(src.kept) };
-    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([JSON.stringify(x)], { type: 'application/json' })), download: `${h.hostname}-${new Date(now * 1000).toISOString().slice(0, 16).replace(/[:T]/g, '-')}.xray.json` });
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  const session = (): Session => ({ schema: 3, target: src.name, snapshot: s, details: Object.fromEntries(src.kept), before: src.before });
+  // The scene has a renderer of its own that follows a little later than this page.
+  const latest = useRef(world);
+  latest.current = world;
+  const settled = async (past?: typeof world) => { while (latest.current === past || (api.current && api.current.shows() !== latest.current)) await new Promise(r => setTimeout(r, 30)); };
+  /** A picture of the scene, for which it may wear other names for a moment. */
+  const shoot = async (as: Snapshot | null) => {
+    const pose = api.current!.pose();
+    if (as) { setMask(as); await settled(world); api.current!.look(pose); }
+    try { return api.current!.shot(labels!); } finally { if (as) { const past = latest.current; setMask(null); await settled(past); api.current?.look(pose); } }
   };
+  const lost = useCallback(() => { setPaper(true, true); say('Card đồ họa vừa ngắt cảnh 3D nên chuyển sang bản vẽ 2D. Bấm 3D để thử lại.'); }, [setPaper, say]);
+  const crawl = useCallback((fps: number) => { if (!recall('slow-ok')) setSlow(fps); }, []);
   const run = async () => {
-    setQuery(''); setChapter('all'); setPlaying(true); setHeavy(true); setBench('Đang đo trong 5 giây...');
-    await new Promise(r => setTimeout(r, 400));
+    setQuery(''); setOnly(null); setFocus(null); setTop(false); setChapter('all'); setPlaying(true); setBench('Đang đo trong 5 giây...');
+    if (!heavy) { setHeavy(true); await settled(world); } else api.current!.go('all');
+    await new Promise(r => setTimeout(r, 700));
     const r = await api.current!.bench();
     const verdict = /swiftshader|llvmpipe|software/i.test(r.gpu) ? 'Máy đang vẽ bằng CPU, chưa dùng card đồ họa' : r.fps >= 50 ? 'Mượt' : r.fps >= 30 ? 'Dùng được' : 'Giật, cần tối ưu thêm';
     setBench(`${verdict}: trung bình ${r.fps} khung hình/giây, lúc chậm nhất ${r.worst}. ${r.calls} lệnh vẽ cho ${stress(s).nodes.length} mục, ${build(stress(s)).boxes.length} khối hình. Card: ${r.gpu}`);
@@ -199,6 +233,7 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
           {src.now && <button className="main" onClick={() => onOpen(src.now!)}>Về lúc này</button>}
           {src.live && <button className="main" disabled={scanning} onClick={() => void rescan()}>{scanning ? 'Đang quét...' : 'Quét lại'}</button>}
           {(src.scan || src.before) && versus === null && <button onClick={() => go(`diff:${since.last?.entry.id ?? 0}`)}>Lịch sử</button>}
+          {!heavy && <button onClick={() => setOut(true)}>Xuất file</button>}
           {onLeave && <button onClick={onLeave}>Đổi server</button>}
         </div>
       </header>
@@ -214,11 +249,16 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
             ))}
           </>
         ) : !theCase && CHAPTERS.map(c => <button key={c.id} aria-pressed={chapter === c.id} onClick={() => turn(c.id)}>{c.name}</button>)}
+        <div className="switch" role="group" aria-label="Cách vẽ">
+          <button aria-pressed={!paper} disabled={!WEBGL} title={WEBGL ? undefined : 'Máy này không bật WebGL 2 nên chỉ vẽ được 2D'} onClick={() => setPaper(false)}>3D</button>
+          <button aria-pressed={paper} onClick={() => setPaper(true)}>2D</button>
+        </div>
       </nav>
 
       <main>
         <div className="stage" style={flat ? { visibility: 'hidden' } : undefined}>
-          <Scene world={world} palette={palette} lit={lit} selected={place || theCase ? null : near} hovered={hovered} chapter={place ? 'all' : chapter} playing={playing && !flat} entry={entry} tag={`${placeWorld ? place : ''}|${heavy}`} onPick={pick} onHover={hover} api={api} labels={labels} />
+          {sheet ? <Blueprint plan={sheet} paper={palette} lit={lit} near={theCase ? null : near} focus={focus} signs={marks} onPick={pick} onHover={hover} />
+            : <Scene world={world} palette={palette} lit={lit} selected={place || theCase ? null : near} hovered={hovered} chapter={place ? 'all' : chapter} playing={playing && !flat} focus={tied} entry={entry} tag={`${placeWorld ? place : ''}|${heavy}`} onPick={pick} onHover={hover} api={api} labels={labels} onLost={lost} onSlow={crawl} />}
           <div className="labels" ref={setLabels} aria-hidden />
           <div className="tip" ref={tipBox} style={tip && !flat ? undefined : { visibility: 'hidden' }} aria-hidden>{tip && tip.split('\n').map((t, i) => (i ? <span key={i}>{t}</span> : <b key={i}>{t}</b>))}</div>
           <div className="foot3">
@@ -227,11 +267,13 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
               {folder && !size.d && src.live && <button disabled={size.busy} onClick={() => setAsked(a => [...a, sizeId])}>{size.busy ? 'Đang đo...' : 'Đo dung lượng thư mục con'}</button>}
               {placeWorld && <span className="say">{folder && !size.d ? 'Thư mục chưa đo nên vẽ rộng bằng nhau. File càng rộng càng nặng, càng cao càng mới sửa.' : READ[kind]}</span>}
             </> : <>
-              <button onClick={() => setPlaying(!playing)}>{playing ? 'Dừng chuyển động' : 'Chạy chuyển động'}</button>
-              <span className="heat">CPU ít <i /> CPU nhiều</span>
-              {!heavy && <span className="say">{touch() ? 'Chạm để đi vào trong, hai ngón để phóng to' : 'Rê chuột để xem nhanh, bấm để đi vào trong'}</span>}
+              {around && <button aria-pressed onClick={() => setFocus(null)}>Quanh {nameOf(focus!, s)}: {around.needs.size} thứ nó cần, {around.users.size} thứ cần nó ✕</button>}
+              {!around && !theCase && versus === null && sieve.map(f => <button key={f.id} aria-pressed={only === f.id} onClick={() => setOnly(only === f.id ? null : f.id)}>{f.name}<small>{f.n}</small></button>)}
               {recent !== null && moved.size > 0 && <button onClick={() => setFresh(null)}>Bỏ dấu thay đổi</button>}
-              {root.hiddenLinks > 0 && !near && <span>Ẩn bớt {root.hiddenLinks} đường nối</span>}
+              {!paper && <button aria-pressed={top} onClick={() => above(!top)}>Nhìn từ trên</button>}
+              {!paper && <button aria-pressed={!playing} onClick={() => setPlaying(!playing)}>Đứng yên</button>}
+              {!paper && <span className="heat">CPU ít <i /> nhiều</span>}
+              {!paper && root.hiddenLinks > 0 && !lit && <span>Ẩn bớt {root.hiddenLinks} đường nối</span>}
             </>}
           </div>
         </div>
@@ -240,9 +282,11 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
             {src.live ? <button className="main" disabled={measure.look.busy} onClick={() => setAsked(a => [...a, measure.id])}>{measure.look.busy ? 'Đang đo...' : 'Đo'}</button> : <p>{absent(src, 'phép đo này')}</p>}
             {measure.look.error && <p className="note crit" role="alert">{measure.look.error}</p>}</div>
           : <PartView key={place + part.id} p={part} d={part.id === 'entries' && dir.d ? dir.d : part.id === 'sizes' && size.d ? size.d : part.id === 'big' && big.d ? big.d : d} src={src} go={go} can={can} />)}
+        {flat && !part && d?.found && <div className="cover"><p>Chỗ này không có bảng hay chữ để đọc, số liệu nằm ở khung bên.</p></div>}
         {place && !d && <div className="cover">{failed ? <div className="note crit" role="alert">{failed === 'absent' ? absent(src, nameOf(place, s)) : failed}<div className="btns">{failed !== 'absent' && <button onClick={again}>Thử lại</button>}<button onClick={() => up(trail.length - 1)}>Quay lại</button></div></div> : busy && <Waiting what={nameOf(place, s)} />}</div>}
         {d && !d.found && !parts.some(filled) && <div className="cover"><div className="note warn">Không thấy {nameOf(d.id, s)} trên server này.<div className="btns"><button onClick={() => up(trail.length - 1)}>Quay lại</button></div></div></div>}
         {place && d && failed && failed !== 'absent' && <p className="toast bad" role="alert">Chưa đọc lại được, đang xem bản cũ. {failed}</p>}
+        {slow !== null && !paper && <p className="toast" role="status">Máy này chỉ vẽ được {slow} hình mỗi giây. <button className="mini" onClick={() => { setSlow(null); setPaper(true); }}>Dùng bản vẽ 2D</button><button className="mini" onClick={() => { setSlow(null); remember('slow-ok', '1'); }}>Cứ để 3D</button></p>}
         {error ? <p className="toast bad" role="alert">{error} <button className="mini" onClick={() => setError('')}>Đóng</button></p> : toast && <p className="toast" role="status">{toast}</p>}
       </main>
 
@@ -254,28 +298,29 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
             onPick={id => (id ? travel([...trail.slice(0, -1), `diff:${id}`], null) : up(trail.length - 1))}
             onLook={e => void call('snapshot', { id: e.id }).then(x => onOpen({ ...past(x.entry, x.target, x.snapshot), now: src.now ?? src }), e => setError(why(e)))} />
           : theCase ? <CaseSide key={theCase.id} c={theCase} src={src} go={go} can={can} onLit={setCaseLit} />
-          : place ? d ? <PlaceSide key={place} d={d} src={src} go={go} can={can} follow={src.live && !/^(proc|grep|size|big):/.test(place)} again={src.live && !place.startsWith('proc:') ? again : undefined} /> : <section><p className="kind">{PLACE[kind]}</p><h2>{nameOf(place, s)}</h2></section>
+          : place ? d ? <PlaceSide key={place} d={d} src={src} go={go} can={can} follow={src.live && !/^(proc|grep|size|big):/.test(place)} again={src.live && !place.startsWith('proc:') ? again : undefined} onShow={spot ? () => show(spot) : undefined} /> : <section><p className="kind">{PLACE[kind]}</p><h2>{nameOf(place, s)}</h2></section>
           : !heavy && <Overview src={src} shown={shown} chapter={chapter} go={go} scanning={scanning} onPatient={() => void rescan(true)} onElevate={() => void rights('elevate')} since={since.last && <Since diff={since.last.diff} taken={since.last.entry.taken} go={go} can={can} onAll={() => go(`diff:${since.last!.entry.id}`)} />} />}
 
         {!here && !found.q && <section className="foot">
-          {src.live && <>
-            <h3>Phiên này</h3>
-            <div className="btns"><button onClick={save}>Lưu ra file</button>{info && (info.root && info.user !== 'root' ? <button disabled={scanning} onClick={() => void rights('lower')}>Thôi dùng sudo</button> : !info.root && <button disabled={scanning} onClick={() => void rights('elevate')}>Đọc bằng sudo</button>)}</div>
-            <p className="hint">File gồm toàn cảnh và {src.kept.size} chỗ đã mở, mật khẩu đã được che. Mở lại được mà không cần server.</p>
+          {src.live && info && !(info.root && info.user === 'root') && <>
+            <h3>Quyền đọc</h3>
+            <div className="btns">{info && (info.root && info.user !== 'root' ? <button disabled={scanning} onClick={() => void rights('lower')}>Thôi dùng sudo</button> : !info.root && <button disabled={scanning} onClick={() => void rights('elevate')}>Đọc bằng sudo</button>)}</div>
           </>}
           {!onLeave && <>
             <h3>Mở kết quả đã lưu</h3>
-            <input id="file" type="file" accept=".json,.gz,application/json" aria-label="Mở file JSON" onChange={e => { void pickFile(e.target.files?.[0]); e.target.value = ''; }} />
+            <label className="button">Chọn file<input id="file" type="file" accept=".json,.gz,application/json" onChange={e => { void pickFile(e.target.files?.[0]); e.target.value = ''; }} /></label>
             <p className="hint">File chỉ được đọc trong trình duyệt này, không gửi đi đâu.</p>
           </>}
-          <h3>Đo độ mượt trên máy này</h3>
+          {!touch() && <><h3>Phím tắt</h3><p className="hint"><kbd>/</kbd> tìm, <kbd>Esc</kbd> lùi một bước, <kbd>1</kbd> tới <kbd>5</kbd> chuyển phần, <kbd>T</kbd> nhìn từ trên, <kbd>V</kbd> đổi 3D và 2D</p></>}
+          {!paper && <><h3>Đo độ mượt trên máy này</h3>
           <div className="btns">
             <button disabled={bench?.startsWith('Đang')} onClick={() => void run()}>Đo với server lớn</button>
             {heavy && <button disabled={bench?.startsWith('Đang')} onClick={() => setHeavy(false)}>Về {h.hostname}</button>}
           </div>
-          {bench && <p role="status" className="bench">{bench}</p>}
+          {bench && <p role="status" className="bench">{bench}</p>}</>}
         </section>}
       </aside>
+      {out && <Export shown={shown} session={session} signs={marks} shoot={paper || flat ? undefined : shoot} onClose={() => setOut(false)} />}
     </div>
   );
 }

@@ -54,6 +54,8 @@ const word = (c: Change) => {
   return `~ ${c.after.length < 22 ? c.after : 'đã đổi'}`;
 };
 const NONE = new Set<string>();
+/** The same marks for the flat drawing. */
+export const signs = (d: Diff | undefined) => new Map((d?.changes ?? []).filter(c => c.id).map(c => [c.id!, { text: word(c), tone: c.severity === 'crit' || c.severity === 'warn' ? c.severity : ('mark' as const) }] as const).reverse());
 
 /** Marks what changed in a finished scene. Things without a place of their own are counted on the kernel. */
 export function mark(w: World, d: Diff | undefined): { world: World; ids: Set<string> } {

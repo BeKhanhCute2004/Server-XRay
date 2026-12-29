@@ -3,23 +3,32 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, type 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { Chapter } from './types';
-import { MAX_LINKS, type Box, type Decal, type Link, type Pin, type Tone, type World } from './world';
+import { MAX_LINKS, type Box, type Decal, type Link, type Pin, type Tone, type World, type Zone, faded } from './world';
 
 export type Pose = { p: [number, number, number]; t: [number, number, number] };
-export type Api = { go: (c: Chapter) => void; focus: (id: string) => void; dive: (id: string) => void; pose: () => Pose; bench: () => Promise<{ fps: number; worst: number; gpu: string; calls: number }> };
-export type Palette = Record<Tone | 'bg' | 'line' | 'hot' | 'hotter', string>;
+export type Api = {
+  go: (c: Chapter, top?: boolean) => void; dive: (id: string) => void; pose: () => Pose; look: (p: Pose) => void;
+  /** What is drawn right now. It follows the page a moment later, because the scene has a renderer of its own. */
+  shows: () => World;
+  /** The scene as it stands on screen, readings included, at twice the size. */
+  shot: (labels: HTMLElement) => HTMLCanvasElement;
+  bench: () => Promise<{ fps: number; worst: number; gpu: string; calls: number }>;
+};
+export type Palette = Record<Tone | 'bg' | 'panel' | 'text' | 'dim' | 'rule' | 'line' | 'hot' | 'hotter', string>;
 /** How this scene was reached: going deeper, coming back out (with the view that was left), or neither. */
 export type Entry = { pose?: Pose; from: 'in' | 'out' | null };
 type Props = {
   world: World; palette: Palette; lit: Set<string> | null; selected: string | null; chapter: Chapter; playing: boolean; entry: Entry; tag: string;
+  /** Moves the camera so that these items fill the view. */
+  focus: Set<string> | null;
   onPick: (id: string | null) => void; onHover: (id: string | null, x: number, y: number) => void; hovered: string | null; api: Ref<Api>; labels: HTMLDivElement | null;
+  /** The graphics card took the scene away and did not give it back. */
+  onLost: () => void;
+  /** Drawing takes so long that moving around is no fun; told once, with frames per second. */
+  onSlow: (fps: number) => void;
 };
 
 const UP = new THREE.Vector3(0, 1, 0);
-/** Fixed parts of the machine stay visible; things that do not relate to the selection fade. */
-const fixed = (id?: string) => !id || /^(#|part:|nic:|disk:|os$|net$|cpu$|mem$)/.test(id);
-const faded = (lit: Set<string> | null, id?: string) => !!lit && !fixed(id) && !lit.has(id!);
-
 function painter(p: Palette) {
   const c = new THREE.Color(), base = new THREE.Color(), bg = new THREE.Color(p.deck), hot = new THREE.Color(p.hot), hotter = new THREE.Color(p.hotter);
   return (tone: Tone, heat: number | undefined, dim: boolean) => {
@@ -149,9 +158,17 @@ function Cursor({ world, palette, id }: Pick<Props, 'world' | 'palette'> & { id:
   return <lineSegments geometry={geo} renderOrder={4} raycast={() => null} frustumCulled={false}><lineBasicMaterial color={palette.net} depthTest={false} transparent /></lineSegments>;
 }
 
+/** Text too small to read is only noise, so it fades out with distance and comes back when someone gets closer. */
+const legible = (tall: { value: number }) => (sh: { uniforms: Record<string, unknown>; vertexShader: string; fragmentShader: string }) => {
+  sh.uniforms.tall = tall;
+  sh.vertexShader = `attribute float em; uniform float tall; varying float seen;\n${sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nseen = smoothstep(4.0, 6.0, em * projectionMatrix[1][1] * tall * 0.5 / gl_Position.w);')}`;
+  sh.fragmentShader = `varying float seen;\n${sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= seen;')}`;
+};
+
 /** Every printed word shares one texture, so text costs a single draw call. */
 function Decals({ world, palette, lit }: Pick<Props, 'world' | 'palette' | 'lit'>) {
-  const { invalidate } = useThree();
+  const { invalidate, size } = useThree(), tall = useMemo(() => ({ value: 1 }), []), fade = useMemo(() => legible(tall), [tall]);
+  useLayoutEffect(() => { tall.value = size.height; invalidate(); }, [tall, size.height, invalidate]);
   const made = useMemo(() => {
     const cv = document.createElement('canvas'), g = cv.getContext('2d')!;
     const font = (px: number) => { g.font = `600 ${px}px Inter, "Segoe UI", system-ui, sans-serif`; };
@@ -188,7 +205,7 @@ function Decals({ world, palette, lit }: Pick<Props, 'world' | 'palette' | 'lit'
     g.textBaseline = 'middle';
     g.fillStyle = '#fff';
     for (const s of slots.values()) { font(s.px); g.fillText(s.t, s.u + 3, s.v + s.px * 0.63); }
-    const pos: number[] = [], uv: number[] = [], idx: number[] = [], who: Decal[] = [];
+    const pos: number[] = [], uv: number[] = [], em: number[] = [], idx: number[] = [], who: Decal[] = [];
     for (const { d, s } of used) {
       const h0 = Math.round(s.px * 1.26);
       if (s.v + h0 > H) continue; // full: the mouse and the side panel still name it
@@ -197,12 +214,14 @@ function Decals({ world, palette, lit }: Pick<Props, 'world' | 'palette' | 'lit'
       for (const k of q) pos.push(d.x + k[0], d.y + k[1] + (d.face === 'top' ? e : 0), d.z + k[2] + (d.face === 'front' ? e : 0));
       const u0 = s.u / S, u1 = (s.u + s.w) / S, v0 = 1 - (s.v + h0) / H, v1 = 1 - s.v / H;
       uv.push(u0, v0, u1, v0, u1, v1, u0, v1);
+      em.push(d.size, d.size, d.size, d.size);
       idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
       who.push(d);
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setAttribute('em', new THREE.Float32BufferAttribute(em, 1));
     geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(pos.length), 3));
     geo.setIndex(idx);
     const map = new THREE.CanvasTexture(cv);
@@ -224,7 +243,7 @@ function Decals({ world, palette, lit }: Pick<Props, 'world' | 'palette' | 'lit'
     invalidate();
   }, [made, palette, lit, invalidate]);
   useEffect(() => () => { made.geo.dispose(); made.map.dispose(); }, [made]);
-  return <mesh geometry={made.geo} renderOrder={1} raycast={() => null}><meshBasicMaterial map={made.map} transparent vertexColors depthWrite={false} side={THREE.DoubleSide} /></mesh>;
+  return <mesh geometry={made.geo} renderOrder={1} raycast={() => null}><meshBasicMaterial map={made.map} transparent vertexColors depthWrite={false} side={THREE.DoubleSide} onBeforeCompile={fade} /></mesh>;
 }
 
 const curveOf = (l: Link) => {
@@ -242,7 +261,7 @@ function Links({ world, palette, lit, selected, playing }: Pick<Props, 'world' |
     const segs: { p: THREE.Vector3; q: THREE.Vector3; l: Link; on: boolean }[] = [], runs: { curve: THREE.Curve<THREE.Vector3>; phase: number; speed: number; l: Link }[] = [];
     let free = 0;
     for (const l of world.links) {
-      const on = selected !== null && (l.from === selected || l.to === selected);
+      const on = selected !== null ? l.from === selected || l.to === selected : !!lit && lit.has(l.from) && lit.has(l.to);
       if (!l.flat && !on && (lit || free++ >= MAX_LINKS)) continue;
       const curve = curveOf(l), n = l.flat ? 1 : 16, pts = curve.getPoints(n);
       for (let i = 0; i < n; i++) segs.push({ p: pts[i], q: pts[i + 1], l, on });
@@ -301,13 +320,17 @@ function Links({ world, palette, lit, selected, playing }: Pick<Props, 'world' |
 }
 
 const MAX_PINS = 44;
+/** Below this many frames a second, turning the scene feels stuck. */
+const SLOW = 12;
 
 /** Readings float above the scene as sharp HTML. Overlapping ones give way to the more important. */
 function Pins({ world, lit, selected, chapter, host }: { world: World; lit: Set<string> | null; selected: string | null; chapter: Chapter; host: HTMLDivElement }) {
   const order = useMemo(() => {
     const inner: Pin[] = selected ? (world.members.get(selected) ?? []) : [];
-    const base = lit ? world.pins.filter(p => p.id && lit.has(p.id)) : world.pins.filter(p => !p.chapter || p.chapter === chapter);
-    return [...base, ...inner].sort((a, b) => b.rank - a.rank).slice(0, 120);
+    const base = lit ? world.pins.filter(p => p.id && lit.has(p.id)) : world.pins.filter(p => !p.chapter || p.chapter === chapter), said = new Set([...base, ...inner].map(p => p.id ?? ''));
+    // What stands out is also called by its name, which the print on the floor may be too small for.
+    const names = [...(lit ?? [])].flatMap((id): Pin[] => { const p = world.at.get(id), t = world.tips.get(id); return p && t && !said.has(id) ? [{ text: t.split('\n')[0].slice(0, 32), x: p[0], y: p[1], z: p[2], tone: 'name', id, rank: id === selected ? 75 : 35 }] : []; });
+    return [...base, ...inner, ...names].sort((a, b) => b.rank - a.rank).slice(0, 120);
   }, [world, lit, selected, chapter]);
   const els = useRef<HTMLSpanElement[]>([]);
   const { invalidate } = useThree();
@@ -318,22 +341,29 @@ function Pins({ world, lit, selected, chapter, host }: { world: World; lit: Set<
   }, [host, invalidate]);
   useEffect(() => { invalidate(); }, [order, invalidate]);
   const v = useMemo(() => new THREE.Vector3(), []);
+  // Names of whole areas are printed large; readings must not cover them.
+  const titles = useMemo(() => world.decals.filter(d => d.size >= 0.6), [world]);
   useFrame(({ camera, size }) => {
     camera.updateMatrixWorld();
-    const seen: number[][] = [];
+    const seen: number[][] = [], see = (x: number, y: number, z: number) => { v.set(x, y, z).project(camera); return [((v.x + 1) / 2) * size.width, ((1 - v.y) / 2) * size.height]; };
+    for (const d of titles) {
+      const w = Math.min(d.max, d.text.length * d.size * 0.56), a = see(d.x, d.y, d.z), b = see(d.x + w, d.y, d.z), t = see(d.x, d.y + (d.face === 'front' ? d.size / 2 : 0), d.z - (d.face === 'top' ? d.size / 2 : 0)), k = Math.max(4, Math.abs(t[1] - a[1]));
+      seen.push([Math.min(a[0], b[0]), Math.min(a[1], b[1]) - k, Math.max(a[0], b[0]), Math.max(a[1], b[1]) + k]);
+    }
+    const printed = seen.length, clash = (b: number[], from: number) => seen.some((s, i) => i >= from && b[0] < s[2] && b[2] > s[0] && b[1] < s[3] && b[3] > s[1]);
     let n = 0;
     for (const p of order) {
       if (n >= els.current.length) break;
-      v.set(p.x, p.y, p.z).project(camera);
-      const x = ((v.x + 1) / 2) * size.width, y = ((1 - v.y) / 2) * size.height - 8, w = p.text.length * 7.6 + 18;
-      if (v.z > 1 || x < 0 || x > size.width || y < 20 || y > size.height) continue;
-      const b = [x - w / 2, y - 24, x + w / 2, y + 2];
-      if (seen.some(s => b[0] < s[2] && b[2] > s[0] && b[1] < s[3] && b[3] > s[1])) continue;
-      seen.push(b);
+      const [x, y0] = see(p.x, p.y, p.z), w = p.text.length * 7.6 + 18;
+      if (v.z > 1 || x < 0 || x > size.width || y0 < 28 || y0 > size.height) continue;
+      // One step up when the place is taken. A warning is worth covering a name, but not another warning.
+      const box = (up: number) => [x - w / 2, y0 - 32 - up, x + w / 2, y0 - 6 - up], up = [0, 26].find(u => !clash(box(u), 0)) ?? (p.rank >= 80 && !clash(box(0), printed) ? 0 : undefined);
+      if (up === undefined) continue;
+      seen.push(box(up));
       const el = els.current[n++];
       if (el.textContent !== p.text) el.textContent = p.text;
       if (el.className !== p.tone) el.className = p.tone;
-      el.style.transform = `translate(-50%,-100%) translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+      el.style.transform = `translate(-50%,-100%) translate(${x.toFixed(1)}px,${(y0 - 8 - up).toFixed(1)}px)`;
       el.style.display = '';
     }
     for (let i = n; i < els.current.length; i++) els.current[i].style.display = 'none';
@@ -341,8 +371,23 @@ function Pins({ world, lit, selected, chapter, host }: { world: World; lit: Set<
   return null;
 }
 
-function Rig({ world, api, entry, tag }: Pick<Props, 'world' | 'api' | 'entry' | 'tag'>) {
-  const { camera, gl, invalidate, size } = useThree();
+/** Copies the readings, which are HTML, onto a picture of the scene. */
+function stamp(g: CanvasRenderingContext2D, host: HTMLElement) {
+  const o = host.getBoundingClientRect();
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const e of host.children as Iterable<HTMLElement>) {
+    if (e.style.display === 'none' || !e.textContent) continue;
+    const r = e.getBoundingClientRect(), c = getComputedStyle(e), x = r.left - o.left, y = r.top - o.top;
+    g.beginPath(); g.roundRect(x, y, r.width, r.height, Math.min(r.height / 2, parseFloat(c.borderTopLeftRadius) || 0));
+    g.fillStyle = c.backgroundColor; g.fill();
+    if (c.borderTopColor !== 'rgba(0, 0, 0, 0)') { g.strokeStyle = c.borderTopColor; g.lineWidth = 1; g.stroke(); }
+    g.font = `${c.fontWeight} ${c.fontSize} ${c.fontFamily}`; g.fillStyle = c.color;
+    g.fillText(e.textContent, x + r.width / 2, y + r.height / 2 + 0.5);
+  }
+}
+
+function Rig({ world, api, entry, tag, focus, playing, onLost, onSlow }: Pick<Props, 'world' | 'api' | 'entry' | 'tag' | 'focus' | 'playing' | 'onLost' | 'onSlow'>) {
+  const { camera, gl, invalidate, size, advance } = useThree();
   const cam = camera as THREE.PerspectiveCamera;
   const controls = useRef<OrbitControls>(null!);
   const bench = useRef(false);
@@ -357,30 +402,28 @@ function Rig({ world, api, entry, tag }: Pick<Props, 'world' | 'api' | 'entry' |
     } else fly.current = { p0: cam.position.clone(), p1: pos, t0: controls.current.target.clone(), t1: target, at: performance.now() };
     invalidate();
   };
-  /** Fits a floor area in view from the front right, like an isometric drawing. */
-  const frame = (c: Chapter, now = false) => {
-    const z = world.zones[c] ?? world.zones.all, dir = (size.width < size.height ? new THREE.Vector3(1.3, 1.15, 0.6) : new THREE.Vector3(0.62, 0.95, 1)).normalize(), target = new THREE.Vector3(z.x, z.y, z.z);
+  /** Fits a floor area in view from the front right, like an isometric drawing, or from straight above, like a map. */
+  const frame = (z: Zone, now = false, above = false) => {
+    const dir = (above ? new THREE.Vector3(0, 1, 0.001) : size.width < size.height ? new THREE.Vector3(1.3, 1.15, 0.6) : new THREE.Vector3(0.62, 0.95, 1)).normalize(), target = new THREE.Vector3(z.x, z.y, z.z);
     const right = new THREE.Vector3().crossVectors(UP, dir).normalize(), up = new THREE.Vector3().crossVectors(dir, right);
     const pts = world.boxes.filter(b => Math.abs(b.x - z.x) <= z.w / 2 && Math.abs(b.z - z.z) <= z.d / 2)
       .flatMap(b => CORNERS.map(k => new THREE.Vector3(b.x + (k[0] - 0.5) * b.w, b.y + k[1] * b.h, b.z + (k[2] - 0.5) * b.d)));
     // Room for the caption and buttons that lie over the lower edge.
     const half = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)), edge = (px: number, of: number) => Math.max(0.5, 1 - (2 * px) / of);
     const tx = half * (size.width / size.height) * edge(24, size.width), top = half * edge(20, size.height), low = half * edge(size.width < 700 ? 76 : 60, size.height), v = new THREE.Vector3();
-    let dist = 40;
+    let dist = 0;
     // Real shapes rarely fill their bounding box, so centre on what is actually seen, then back off until it fits.
     for (let pass = 0; pass < 4; pass++) {
-      let need = 0, l = 9, r = -9, lo = 9, hi = -9;
+      dist = 0;
+      for (const q of pts) { v.copy(q).sub(target); const y = v.dot(up); dist = Math.max(dist, Math.abs(v.dot(right)) / tx + v.dot(dir), Math.abs(y) / (y > 0 ? top : low) + v.dot(dir)); }
+      if (pass === 3) break;
+      let l = 9, r = -9, lo = 9, hi = -9;
       for (const q of pts) {
         v.copy(q).sub(target);
-        const x = v.dot(right), y = v.dot(up), near = v.dot(dir);
-        need = Math.max(need, Math.abs(x) / tx + near, Math.abs(y) / (y > 0 ? top : low) + near);
-        const deep = Math.max(1, dist - near);
+        const x = v.dot(right), y = v.dot(up), deep = Math.max(1, dist - v.dot(dir));
         l = Math.min(l, x / deep); r = Math.max(r, x / deep); lo = Math.min(lo, y / deep); hi = Math.max(hi, y / deep);
       }
-      if (pass === 3) { dist = need; break; }
-      dist = pass ? dist : need;
       target.addScaledVector(right, ((l + r) / 2) * dist).addScaledVector(up, ((lo + hi - top + low) / 2) * dist);
-      dist = need;
     }
     move(target.clone().add(dir.multiplyScalar(dist)), target, now);
   };
@@ -401,7 +444,7 @@ function Rig({ world, api, entry, tag }: Pick<Props, 'world' | 'api' | 'entry' |
     if (fresh) held.current = !!entry.pose;
     if (fresh && entry.pose) {
       controls.current.target.fromArray(entry.pose.t); cam.position.fromArray(entry.pose.p); controls.current.update(); fly.current = null;
-    } else frame('all', fresh || !fly.current);
+    } else frame(world.zones.all, fresh || !fly.current);
     // Going in ends a little further away and settles closer; coming back does the opposite.
     if (fresh && entry.from && !calm) {
       const t = controls.current.target.clone(), p = cam.position.clone();
@@ -410,7 +453,35 @@ function Rig({ world, api, entry, tag }: Pick<Props, 'world' | 'api' | 'entry' |
     }
     invalidate();
   }, [world, wide, tall, tag]); // eslint-disable-line
+  useLayoutEffect(() => {
+    const at = [...(focus ?? [])].flatMap(id => (world.at.has(id) ? [world.at.get(id)!] : []));
+    if (!at.length) return;
+    const [x0, x1, z0, z1] = [0, 0, 2, 2].map((k, i) => (i % 2 ? Math.max(...at.map(p => p[k])) + 4 : Math.min(...at.map(p => p[k])) - 4));
+    held.current = true;
+    frame({ x: (x0 + x1) / 2, y: 1, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0 });
+  }, [focus, tag]); // eslint-disable-line
 
+  useEffect(() => {
+    // A driver may give the card back after a moment. If not, there is still the flat drawing.
+    const el = gl.domElement;
+    // For the tests, which count what stays behind on the graphics card.
+    Object.assign(el, { held: gl.info.memory });
+    let t = 0;
+    const lost = () => { t = window.setTimeout(onLost, 3000); }, back = () => { clearTimeout(t); invalidate(); };
+    el.addEventListener('webglcontextlost', lost); el.addEventListener('webglcontextrestored', back);
+    return () => { clearTimeout(t); el.removeEventListener('webglcontextlost', lost); el.removeEventListener('webglcontextrestored', back); };
+  }, [gl, onLost, invalidate]);
+
+  // While packets move there is always a next frame to draw, so the time between two of them tells how fast this computer is.
+  const pace = useRef({ last: 0, busy: 0, n: 0, told: false }), moving = useMemo(() => playing && world.links.some(l => l.flow > 0), [playing, world]);
+  useFrame(() => {
+    const now = performance.now(), w = pace.current, gap = now - w.last;
+    w.last = now;
+    if (moving && !w.told && !bench.current && gap < 1000) {
+      w.busy += gap; w.n++;
+      if (w.busy > 4000) { if ((w.n * 1000) / w.busy < SLOW) { w.told = true; onSlow(Math.round((w.n * 1000) / w.busy)); } w.busy = w.n = 0; }
+    }
+  });
   useFrame(() => {
     const f = fly.current;
     if (!f || bench.current) return;
@@ -422,14 +493,20 @@ function Rig({ world, api, entry, tag }: Pick<Props, 'world' | 'api' | 'entry' |
   });
 
   useImperativeHandle(api, () => ({
-    go: c => { held.current = true; frame(c); },
-    focus: id => {
-      const p = world.at.get(id);
-      if (!p) return;
-      held.current = true;
-      const target = new THREE.Vector3(p[0], p[1] - 1, p[2]), dir = cam.position.clone().sub(controls.current.target).normalize();
-      const zone = Math.hypot(world.zones.all.w, world.zones.all.d);
-      move(target.clone().add(dir.multiplyScalar(Math.min(zone * 1.1, Math.max(48, zone * 0.8)))), target);
+    go: (c, above) => { held.current = true; frame(world.zones[c] ?? world.zones.all, false, above); },
+    look: p => { held.current = true; move(new THREE.Vector3(...p.p), new THREE.Vector3(...p.t), true); },
+    shot: host => {
+      const el = gl.domElement, was = gl.getPixelRatio(), k = Math.max(2, was), cv = document.createElement('canvas'), g = cv.getContext('2d')!;
+      gl.setPixelRatio(k);
+      // A whole frame at once, so that readings and shapes belong to the same moment.
+      advance(performance.now());
+      cv.width = el.width; cv.height = el.height;
+      g.drawImage(el, 0, 0);
+      gl.setPixelRatio(was);
+      invalidate();
+      g.scale(k, k);
+      stamp(g, host);
+      return cv;
     },
     dive: id => {
       const p = world.at.get(id);
@@ -438,6 +515,7 @@ function Rig({ world, api, entry, tag }: Pick<Props, 'world' | 'api' | 'entry' |
       move(target.clone().add(out.multiplyScalar(0.45)), target);
     },
     pose: () => ({ p: cam.position.toArray(), t: controls.current.target.toArray() }),
+    shows: () => world,
     bench: () => new Promise(done => {
       const start = performance.now(), frames: number[] = [], p0 = cam.position.clone();
       let last = start;
@@ -490,8 +568,7 @@ export default function Scene(p: Props) {
   const glass = useMemo(() => p.world.boxes.filter(b => b.glass), [p.world]);
   const z = p.world.zones.all, touch = { onPick: p.onPick, onHover: p.onHover };
   return (
-    <Canvas frameloop="demand" shadows="percentage" dpr={[1, 2]} camera={{ fov: 20, near: 2, far: 2000 }} onPointerMissed={() => p.onPick(null)} onPointerLeave={() => p.onHover(null, 0, 0)}
-      fallback={<p>Trình duyệt này không bật WebGL nên không vẽ được 3D.</p>}>
+    <Canvas frameloop="demand" shadows="percentage" dpr={[1, 2]} camera={{ fov: 20, near: 2, far: 2000 }} onPointerMissed={() => p.onPick(null)} onPointerLeave={() => p.onHover(null, 0, 0)}>
       <color attach="background" args={[p.palette.bg]} />
       <hemisphereLight args={['#ffffff', p.palette.ground, 1.9]} />
       <Sun world={p.world} />
@@ -505,7 +582,7 @@ export default function Scene(p: Props) {
       <Links world={p.world} palette={p.palette} lit={p.lit} selected={p.selected} playing={p.playing} />
       {glass.length > 0 && <Boxes key={`g${glass.length}`} items={glass} palette={p.palette} lit={p.lit} glass {...touch} />}
       <Cursor world={p.world} palette={p.palette} id={p.hovered} />
-      <Rig world={p.world} api={p.api} entry={p.entry} tag={p.tag} />
+      <Rig world={p.world} api={p.api} entry={p.entry} tag={p.tag} focus={p.focus} playing={p.playing} onLost={p.onLost} onSlow={p.onSlow} />
       {p.labels && <Pins world={p.world} lit={p.lit} selected={p.selected} chapter={p.chapter} host={p.labels} />}
     </Canvas>
   );

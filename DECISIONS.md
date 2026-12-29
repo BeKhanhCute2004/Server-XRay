@@ -32,3 +32,14 @@ Dự án không dùng React Compiler, còn cảnh 3D phải sửa thẳng vào �
 
 ## Hồ sơ build `quick`
 Chỉ để thử trong lúc làm: bỏ LTO, build lại sau khi sửa giao diện mất vài giây thay vì hơn hai phút. Bản phát hành vẫn dùng `release`.
+
+## Bản vẽ 2D là SVG tự dựng, không thêm thư viện sơ đồ
+Bố cục cố định theo đúng đường đi của dữ liệu (máy ngoài, port, phần mềm, volume, ổ đĩa) nên không cần thuật toán xếp đồ thị, lần quét nào cũng ra cùng một chỗ và so bằng mắt được.
+Cùng một hàm vẽ cho màn hình và cho file xuất ra, nên không có hai bản lệch nhau.
+
+## Ẩn danh làm ở giao diện, bằng tên giả nhất quán
+Che bằng dấu sao thì mất quan hệ ai nối với ai. Tên phần mềm phổ biến giữ lại vì không lộ gì mà vẫn giúp người ngoài hiểu. Chi tiết từng chỗ đã đọc (log, nội dung file) không vào file ẩn danh,
+vì không có cách nào chắc chắn đã đổi hết tên trong chữ tự do.
+
+## Gom phần yên ắng thay vì ẩn đi
+Server nhiều phần mềm thì thứ không ai nối tới, ít tốn tài nguyên và không có vấn đề được xếp chung một khay, mỗi thứ một ô nhỏ. Vẫn rê chuột, tìm, bấm vào được, nên không có gì biến mất mà người dùng không biết.

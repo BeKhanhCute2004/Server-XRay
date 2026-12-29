@@ -24,10 +24,12 @@ const Seconds = () => {
 
 /** Chooses what to look at: a server over SSH, a past scan, a file, or the sample. */
 export default function Start() {
-  const [src, show] = useState<Source | null>(null), [hello, setHello] = useState<Hello | null>(null), [targets, setTargets] = useState<Targets>([]);
+  const [on, setOn] = useState<{ n: number; src: Source } | null>(null), [hello, setHello] = useState<Hello | null>(null), [targets, setTargets] = useState<Targets>([]);
   const [form, setForm] = useState<Form>(BLANK), [more, setMore] = useState(false), [busy, setBusy] = useState<Busy | null>(null), [error, setError] = useState(''), [fatal, setFatal] = useState(''), [gone, setGone] = useState<{ title: string; text: string; yes: string; act: () => Promise<unknown> } | null>(null);
   const open = useRef(new Map<string, Source>()), started = useRef(false);
 
+  // Whatever is opened starts afresh, also when it is another file about the same server.
+  const src = on?.src ?? null, show = useCallback((s: Source | null) => setOn(o => s && { n: (o?.n ?? 0) + 1, src: s }), []);
   const refresh = useCallback(async () => {
     const [h, t] = await Promise.all([call('hello', {}), call('targets', {})]);
     setHello(h); setTargets(t);
@@ -36,7 +38,7 @@ export default function Start() {
   const enterServer = useCallback((s: Source) => {
     if (s.info) { open.current.set(s.info.id, s); sessionStorage.setItem('xray-session', s.info.id); }
     show(s);
-  }, []);
+  }, [show]);
   const work = useCallback(async (name: string, job: (off: AbortController, scanning: () => void) => Promise<Source | null>) => {
     const off = new AbortController();
     setError(''); setBusy({ name, scanning: false, off });
@@ -74,7 +76,7 @@ export default function Start() {
       const last = h.sessions.find(s => s.id === sessionStorage.getItem('xray-session'));
       if (wanted) { setForm({ ...BLANK, to: wanted }); void connect(wanted, { to: wanted }); } else if (last) back(last);
     }).catch(e => setFatal(why(e)));
-  }, [refresh, connect, back]);
+  }, [refresh, connect, back, show]);
 
   const typed = form.to.trim(), spec = { key: form.key.trim() || null, jump: form.jump.trim() || null };
   const save = async () => {
@@ -101,7 +103,7 @@ export default function Start() {
 
   if (src) return (
     <>
-      <App key={src.info?.id ?? `${src.target} ${src.scan}`} first={src} onChange={s => { if (s.info) open.current.set(s.info.id, s); }} onOpen={show}
+      <App key={on!.n} first={src} onChange={s => { if (s.info) open.current.set(s.info.id, s); }} onOpen={show}
         onLeave={MODE === 'page' ? undefined : () => { sessionStorage.removeItem('xray-session'); show(null); void refresh().catch(e => setError(why(e))); }} />
       <Questions />
     </>

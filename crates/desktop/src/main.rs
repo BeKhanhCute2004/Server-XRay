@@ -173,8 +173,8 @@ fn main() {
             });
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("server-xray")
-                // The web view keeps nothing on the disk: what is worth keeping is in the store. The driver of the tests cannot reach such a view.
-                .incognito(std::env::var_os("TAURI_WEBVIEW_AUTOMATION").is_none())
+                // The web view keeps nothing on the disk: what is worth keeping is in the store. The driver of the tests on Linux cannot reach such a view.
+                .incognito(cfg!(windows) || std::env::var_os("TAURI_WEBVIEW_AUTOMATION").is_none())
                 .general_autofill_enabled(false)
                 // Ctrl+R searches the history of a shell; it must not load the page again. The page zooms by itself.
                 .browser_accelerator_keys(false)

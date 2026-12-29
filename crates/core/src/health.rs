@@ -44,7 +44,11 @@ pub fn score(host: &Host, nodes: &mut BTreeMap<String, Node>, groups: &BTreeMap<
         let d = |k: &str| n.detail.get(k).map(String::as_str).unwrap_or("");
         let p = |k: &str| d(k).trim_end_matches('%').parse::<u32>().unwrap_or(0);
         match n.kind {
-            Kind::Mount => {
+            Kind::Mount if d("read_only") == "locked" => {
+                add(Crit, 25, format!("Ổ đĩa {} đã bị khóa ghi, thường là do lỗi ổ đĩa", n.label), Some(&n.id));
+            }
+            // One that is read-only on purpose is an image made to measure: full is how it should be.
+            Kind::Mount if d("read_only").is_empty() => {
                 match p("used") {
                     x if x >= 90 => add(Crit, 20, format!("Ổ đĩa {} đã dùng {x}%", n.label), Some(&n.id)),
                     x if x >= 80 => add(Warn, 8, format!("Ổ đĩa {} đã dùng {x}%", n.label), Some(&n.id)),

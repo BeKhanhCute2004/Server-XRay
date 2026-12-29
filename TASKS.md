@@ -6,7 +6,7 @@ Làm từ trên xuống. Một task chỉ được đánh dấu xong khi test, c
 - [x] A1. Clippy sạch với `-D warnings`, một kiểu định dạng cho Rust (`rustfmt.toml`)
 - [x] A2. Tách `crates/engine` khỏi CLI: SSH, phiên, một bộ API dùng chung cho trình duyệt và desktop
 - [x] A3. Giao diện: tách `main.tsx`, một lớp gọi API duy nhất, thêm lint và unit test cho phần thuần tính toán
-- [ ] A4. CI: test, clippy, typecheck cho pull request; build bản cài Windows khi gắn tag
+- [ ] A4. CI: test, clippy, typecheck cho pull request; bấm chạy tay thì build, cài, dùng thử bản Windows rồi để lại bản phát hành nháp
 
 ## B. Chạy đúng trên nhiều distro
 - [x] B1. Ma trận container có sshd thật: Ubuntu, Debian, Rocky, CentOS 7, Alpine; user root, sudo, không quyền

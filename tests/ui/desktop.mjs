@@ -62,7 +62,7 @@ await part('Lưu ra file bằng hộp thoại của máy', async () => {
   await w.keys('alt+F4');
   check(await until(async () => !await w.pid()), 'không có gì dang dở thì đóng là đóng luôn');
   await w.open(SERVER);
-  check(await w.sees('điểm sức khỏe', 30000) && !await dialog(), `mở lại, trang hiện sau ${w.opened} ms, tự nối tới server ghi ở dòng lệnh, nhớ là đã tin nó`);
+  check(await w.sees('điểm sức khỏe', 30000) && !await dialog(), `mở lại, khung hiện sau ${w.framed} ms, trang sau ${w.opened} ms, tự nối tới server ghi ở dòng lệnh, nhớ là đã tin nó`);
 });
 
 await part('Terminal bằng bàn phím và chuột thật', async () => {
@@ -116,6 +116,10 @@ await part('Như người dùng mở, không có trình điều khiển kiểm t
   check(await window(main, 30000), 'vào tới cảnh');
   await sleep(2500); await w.shot('desktop-4');
   check(await w.ports(await w.pid()) === 0, 'app không mở port nào trên máy mình');
+  const q = spawn(APP, [], { env: { ...w.env }, stdio: 'ignore' });
+  check(await window('server-xray', 20000), 'mở thêm được một cửa sổ nữa bên cạnh');
+  await sleep(2500); await w.shot('desktop-5'); await w.front('server-xray'); await w.keys('alt+F4');
+  check(await until(() => q.exitCode === 0) && p.exitCode === null && await window(main), 'đóng cửa sổ đó thì cửa sổ kia vẫn sống');
   await w.front('*server-xray'); await w.keys('alt+F4');
   check(await until(() => p.exitCode === 0), 'đóng gọn, mã thoát 0');
   const kept = w.files(name, 'tieng-42').map(f => basename(f));

@@ -48,6 +48,8 @@ function One({ id, shells, shown, over, onEnd, go, onHide, say }: Screen) {
     shells.size(id, t.cols, t.rows);
     t.attachCustomKeyEventHandler(e => {
       if (e.type !== 'keydown') return true;
+      // Left to Windows, which closes the window with it.
+      if (e.altKey && e.key === 'F4') return false;
       if (e.ctrlKey && e.key === '`') { e.preventDefault(); now.current.onHide(); return false; }
       if ((e.ctrlKey && e.shiftKey && e.code === 'KeyC') || (e.ctrlKey && e.key === 'Insert')) { e.preventDefault(); if (t.hasSelection()) void copy(t.getSelection()).then(() => t.focus()); return false; }
       return !(e.ctrlKey && e.shiftKey && e.code === 'KeyV');

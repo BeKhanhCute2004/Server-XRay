@@ -777,6 +777,15 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
             }
         }
     }
+    for l in body("ro").lines() {
+        let (mp, wanted) = l.split_once(' ').unwrap_or((l, "-"));
+        if let Some(n) = g.nodes.get_mut(&format!("mnt:{}", mp.replace("\\040", " "))) {
+            // A CD is read-only whatever fstab says; these take writes unless told otherwise.
+            let writes = matches!(n.detail.get("filesystem").map_or("", |t| t), "ext2" | "ext3" | "ext4" | "xfs" | "btrfs" | "f2fs" | "jfs" | "vfat");
+            let locked = wanted == "!" || writes && wanted == "rw";
+            set(n, "read_only", if locked { "locked" } else { "yes" });
+        }
+    }
     for (vid, src) in sources {
         let under = |m: &&String| m.as_str() == "/" || src == **m || src.starts_with(&format!("{m}/"));
         if let Some(m) = mounts.iter().filter(under).max_by_key(|m| m.len()) {

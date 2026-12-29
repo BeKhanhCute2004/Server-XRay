@@ -48,7 +48,7 @@ export function tip(n: XNode): string {
     container: [d.image, d.status, d.memory && `RAM ${d.memory}, CPU ${d.cpu}`],
     process: [d.memory && `RAM ${d.memory}, CPU ${d.cpu}`],
     volume: [d.path],
-    mount: [`đã dùng ${d.used} của ${d.size}`],
+    mount: [`đã dùng ${d.used} của ${d.size}`, d.read_only === 'locked' ? 'bị khóa ghi' : d.read_only ? 'chỉ đọc' : ''],
   };
   return [n.label, ...say[n.kind].filter(Boolean)].join('\n');
 }

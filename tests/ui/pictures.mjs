@@ -9,13 +9,14 @@ import { browser, page } from './lib.mjs';
 const { SERVER, IDENTITY, XRAY = 'target/release/xray', DOCS = 'docs' } = process.env, b = await browser(), look = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: 'dark' };
 const p = await page(b, look), wait = ms => p.waitForTimeout(ms), shot = (q, name) => q.screenshot({ path: join(DOCS, `${name}.png`) });
 const to = async t => { await p.fill('#q', t); await p.keyboard.press('Enter'); await p.fill('#q', ''); await wait(2500); };
+const home = async () => { for (let i = 0; i < 3; i++) await p.keyboard.press('Escape'); };
 
 await p.goto(`file://${process.cwd()}/ui/dist/index.html`);
 await p.getByText('điểm sức khỏe').first().waitFor();
 await wait(3000); await shot(p, 'toan-canh');
 await to('/etc'); await shot(p, 'thu-muc');
-await p.keyboard.press('Escape'); await to('shop-api'); await shot(p, 'container');
-for (let i = 0; i < 3; i++) await p.keyboard.press('Escape');
+await home(); await to('shop-api'); await shot(p, 'container');
+await home();
 await p.getByRole('button', { name: 'Lịch sử', exact: true }).click(); await wait(2500); await shot(p, 'so-sanh');
 
 if (SERVER) {

@@ -52,6 +52,11 @@ else e svc 127; fi
 if df -Pl / >/dev/null 2>&1; then l=l; else l=""; fi
 b df; $T df -PTk$l; e df $?
 b inode; $T df -Pi$l; e inode $?
+# File systems nobody can write to, each with what /etc/fstab wants: "ro", "rw", or "-" when it has no line there. One that should take writes
+# was locked by the kernel after an error; newer kernels say so themselves, and get a "!". The options stay here, passwords of shares are in them.
+b ro; F=/etc/fstab; [ -r $F ] || F=/dev/null
+awk -v F=$F 'FILENAME == F { if ($1 !~ /^#/) o[$2] = $4 ~ /(^|,)ro(,|$)/ ? "ro" : "rw"; next } $3 !~ /^(tmpfs|overlay|squashfs|proc|sysfs|cgroup|nsfs)/ { r[$2] = $4 ~ /,(emergency_ro|shutdown)(,|$)/ ? 2 : $4 ~ /^ro(,|$)/ }
+  END { for (m in r) if (r[m]) print m, r[m] == 2 ? "!" : (m in o) ? o[m] : "-" }' $F /proc/mounts | head -n 500; e ro 0
 # Which drives lie below LVM, RAID and encrypted volumes.
 b dm; grep -H . /sys/block/dm-*/dm/name 2>/dev/null; ls -d /sys/block/dm-*/slaves/* /sys/block/md*/slaves/* 2>/dev/null; e dm 0
 

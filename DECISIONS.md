@@ -73,6 +73,8 @@ Server được soi thì vẫn là Linux.
 `call`, `wanted`, `keep`, `pick`, `save`, `hold`, `leave`, `zoom`. Trang không gọi được gì của Tauri, không đọc ghi file được, không mở port nào. Hộp thoại lưu file do phía Rust mở và ghi, trang chỉ đưa tên và nội dung.
 Trình hiển thị chạy ở chế độ ẩn danh nên không để lại bộ nhớ đệm hay dữ liệu form trên ổ đĩa.
 
+Lệnh nào đụng tới cửa sổ (`zoom`, `leave`) phải là hàm `async`. Hàm thường chạy ngay trong lúc WebView2 đang chờ câu trả lời của nó; bắt nó làm thêm việc lúc đó thì trên Windows cả app đứng hình.
+
 ## Câu hỏi trước khi đóng cửa sổ nằm trong trang
 Hộp thoại của hệ điều hành đặt sẵn con trỏ ở nút "Vẫn đóng", bấm Enter bừa là mất terminal. Hộp thoại trong trang đặt con trỏ ở "Thôi" như mọi câu hỏi khác của app.
 Bấm đóng lần thứ hai trong lúc đang hỏi thì hệ điều hành mới hỏi, để trang có bị đơ thì vẫn đóng được.
@@ -100,4 +102,4 @@ Dấu `>` của Windows PowerShell ghi UTF-16 và làm hỏng chữ tiếng Vi�
 ## Kiểm bản Windows bằng ba cách
 Bản biên dịch chéo chạy qua Wine ngay trên máy Linux có 13 container (đăng nhập, quét, thao tác). App có cửa sổ thì cần WebView2 nên chạy trên máy Windows của GitHub Actions, nối tới một Linux trong WSL, bấm bằng phím và chuột thật.
 Trang của app được điều khiển thẳng qua cổng gỡ lỗi của WebView2, không qua EdgeDriver: driver phải đúng phiên bản với WebView2, và nó truyền cấu hình bằng biến môi trường, thứ WebView2 bỏ qua khi app chạy bằng quyền administrator như trên máy của GitHub.
-Máy Windows của GitHub tính gấp đôi số phút, nên bản Windows chỉ dựng khi gắn tag hoặc bấm chạy tay; phần kiểm tra thường ngày chạy trên Linux.
+Máy Windows của GitHub tính gấp đôi số phút, nên bản Windows chỉ dựng khi có người bấm chạy tay (Actions, Windows, Run workflow), xong thì để lại một bản phát hành nháp chờ bấm Publish. Phần kiểm tra thường ngày chạy trên Linux.

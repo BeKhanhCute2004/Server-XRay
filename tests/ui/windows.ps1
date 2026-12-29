@@ -61,7 +61,7 @@ public static class Win {
 }
 '@
 [void][Win]::SetProcessDPIAware()
-function Mine { $p = Get-Process server-xray -ErrorAction SilentlyContinue | Select-Object -First 1; if ($p) { [Win]::Of($p.Id) } }
+function Mine { Get-Process server-xray -ErrorAction SilentlyContinue | ForEach-Object { [Win]::Of($_.Id) } }
 while ($null -ne ($line = [Console]::In.ReadLine())) {
   $r = $null
   try {

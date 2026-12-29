@@ -72,9 +72,17 @@ fn mount_of(info: &str, path: &str) -> Option<(String, String, String, String)> 
         // Later lines cover earlier ones at the same place.
         .fold(None, |best: Option<(String, String, String, String)>, (m, o, t, s, sup)| match &best {
             Some(b) if b.0.len() > m.len() => best,
-            // A disk that hit errors turns read-only in the second list only.
-            _ => Some((m, if sup.split(',').any(|x| x == "ro") && !o.starts_with("ro") { format!("ro,{o}") } else { o }, t, s)),
+            // A disk that hit errors turns read-only in the second list only, on newer kernels in a word of its own.
+            _ => {
+                let more = sup.split(',').find(|x| matches!(*x, "ro" | "emergency_ro" | "shutdown")).filter(|x| *x != "ro" || !o.starts_with("ro"));
+                Some((m, more.map_or(o.clone(), |x| format!("{x},{o}")), t, s))
+            }
         })
+}
+
+/// Whether the kernel stopped all writing because of an error
+fn locked(options: &str) -> bool {
+    options.split(',').any(|o| matches!(o, "emergency_ro" | "shutdown"))
 }
 
 struct Item<'a> {
@@ -207,7 +215,9 @@ pub fn dir(s: &Secs, path: &str, d: &mut Detail) {
         d.fact("Nằm trên", format!("{src} ({t})")).link =
             src.strip_prefix("/dev/").filter(|x| !x.contains('/')).map(|x| format!("disk:{}", whole_disk(x)));
         d.fact("Gắn ở", m).link = Some(format!("mnt:{m}"));
-        if opt.split(',').any(|o| o == "ro") {
+        if locked(&opt) {
+            d.note(Crit, "", "Kernel gặp lỗi ổ đĩa nên đã khóa ghi phân vùng này, không ghi được gì vào đây.");
+        } else if opt.split(',').any(|o| o == "ro") {
             d.note(Warn, "", "Phân vùng này đang ở chế độ chỉ đọc, không ghi được gì vào đây.");
         }
     }
@@ -645,8 +655,10 @@ pub fn mnt(s: &Secs, path: &str, d: &mut Detail) {
             d.fact("Nằm trên ổ", format!("/dev/{x}")).link = Some(format!("disk:{}", whole_disk(x)));
         }
         d.fact("Kiểu", t);
-        if opt.split(',').any(|o| o == "ro") {
-            d.note(Crit, "", "Phân vùng đang ở chế độ chỉ đọc. Nếu không cố ý, thường là kernel gặp lỗi ổ đĩa rồi tự khóa ghi.");
+        if locked(&opt) {
+            d.note(Crit, "", "Kernel gặp lỗi ổ đĩa nên đã khóa ghi phân vùng này. Log của kernel nói rõ lỗi gì; thường phải umount rồi chạy fsck.");
+        } else if opt.split(',').any(|o| o == "ro") {
+            d.note(Warn, "", "Phân vùng đang ở chế độ chỉ đọc. Nếu không cố ý, thường là kernel gặp lỗi ổ đĩa rồi tự khóa ghi.");
         }
         d.fact("Tùy chọn gắn", opt);
     }

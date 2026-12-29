@@ -23,7 +23,9 @@ await sleep(700);
 try {
   const root = await run('scan', `root@${IP}`), ops = await run('scan', `ops@${IP}`);
   check(root.ok && root.v.groups.containers === 'timeout', `Docker treo thì nhóm container là "timeout": ${root.v?.groups.containers}, ${root.ms} ms`);
-  check(root.ms < 6000, 'cả lần quét vẫn dưới 6 giây');
+  check(root.ms < 20000 && /chờ lâu hơn/.test(root.err), 'dòng lệnh báo là server chậm, thử thêm một lần và chờ lâu hơn');
+  const t = Date.now(), once = execFileSync(XRAY, ['scan', `root@${IP}`, '-i', `${OUT}/key`, '--accept-new', '--raw'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  check(Date.now() - t < 6000 && once.length > 5000, `một lần quét như app làm vẫn xong sau ${Date.now() - t} ms`);
   check(root.v?.nodes.some(n => n.id === 'svc:shop-api.service'), 'các nhóm khác vẫn đủ');
   check(ops.ok && ops.v.groups.containers === 'denied' && /permission denied/.test(ops.v.reasons.containers), `không có quyền Docker: ${ops.v?.groups.containers}, "${ops.v?.reasons.containers?.slice(0, 90)}"`);
   const look = await run('look', `root@${IP}`, 'ctr:khong-co');

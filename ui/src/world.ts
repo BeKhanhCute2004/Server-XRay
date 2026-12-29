@@ -61,7 +61,7 @@ export function shelf<T>(items: { item: T; w: number; d: number }[], maxW: numbe
 /** What is wrong with something, in a few words that can follow its name. */
 export const shortAlert = (n: XNode): string => {
   const d = n.detail;
-  if (n.kind === 'mount') return `đầy ${d.used}`;
+  if (n.kind === 'mount') return d.read_only === 'locked' ? 'bị khóa ghi' : `đầy ${d.used}`;
   if (n.kind === 'service') return 'bị lỗi';
   if (n.kind === 'port') return 'mở ra mọi địa chỉ';
   if (d.status?.includes('(unhealthy)')) return 'báo không khỏe';

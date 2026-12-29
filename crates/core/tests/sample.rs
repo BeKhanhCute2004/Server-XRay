@@ -66,6 +66,19 @@ fn missing_rights_degrade_one_group_only() {
 }
 
 #[test]
+fn a_read_only_file_system_is_full_on_purpose_unless_it_was_locked() {
+    let with = |ro: &str| parse(&RAW.replace("@@XRAY inode\n", &format!("@@XRAY ro\n{ro}\n@@END ro 0\n\n@@XRAY inode\n")), 0);
+    let about =
+        |s: &Snapshot| s.health.findings.iter().filter(|f| f.node.as_deref() == Some("mnt:/data")).map(|f| f.title.clone()).collect::<Vec<_>>();
+    assert_eq!(about(&with("")), ["Ổ đĩa /data đã dùng 91%"]);
+    assert!(about(&with("/data -\n/media/cdrom ro")).is_empty());
+    assert!(about(&with("/data ro")).is_empty());
+    for x in ["/data rw", "/data !"] {
+        assert_eq!(about(&with(x)), ["Ổ đĩa /data đã bị khóa ghi, thường là do lỗi ổ đĩa"]);
+    }
+}
+
+#[test]
 fn survives_cut_input() {
     for i in (0..RAW.len()).step_by(97) {
         parse(&RAW[..i], 0);

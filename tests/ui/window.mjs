@@ -116,7 +116,7 @@ async function onLinux() {
 
 /** The app in its window. `ssh` is what its user has in ~/.ssh/config. */
 export async function desktop(ssh) {
-  const h = await (WINDOWS ? onWindows() : onLinux()), tested = { ...h.env, TAURI_AUTOMATION: 'true', TAURI_WEBVIEW_AUTOMATION: 'true' };
+  const h = await (WINDOWS ? onWindows() : onLinux()), tested = { ...h.env, ...!WINDOWS && { TAURI_AUTOMATION: 'true', TAURI_WEBVIEW_AUTOMATION: 'true' } };
   mkdirSync(join(h.home, '.ssh'), { recursive: true }); mkdirSync(SHOTS, { recursive: true });
   writeFileSync(join(h.home, '.ssh/config'), ssh);
   let page = null;

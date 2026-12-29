@@ -107,4 +107,25 @@ Không máy nào còn file hay tiến trình sau khi quét, kể cả khi ngắt
   - Container cứ chạy lên rồi chết, quét trúng vài giây nó đang sống thì được khen là "đang chạy". Giờ vẫn báo khởi động lại liên tục, và so sánh ghi "khởi động lại thêm 12 lần".
   - SQLite đi kèm có lỗ hổng CVE-2026-119375, đã nâng lên bản đã vá; `cargo audit` và `npm audit` sạch.
   - `xray.exe` cần Visual C++ Redistributable mới chạy, giờ không cần.
-  - Che bí mật viết lại: thử trên 4.290 file cấu hình thật (306.922 dòng), chỉ khoảng 200 dòng bị đổi và đều là chỗ đáng che.
+  - Trên Windows, bấm Ctrl + là app đứng hình luôn: lệnh đổi cỡ chữ chạm vào cửa sổ ngay trong lúc WebView2 đang gọi nó. Mọi lệnh chạm vào cửa sổ giờ chạy ở luồng khác.
+  - Trên Windows, đang gõ trong terminal thì Alt+F4 không đóng app, vì terminal nuốt mất phím đó.
+  - Phân vùng chỉ đọc có chủ ý (đĩa CD, snap, thư mục gắn vào container) bị báo là "đầy". Ngược lại, phân vùng bị kernel khóa ghi vì lỗi ổ đĩa thì không được nhắc tới, giờ là lỗi nặng đứng đầu danh sách.
+    Đã thử bằng cách bắt kernel khóa một phân vùng ext4 thật; kernel mới chỉ ghi `emergency_ro` chứ không đổi `rw` thành `ro`.
+  - Che bí mật viết lại: thử trên 4.290 file cấu hình thật (306.922 dòng), khoảng 200 dòng bị đổi.
+
+### Kiểm toán bảo mật (G5)
+
+| Câu hỏi | Kết quả | Kiểm bằng |
+| --- | --- | --- |
+| Quét và đọc sâu có để lại gì trên server? | Không file, không tiến trình, kể cả khi ngắt giữa chừng, với root và user thường, trên 13 distro | `tests/e2e/matrix.mjs` |
+| Script đọc có lệnh nào ghi không? | Không. Test đọc từng script, cấm mọi lệnh ghi và mọi dấu `>` không nằm trong ngoặc | `scripts_only_read` trong `crates/core/tests/look.rs` |
+| Đang Chỉ xem thì có đường nào sửa được server? | Không. Nút bấm, ghi file, hoàn tác, mở và gõ terminal đều bị chặn trong engine, không phải ở giao diện | `tests/e2e/operate.mjs` |
+| Mật khẩu có nằm trên ổ đĩa máy mình? | Không. Dò cả thư mục home và dữ liệu sau khi đăng nhập bằng mật khẩu, passphrase, sudo | `tests/e2e/connect.mjs` |
+| Bí mật có lọt vào kết quả quét, SQLite, file xuất? | Bí mật giả cài trong dòng lệnh, `.env`, unit, cron, WireGuard, Docker, `.pgpass`... không lọt cái nào | `tests/e2e/matrix.mjs`, `crates/core/src/redact.rs` |
+| Lệnh treo hay trả về quá nhiều? | Mọi lệnh có giới hạn thời gian, mỗi câu trả lời tối đa 16 MB, tối đa 4 kênh, terminal giữ 1 MB cuối | `crates/engine/tests`, `tests/e2e/hard.mjs` |
+| Server giả mạo? | Vân tay đổi là từ chối nối, không có nút bỏ qua | `crates/engine/tests` |
+| `xray open` có bị trang web khác hay người khác trên máy lợi dụng? | Chỉ nghe trên 127.0.0.1, vé trong đường dẫn dùng một lần, mọi yêu cầu phải có khóa riêng của phiên và đúng tên máy | `tests/e2e/connect.mjs` |
+| App desktop mở ra những gì? | Không mở port. Trang chỉ gọi được tám lệnh, không tự đọc file, không ra mạng được (CSP) | `tests/ui/desktop.mjs`, `crates/desktop/capabilities` |
+| Thư viện có lỗ hổng đã biết? | `cargo audit` và `npm audit` không còn mục nào, ngày 29/12/2026 | chạy tay |
+
+Những gì server tự ghi, ngoài tầm của app: dòng đăng nhập trong log của sshd, dòng `sudo` trong log và một file 112 byte ở `/run/sudo/ts` (RAM), `.bash_history` khi dùng terminal.

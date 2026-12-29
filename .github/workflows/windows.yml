@@ -169,7 +169,7 @@ jobs:
         with: { name: pictures, path: 'shots', if-no-files-found: ignore }
 
       - name: Draft release
-        if: ${{ success() && !steps.before.outputs.run }}
+        if: ${{ success() }}
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           $PSNativeCommandUseErrorActionPreference = $true

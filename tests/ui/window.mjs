@@ -28,7 +28,8 @@ export async function inside(port, t = 40000) {
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
     return r.result.value ?? null;
   };
-  await until(() => run(`() => document.readyState === 'complete'`).catch(() => false), t);
+  // The browser starts with an empty page and goes to the one of the app from there.
+  await until(() => run(`() => document.readyState === 'complete' && !!document.body?.innerText.trim()`).catch(() => false), t);
   return {
     run, close: async () => ws.close(),
     // Whatever lies on top of a button would get the click of a person, so it may not be there.
@@ -62,7 +63,7 @@ async function onWindows() {
     plain: () => execFileSync('reg', ['delete', FLAGS, '/v', basename(APP), '/f'], { stdio: 'ignore' }),
     keys: k => { const l = k.split('+'), last = l.pop(); return ask('keys', { text: l.map(h => held[h]).join('') + (names[last] ?? last) }); },
     write: text => ask('keys', { text: text.replace(/[+^%~(){}[\]]/g, '{$&}') }),
-    copy: text => ask('copy', { text }), pasted: () => ask('pasted'), titles: () => ask('titles'), front: title => ask('front', { title }),
+    copy: text => ask('copy', { text }), pasted: () => ask('pasted'), titles: () => ask('titles').then(t => [t?.value ?? t ?? []].flat()), front: title => ask('front', { title }),
     mouse: (x, y, { right = false, times = 1 } = {}) => ask('click', { x: Math.round(x), y: Math.round(y), right, times }),
     pid: () => ask('pid'), ports: pid => ask('ports', { pid }), shot: file => ask('shot', { file: resolve(file) }),
     stop: () => { p.kill(); app?.kill(); },

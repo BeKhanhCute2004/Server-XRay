@@ -110,7 +110,9 @@ pub async fn open(conn: Conn, port: u16, browser: bool) -> Result<()> {
     // After # the browser keeps the key to itself: it is never sent in a request line.
     let url = format!("http://127.0.0.1:{port}/#k={key}");
     println!("Đang xem {}\n{url}\nBấm Ctrl+C để đóng.", conn.name());
-    if browser { show(&url) }
+    if browser {
+        show(&url)
+    }
     let app = Arc::new(App { conn, key, hosts: [format!("127.0.0.1:{port}"), format!("localhost:{port}")], names: Mutex::default() });
     let r = Router::new()
         .route("/", get(|| async { Html(PAGE) }))
@@ -118,7 +120,11 @@ pub async fn open(conn: Conn, port: u16, browser: bool) -> Result<()> {
         .route("/api/look", get(look))
         .layer(middleware::from_fn_with_state(app.clone(), guard))
         .with_state(app.clone());
-    axum::serve(l, r).with_graceful_shutdown(async { let _ = tokio::signal::ctrl_c().await; }).await?;
+    axum::serve(l, r)
+        .with_graceful_shutdown(async {
+            let _ = tokio::signal::ctrl_c().await;
+        })
+        .await?;
     app.conn.close().await;
     Ok(())
 }

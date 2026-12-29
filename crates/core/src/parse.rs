@@ -73,10 +73,7 @@ pub(crate) fn scope(addr: &str) -> String {
 
 /// All pids in `users:(("nginx",pid=12,fd=6),...)`.
 pub(crate) fn pids(s: &str) -> Vec<u32> {
-    s.split("pid=")
-        .skip(1)
-        .filter_map(|r| r.split(|c: char| !c.is_ascii_digit()).next()?.parse().ok())
-        .collect()
+    s.split("pid=").skip(1).filter_map(|r| r.split(|c: char| !c.is_ascii_digit()).next()?.parse().ok()).collect()
 }
 
 pub(crate) fn container_id(cgroup: &str) -> Option<&str> {
@@ -283,11 +280,16 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
             let total = b.0 - a.0;
             let p = if total > 0.0 { ((1.0 - (b.1 - a.1) / total) * 1000.0).round() / 10.0 } else { 0.0 };
             let p = p.clamp(0.0, 100.0);
-            if name.is_none() { host.cpu_pct = Some(p) } else { host.core_pct.push(p) }
+            if name.is_none() {
+                host.cpu_pct = Some(p)
+            } else {
+                host.core_pct.push(p)
+            }
         }
         let rate = |a: f64, b: f64| ((b - a).max(0.0) / secs_apart).round();
         for (name, b) in &c2.net {
-            let virt = ["lo", "veth", "br-", "docker", "cni", "flannel", "cali", "virbr", "ifb", "dummy", "tunl", "sit"].iter().any(|p| name.starts_with(p));
+            let virt =
+                ["lo", "veth", "br-", "docker", "cni", "flannel", "cali", "virbr", "ifb", "dummy", "tunl", "sit"].iter().any(|p| name.starts_with(p));
             if let (Some(a), false) = (c1.net.get(name), virt) {
                 host.nics.push(Nic { name: name.clone(), addresses: vec![], rx_bps: rate(a.0, b.0), tx_bps: rate(a.1, b.1) });
             }
@@ -296,7 +298,13 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
             if let Some(a) = c1.disk.get(name) {
                 // /proc/diskstats counts 512-byte sectors, and busy time in milliseconds.
                 let busy = ((b.2 - a.2) / secs_apart / 10.0).clamp(0.0, 100.0);
-                host.disks.push(Disk { name: name.clone(), read_bps: rate(a.0, b.0) * 512.0, write_bps: rate(a.1, b.1) * 512.0, busy_pct: (busy * 10.0).round() / 10.0, mounts: vec![] });
+                host.disks.push(Disk {
+                    name: name.clone(),
+                    read_bps: rate(a.0, b.0) * 512.0,
+                    write_bps: rate(a.1, b.1) * 512.0,
+                    busy_pct: (busy * 10.0).round() / 10.0,
+                    mounts: vec![],
+                });
             }
         }
     }
@@ -497,17 +505,19 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
             None => pids(l).iter().filter_map(|p| procs.get(p)).cloned().collect(),
         };
         let n = g.node(&id, Kind::Port, &format!("{port}/{proto}"));
-        set(n, "address", match sc.as_str() {
-            "public" => "mọi địa chỉ".to_string(),
-            "local" => "chỉ trong máy (localhost)".to_string(),
-            a => a.to_string(),
-        });
-        if owners.is_empty() {
-            if uid != "0" {
-                set(n, "owner", "Thiếu quyền đọc chi tiết");
-                if listen_status == GroupStatus::Ok {
-                    listen_status = GroupStatus::Partial;
-                }
+        set(
+            n,
+            "address",
+            match sc.as_str() {
+                "public" => "mọi địa chỉ".to_string(),
+                "local" => "chỉ trong máy (localhost)".to_string(),
+                a => a.to_string(),
+            },
+        );
+        if owners.is_empty() && uid != "0" {
+            set(n, "owner", "Thiếu quyền đọc chi tiết");
+            if listen_status == GroupStatus::Ok {
+                listen_status = GroupStatus::Partial;
             }
         }
         for o in owners {
@@ -533,9 +543,9 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
         let (Some((la, lp)), Some((pa, pp))) = (split_addr(f[2]), split_addr(f[3])) else { continue };
         host.connection_count += 1;
         let target = |port: &str, addr: &str| {
-            listening.get(port).and_then(|v| {
-                v.iter().find(|(a, _)| a == addr).or_else(|| v.iter().find(|(a, _)| scope(a) == "public")).map(|(_, id)| id.clone())
-            })
+            listening
+                .get(port)
+                .and_then(|v| v.iter().find(|(a, _)| a == addr).or_else(|| v.iter().find(|(a, _)| scope(a) == "public")).map(|(_, id)| id.clone()))
         };
         if let Some(port) = target(&lp, &la) {
             *per_port.entry(port.clone()).or_default() += 1;
@@ -698,7 +708,15 @@ mod tests {
     use super::{whole_disk, Below};
     #[test]
     fn partition_names() {
-        for (p, d) in [("nvme0n1p2", "nvme0n1"), ("nvme0n1", "nvme0n1"), ("sda1", "sda"), ("sda", "sda"), ("mmcblk0p1", "mmcblk0"), ("vdb", "vdb"), ("xvda1", "xvda")] {
+        for (p, d) in [
+            ("nvme0n1p2", "nvme0n1"),
+            ("nvme0n1", "nvme0n1"),
+            ("sda1", "sda"),
+            ("sda", "sda"),
+            ("mmcblk0p1", "mmcblk0"),
+            ("vdb", "vdb"),
+            ("xvda1", "xvda"),
+        ] {
             assert_eq!(whole_disk(p), d);
         }
     }

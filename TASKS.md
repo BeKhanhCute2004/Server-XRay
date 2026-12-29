@@ -1,0 +1,43 @@
+# TASKS: từ 0.1 tới v1.0
+
+Làm từ trên xuống. Một task chỉ được đánh dấu xong khi test, clippy và phần kiểm chứng thật của nó đều qua.
+
+## A. Nền
+- [x] A1. Clippy sạch với `-D warnings`, một kiểu định dạng cho Rust (`rustfmt.toml`)
+- [ ] A2. Tách `crates/engine` khỏi CLI: SSH, phiên, một bộ API dùng chung cho trình duyệt và desktop
+- [ ] A3. Giao diện: tách `main.tsx`, một lớp gọi API duy nhất, thêm lint và unit test cho phần thuần tính toán
+- [ ] A4. CI: test, clippy, typecheck, build cho pull request; build bản cài khi gắn tag
+
+## B. Chạy đúng trên nhiều distro
+- [ ] B1. Ma trận container có sshd thật: Ubuntu, Debian, Rocky, CentOS 7, Alpine; user root, sudo, không quyền
+- [ ] B2. Đường lui khi thiếu `ss`, thiếu cờ `-H`, thiếu `ip`, thiếu `journalctl`, `timeout` đời cũ
+- [ ] B3. `hidepid`, không có quyền Docker, shell bị khóa, server không phải Linux: báo rõ, không văng
+- [ ] B4. Đo tốc độ, dung lượng, timeout và dấu vết để lại trên từng distro, ghi vào `PROGRESS.md`
+
+## C. Kết nối
+- [ ] C1. Đăng nhập từng bước có hỏi đáp: host key, passphrase, mật khẩu, OTP, sudo
+- [ ] C2. Đọc `~/.ssh/config`: Host, HostName, User, Port, IdentityFile, ProxyJump, ProxyCommand, Include
+- [ ] C3. Tối đa 4 kênh, tự giảm khi server siết `MaxSessions`, tự nối lại, hủy được giữa chừng
+- [ ] C4. Màn hình kết nối: hồ sơ đã lưu, nhãn production, danh sách từ ssh config, phiên mẫu
+
+## D. Lịch sử và so sánh
+- [ ] D1. SQLite: lưu mỗi lần quét đã che bí mật, tự tỉa bớt bản cũ, ghim, đặt tên, xóa
+- [ ] D2. Bộ so sánh trong core và lệnh `xray diff`
+- [ ] D3. Giao diện: dòng thời gian, chọn hai lần quét, làm nổi trên cảnh 3D và trong danh sách
+
+## E. Đọc nhanh và xuất
+- [ ] E1. Bản vẽ 2D của cùng dữ liệu, tự dùng khi máy không có WebGL
+- [ ] E2. Xuất PNG của cảnh 3D, Blueprint SVG và PNG, JSON ẩn danh nhất quán
+- [ ] E3. Lọc, làm mờ, góc nhìn sẵn, nhãn không chồng nhau với 300 tới 500 khối
+
+## F. Thao tác
+- [ ] F1. Cổng Chỉ xem / Thao tác ở engine, nhật ký thao tác trong máy
+- [ ] F2. Terminal xterm.js trên cùng kết nối, cảnh tự cập nhật sau mỗi lệnh, không đụng `.bashrc`
+- [ ] F3. Sửa file: xem trước khác biệt, chống ghi đè người khác, kiểm tra cú pháp, hoàn tác
+- [ ] F4. Điều khiển service, container, tiến trình có xác nhận và hiện đúng lệnh sẽ chạy
+
+## G. Đóng gói
+- [ ] G1. Vỏ Tauri 2: IPC, hộp thoại lưu file, icon, đường lui đồ họa trên Linux
+- [ ] G2. Bản cài Linux (.deb, .rpm, .AppImage), Windows, binary `xray` chạy độc lập; mở thật để kiểm
+- [ ] G3. Kiểm toán bảo mật: dấu vết trên server, bí mật trong SQLite và file xuất, trần thời gian và dung lượng
+- [ ] G4. README đầy đủ, dọn code thừa, Release Report

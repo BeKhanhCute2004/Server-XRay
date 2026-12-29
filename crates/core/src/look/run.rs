@@ -59,7 +59,8 @@ pub fn pid(s: &Secs, arg: &str, d: &mut Detail) {
     let status = |k: &str| s.get("status").lines().find_map(|l| l.strip_prefix(k)?.strip_prefix(':')).unwrap_or("").trim().to_string();
 
     // One row per process: pid, parent, user, memory, command
-    let ps: Vec<(u32, u32, &str, f64, String)> = s.ps()
+    let ps: Vec<(u32, u32, &str, f64, String)> = s
+        .ps()
         .filter_map(|l| {
             let (f, rest) = words(l, 4);
             Some((f[0].parse().ok()?, f[1].parse().ok()?, f[2], num(f[3]), redact::args(rest)))
@@ -76,7 +77,14 @@ pub fn pid(s: &Secs, arg: &str, d: &mut Detail) {
     }
     d.fact("Chạy được", span(age));
     let cpu = (st.n(14) + st.n(15)) / hz;
-    d.fact("CPU đã dùng", format!("{} (trung bình {:.1}% một nhân)", if cpu < 10.0 { format!("{cpu:.1} giây") } else { span(cpu) }, if age > 0.0 { cpu / age * 100.0 } else { 0.0 }));
+    d.fact(
+        "CPU đã dùng",
+        format!(
+            "{} (trung bình {:.1}% một nhân)",
+            if cpu < 10.0 { format!("{cpu:.1} giây") } else { span(cpu) },
+            if age > 0.0 { cpu / age * 100.0 } else { 0.0 }
+        ),
+    );
     let kb = |k: &str| num(status(k).split(' ').next().unwrap_or("")) * 1024.0;
     d.fact("RAM", bytes(kb("VmRSS")));
     let pss = s.good("smaps_rollup").lines().find_map(|l| l.strip_prefix("Pss:")).map(|x| num(x.trim().trim_end_matches(" kB")) * 1024.0);
@@ -86,14 +94,19 @@ pub fn pid(s: &Secs, arg: &str, d: &mut Detail) {
     if kb("VmSwap") > 0.0 {
         d.fact("Đang nằm trong swap", bytes(kb("VmSwap")));
     }
-    for (label, sec, kind) in [("Chương trình", "exe", "file"), ("Thư mục làm việc", "cwd", "dir"), ("Gốc hệ thống file", "root", "dir")] {
+    for (label, sec, kind) in [("Chương trình", "exe", "file"), ("Thư mục làm việc", "cwd", "dir"), ("Gốc hệ thống file", "root", "dir")]
+    {
         let v = s.good(sec).trim();
         if v.is_empty() || sec == "root" && v == "/" {
             continue;
         }
         d.fact(label, v).link = Some(format!("{kind}:{}", v.trim_end_matches(" (deleted)")));
         if sec == "exe" && v.ends_with(" (deleted)") {
-            d.note(Warn, "", "File chương trình đã bị xóa hoặc thay bằng bản mới, nhưng tiến trình vẫn chạy bản cũ. Cần khởi động lại để dùng bản mới.");
+            d.note(
+                Warn,
+                "",
+                "File chương trình đã bị xóa hoặc thay bằng bản mới, nhưng tiến trình vẫn chạy bản cũ. Cần khởi động lại để dùng bản mới.",
+            );
         }
     }
     let io = |k: &str| s.good("io").lines().find_map(|l| l.strip_prefix(k)).map(|x| num(x.trim_start_matches(':')));
@@ -105,13 +118,22 @@ pub fn pid(s: &Secs, arg: &str, d: &mut Detail) {
     // Family: up to the first process, then direct children
     let mut tree = Vec::new();
     let mut up_id = mine.map(|m| m.1).unwrap_or(0);
-    let row = |p: &(u32, u32, &str, f64, String), role: &str| Row::new([p.4.clone(), format!("{} ({role})", p.0), p.2.to_string(), bytes(p.3 * 1024.0)]).link(format!("pid:{}", p.0)).weight(p.3 * 1024.0).tag(role);
+    let row = |p: &(u32, u32, &str, f64, String), role: &str| {
+        Row::new([p.4.clone(), format!("{} ({role})", p.0), p.2.to_string(), bytes(p.3 * 1024.0)])
+            .link(format!("pid:{}", p.0))
+            .weight(p.3 * 1024.0)
+            .tag(role)
+    };
     while let Some(p) = ps.iter().find(|p| p.0 == up_id && up_id != 0) {
         tree.insert(0, row(p, "cha"));
         up_id = p.1;
-        if tree.len() > 20 { break; }
+        if tree.len() > 20 {
+            break;
+        }
     }
-    if let Some(m) = mine { tree.push(row(m, "đang xem")); }
+    if let Some(m) = mine {
+        tree.push(row(m, "đang xem"));
+    }
     let kids: Vec<Row> = ps.iter().filter(|p| p.1 == me).map(|p| row(p, "con")).collect();
     tree.extend(kids);
     d.table("tree", "Cha và con", format!("pstree -aps {me}"), s.st("ps"), &["Lệnh", "PID", "User", "RAM"], tree);
@@ -124,7 +146,10 @@ pub fn pid(s: &Secs, arg: &str, d: &mut Detail) {
         .map(|t| {
             let c = (t.n(14) + t.n(15)) / hz;
             let z = t.f.first().copied().unwrap_or("?");
-            Row::new([t.comm.to_string(), t.pid.to_string(), state_name(z).to_string(), format!("{c:.1} giây")]).weight(c).sev(if z == "D" { Warn } else { FINE }).tag(z)
+            Row::new([t.comm.to_string(), t.pid.to_string(), state_name(z).to_string(), format!("{c:.1} giây")])
+                .weight(c)
+                .sev(if z == "D" { Warn } else { FINE })
+                .tag(z)
         })
         .collect();
     th.sort_by(|a, b| b.weight.total_cmp(&a.weight));
@@ -135,7 +160,9 @@ pub fn pid(s: &Secs, arg: &str, d: &mut Detail) {
     let mut net = Vec::new();
     for l in s.get("net").lines() {
         let f: Vec<&str> = l.split_whitespace().collect();
-        if f.len() < 6 { continue; }
+        if f.len() < 6 {
+            continue;
+        }
         let (proto, st, local, peer) = (f[0], f[1], f[4], f[5]);
         let listening = matches!(st, "LISTEN" | "UNCONN");
         let link = if listening {
@@ -152,7 +179,12 @@ pub fn pid(s: &Secs, arg: &str, d: &mut Detail) {
                 }
             }
         }
-        net.push(Row { cells: vec![text, proto.into(), sock_state(st).into()], link, tag: if listening { "listen" } else { "conn" }.into(), ..Default::default() });
+        net.push(Row {
+            cells: vec![text, proto.into(), sock_state(st).into()],
+            link,
+            tag: if listening { "listen" } else { "conn" }.into(),
+            ..Default::default()
+        });
     }
     // Open files
     let mut fds = Vec::new();
@@ -176,7 +208,8 @@ pub fn pid(s: &Secs, arg: &str, d: &mut Detail) {
         fds.push(row);
     }
     fds.sort_by_key(|r| (["deleted", "file", "net", "sock", "pipe", "dev"].iter().position(|t| *t == r.tag), num(&r.cells[1]) as u64));
-    let limit = s.get("limits").lines().find_map(|l| l.strip_prefix("Max open files")).and_then(|l| l.split_whitespace().next()).map(num).unwrap_or(0.0);
+    let limit =
+        s.get("limits").lines().find_map(|l| l.strip_prefix("Max open files")).and_then(|l| l.split_whitespace().next()).map(num).unwrap_or(0.0);
     if s.st("fd") == GOT && limit > 0.0 {
         let n = fds.len() as f64;
         d.fact("File đang mở", format!("{n} trên giới hạn {limit}"));
@@ -188,19 +221,43 @@ pub fn pid(s: &Secs, arg: &str, d: &mut Detail) {
         d.note(Warn, "fds", format!("Đang giữ {held} file đã bị xóa. Ổ đĩa chưa lấy lại được chỗ đó."));
     }
     d.table("fds", "File đang mở", format!("ls -l /proc/{me}/fd"), s.st("fd"), &["Trỏ tới", "Số", "Loại"], fds);
-    d.table("net", "Kết nối mạng", format!("ss -tunap | grep pid={me},"), if s.root || !net.is_empty() { s.st("net") } else { Partial }, &["Địa chỉ", "Giao thức", "Trạng thái"], net);
+    d.table(
+        "net",
+        "Kết nối mạng",
+        format!("ss -tunap | grep pid={me},"),
+        if s.root || !net.is_empty() { s.st("net") } else { Partial },
+        &["Địa chỉ", "Giao thức", "Trạng thái"],
+        net,
+    );
 
     // Memory, by what it holds
-    let roll = |k: &str| s.good("smaps_rollup").lines().find_map(|l| l.strip_prefix(k)).map(|x| num(x.trim().trim_end_matches(" kB")) * 1024.0).unwrap_or(0.0);
-    let mem: Vec<Row> = [("Dữ liệu riêng (heap, stack)", kb("RssAnon")), ("File và thư viện nạp vào", kb("RssFile")), ("Bộ nhớ chia sẻ", kb("RssShmem")), ("Đã đẩy ra swap", kb("VmSwap")), ("Đỉnh cao nhất từng dùng", kb("VmHWM")), ("Không ai khác dùng chung", roll("Private_Dirty:") + roll("Private_Clean:"))]
-        .into_iter()
-        .filter(|x| x.1 > 0.0)
-        .map(|(n, b)| Row::new([n.to_string(), bytes(b)]).weight(b))
-        .collect();
+    let roll = |k: &str| {
+        s.good("smaps_rollup").lines().find_map(|l| l.strip_prefix(k)).map(|x| num(x.trim().trim_end_matches(" kB")) * 1024.0).unwrap_or(0.0)
+    };
+    let mem: Vec<Row> = [
+        ("Dữ liệu riêng (heap, stack)", kb("RssAnon")),
+        ("File và thư viện nạp vào", kb("RssFile")),
+        ("Bộ nhớ chia sẻ", kb("RssShmem")),
+        ("Đã đẩy ra swap", kb("VmSwap")),
+        ("Đỉnh cao nhất từng dùng", kb("VmHWM")),
+        ("Không ai khác dùng chung", roll("Private_Dirty:") + roll("Private_Clean:")),
+    ]
+    .into_iter()
+    .filter(|x| x.1 > 0.0)
+    .map(|(n, b)| Row::new([n.to_string(), bytes(b)]).weight(b))
+    .collect();
     d.table("memory", "Bộ nhớ", format!("cat /proc/{me}/smaps_rollup"), GOT, &["Phần", "Dung lượng"], mem);
 
-    let env: Vec<Row> = s.good("environ").split('\0').filter_map(|l| l.trim_start_matches('\n').split_once('=')).map(|(k, v)| secret_row(k, v)).collect();
-    d.table("env", "Biến môi trường", format!("tr '\\0' '\\n' < /proc/{me}/environ"), if args.is_empty() { GOT } else { s.st("environ") }, &["Tên", "Giá trị"], env);
+    let env: Vec<Row> =
+        s.good("environ").split('\0').filter_map(|l| l.trim_start_matches('\n').split_once('=')).map(|(k, v)| secret_row(k, v)).collect();
+    d.table(
+        "env",
+        "Biến môi trường",
+        format!("tr '\\0' '\\n' < /proc/{me}/environ"),
+        if args.is_empty() { GOT } else { s.st("environ") },
+        &["Tên", "Giá trị"],
+        env,
+    );
     let lim: Vec<Row> = s
         .get("limits")
         .lines()
@@ -208,7 +265,11 @@ pub fn pid(s: &Secs, arg: &str, d: &mut Detail) {
         .filter(|l| l.len() > 47)
         .map(|l| {
             let v: Vec<&str> = l[26..].split_whitespace().collect();
-            Row::new([l[..26].trim().trim_start_matches("Max ").to_string(), v.first().unwrap_or(&"").replace("unlimited", "không giới hạn"), v.get(1).unwrap_or(&"").replace("unlimited", "không giới hạn")])
+            Row::new([
+                l[..26].trim().trim_start_matches("Max ").to_string(),
+                v.first().unwrap_or(&"").replace("unlimited", "không giới hạn"),
+                v.get(1).unwrap_or(&"").replace("unlimited", "không giới hạn"),
+            ])
         })
         .collect();
     d.table("limits", "Giới hạn", format!("cat /proc/{me}/limits"), s.st("limits"), &["Tài nguyên", "Đang áp dụng", "Tối đa"], lim);
@@ -231,7 +292,14 @@ pub fn pid(s: &Secs, arg: &str, d: &mut Detail) {
     }
     d.table("libs", "Thư viện và file nạp vào bộ nhớ", format!("cat /proc/{me}/maps"), s.st("maps"), &["File", "Ghi chú"], libs);
     if state == "D" {
-        d.note(Crit, "threads", format!("Tiến trình đang kẹt chờ ổ đĩa hoặc mạng{}, kill cũng không dừng ngay được.", if s.line("wchan").len() > 1 { format!(" (ở {})", s.line("wchan")) } else { String::new() }));
+        d.note(
+            Crit,
+            "threads",
+            format!(
+                "Tiến trình đang kẹt chờ ổ đĩa hoặc mạng{}, kill cũng không dừng ngay được.",
+                if s.line("wchan").len() > 1 { format!(" (ở {})", s.line("wchan")) } else { String::new() }
+            ),
+        );
     }
     if state == "Z" {
         d.note(Warn, "tree", "Zombie: tiến trình đã chết, tiến trình cha chưa dọn. Không kill được, phải xử lý tiến trình cha.");
@@ -295,7 +363,10 @@ pub fn svc(s: &Secs, name: &str, d: &mut Detail) {
         "timeout" => "quá thời gian cho phép".into(),
         "start-limit-hit" => "khởi động lại quá nhiều lần nên systemd bỏ cuộc".into(),
         "signal" | "core-dump" => format!("chết vì tín hiệu {code}"),
-        "exit-code" => format!("chương trình thoát với mã {code}{}", if exit_meaning(code).is_empty() { String::new() } else { format!(": {}", exit_meaning(code)) }),
+        "exit-code" => format!(
+            "chương trình thoát với mã {code}{}",
+            if exit_meaning(code).is_empty() { String::new() } else { format!(": {}", exit_meaning(code)) }
+        ),
         _ => String::new(),
     };
     if !why.is_empty() {
@@ -307,7 +378,8 @@ pub fn svc(s: &Secs, name: &str, d: &mut Detail) {
     if num(g("MainPID")) > 0.0 {
         d.fact("Tiến trình chính", g("MainPID")).link = Some(format!("pid:{}", g("MainPID")));
     }
-    let (since, at) = if g("ActiveState") == "active" { ("Chạy từ", g("ActiveEnterTimestamp")) } else { ("Dừng từ", g("InactiveEnterTimestamp")) };
+    let (since, at) =
+        if g("ActiveState") == "active" { ("Chạy từ", g("ActiveEnterTimestamp")) } else { ("Dừng từ", g("InactiveEnterTimestamp")) };
     // "Tue 2026-12-29 15:36:12 +07" is in the server's own time.
     let w: Vec<&str> = at.split_whitespace().collect();
     d.moment(since, w.get(1).zip(w.get(2)).and_then(|(day, time)| iso(&format!("{day}T{time}Z"))).map_or(0, |t| t - s.zone));
@@ -318,13 +390,16 @@ pub fn svc(s: &Secs, name: &str, d: &mut Detail) {
             d.note(Warn, "log", format!("systemd đã phải khởi động lại service này {restarts} lần."));
         }
     }
-    d.fact("Khi bật máy", match g("UnitFileState") {
-        "enabled" | "enabled-runtime" => "tự chạy".to_string(),
-        "disabled" => "không tự chạy".into(),
-        "static" => "do service khác gọi".into(),
-        "masked" => "bị khóa, không cho chạy".into(),
-        x => x.into(),
-    });
+    d.fact(
+        "Khi bật máy",
+        match g("UnitFileState") {
+            "enabled" | "enabled-runtime" => "tự chạy".to_string(),
+            "disabled" => "không tự chạy".into(),
+            "static" => "do service khác gọi".into(),
+            "masked" => "bị khóa, không cho chạy".into(),
+            x => x.into(),
+        },
+    );
     d.fact("User", if g("User").is_empty() { "root" } else { g("User") });
     let big = |k: &str| Some(num(g(k))).filter(|v| *v > 0.0 && *v < 9e18);
     if let Some(m) = big("MemoryCurrent") {
@@ -355,15 +430,25 @@ pub fn svc(s: &Secs, name: &str, d: &mut Detail) {
     // systemd starts with a fresh counter after each restart, so its log is asked too.
     let kills = kills.max(s.get("log").lines().filter(|l| l.contains("killed by the OOM killer")).count() as f64);
     if kills > 0.0 || g("Result") == "oom-kill" {
-        d.note(Crit, "limits", format!("Đã có tiến trình trong service này bị kill vì hết RAM{}.", if kills > 0.0 { format!(" ({kills} lần)") } else { String::new() }));
+        d.note(
+            Crit,
+            "limits",
+            format!("Đã có tiến trình trong service này bị kill vì hết RAM{}.", if kills > 0.0 { format!(" ({kills} lần)") } else { String::new() }),
+        );
     }
 
     let mine: std::collections::HashSet<u32> = s.get("procs").lines().filter_map(|l| l.trim().parse().ok()).collect();
-    let rows = s.ps()
+    let rows = s
+        .ps()
         .filter_map(|l| {
             let (f, args) = words(l, 7);
             let p: u32 = f[0].parse().ok()?;
-            mine.contains(&p).then(|| Row::new([redact::args(args), p.to_string(), f[2].to_string(), bytes(num(f[5]) * 1024.0), format!("{}%", f[4])]).link(format!("pid:{p}")).weight(num(f[5]) * 1024.0).tag(f[3].get(..1).unwrap_or("")))
+            mine.contains(&p).then(|| {
+                Row::new([redact::args(args), p.to_string(), f[2].to_string(), bytes(num(f[5]) * 1024.0), format!("{}%", f[4])])
+                    .link(format!("pid:{p}"))
+                    .weight(num(f[5]) * 1024.0)
+                    .tag(f[3].get(..1).unwrap_or(""))
+            })
         })
         .collect();
     procs_table(d, format!("systemctl status {name}"), GOT, "User", rows);
@@ -375,7 +460,11 @@ pub fn svc(s: &Secs, name: &str, d: &mut Detail) {
         .filter_map(|l| {
             let f: Vec<&str> = l.split_whitespace().collect();
             let (a, p) = split_addr(f.get(4)?)?;
-            Some(Row::new([format!("{p}/{}", f[0]), f[4].to_string()]).link(port_id(f[0], &a, &p)).tag(if scope(&a) == "local" { "local" } else { "public" }))
+            Some(Row::new([format!("{p}/{}", f[0]), f[4].to_string()]).link(port_id(f[0], &a, &p)).tag(if scope(&a) == "local" {
+                "local"
+            } else {
+                "public"
+            }))
         })
         .collect();
     d.table("ports", "Port đang mở", "ss -tunlp", if s.root { s.st("listen") } else { Partial }, &["Port", "Địa chỉ"], ports);
@@ -384,18 +473,49 @@ pub fn svc(s: &Secs, name: &str, d: &mut Detail) {
     d.text("unit", "File unit", format!("systemctl cat {name}"), s.st("unit"), "conf", s.get("unit"));
 
     let mut deps = Vec::new();
-    for (key, what) in [("TriggeredBy", "được gọi bởi"), ("Requires", "bắt buộc có"), ("Wants", "nên có"), ("RequiredBy", "đang cần nó"), ("WantedBy", "kéo nó lên"), ("After", "chạy sau")] {
-        for u in g(key).split_whitespace().filter(|u| !matches!(u.rsplit('.').next(), Some("target" | "slice" | "mount" | "socket")) || key == "WantedBy") {
+    for (key, what) in [
+        ("TriggeredBy", "được gọi bởi"),
+        ("Requires", "bắt buộc có"),
+        ("Wants", "nên có"),
+        ("RequiredBy", "đang cần nó"),
+        ("WantedBy", "kéo nó lên"),
+        ("After", "chạy sau"),
+    ] {
+        for u in
+            g(key).split_whitespace().filter(|u| !matches!(u.rsplit('.').next(), Some("target" | "slice" | "mount" | "socket")) || key == "WantedBy")
+        {
             deps.push(Row { link: u.ends_with(".service").then(|| format!("svc:{u}")), ..Row::new([u.to_string(), what.to_string()]).tag(key) });
         }
     }
     d.table("deps", "Phụ thuộc", format!("systemctl list-dependencies {name}"), GOT, &["Unit", "Quan hệ"], deps);
-    let conf = s.get("conf").lines().filter_map(|l| l.split_once(' ')).map(|(k, p)| Row::new([p.to_string()]).link(format!("{}:{p}", if k == "d" { "dir" } else { "file" }))).collect();
-    d.table("conf", "File cấu hình và log liên quan", format!("ls -d /etc/{0}* /var/log/{0}*", d.title.clone()), GOT, &["Đường dẫn"], conf);
-    let lim = [("RAM tối đa", "MemoryMax"), ("Số tiến trình tối đa", "TasksMax"), ("Số file mở tối đa", "LimitNOFILE"), ("CPU tối đa mỗi giây", "CPUQuotaPerSecUSec"), ("Tự khởi động lại", "Restart"), ("Chờ trước khi khởi động lại", "RestartUSec"), ("Thời gian chờ khởi động", "TimeoutStartUSec")]
-        .into_iter()
-        .map(|(l, k)| Row::new([l.to_string(), match g(k) { "" => "không giới hạn".into(), v if k == "MemoryMax" => bytes(num(v)), v => v.to_string() }]))
+    let conf = s
+        .get("conf")
+        .lines()
+        .filter_map(|l| l.split_once(' '))
+        .map(|(k, p)| Row::new([p.to_string()]).link(format!("{}:{p}", if k == "d" { "dir" } else { "file" })))
         .collect();
+    d.table("conf", "File cấu hình và log liên quan", format!("ls -d /etc/{0}* /var/log/{0}*", d.title.clone()), GOT, &["Đường dẫn"], conf);
+    let lim = [
+        ("RAM tối đa", "MemoryMax"),
+        ("Số tiến trình tối đa", "TasksMax"),
+        ("Số file mở tối đa", "LimitNOFILE"),
+        ("CPU tối đa mỗi giây", "CPUQuotaPerSecUSec"),
+        ("Tự khởi động lại", "Restart"),
+        ("Chờ trước khi khởi động lại", "RestartUSec"),
+        ("Thời gian chờ khởi động", "TimeoutStartUSec"),
+    ]
+    .into_iter()
+    .map(|(l, k)| {
+        Row::new([
+            l.to_string(),
+            match g(k) {
+                "" => "không giới hạn".into(),
+                v if k == "MemoryMax" => bytes(num(v)),
+                v => v.to_string(),
+            },
+        ])
+    })
+    .collect();
     d.table("limits", "Giới hạn", format!("systemctl show {name}"), GOT, &["Mục", "Giá trị"], lim);
 }
 
@@ -405,7 +525,14 @@ pub fn ctr(s: &Secs, name: &str, d: &mut Detail) {
     if c.is_null() {
         d.found = !s.get("inspect").to_ascii_lowercase().contains("no such");
         if d.found {
-            d.table("procs", "Tiến trình", format!("docker inspect {name}"), if s.st("inspect") == GOT { Failed } else { s.st("inspect") }, &["Lệnh"], vec![]);
+            d.table(
+                "procs",
+                "Tiến trình",
+                format!("docker inspect {name}"),
+                if s.st("inspect") == GOT { Failed } else { s.st("inspect") },
+                &["Lệnh"],
+                vec![],
+            );
         }
         return;
     }
@@ -416,14 +543,18 @@ pub fn ctr(s: &Secs, name: &str, d: &mut Detail) {
     d.fact("Image", t(&conf["Image"]));
     let status = t(&st["Status"]);
     let code = st["ExitCode"].as_i64().unwrap_or(0);
-    d.fact("Trạng thái", match status.as_str() {
-        "running" => "đang chạy".to_string(),
-        "restarting" => "đang khởi động lại".into(),
-        "exited" => "đã dừng".into(),
-        "paused" => "bị tạm dừng".into(),
-        "created" => "đã tạo, chưa chạy".into(),
-        x => x.into(),
-    }).severity = if status == "restarting" { Crit } else { FINE };
+    d.fact(
+        "Trạng thái",
+        match status.as_str() {
+            "running" => "đang chạy".to_string(),
+            "restarting" => "đang khởi động lại".into(),
+            "exited" => "đã dừng".into(),
+            "paused" => "bị tạm dừng".into(),
+            "created" => "đã tạo, chưa chạy".into(),
+            x => x.into(),
+        },
+    )
+    .severity = if status == "restarting" { Crit } else { FINE };
     if status != "running" {
         let why = exit_meaning(code);
         d.fact("Mã thoát", format!("{code}{}", if why.is_empty() { String::new() } else { format!(": {why}") }));
@@ -436,12 +567,15 @@ pub fn ctr(s: &Secs, name: &str, d: &mut Detail) {
     }
     let restarts = c["RestartCount"].as_u64().unwrap_or(0);
     d.fact("Đã khởi động lại", format!("{restarts} lần"));
-    d.fact("Khi dừng thì", match t(&hc["RestartPolicy"]["Name"]).as_str() {
-        "always" => "luôn khởi động lại".to_string(),
-        "unless-stopped" => "khởi động lại, trừ khi bị tắt bằng tay".into(),
-        "on-failure" => "khởi động lại nếu bị lỗi".into(),
-        _ => "để yên".into(),
-    });
+    d.fact(
+        "Khi dừng thì",
+        match t(&hc["RestartPolicy"]["Name"]).as_str() {
+            "always" => "luôn khởi động lại".to_string(),
+            "unless-stopped" => "khởi động lại, trừ khi bị tắt bằng tay".into(),
+            "on-failure" => "khởi động lại nếu bị lỗi".into(),
+            _ => "để yên".into(),
+        },
+    );
     let user = t(&conf["User"]);
     d.fact("User bên trong", if user.is_empty() { "root".into() } else { user.clone() });
     let list = |x: &Value| x.as_array().map(|a| a.iter().map(t).collect::<Vec<_>>().join(" ")).unwrap_or_default();
@@ -451,7 +585,14 @@ pub fn ctr(s: &Secs, name: &str, d: &mut Detail) {
     let cg = |f: &str| s.get("cg").lines().find_map(|l| l.split_once(&format!("/{f}:"))).map(|x| x.1.to_string()).unwrap_or_default();
     let ev = |f: &str, k: &str| s.get("cg").lines().find_map(|l| l.split_once(&format!("/{f}:{k} "))).map(|x| num(x.1)).unwrap_or(0.0);
     let now = num(&cg("memory.current"));
-    d.fact("RAM", format!("{}{}", if now > 0.0 { format!("{} ", bytes(now)) } else { String::new() }, if mem > 0.0 { format!("trên giới hạn {}", bytes(mem)) } else { "không đặt giới hạn".into() }));
+    d.fact(
+        "RAM",
+        format!(
+            "{}{}",
+            if now > 0.0 { format!("{} ", bytes(now)) } else { String::new() },
+            if mem > 0.0 { format!("trên giới hạn {}", bytes(mem)) } else { "không đặt giới hạn".into() }
+        ),
+    );
     d.fact("CPU tối đa", if cpu > 0.0 { format!("{:.1} nhân", cpu / 1e9) } else { "không đặt giới hạn".into() });
     let log = t(&c["LogPath"]);
     if !log.is_empty() {
@@ -466,17 +607,35 @@ pub fn ctr(s: &Secs, name: &str, d: &mut Detail) {
     }
 
     if st["OOMKilled"].as_bool() == Some(true) {
-        d.note(Crit, "limits", format!("Container bị kernel dừng vì dùng hết RAM được phép{}.", if mem > 0.0 { format!(" ({})", bytes(mem)) } else { String::new() }));
+        d.note(
+            Crit,
+            "limits",
+            format!("Container bị kernel dừng vì dùng hết RAM được phép{}.", if mem > 0.0 { format!(" ({})", bytes(mem)) } else { String::new() }),
+        );
     }
     if ev("memory.events", "oom_kill") > 0.0 {
         d.note(Crit, "limits", format!("Đã có {} lần tiến trình bên trong bị kill vì hết RAM.", ev("memory.events", "oom_kill")));
     }
     if status == "restarting" || restarts >= 3 {
-        d.note(if status == "restarting" { Crit } else { Warn }, "log", format!("Container cứ chạy lên rồi chết, đã {restarts} lần{}. Xem log để biết lý do.", if status == "running" { String::new() } else { format!(", mã thoát {code}") }));
+        d.note(
+            if status == "restarting" { Crit } else { Warn },
+            "log",
+            format!(
+                "Container cứ chạy lên rồi chết, đã {restarts} lần{}. Xem log để biết lý do.",
+                if status == "running" { String::new() } else { format!(", mã thoát {code}") }
+            ),
+        );
     }
     let health = t(&st["Health"]["Status"]);
     if !health.is_empty() {
-        d.fact("Tự kiểm tra (healthcheck)", match health.as_str() { "healthy" => "ổn", "unhealthy" => "không ổn", _ => "đang kiểm tra" });
+        d.fact(
+            "Tự kiểm tra (healthcheck)",
+            match health.as_str() {
+                "healthy" => "ổn",
+                "unhealthy" => "không ổn",
+                _ => "đang kiểm tra",
+            },
+        );
         if health == "unhealthy" {
             let last = st["Health"]["Log"].as_array().and_then(|a| a.last()).map(|x| t(&x["Output"])).unwrap_or_default();
             d.note(Crit, "log", format!("Healthcheck báo lỗi: {}", redact::text(last.trim()).0));
@@ -486,7 +645,15 @@ pub fn ctr(s: &Secs, name: &str, d: &mut Detail) {
         d.note(Warn, "limits", "RAM gần chạm giới hạn. Chạm là bị kill.");
     }
     if ev("cpu.stat", "nr_periods") > 100.0 && ev("cpu.stat", "nr_throttled") / ev("cpu.stat", "nr_periods") > 0.1 {
-        d.note(Warn, "limits", format!("Bị bóp CPU {:.0}% thời gian vì chạm giới hạn {:.1} nhân.", ev("cpu.stat", "nr_throttled") / ev("cpu.stat", "nr_periods") * 100.0, cpu / 1e9));
+        d.note(
+            Warn,
+            "limits",
+            format!(
+                "Bị bóp CPU {:.0}% thời gian vì chạm giới hạn {:.1} nhân.",
+                ev("cpu.stat", "nr_throttled") / ev("cpu.stat", "nr_periods") * 100.0,
+                cpu / 1e9
+            ),
+        );
     }
     if hc["Privileged"].as_bool() == Some(true) {
         d.note(Warn, "", "Container chạy với --privileged: gần như có toàn quyền trên máy chủ.");
@@ -501,12 +668,24 @@ pub fn ctr(s: &Secs, name: &str, d: &mut Detail) {
         .lines()
         .filter_map(|l| {
             let (f, args) = words(l, 7);
-            Some(Row::new([redact::args(args), f[0].to_string(), f[2].to_string(), bytes(num(f[5]) * 1024.0), format!("{}%", f[4])]).link(format!("pid:{}", f[0].parse::<u32>().ok()?)).weight(num(f[5]) * 1024.0).tag(f[3].get(..1).unwrap_or("")))
+            Some(
+                Row::new([redact::args(args), f[0].to_string(), f[2].to_string(), bytes(num(f[5]) * 1024.0), format!("{}%", f[4])])
+                    .link(format!("pid:{}", f[0].parse::<u32>().ok()?))
+                    .weight(num(f[5]) * 1024.0)
+                    .tag(f[3].get(..1).unwrap_or("")),
+            )
         })
         .collect();
     procs_table(d, format!("docker top {name}"), s.st("top"), "UID", rows);
     // Docker stamps its lines in UTC. Every other log here is in the server's time, so these are too.
-    let log: Vec<String> = s.get("logs").lines().map(|l| match iso(l).zip(l.split_once(' ')) { Some((at, (_, rest))) => format!("{} {rest}", stamp(at, s.zone)), None => l.to_string() }).collect();
+    let log: Vec<String> = s
+        .get("logs")
+        .lines()
+        .map(|l| match iso(l).zip(l.split_once(' ')) {
+            Some((at, (_, rest))) => format!("{} {rest}", stamp(at, s.zone)),
+            None => l.to_string(),
+        })
+        .collect();
     log_part(d, "Log", format!("docker logs --tail 300 {name}"), s.st("logs"), &log.join("\n"));
 
     let mut mounts = Vec::new();
@@ -517,7 +696,15 @@ pub fn ctr(s: &Secs, name: &str, d: &mut Detail) {
             d.note(Warn, "mounts", "Container được gắn docker.sock, tức là điều khiển được Docker và gần như có quyền root trên máy chủ.");
         }
         let kind = if src.ends_with(".sock") || src.rsplit('/').next().is_some_and(|n| n.contains('.')) { "file" } else { "dir" };
-        mounts.push(Row::new([t(&m["Destination"]), if t(&m["Name"]).is_empty() { src.clone() } else { t(&m["Name"]) }, if rw { "đọc và ghi" } else { "chỉ đọc" }.into()]).link(format!("{kind}:{src}")).tag(&t(&m["Type"])));
+        mounts.push(
+            Row::new([
+                t(&m["Destination"]),
+                if t(&m["Name"]).is_empty() { src.clone() } else { t(&m["Name"]) },
+                if rw { "đọc và ghi" } else { "chỉ đọc" }.into(),
+            ])
+            .link(format!("{kind}:{src}"))
+            .tag(&t(&m["Type"])),
+        );
     }
     d.table("mounts", "Volume và thư mục gắn vào", format!("docker inspect {name}"), GOT, &["Bên trong", "Trên server", "Quyền"], mounts);
 
@@ -531,7 +718,9 @@ pub fn ctr(s: &Secs, name: &str, d: &mut Detail) {
         for b in binds.as_array().into_iter().flatten() {
             let (ip, p) = (t(&b["HostIp"]), t(&b["HostPort"]));
             if seen.insert((scope(&ip), p.clone())) {
-                nets.push(Row::new([format!("port {inner}"), format!("{ip}:{p}"), "mở ra server".into()]).link(port_id(proto, &ip, &p)).tag("public"));
+                nets.push(
+                    Row::new([format!("port {inner}"), format!("{ip}:{p}"), "mở ra server".into()]).link(port_id(proto, &ip, &p)).tag("public"),
+                );
             }
         }
         if seen.is_empty() {
@@ -549,16 +738,32 @@ pub fn ctr(s: &Secs, name: &str, d: &mut Detail) {
         .lines()
         .filter_map(|l| {
             let f: Vec<&str> = l.splitn(3, '|').collect();
-            if f.len() < 3 { return None; }
+            if f.len() < 3 {
+                return None;
+            }
             let cmd = f[2].trim_start_matches("/bin/sh -c #(nop) ").trim_end_matches(" # buildkit").replace("RUN /bin/sh -c ", "RUN ");
-            Some(Row::new([redact::text(cmd.trim()).0.split_whitespace().collect::<Vec<_>>().join(" "), f[1].to_string(), f[0].get(..10).unwrap_or("").into()]).weight(human(f[1])))
+            Some(
+                Row::new([
+                    redact::text(cmd.trim()).0.split_whitespace().collect::<Vec<_>>().join(" "),
+                    f[1].to_string(),
+                    f[0].get(..10).unwrap_or("").into(),
+                ])
+                .weight(human(f[1])),
+            )
         })
         .collect();
     let sum: f64 = layers.iter().map(|r| r.weight).sum();
     if sum > 0.0 {
         d.fact("Image nặng", bytes(sum));
     }
-    d.table("layers", "Các lớp của image", format!("docker history {}", t(&conf["Image"])), s.st("history"), &["Lệnh tạo ra lớp", "Dung lượng", "Ngày"], layers);
+    d.table(
+        "layers",
+        "Các lớp của image",
+        format!("docker history {}", t(&conf["Image"])),
+        s.st("history"),
+        &["Lệnh tạo ra lớp", "Dung lượng", "Ngày"],
+        layers,
+    );
     let mut wrote = 0;
     let diff: Vec<Row> = s
         .good("diff")
@@ -566,7 +771,19 @@ pub fn ctr(s: &Secs, name: &str, d: &mut Detail) {
         .filter_map(|l| l.split_once(' '))
         .map(|(k, p)| {
             wrote += (k == "A" && !p.starts_with("/tmp") && !p.starts_with("/run")) as usize;
-            Row { link: (pid > 0 && k != "D").then(|| format!("dir:/proc/{pid}/root{}", p.rsplit_once('/').map(|x| x.0).unwrap_or(""))), ..Row::new([p.to_string(), match k { "A" => "thêm mới", "D" => "đã xóa", _ => "đã đổi" }.into()]).tag(k) }
+            Row {
+                link: (pid > 0 && k != "D").then(|| format!("dir:/proc/{pid}/root{}", p.rsplit_once('/').map(|x| x.0).unwrap_or(""))),
+                ..Row::new([
+                    p.to_string(),
+                    match k {
+                        "A" => "thêm mới",
+                        "D" => "đã xóa",
+                        _ => "đã đổi",
+                    }
+                    .into(),
+                ])
+                .tag(k)
+            }
         })
         .collect();
     if wrote > 0 {
@@ -584,11 +801,25 @@ pub fn ctr(s: &Secs, name: &str, d: &mut Detail) {
         ("Quyền thêm (cap-add)", val(list(&hc["CapAdd"]), "không")),
         ("Kiểu mạng", t(&hc["NetworkMode"])),
     ];
-    d.table("limits", "Giới hạn và quyền", format!("docker inspect {name}"), GOT, &["Mục", "Giá trị"], lim.into_iter().map(|(a, b)| Row::new([a.to_string(), b])).collect());
+    d.table(
+        "limits",
+        "Giới hạn và quyền",
+        format!("docker inspect {name}"),
+        GOT,
+        &["Mục", "Giá trị"],
+        lim.into_iter().map(|(a, b)| Row::new([a.to_string(), b])).collect(),
+    );
 }
 
 /// Docker prints "44.2MB", in thousands rather than 1024.
 fn human(s: &str) -> f64 {
     let n = s.trim_end_matches(|c: char| c.is_ascii_alphabetic());
-    num(n) * match s[n.len()..].to_ascii_lowercase().as_str() { "kb" => 1e3, "mb" => 1e6, "gb" => 1e9, "tb" => 1e12, _ => 1.0 }
+    num(n)
+        * match s[n.len()..].to_ascii_lowercase().as_str() {
+            "kb" => 1e3,
+            "mb" => 1e6,
+            "gb" => 1e9,
+            "tb" => 1e12,
+            _ => 1.0,
+        }
 }

@@ -19,9 +19,14 @@ fn family(path: &str) -> &'static str {
     let name = path.rsplit('/').next().unwrap_or("").to_ascii_lowercase();
     let ext = name.rsplit_once('.').map(|x| x.1).unwrap_or("");
     let is = |l: &[&str]| l.contains(&ext);
-    if is_log(path) || name.contains(".log") || is(&["journal"]) || ["syslog", "wtmp", "btmp", "lastlog", "dmesg"].iter().any(|n| name.starts_with(n)) {
+    if is_log(path) || name.contains(".log") || is(&["journal"]) || ["syslog", "wtmp", "btmp", "lastlog", "dmesg"].iter().any(|n| name.starts_with(n))
+    {
         "log"
-    } else if name.starts_with("id_") && !name.ends_with(".pub") || is(&["pem", "key", "crt", "cer", "p12", "pfx", "jks", "gpg"]) || name == "shadow" || name == "authorized_keys" {
+    } else if name.starts_with("id_") && !name.ends_with(".pub")
+        || is(&["pem", "key", "crt", "cer", "p12", "pfx", "jks", "gpg"])
+        || name == "shadow"
+        || name == "authorized_keys"
+    {
         "key"
     } else if is(&["gz", "tgz", "tar", "zip", "xz", "bz2", "zst", "7z", "rar", "dump", "bak", "deb", "rpm", "iso", "qcow2", "img"]) {
         "archive"
@@ -31,7 +36,9 @@ fn family(path: &str) -> &'static str {
         "media"
     } else if is(&["sh", "py", "js", "ts", "go", "rs", "java", "php", "rb", "pl", "c", "h", "sql", "html", "css", "jar"]) {
         "code"
-    } else if path.starts_with("/etc/") || is(&["conf", "cnf", "cfg", "ini", "yaml", "yml", "json", "toml", "xml", "env", "service", "timer", "socket", "rules", "list"]) {
+    } else if path.starts_with("/etc/")
+        || is(&["conf", "cnf", "cfg", "ini", "yaml", "yml", "json", "toml", "xml", "env", "service", "timer", "socket", "rules", "list"])
+    {
         "conf"
     } else {
         "file"
@@ -94,17 +101,27 @@ fn items(raw: &str) -> Vec<Item<'_>> {
     if raw.contains('\0') {
         let cells: Vec<&str> = raw.split('\0').collect();
         cells
-            .chunks_exact(2)
-            .filter_map(|c| {
-                let f: Vec<&str> = c[0].splitn(9, '|').collect();
-                if f.len() == 9 { item(&f, f[8], c[1]) } else { None }
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .filter_map(|[line, to]| {
+                let f: Vec<&str> = line.splitn(9, '|').collect();
+                if f.len() == 9 {
+                    item(&f, f[8], to)
+                } else {
+                    None
+                }
             })
             .collect()
     } else {
         raw.lines()
             .filter_map(|l| {
                 let f: Vec<&str> = l.splitn(9, '|').collect();
-                if f.len() == 9 { item(&f, f[8].trim_start_matches("./"), "") } else { None }
+                if f.len() == 9 {
+                    item(&f, f[8].trim_start_matches("./"), "")
+                } else {
+                    None
+                }
             })
             .collect()
     }
@@ -119,7 +136,14 @@ pub fn dir(s: &Secs, path: &str, d: &mut Detail) {
             d.moved = Some(format!("file:{path}"));
             return;
         }
-        d.table("entries", "Bên trong", format!("ls -la {path}"), if d.found { s.st("self") } else { Failed }, &["Tên", "Dung lượng", "Quyền", "Chủ"], vec![]);
+        d.table(
+            "entries",
+            "Bên trong",
+            format!("ls -la {path}"),
+            if d.found { s.st("self") } else { Failed },
+            &["Tên", "Dung lượng", "Quyền", "Chủ"],
+            vec![],
+        );
         return;
     }
     // Inside a container, links that start with "/" lead elsewhere in the container.
@@ -160,16 +184,27 @@ pub fn dir(s: &Secs, path: &str, d: &mut Detail) {
         }
         let shown = if i.kind == "d" { String::new() } else { bytes(i.size) };
         let name = if i.to.is_empty() { i.name.to_string() } else { format!("{} → {}", i.name, i.to) };
-        rows.push(Row::new([name, shown, rwx(i.mode), i.owner.clone()]).link(link).weight(if i.kind == "d" { 0.0 } else { i.size }).at(i.mtime).sev(sev).tag(tag));
+        rows.push(
+            Row::new([name, shown, rwx(i.mode), i.owner.clone()])
+                .link(link)
+                .weight(if i.kind == "d" { 0.0 } else { i.size })
+                .at(i.mtime)
+                .sev(sev)
+                .tag(tag),
+        );
     }
     let cut = rows.len() > MAX_ROWS || s.get("list").len() > 1_990_000;
     rows.truncate(MAX_ROWS);
-    d.fact("Số mục", format!("{dirs} thư mục, {files} file{}", if total > dirs + files { format!(", {} loại khác", total - dirs - files) } else { String::new() }));
+    d.fact(
+        "Số mục",
+        format!("{dirs} thư mục, {files} file{}", if total > dirs + files { format!(", {} loại khác", total - dirs - files) } else { String::new() }),
+    );
     d.fact("Quyền", format!("{} ({})", rwx(me[1]), me[1]));
     d.fact("Chủ", format!("{}:{}", me[3], me[4]));
     d.moment("Thêm bớt lần cuối", num(me[5]) as i64);
     if let Some((m, opt, t, src)) = mount_of(s.get("mounts"), path).filter(|_| !boxed) {
-        d.fact("Nằm trên", format!("{src} ({t})")).link = src.strip_prefix("/dev/").filter(|x| !x.contains('/')).map(|x| format!("disk:{}", whole_disk(x)));
+        d.fact("Nằm trên", format!("{src} ({t})")).link =
+            src.strip_prefix("/dev/").filter(|x| !x.contains('/')).map(|x| format!("disk:{}", whole_disk(x)));
         d.fact("Gắn ở", m).link = Some(format!("mnt:{m}"));
         if opt.split(',').any(|o| o == "ro") {
             d.note(Warn, "", "Phân vùng này đang ở chế độ chỉ đọc, không ghi được gì vào đây.");
@@ -183,7 +218,15 @@ pub fn dir(s: &Secs, path: &str, d: &mut Detail) {
         d.note(Info, "entries", format!("Thư mục quá nhiều mục, chỉ hiện {MAX_ROWS} mục đầu."));
     }
     if !open.is_empty() {
-        d.note(Warn, "entries", format!("Ai cũng ghi được vào {}{}.", open[..open.len().min(3)].join(", "), if open.len() > 3 { format!(" và {} mục khác", open.len() - 3) } else { String::new() }));
+        d.note(
+            Warn,
+            "entries",
+            format!(
+                "Ai cũng ghi được vào {}{}.",
+                open[..open.len().min(3)].join(", "),
+                if open.len() > 3 { format!(" và {} mục khác", open.len() - 3) } else { String::new() }
+            ),
+        );
     }
     if broken > 0 {
         d.note(Info, "entries", format!("{broken} liên kết trỏ tới chỗ không còn tồn tại."));
@@ -218,7 +261,11 @@ pub fn size(s: &Secs, path: &str, d: &mut Detail) {
         .collect();
     rows.sort_by(|a, b| b.weight.total_cmp(&a.weight));
     rows.truncate(MAX_ROWS);
-    let st = match code { 0 => GOT, 124 => Timeout, _ => Partial };
+    let st = match code {
+        0 => GOT,
+        124 => Timeout,
+        _ => Partial,
+    };
     d.table("sizes", "Dung lượng từng thư mục", format!("du -xh -d 2 {path}"), st, &["Thư mục", "Dung lượng"], rows);
 }
 
@@ -228,7 +275,13 @@ pub fn big(s: &Secs, path: &str, d: &mut Detail) {
         .split('\0')
         .filter_map(|l| {
             let f: Vec<&str> = l.trim_start_matches('\n').splitn(4, '|').collect();
-            (f.len() == 4).then(|| Row::new([f[3].to_string(), bytes(num(f[0])), f[2].to_string()]).link(format!("file:{}", f[3])).weight(num(f[0])).at(num(f[1]) as i64).tag(family(f[3])))
+            (f.len() == 4).then(|| {
+                Row::new([f[3].to_string(), bytes(num(f[0])), f[2].to_string()])
+                    .link(format!("file:{}", f[3]))
+                    .weight(num(f[0]))
+                    .at(num(f[1]) as i64)
+                    .tag(family(f[3]))
+            })
         })
         .collect();
     let n = rows.len();
@@ -237,7 +290,15 @@ pub fn big(s: &Secs, path: &str, d: &mut Detail) {
     if n > 0 {
         d.fact("File trên 20 MB", n.to_string());
     }
-    let st = if s.st("big") != GOT { s.st("big") } else { match code { 0 => GOT, 124 => Timeout, _ => Partial } };
+    let st = if s.st("big") != GOT {
+        s.st("big")
+    } else {
+        match code {
+            0 => GOT,
+            124 => Timeout,
+            _ => Partial,
+        }
+    };
     d.table("big", "File lớn nhất", format!("find {path} -xdev -type f -size +20M"), st, &["File", "Dung lượng", "Chủ"], rows);
 }
 
@@ -308,7 +369,16 @@ pub fn file(s: &Secs, path: &str, raw: bool, d: &mut Detail) {
     let size = num(t[7]);
     // `file` calls many logs "CSV" and answers in its own words when it may not read.
     let what = if is_log(path) { what.trim_start_matches("CSV ") } else { what };
-    d.some("Loại", if what.ends_with("no read permission") { "không có quyền đọc nên chưa rõ" } else if what.is_empty() { t[0] } else { what });
+    d.some(
+        "Loại",
+        if what.ends_with("no read permission") {
+            "không có quyền đọc nên chưa rõ"
+        } else if what.is_empty() {
+            t[0]
+        } else {
+            what
+        },
+    );
     d.fact("Dung lượng", if size < 1024.0 { format!("{size:.0} byte") } else { format!("{} ({size:.0} byte)", bytes(size)) });
     let disk = num(t[8]) * num(t[9]);
     if size > 1e6 && disk < size * 0.5 {
@@ -360,7 +430,7 @@ pub fn file(s: &Secs, path: &str, raw: bool, d: &mut Detail) {
         d.note(Info, "", "File chỉ cho ghi nối thêm (chattr +a).");
     }
     d.some("Năng lực đặc biệt", s.good("cap").trim().strip_prefix(path).unwrap_or(""));
-    let acl: Vec<&str> = s.good("acl").lines().filter(|l| l.splitn(3, ':').nth(1).is_some_and(|x| !x.is_empty())).collect();
+    let acl: Vec<&str> = s.good("acl").lines().filter(|l| l.split(':').nth(1).is_some_and(|x| !x.is_empty())).collect();
     d.some("Quyền riêng (ACL)", &acl.join(", "));
     d.some("SHA-256", s.get("sha").split_whitespace().next().unwrap_or(""));
     if mode & 0o002 != 0 && t[0].starts_with("regular") {
@@ -375,12 +445,24 @@ pub fn file(s: &Secs, path: &str, raw: bool, d: &mut Detail) {
 
     // Contents
     let raw_body = s.get("body");
-    let mut part = Part { id: "body".into(), title: "Nội dung".into(), status: s.st("body"), command: format!("less {path}"), table: None, text: None };
+    let mut part =
+        Part { id: "body".into(), title: "Nội dung".into(), status: s.st("body"), command: format!("less {path}"), table: None, text: None };
     match s.code("body") {
         Some(3) => d.note(Info, "body", "File đặc biệt của kernel: đọc nó sẽ lấy mất dữ liệu của chương trình khác, nên bỏ qua."),
         Some(4) => {
             if t[0] != "directory" {
-                d.note(Info, "body", format!("Đây là {}, không có nội dung để đọc.", match t[0] { "socket" => "một socket", "fifo" => "một ống dẫn (pipe)", _ => "một thiết bị" }));
+                d.note(
+                    Info,
+                    "body",
+                    format!(
+                        "Đây là {}, không có nội dung để đọc.",
+                        match t[0] {
+                            "socket" => "một socket",
+                            "fifo" => "một ống dẫn (pipe)",
+                            _ => "một thiết bị",
+                        }
+                    ),
+                );
             }
             return;
         }
@@ -408,12 +490,22 @@ pub fn file(s: &Secs, path: &str, raw: bool, d: &mut Detail) {
                 if text.contains("PRIVATE KEY-----") && mode & 0o077 != 0 {
                     d.note(Crit, "body", "Đây là khóa bí mật, nhưng tài khoản khác cũng đọc được. Nên để quyền 600.");
                 }
-                if raw { (text, 0) } else { crate::redact::text(&text) }
+                if raw {
+                    (text, 0)
+                } else {
+                    crate::redact::text(&text)
+                }
             };
             if unpacked {
                 d.note(Info, "body", "File nén, nội dung dưới đây đã được giải nén (tối đa 256 KB đầu).");
             }
-            let lang = if binary { "hex" } else if is_log(path) || path.contains(".log") { "log" } else { "conf" };
+            let lang = if binary {
+                "hex"
+            } else if is_log(path) || path.contains(".log") {
+                "log"
+            } else {
+                "conf"
+            };
             if lang == "log" {
                 let bad = body.lines().filter(|l| level(l) == Crit).count();
                 if bad > 0 {
@@ -460,12 +552,19 @@ pub fn grep(s: &Secs, (path, text): (&str, &str), raw: bool, d: &mut Detail) {
         let files = rows.iter().map(|r| r.cells[0].clone()).collect::<std::collections::HashSet<_>>().len();
         d.fact("Khớp", if rows.is_empty() { "không có dòng nào".into() } else { format!("{} dòng trong {files} file", rows.len()) });
     } else {
-        let n = got.lines().filter(|l| l.split_once(|c: char| !c.is_ascii_digit()).is_some_and(|(a, _)| !a.is_empty() && l[a.len()..].starts_with(':'))).count();
+        let n = got
+            .lines()
+            .filter(|l| l.split_once(|c: char| !c.is_ascii_digit()).is_some_and(|(a, _)| !a.is_empty() && l[a.len()..].starts_with(':')))
+            .count();
         d.fact("Khớp", if n == 0 { "không có dòng nào".into() } else { format!("{n} dòng") });
     }
     d.fact("Tìm trong", path).link = Some(format!("{}:{path}", if folder { "dir" } else { "file" }));
     d.fact("Cách tìm", "đúng nguyên chữ, không phân biệt hoa thường");
-    let st = match (s.st("hits"), done) { (GOT, Some(124)) => Timeout, (GOT, Some(2)) => Partial, (st, _) => st };
+    let st = match (s.st("hits"), done) {
+        (GOT, Some(124)) => Timeout,
+        (GOT, Some(2)) => Partial,
+        (st, _) => st,
+    };
     if !folder {
         d.found = !got.contains("No such file") || s.st("hits") == GOT;
         let body: String = got.trim_start_matches('\n').lines().map(|l| hide(l) + "\n").collect();
@@ -493,7 +592,8 @@ pub fn level(l: &str) -> Severity {
     };
     if ["error", "err", "fatal", "crit", "critical", "panic", "failed", "traceback", "emerg", "segfault"].iter().any(|w| word(w))
         // ModuleNotFoundError, NullPointerException
-        || l.split(|c: char| !c.is_ascii_alphanumeric()).any(|w| w.len() > 5 && (w.ends_with("Error") || w.ends_with("Exception"))) {
+        || l.split(|c: char| !c.is_ascii_alphanumeric()).any(|w| w.len() > 5 && (w.ends_with("Error") || w.ends_with("Exception")))
+    {
         Crit
     } else if ["warn", "warning", "deprecated", "timeout"].iter().any(|w| word(w)) {
         Warn
@@ -537,13 +637,16 @@ pub fn mnt(s: &Secs, path: &str, d: &mut Detail) {
         d.fact("Tùy chọn gắn", opt);
     }
     // Space held by files that were removed while a program still has them open
-    let mut files: HashMap<&str, (f64, &str, Vec<(&str, &str)>)> = HashMap::new();
+    type Held<'a> = (f64, &'a str, Vec<(&'a str, &'a str)>);
+    let mut files: HashMap<&str, Held> = HashMap::new();
     for l in s.get("deleted").lines() {
         // size | inode | pid | program | name. Several programs may hold the same file.
         let f: Vec<&str> = l.splitn(5, '|').collect();
         if f.len() == 5 && num(f[0]) > 0.0 {
             let e = files.entry(f[1]).or_insert((num(f[0]), f[4].trim_end_matches(" (deleted)"), vec![]));
-            if !e.2.contains(&(f[3], f[2])) { e.2.push((f[3], f[2])) }
+            if !e.2.contains(&(f[3], f[2])) {
+                e.2.push((f[3], f[2]))
+            }
         }
     }
     let sum: f64 = files.values().map(|f| f.0).sum();
@@ -557,12 +660,19 @@ pub fn mnt(s: &Secs, path: &str, d: &mut Detail) {
         .collect();
     held.sort_by(|a, b| b.weight.total_cmp(&a.weight));
     if sum > 100e6 {
-        d.note(Warn, "deleted", format!("{} đang bị giữ bởi file đã xóa. Chỗ này chỉ được trả lại khi chương trình đóng file hoặc khởi động lại.", bytes(sum)));
+        d.note(
+            Warn,
+            "deleted",
+            format!("{} đang bị giữ bởi file đã xóa. Chỗ này chỉ được trả lại khi chương trình đóng file hoặc khởi động lại.", bytes(sum)),
+        );
     }
     let st = if s.root { GOT } else { Partial };
     d.table("deleted", "File đã xóa mà chưa nhả chỗ", "lsof +L1", st, &["File", "Đang giữ", "Tiến trình"], held);
     if path == "/" || path.starts_with("/var") {
-        d.some("Log của systemd", s.line("journal").trim_start_matches("Archived and active journals take up ").trim_end_matches(" in the file system."));
+        d.some(
+            "Log của systemd",
+            s.line("journal").trim_start_matches("Archived and active journals take up ").trim_end_matches(" in the file system."),
+        );
         if s.st("ctr") == GOT {
             d.text("docker", "Docker đang chiếm", "docker system df", GOT, "conf", s.get("ctr"));
         }

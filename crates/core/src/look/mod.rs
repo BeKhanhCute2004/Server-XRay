@@ -174,7 +174,11 @@ fn needle(arg: &str) -> (&str, &str) {
 fn quote(s: &str) -> Vec<u8> {
     let mut out = vec![b'\''];
     for b in encode(s) {
-        if b == b'\'' { out.extend_from_slice(b"'\\''") } else { out.push(b) }
+        if b == b'\'' {
+            out.extend_from_slice(b"'\\''")
+        } else {
+            out.push(b)
+        }
     }
     out.push(b'\'');
     out
@@ -209,7 +213,9 @@ fn body(kind: &str) -> Option<&'static str> {
 pub fn plan(ask: &Ask, nonce: &str) -> Result<Vec<u8>, String> {
     let (kind, arg) = ask.split();
     let script = body(kind).ok_or_else(|| format!("không có loại '{kind}'"))?;
-    let word = |extra: &str| !arg.is_empty() && arg.len() < 300 && !arg.starts_with('-') && arg.chars().all(|c| c.is_ascii_alphanumeric() || extra.contains(c));
+    let word = |extra: &str| {
+        !arg.is_empty() && arg.len() < 300 && !arg.starts_with('-') && arg.chars().all(|c| c.is_ascii_alphanumeric() || extra.contains(c))
+    };
     let mut vars: Vec<(&str, String)> = vec![("N", nonce.into())];
     let mut arg = arg;
     if kind == "grep" {
@@ -296,7 +302,7 @@ pub fn read(ask: &Ask, nonce: &str, out: &[u8], took_ms: u64) -> Detail {
         "os" => host::os(&s, &mut d),
         _ => d.found = false,
     }
-    d.notes.sort_by(|a, b| b.severity.cmp(&a.severity));
+    d.notes.sort_by_key(|n| std::cmp::Reverse(n.severity));
     d
 }
 
@@ -340,14 +346,24 @@ impl Secs {
         }
         // The log says so in a hint above its lines. That is about rights, not something the server logged.
         let mut short = Vec::new();
-        for (n, (body, _)) in map.iter_mut().filter(|x| x.1.0.contains("not seeing messages from other users")) {
+        for (n, (body, _)) in map.iter_mut().filter(|x| x.1 .0.contains("not seeing messages from other users")) {
             short.push(n.clone());
-            *body = body.lines().filter(|l| !["Hint: You are currently", "      Users in ", "      Pass -q to", "-- No entries --"].iter().any(|h| l.starts_with(h))).collect::<Vec<_>>().join("\n");
+            *body = body
+                .lines()
+                .filter(|l| !["Hint: You are currently", "      Users in ", "      Pass -q to", "-- No entries --"].iter().any(|h| l.starts_with(h)))
+                .collect::<Vec<_>>()
+                .join("\n");
         }
         let mut s = Secs { map, root: false, now: 0, zone: 0, me: String::new(), short };
         s.root = s.get("who").lines().next() == Some("0");
         s.me = s.get("who").lines().nth(2).unwrap_or("").trim().into();
-        s.zone = s.get("who").lines().nth(1).and_then(|l| l.split(' ').nth(1)?.trim().parse::<i64>().ok()).map(|z| (z / 100 * 60 + z % 100) * 60).unwrap_or(0);
+        s.zone = s
+            .get("who")
+            .lines()
+            .nth(1)
+            .and_then(|l| l.split(' ').nth(1)?.trim().parse::<i64>().ok())
+            .map(|z| (z / 100 * 60 + z % 100) * 60)
+            .unwrap_or(0);
         s.now = s.get("who").lines().nth(1).and_then(|l| l.split(' ').next()?.parse().ok()).unwrap_or(0);
         s
     }
@@ -366,7 +382,17 @@ impl Secs {
             return if body.trim().is_empty() { GroupStatus::Denied } else { GroupStatus::Partial };
         }
         let head = body.get(..body.floor_char_boundary(600)).unwrap_or("").to_ascii_lowercase();
-        let denied = ["permission denied", "operation not permitted", "access denied", "must be root", "you need to be root", "insufficient permissions", "are you root"].iter().any(|x| head.contains(x));
+        let denied = [
+            "permission denied",
+            "operation not permitted",
+            "access denied",
+            "must be root",
+            "you need to be root",
+            "insufficient permissions",
+            "are you root",
+        ]
+        .iter()
+        .any(|x| head.contains(x));
         match code {
             Some(0) if head.contains("insufficient permissions") => GroupStatus::Denied,
             Some(0) => GroupStatus::Ok,
@@ -383,7 +409,11 @@ impl Secs {
     }
     /// The body, but only when the command worked, so error messages are never read as data.
     pub fn good(&self, n: &str) -> &str {
-        if self.st(n) == GroupStatus::Ok { self.get(n) } else { "" }
+        if self.st(n) == GroupStatus::Ok {
+            self.get(n)
+        } else {
+            ""
+        }
     }
 }
 
@@ -397,14 +427,22 @@ impl Detail {
                 *l = Some(format!("ctr:{n}"));
             }
         };
-        for f in &mut self.facts { fix(&mut f.link, &mut f.value) }
+        for f in &mut self.facts {
+            fix(&mut f.link, &mut f.value)
+        }
         for n in &mut self.notes {
-            for (id, name) in names { n.text = n.text.replace(&format!("container {id}"), name) }
+            for (id, name) in names {
+                n.text = n.text.replace(&format!("container {id}"), name)
+            }
         }
         for r in self.parts.iter_mut().filter_map(|p| p.table.as_mut()).flat_map(|t| &mut t.rows) {
             let mut link = r.link.take();
             for c in &mut r.cells {
-                for (id, name) in names { if c.contains(id.as_str()) { *c = c.replace(&format!("container {id}"), name) } }
+                for (id, name) in names {
+                    if c.contains(id.as_str()) {
+                        *c = c.replace(&format!("container {id}"), name)
+                    }
+                }
             }
             fix(&mut link, &mut String::new());
             r.link = link;
@@ -441,7 +479,14 @@ impl Detail {
     }
     fn text(&mut self, id: &str, title: &str, command: impl Into<String>, status: GroupStatus, lang: &str, body: &str) {
         let (body, masked) = crate::redact::text(body.trim_end());
-        self.parts.push(Part { id: id.into(), title: title.into(), status, command: command.into(), table: None, text: Some(Text { body, lang: lang.into(), masked, ..Default::default() }) });
+        self.parts.push(Part {
+            id: id.into(),
+            title: title.into(),
+            status,
+            command: command.into(),
+            table: None,
+            text: Some(Text { body, lang: lang.into(), masked, ..Default::default() }),
+        });
     }
 }
 
@@ -478,7 +523,11 @@ pub(crate) fn bytes(b: f64) -> String {
         v /= 1024.0;
         i += 1;
     }
-    if i == 0 || v >= 100.0 { format!("{v:.0} {}", units[i]) } else { format!("{v:.1} {}", units[i]) }
+    if i == 0 || v >= 100.0 {
+        format!("{v:.0} {}", units[i])
+    } else {
+        format!("{v:.1} {}", units[i])
+    }
 }
 
 pub(crate) fn span(secs: f64) -> String {
@@ -507,11 +556,17 @@ fn days(y: i64, m: i64, d: i64) -> i64 {
 /// "2026-12-29T08:36:57+07:00", or +0700, at the start of a log line.
 fn iso(l: &str) -> Option<i64> {
     let n = |a: usize, b: usize| l.get(a..b)?.parse::<i64>().ok();
-    if l.as_bytes().get(10) != Some(&b'T') { return None; }
+    if l.as_bytes().get(10) != Some(&b'T') {
+        return None;
+    }
     let t = days(n(0, 4)?, n(5, 7)?, n(8, 10)?) * 86400 + n(11, 13)? * 3600 + n(14, 16)? * 60 + n(17, 19)?;
     // A fraction of a second may stand before the zone.
     let z = 19 + l.get(19..)?.bytes().take_while(|b| *b == b'.' || b.is_ascii_digit()).count();
-    let sign = match l.as_bytes().get(z)? { b'+' => 1, b'-' => -1, _ => return Some(t) };
+    let sign = match l.as_bytes().get(z)? {
+        b'+' => 1,
+        b'-' => -1,
+        _ => return Some(t),
+    };
     let mm = if l.as_bytes().get(z + 3) == Some(&b':') { n(z + 4, z + 6)? } else { n(z + 3, z + 5)? };
     Some(t - sign * (n(z + 1, z + 3)? * 3600 + mm * 60))
 }
@@ -526,13 +581,23 @@ fn stamp(at: i64, zone: i64) -> String {
     let mp = (5 * doy + 2) / 153;
     let (d, m) = (doy - (153 * mp + 2) / 5 + 1, if mp < 10 { mp + 3 } else { mp - 9 });
     let off = zone.abs();
-    format!("{:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}{}{:02}:{:02}", yoe + era * 400 + (m <= 2) as i64, s / 3600, s % 3600 / 60, s % 60, if zone < 0 { '-' } else { '+' }, off / 3600, off % 3600 / 60)
+    format!(
+        "{:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}{}{:02}:{:02}",
+        yoe + era * 400 + (m <= 2) as i64,
+        s / 3600,
+        s % 3600 / 60,
+        s % 60,
+        if zone < 0 { '-' } else { '+' },
+        off / 3600,
+        off % 3600 / 60
+    )
 }
 
 /// "Jan  7 08:28:35 2027 GMT", as certificates write it.
 fn gmt(s: &str) -> Option<i64> {
     let f: Vec<&str> = s.split_whitespace().collect();
-    let m = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].iter().position(|m| Some(m) == f.first())? as i64 + 1;
+    let m =
+        ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].iter().position(|m| Some(m) == f.first())? as i64 + 1;
     let t: Vec<i64> = f.get(2)?.split(':').filter_map(|x| x.parse().ok()).collect();
     Some(days(f.get(3)?.parse().ok()?, m, f.get(1)?.parse().ok()?) * 86400 + t.first()? * 3600 + t.get(1)? * 60 + t.get(2)?)
 }
@@ -610,7 +675,10 @@ mod tests {
         assert_eq!(visit("Tue Dec 29 16:00:12 2026 - Tue Dec 29 16:05:40 2026  (00:05)", 25200), (at, "5 phút".into()));
         assert_eq!(visit("Tue Dec 29 16:00:12 2026 - Thu Dec 31 18:00:12 2026 (2+02:00)", 25200), (at, "2 ngày 2 giờ".into()));
         assert_eq!(visit("Tue Dec 29 16:00:12 2026   still logged in", 25200), (at, "đang ở trong máy".into()));
-        assert_eq!(visit("Tue Dec 29 16:00:12 2026 - crash                     (00:00)", 25200), (at, "chưa tới 1 phút, rồi máy tắt đột ngột".into()));
+        assert_eq!(
+            visit("Tue Dec 29 16:00:12 2026 - crash                     (00:00)", 25200),
+            (at, "chưa tới 1 phút, rồi máy tắt đột ngột".into())
+        );
         assert_eq!(visit("Tue Dec 29 16:00 - 16:05  (00:05)", 25200), (None, "Tue Dec 29 16:00 - 16:05  (00:05)".into()));
     }
 
@@ -627,10 +695,36 @@ mod tests {
 
     #[test]
     fn refuses_nonsense() {
-        for id in ["file:etc/hosts", "file:", "pid:1;reboot", "pid:-1", "ctr:--help", "svc:-x", "nic:../../x", "disk:../sda", "peer:1.2.3.4 or 1", "port:tcp:public:99999", "port:sctp:public:1", "port:tcp:$(x):1", "rm:/", "cpu:1"] {
+        for id in [
+            "file:etc/hosts",
+            "file:",
+            "pid:1;reboot",
+            "pid:-1",
+            "ctr:--help",
+            "svc:-x",
+            "nic:../../x",
+            "disk:../sda",
+            "peer:1.2.3.4 or 1",
+            "port:tcp:public:99999",
+            "port:sctp:public:1",
+            "port:tcp:$(x):1",
+            "rm:/",
+            "cpu:1",
+        ] {
             assert!(plan(&Ask::new(id), "n").is_err(), "{id}");
         }
-        for id in ["file:/etc/hosts", "pid:1", "ctr:shop-api", "svc:user@1000.service", "nic:eth0.10@bond0", "peer:fe80::1", "port:tcp:public:443", "port:tcp:fe80::1:22", "cpu", "net"] {
+        for id in [
+            "file:/etc/hosts",
+            "pid:1",
+            "ctr:shop-api",
+            "svc:user@1000.service",
+            "nic:eth0.10@bond0",
+            "peer:fe80::1",
+            "port:tcp:public:443",
+            "port:tcp:fe80::1:22",
+            "cpu",
+            "net",
+        ] {
             assert!(plan(&Ask::new(id), "n").is_ok(), "{id}");
         }
     }

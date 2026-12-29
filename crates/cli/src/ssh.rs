@@ -52,7 +52,9 @@ impl client::Handler for Verifier {
             Ok(false) => refuse(format!(
                 "chưa biết host key của server này.\n  Dấu vân tay: {fp}\n  Đối chiếu với người quản lý server, đúng thì chạy lại với --accept-new"
             )),
-            Err(e) => refuse(format!("host key KHÔNG khớp với known_hosts ({e}). Có thể server vừa cài lại, hoặc có người đứng giữa. Dấu vân tay nhận được: {fp}")),
+            Err(e) => refuse(format!(
+                "host key KHÔNG khớp với known_hosts ({e}). Có thể server vừa cài lại, hoặc có người đứng giữa. Dấu vân tay nhận được: {fp}"
+            )),
         }
     }
 }
@@ -115,7 +117,11 @@ async fn try_login(s: &mut Handle<Verifier>, user: &str, login: &Login) -> Resul
                     K::Success => return Ok(true),
                     K::Failure { .. } => return Ok(false),
                     K::InfoRequest { prompts, .. } => {
-                        r = s.authenticate_keyboard_interactive_respond(prompts.iter().map(|q| if q.echo { String::new() } else { p.clone() }).collect()).await?;
+                        r = s
+                            .authenticate_keyboard_interactive_respond(
+                                prompts.iter().map(|q| if q.echo { String::new() } else { p.clone() }).collect(),
+                            )
+                            .await?;
                     }
                 }
             }
@@ -168,7 +174,8 @@ async fn connect(t: &Target) -> Result<Handle<Verifier>> {
     if let Some(m) = refusal.lock().unwrap().take() {
         bail!(m);
     }
-    r.map_err(|_| anyhow!("{}:{} không trả lời trong 10 giây", t.host, t.port))?.with_context(|| format!("không kết nối được tới {}:{}", t.host, t.port))
+    r.map_err(|_| anyhow!("{}:{} không trả lời trong 10 giây", t.host, t.port))?
+        .with_context(|| format!("không kết nối được tới {}:{}", t.host, t.port))
 }
 
 impl Conn {
@@ -178,7 +185,9 @@ impl Conn {
         let mut login = None;
         if let Some(p) = &target.key {
             let l = Login::Key(Arc::new(load_key(p, true)?.ok_or_else(|| anyhow!("không đọc được khóa"))?));
-            if try_login(&mut h, &user, &l).await? { login = Some(l) }
+            if try_login(&mut h, &user, &l).await? {
+                login = Some(l)
+            }
         } else if !target.password {
             if try_login(&mut h, &user, &Login::Agent).await? {
                 login = Some(Login::Agent);
@@ -188,12 +197,16 @@ impl Conn {
                 let Some(p) = home.as_ref().map(|h| h.join(".ssh").join(name)).filter(|p| login.is_none() && p.exists()) else { continue };
                 let Some(k) = load_key(&p, false)? else { continue };
                 let l = Login::Key(Arc::new(k));
-                if try_login(&mut h, &user, &l).await? { login = Some(l) }
+                if try_login(&mut h, &user, &l).await? {
+                    login = Some(l)
+                }
             }
         }
         if login.is_none() && target.password {
             let l = Login::Password(rpassword::prompt_password(format!("Mật khẩu của {user}@{} (chỉ giữ trong RAM): ", target.host))?);
-            if try_login(&mut h, &user, &l).await? { login = Some(l) }
+            if try_login(&mut h, &user, &l).await? {
+                login = Some(l)
+            }
         }
         let login = login.ok_or_else(|| anyhow!("đăng nhập bị từ chối cho user {user}. Thử chỉ rõ khóa bằng -i, hoặc --password để gõ mật khẩu"))?;
 
@@ -241,7 +254,10 @@ impl Conn {
         };
         let o = tokio::time::timeout(limit, work).await.map_err(|_| anyhow!("quá {} giây, đã dừng", limit.as_secs()))??;
         if o.out.is_empty() {
-            bail!("server không trả về gì. Tài khoản này có thể không được phép chạy lệnh{}", if o.err.is_empty() { String::new() } else { format!(": {}", o.err.trim()) });
+            bail!(
+                "server không trả về gì. Tài khoản này có thể không được phép chạy lệnh{}",
+                if o.err.is_empty() { String::new() } else { format!(": {}", o.err.trim()) }
+            );
         }
         Ok(o.out)
     }

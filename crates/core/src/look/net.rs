@@ -3,8 +3,14 @@ use crate::parse::{pids, scope, split_addr};
 use std::collections::BTreeMap;
 
 const DB_PORTS: [(&str, &str); 8] = [
-    ("3306", "MySQL"), ("5432", "PostgreSQL"), ("6379", "Redis"), ("27017", "MongoDB"),
-    ("9200", "Elasticsearch"), ("11211", "Memcached"), ("2375", "Docker API"), ("1433", "SQL Server"),
+    ("3306", "MySQL"),
+    ("5432", "PostgreSQL"),
+    ("6379", "Redis"),
+    ("27017", "MongoDB"),
+    ("9200", "Elasticsearch"),
+    ("11211", "Memcached"),
+    ("2375", "Docker API"),
+    ("1433", "SQL Server"),
 ];
 
 struct Conn {
@@ -40,7 +46,9 @@ fn conns(raw: &str) -> Vec<Conn> {
             continue;
         }
         let f: Vec<&str> = l.split_whitespace().collect();
-        if f.len() < 5 { continue; }
+        if f.len() < 5 {
+            continue;
+        }
         let (Some(here), Some(there)) = (split_addr(f[3]), split_addr(f[4])) else { continue };
         let who = l.split_once("users:((\"").and_then(|x| Some((x.1.split('"').next()?.to_string(), *pids(l).first()?)));
         out.push(Conn { state: f[0].into(), here, there, who, rtt: 0.0, lost: 0.0, sent: 0.0, got: 0.0 });
@@ -49,11 +57,18 @@ fn conns(raw: &str) -> Vec<Conn> {
 }
 
 fn ms(x: f64) -> String {
-    if x <= 0.0 { String::new() } else if x < 10.0 { format!("{x:.1} ms") } else { format!("{x:.0} ms") }
+    if x <= 0.0 {
+        String::new()
+    } else if x < 10.0 {
+        format!("{x:.1} ms")
+    } else {
+        format!("{x:.0} ms")
+    }
 }
 
 fn states_table(d: &mut Detail, command: &str, count: BTreeMap<String, usize>) {
-    let mut rows: Vec<Row> = count.into_iter().map(|(k, n)| Row::new([run::sock_state(&k).to_string(), n.to_string(), k.clone()]).weight(n as f64).tag(&k)).collect();
+    let mut rows: Vec<Row> =
+        count.into_iter().map(|(k, n)| Row::new([run::sock_state(&k).to_string(), n.to_string(), k.clone()]).weight(n as f64).tag(&k)).collect();
     rows.sort_by(|a, b| b.weight.total_cmp(&a.weight));
     d.table("states", "Kết nối theo trạng thái", command, GOT, &["Trạng thái", "Số lượng", "Tên gốc"], rows);
 }
@@ -82,7 +97,7 @@ fn rules_for(raw: &str, port: &str) -> Vec<Row> {
         if let Some(c) = l.strip_prefix("chain ") {
             chain = c.trim_end_matches([' ', '{']);
         }
-        let l = l.strip_prefix("-A ").map(|x| { chain = x.split(' ').next().unwrap_or(""); x }).unwrap_or(l);
+        let l = l.strip_prefix("-A ").inspect(|x| chain = x.split(' ').next().unwrap_or("")).unwrap_or(l);
         let hit = ["dport ", "dports "].iter().filter_map(|k| l.split_once(k)).any(|(_, v)| {
             let v = v.strip_prefix('{').map(|v| v.split('}').next().unwrap_or("")).unwrap_or_else(|| v.split(' ').next().unwrap_or(""));
             v.split(',').map(str::trim).any(|p| match p.split_once(['-', ':']) {
@@ -92,8 +107,28 @@ fn rules_for(raw: &str, port: &str) -> Vec<Row> {
         });
         if hit {
             let has = |w: &[&str]| l.split(' ').any(|x| w.contains(&x));
-            let (what, tag) = if has(&["accept", "ACCEPT"]) { ("cho qua", "accept") } else if has(&["drop", "DROP", "reject", "REJECT"]) { ("chặn", "drop") } else if has(&["dnat", "DNAT"]) { ("chuyển tiếp", "dnat") } else { ("khác", "") };
-            out.push(Row::new([l.split(" counter ").next().unwrap_or(l).to_string() + l.split_once(" counter ").map(|x| x.1.splitn(5, ' ').nth(4).unwrap_or("")).map(|x| format!(" {x}")).unwrap_or_default().as_str(), what.into(), chain.into()]).tag(tag));
+            let (what, tag) = if has(&["accept", "ACCEPT"]) {
+                ("cho qua", "accept")
+            } else if has(&["drop", "DROP", "reject", "REJECT"]) {
+                ("chặn", "drop")
+            } else if has(&["dnat", "DNAT"]) {
+                ("chuyển tiếp", "dnat")
+            } else {
+                ("khác", "")
+            };
+            out.push(
+                Row::new([
+                    l.split(" counter ").next().unwrap_or(l).to_string()
+                        + l.split_once(" counter ")
+                            .map(|x| x.1.splitn(5, ' ').nth(4).unwrap_or(""))
+                            .map(|x| format!(" {x}"))
+                            .unwrap_or_default()
+                            .as_str(),
+                    what.into(),
+                    chain.into(),
+                ])
+                .tag(tag),
+            );
         }
     }
     out
@@ -104,10 +139,14 @@ pub fn port(s: &Secs, arg: &str, d: &mut Detail) {
     let proto = a.next().unwrap_or("tcp");
     let (want, port) = a.next().and_then(|x| x.rsplit_once(':')).unwrap_or(("", ""));
     d.title = format!("Port {port}");
-    let listen: Vec<(&str, Vec<&str>, String)> = s.get("listen").lines().filter_map(|l| {
-        let f: Vec<&str> = l.split_whitespace().collect();
-        Some((l, f.clone(), split_addr(f.get(3)?)?.0))
-    }).collect();
+    let listen: Vec<(&str, Vec<&str>, String)> = s
+        .get("listen")
+        .lines()
+        .filter_map(|l| {
+            let f: Vec<&str> = l.split_whitespace().collect();
+            Some((l, f.clone(), split_addr(f.get(3)?)?.0))
+        })
+        .collect();
     let mine: Vec<_> = listen.iter().filter(|x| scope(&x.2) == want).collect();
     let mine = if mine.is_empty() { listen.iter().collect() } else { mine };
     if mine.is_empty() {
@@ -125,7 +164,11 @@ pub fn port(s: &Secs, arg: &str, d: &mut Detail) {
                 let mut p = pids(l);
                 p.sort();
                 if let Some(first) = p.first() {
-                    d.fact("Chương trình đang nghe", format!("{name} ({first}{})", if p.len() > 1 { format!(" và {} tiến trình nữa", p.len() - 1) } else { String::new() })).link = Some(format!("pid:{first}"));
+                    d.fact(
+                        "Chương trình đang nghe",
+                        format!("{name} ({first}{})", if p.len() > 1 { format!(" và {} tiến trình nữa", p.len() - 1) } else { String::new() }),
+                    )
+                    .link = Some(format!("pid:{first}"));
                 }
             }
         }
@@ -140,7 +183,16 @@ pub fn port(s: &Secs, arg: &str, d: &mut Detail) {
     }
     d.fact("Địa chỉ", mine.iter().map(|x| x.1[3]).collect::<Vec<_>>().join(", "));
     let public = mine.iter().any(|x| scope(&x.2) == "public");
-    d.fact("Ai vào được", if public { "mọi máy có đường mạng tới server, trừ khi firewall chặn" } else if mine.iter().all(|x| is_self(&x.2)) { "chỉ chương trình trên chính server này" } else { "máy đi được tới địa chỉ này" });
+    d.fact(
+        "Ai vào được",
+        if public {
+            "mọi máy có đường mạng tới server, trừ khi firewall chặn"
+        } else if mine.iter().all(|x| is_self(&x.2)) {
+            "chỉ chương trình trên chính server này"
+        } else {
+            "máy đi được tới địa chỉ này"
+        },
+    );
     if let Some(n) = DB_PORTS.iter().find(|x| x.0 == port && public) {
         d.note(Warn, "fw", format!("{} đang nghe ở mọi địa chỉ. Nên giới hạn về 127.0.0.1 hoặc chặn bằng firewall.", n.1));
     }
@@ -181,15 +233,36 @@ pub fn port(s: &Secs, arg: &str, d: &mut Detail) {
     }
     let mut peers: Vec<Row> = by
         .into_iter()
-        .map(|(ip, x)| Row::new([ip.to_string(), x.0.to_string(), x.1.to_string(), ms(x.2), bytes(x.3), bytes(x.4), (x.5 as u64).to_string()]).link(if is_self(ip) { String::new() } else { format!("peer:{ip}") }).weight(x.0 as f64).tag(if is_self(ip) { "self" } else { "peer" }))
+        .map(|(ip, x)| {
+            Row::new([ip.to_string(), x.0.to_string(), x.1.to_string(), ms(x.2), bytes(x.3), bytes(x.4), (x.5 as u64).to_string()])
+                .link(if is_self(ip) { String::new() } else { format!("peer:{ip}") })
+                .weight(x.0 as f64)
+                .tag(if is_self(ip) { "self" } else { "peer" })
+        })
         .collect();
     peers.sort_by(|a, b| b.weight.total_cmp(&a.weight));
     if proto == "tcp" {
-        d.table("peers", "Ai đang nối vào", format!("ss -tn sport = :{port}"), s.st("listen"), &["Máy", "Kết nối", "Đang mở", "Trễ cao nhất", "Nhận", "Gửi", "Gửi lại"], peers);
+        d.table(
+            "peers",
+            "Ai đang nối vào",
+            format!("ss -tn sport = :{port}"),
+            s.st("listen"),
+            &["Máy", "Kết nối", "Đang mở", "Trễ cao nhất", "Nhận", "Gửi", "Gửi lại"],
+            peers,
+        );
         let mut count = BTreeMap::new();
-        for c in &live { *count.entry(c.state.clone()).or_default() += 1; }
+        for c in &live {
+            *count.entry(c.state.clone()).or_default() += 1;
+        }
         states_table(d, &format!("ss -tan sport = :{port}"), count);
-        d.table("conns", "Từng kết nối", format!("ss -tnpi sport = :{port}"), s.st("listen"), &["Từ", "Trạng thái", "Trễ", "Nhận", "Gửi", "Gửi lại", "Tiến trình"], live.iter().take(1000).map(|c| conn_row(c, true)).collect());
+        d.table(
+            "conns",
+            "Từng kết nối",
+            format!("ss -tnpi sport = :{port}"),
+            s.st("listen"),
+            &["Từ", "Trạng thái", "Trễ", "Nhận", "Gửi", "Gửi lại", "Tiến trình"],
+            live.iter().take(1000).map(|c| conn_row(c, true)).collect(),
+        );
     }
     let fw = s.st("fw");
     let rules = rules_for(s.get("fw"), port);
@@ -201,7 +274,11 @@ pub fn port(s: &Secs, arg: &str, d: &mut Detail) {
         let left = (end - s.now) as f64 / 86400.0;
         d.some("Chứng chỉ cấp cho", t("subject=").trim_start_matches("CN = "));
         d.moment("Chứng chỉ hết hạn", end);
-        let line = if left < 0.0 { format!("Chứng chỉ đã hết hạn {} trước.", span(-left * 86400.0)) } else { format!("Chứng chỉ còn {:.0} ngày là hết hạn.", left.floor()) };
+        let line = if left < 0.0 {
+            format!("Chứng chỉ đã hết hạn {} trước.", span(-left * 86400.0))
+        } else {
+            format!("Chứng chỉ còn {:.0} ngày là hết hạn.", left.floor())
+        };
         if left < 30.0 {
             d.facts.last_mut().unwrap().severity = if left < 7.0 { Crit } else { Warn };
             d.note(if left < 7.0 { Crit } else { Warn }, "tls", line);
@@ -214,21 +291,48 @@ pub fn port(s: &Secs, arg: &str, d: &mut Detail) {
 }
 
 fn conn_row(c: &Conn, by_peer: bool) -> Row {
-    let first = if by_peer { format!("{}:{}", c.there.0, c.there.1) } else if num(&c.here.1) < num(&c.there.1) { format!("gọi vào port {}", c.here.1) } else { format!("gọi ra port {}", c.there.1) };
+    let first = if by_peer {
+        format!("{}:{}", c.there.0, c.there.1)
+    } else if num(&c.here.1) < num(&c.there.1) {
+        format!("gọi vào port {}", c.here.1)
+    } else {
+        format!("gọi ra port {}", c.there.1)
+    };
     let link = match &c.who {
         Some((_, p)) => format!("pid:{p}"),
         None => String::new(),
     };
     let sev = if c.state == "SYN-SENT" || c.lost > 20.0 { Warn } else { FINE };
-    Row::new([first, run::sock_state(&c.state).to_string(), ms(c.rtt), bytes(c.got), bytes(c.sent), (c.lost as u64).to_string(), c.who.as_ref().map(|w| format!("{} ({})", w.0, w.1)).unwrap_or_default()]).link(link).weight(c.got + c.sent).sev(sev).tag(&c.state)
+    Row::new([
+        first,
+        run::sock_state(&c.state).to_string(),
+        ms(c.rtt),
+        bytes(c.got),
+        bytes(c.sent),
+        (c.lost as u64).to_string(),
+        c.who.as_ref().map(|w| format!("{} ({})", w.0, w.1)).unwrap_or_default(),
+    ])
+    .link(link)
+    .weight(c.got + c.sent)
+    .sev(sev)
+    .tag(&c.state)
 }
 
-struct Rate { rx: f64, tx: f64, rx_pkt: f64, tx_pkt: f64, total: [f64; 16] }
+struct Rate {
+    rx: f64,
+    tx: f64,
+    rx_pkt: f64,
+    tx_pkt: f64,
+    total: [f64; 16],
+}
 
 /// Two copies of one line of /proc/net/dev, each followed by /proc/uptime.
 fn rate(raw: &str) -> Option<Rate> {
     let l: Vec<&str> = raw.lines().filter(|l| !l.is_empty()).collect();
-    let row = |l: &str| -> Option<[f64; 16]> { let v: Vec<f64> = l.rsplit_once(':')?.1.split_whitespace().map(num).collect(); v.try_into().ok() };
+    let row = |l: &str| -> Option<[f64; 16]> {
+        let v: Vec<f64> = l.rsplit_once(':')?.1.split_whitespace().map(num).collect();
+        v.try_into().ok()
+    };
     let (a, b) = (row(l.first()?)?, row(l.get(2)?)?);
     let t = |i: usize| l.get(i).map(|x| num(x.split(' ').next().unwrap_or(""))).unwrap_or(0.0);
     let dt = (t(3) - t(1)).max(0.01);
@@ -241,7 +345,23 @@ fn neighbours(raw: &str) -> Vec<Row> {
             let f: Vec<&str> = l.split_whitespace().collect();
             let mac = f.iter().position(|x| *x == "lladdr").and_then(|i| f.get(i + 1)).copied().unwrap_or("");
             let st = *f.last()?;
-            f[0].contains(['.', ':']).then(|| Row::new([f[0].to_string(), mac.to_string(), match st { "REACHABLE" => "vừa trả lời", "STALE" | "DELAY" | "PROBE" => "lâu rồi chưa hỏi lại", "FAILED" | "INCOMPLETE" => "không trả lời", "PERMANENT" => "đặt cố định", x => x }.to_string()]).link(format!("peer:{}", f[0])).sev(if st == "FAILED" || st == "INCOMPLETE" { Warn } else { FINE }).tag(st))
+            f[0].contains(['.', ':']).then(|| {
+                Row::new([
+                    f[0].to_string(),
+                    mac.to_string(),
+                    match st {
+                        "REACHABLE" => "vừa trả lời",
+                        "STALE" | "DELAY" | "PROBE" => "lâu rồi chưa hỏi lại",
+                        "FAILED" | "INCOMPLETE" => "không trả lời",
+                        "PERMANENT" => "đặt cố định",
+                        x => x,
+                    }
+                    .to_string(),
+                ])
+                .link(format!("peer:{}", f[0]))
+                .sev(if st == "FAILED" || st == "INCOMPLETE" { Warn } else { FINE })
+                .tag(st)
+            })
         })
         .collect()
 }
@@ -253,7 +373,16 @@ fn routes(raw: &str, dev: Option<&str>) -> Vec<Row> {
             let f: Vec<&str> = l.split_whitespace().collect();
             let after = |k: &str| f.iter().position(|x| *x == k).and_then(|i| f.get(i + 1)).copied().unwrap_or("");
             let via = after("via");
-            Row { link: (!via.is_empty()).then(|| format!("peer:{via}")), ..Row::new([if f[0] == "default" { "mọi nơi khác".to_string() } else { f[0].to_string() }, if via.is_empty() { "trực tiếp".into() } else { via.to_string() }, dev.unwrap_or(after("dev")).to_string(), after("table").to_string()]).tag(if f[0] == "default" { "default" } else { "" }) }
+            Row {
+                link: (!via.is_empty()).then(|| format!("peer:{via}")),
+                ..Row::new([
+                    if f[0] == "default" { "mọi nơi khác".to_string() } else { f[0].to_string() },
+                    if via.is_empty() { "trực tiếp".into() } else { via.to_string() },
+                    dev.unwrap_or(after("dev")).to_string(),
+                    after("table").to_string(),
+                ])
+                .tag(if f[0] == "default" { "default" } else { "" })
+            }
         })
         .collect()
 }
@@ -266,7 +395,16 @@ pub fn nic(s: &Secs, name: &str, d: &mut Detail) {
         return;
     }
     let state = g("operstate");
-    d.fact("Trạng thái", match state { "up" => "đang nối", "down" => "không có dây hoặc bị tắt", "unknown" => "đang dùng", x => x }).severity = if state == "down" { Warn } else { FINE };
+    d.fact(
+        "Trạng thái",
+        match state {
+            "up" => "đang nối",
+            "down" => "không có dây hoặc bị tắt",
+            "unknown" => "đang dùng",
+            x => x,
+        },
+    )
+    .severity = if state == "down" { Warn } else { FINE };
     let ips: Vec<&str> = s.get("addr").lines().filter_map(|l| l.split_whitespace().nth(3)).collect();
     d.some("Địa chỉ", &ips.iter().filter(|a| !a.starts_with("fe80")).copied().collect::<Vec<_>>().join(", "));
     d.some("MAC", g("address"));
@@ -313,10 +451,22 @@ pub fn nic(s: &Secs, name: &str, d: &mut Detail) {
             }
         }
     }
-    let mut rows: Vec<Row> = by.into_iter().map(|(ip, (n, p))| Row::new([ip.clone(), n.to_string(), p.into_iter().take(6).collect::<Vec<_>>().join(", ")]).link(format!("peer:{ip}")).weight(n as f64)).collect();
+    let mut rows: Vec<Row> = by
+        .into_iter()
+        .map(|(ip, (n, p))| {
+            Row::new([ip.clone(), n.to_string(), p.into_iter().take(6).collect::<Vec<_>>().join(", ")]).link(format!("peer:{ip}")).weight(n as f64)
+        })
+        .collect();
     rows.sort_by(|a, b| b.weight.total_cmp(&a.weight));
     d.table("peers", "Máy đang nối qua card này", "ss -tn", s.st("conns"), &["Máy", "Kết nối", "Port"], rows);
-    d.table("routes", "Đường đi", format!("ip route show dev {name}"), s.st("route"), &["Tới", "Qua", "Card", "Bảng"], routes(s.good("route"), Some(name)));
+    d.table(
+        "routes",
+        "Đường đi",
+        format!("ip route show dev {name}"),
+        s.st("route"),
+        &["Tới", "Qua", "Card", "Bảng"],
+        routes(s.good("route"), Some(name)),
+    );
     d.table("neigh", "Máy cùng mạng", format!("ip neigh show dev {name}"), s.st("neigh"), &["IP", "MAC", "Trạng thái"], neighbours(s.good("neigh")));
     d.text("raw", "Bộ đếm của card", format!("ip -s -d link show {name}"), s.st("link"), "conf", s.get("link"));
 }
@@ -335,7 +485,13 @@ pub fn net(s: &Secs, d: &mut Detail) {
         d.fact("Hỏi tên miền ở", *x).link = (!is_self(x) && !x.contains('%')).then(|| format!("peer:{x}"));
     }
     if dns.iter().any(|x| x.starts_with("127.")) {
-        let real: Vec<&str> = s.good("resolved").lines().filter_map(|l| l.split_once("): ").or(l.split_once("Global: "))).map(|x| x.1.trim()).filter(|x| !x.is_empty()).collect();
+        let real: Vec<&str> = s
+            .good("resolved")
+            .lines()
+            .filter_map(|l| l.split_once("): ").or(l.split_once("Global: ")))
+            .map(|x| x.1.trim())
+            .filter(|x| !x.is_empty())
+            .collect();
         d.some("Máy DNS thật phía sau", &real.join(", "));
     }
     if dns.is_empty() {
@@ -343,7 +499,15 @@ pub fn net(s: &Secs, d: &mut Detail) {
     }
     d.some("Tên miền nội bộ", s.get("dns").lines().find_map(|l| l.strip_prefix("search ")).unwrap_or(""));
     let ufw = s.good("ufw");
-    let fw = if ufw.contains("Status: active") { "ufw đang bật" } else if s.st("fw") != GOT { "không đủ quyền để xem" } else if s.get("fw").contains("policy drop") || s.get("fw").contains(":INPUT DROP") || s.get("fw").contains(" drop") { "có luật chặn" } else { "không thấy luật chặn nào" };
+    let fw = if ufw.contains("Status: active") {
+        "ufw đang bật"
+    } else if s.st("fw") != GOT {
+        "không đủ quyền để xem"
+    } else if s.get("fw").contains("policy drop") || s.get("fw").contains(":INPUT DROP") || s.get("fw").contains(" drop") {
+        "có luật chặn"
+    } else {
+        "không thấy luật chặn nào"
+    };
     d.fact("Firewall", fw);
     if fw.starts_with("không thấy") {
         d.note(Info, "fw", "Server này không tự chặn kết nối nào, chỉ dựa vào firewall bên ngoài nếu có.");
@@ -383,9 +547,32 @@ pub fn net(s: &Secs, d: &mut Detail) {
             let db = DB_PORTS.iter().find(|x| to.split(['/', ' ']).next() == Some(x.0));
             let sev = if open && allow && db.is_some() { Warn } else { FINE };
             if let (Warn, Some(x), false) = (sev, db, to.contains("(v6)")) {
-                d.note(Warn, "ufw", format!("ufw đang cho mọi nơi vào port {} ({}){}.", x.0, x.1, if note.is_empty() { String::new() } else { format!(", ghi chú: \"{}\"", note.trim()) }));
+                d.note(
+                    Warn,
+                    "ufw",
+                    format!(
+                        "ufw đang cho mọi nơi vào port {} ({}){}.",
+                        x.0,
+                        x.1,
+                        if note.is_empty() { String::new() } else { format!(", ghi chú: \"{}\"", note.trim()) }
+                    ),
+                );
             }
-            rows.push(Row::new([to.to_string(), match act[0] { "ALLOW" => "cho qua", "LIMIT" => "cho qua, có giới hạn", _ => "chặn" }.to_string(), from.trim().replace("Anywhere", "mọi nơi"), note.trim().to_string()]).sev(sev).tag(if allow { "accept" } else { "drop" }));
+            rows.push(
+                Row::new([
+                    to.to_string(),
+                    match act[0] {
+                        "ALLOW" => "cho qua",
+                        "LIMIT" => "cho qua, có giới hạn",
+                        _ => "chặn",
+                    }
+                    .to_string(),
+                    from.trim().replace("Anywhere", "mọi nơi"),
+                    note.trim().to_string(),
+                ])
+                .sev(sev)
+                .tag(if allow { "accept" } else { "drop" }),
+            );
         }
         d.table("ufw", "Luật firewall (ufw)", "ufw status verbose", GOT, &["Tới", "Làm gì", "Từ", "Ghi chú"], rows);
     }
@@ -405,9 +592,13 @@ pub fn net(s: &Secs, d: &mut Detail) {
         .lines()
         .flat_map(|l| {
             let f: Vec<&str> = l.splitn(4, '|').collect();
-            if f.len() < 4 || f[1] == "null" { return vec![]; }
+            if f.len() < 4 || f[1] == "null" {
+                return vec![];
+            }
             let mut v = vec![Row::new([f[0].to_string(), f[2].trim().to_string(), f[1].to_string()]).tag("net")];
-            v.extend(f[3].split_whitespace().filter_map(|x| x.split_once('=')).map(|(n, ip)| Row::new([format!("  {n}"), ip.split('/').next().unwrap_or("").to_string(), "container".into()]).link(format!("ctr:{n}")).tag("ctr")));
+            v.extend(f[3].split_whitespace().filter_map(|x| x.split_once('=')).map(|(n, ip)| {
+                Row::new([format!("  {n}"), ip.split('/').next().unwrap_or("").to_string(), "container".into()]).link(format!("ctr:{n}")).tag("ctr")
+            }));
             v
         })
         .collect();
@@ -418,12 +609,30 @@ pub fn net(s: &Secs, d: &mut Detail) {
         .lines()
         .filter_map(|l| {
             let (f, rest) = words(l, 1);
-            (!rest.is_empty()).then(|| Row { link: (!is_self(f[0])).then(|| format!("peer:{}", f[0])), ..Row::new([f[0].to_string(), rest.to_string()]) })
+            (!rest.is_empty())
+                .then(|| Row { link: (!is_self(f[0])).then(|| format!("peer:{}", f[0])), ..Row::new([f[0].to_string(), rest.to_string()]) })
         })
         .collect();
     d.table("hosts", "Tên đặt sẵn (/etc/hosts)", "cat /etc/hosts", GOT, &["IP", "Tên"], hosts);
-    states_table(d, "ss -s", s.get("sum").lines().filter_map(|l| { let (a, b) = l.split_once(' ')?; Some((a.to_string(), b.parse().ok()?)) }).collect());
-    d.table("sys", "Thiết lập kernel", "sysctl net", GOT, &["Tên", "Giá trị"], sys.iter().map(|(k, v)| Row::new([format!("net.{}", k.replace('/', ".")), v.replace('\t', " đến ")])).collect());
+    states_table(
+        d,
+        "ss -s",
+        s.get("sum")
+            .lines()
+            .filter_map(|l| {
+                let (a, b) = l.split_once(' ')?;
+                Some((a.to_string(), b.parse().ok()?))
+            })
+            .collect(),
+    );
+    d.table(
+        "sys",
+        "Thiết lập kernel",
+        "sysctl net",
+        GOT,
+        &["Tên", "Giá trị"],
+        sys.iter().map(|(k, v)| Row::new([format!("net.{}", k.replace('/', ".")), v.replace('\t', " đến ")])).collect(),
+    );
 }
 
 pub fn peer(s: &Secs, ip: &str, d: &mut Detail) {
@@ -434,7 +643,11 @@ pub fn peer(s: &Secs, ip: &str, d: &mut Detail) {
     let r: Vec<&str> = s.good("route").split_whitespace().collect();
     let after = |k: &str| r.iter().position(|x| *x == k).and_then(|i| r.get(i + 1)).copied().unwrap_or("");
     if !after("dev").is_empty() {
-        d.fact("Đi qua card", format!("{}{}", after("dev"), if after("via").is_empty() { ", cùng mạng".to_string() } else { format!(", cổng {}", after("via")) })).link = Some(format!("nic:{}", after("dev")));
+        d.fact(
+            "Đi qua card",
+            format!("{}{}", after("dev"), if after("via").is_empty() { ", cùng mạng".to_string() } else { format!(", cổng {}", after("via")) }),
+        )
+        .link = Some(format!("nic:{}", after("dev")));
     }
     if let Some(n) = neighbours(s.get("neigh")).first() {
         d.some("MAC", &n.cells[1]);
@@ -451,7 +664,10 @@ pub fn peer(s: &Secs, ip: &str, d: &mut Detail) {
         d.fact("Độ trễ", format!("{} đến {}", ms(min), ms(max)));
     }
     if !open.is_empty() {
-        d.fact("Đã trao đổi (kết nối đang mở)", format!("nhận {}, gửi {}", bytes(open.iter().map(|c| c.got).sum()), bytes(open.iter().map(|c| c.sent).sum())));
+        d.fact(
+            "Đã trao đổi (kết nối đang mở)",
+            format!("nhận {}, gửi {}", bytes(open.iter().map(|c| c.got).sum()), bytes(open.iter().map(|c| c.sent).sum())),
+        );
     }
     let wait = all.iter().filter(|c| c.state == "SYN-SENT").count();
     if wait > 0 {
@@ -470,7 +686,14 @@ pub fn peer(s: &Secs, ip: &str, d: &mut Detail) {
     let mut uses: Vec<Row> = use_.into_iter().map(|(k, (n, b))| Row::new([k, n.to_string(), bytes(b)]).weight(n as f64)).collect();
     uses.sort_by(|a, b| b.weight.total_cmp(&a.weight));
     d.table("uses", "Dùng để làm gì", format!("ss -tn dst {ip}"), s.st("conns"), &["Hướng", "Kết nối", "Dữ liệu"], uses);
-    d.table("conns", "Từng kết nối", format!("ss -tnpi dst {ip}"), s.st("conns"), &["Hướng", "Trạng thái", "Trễ", "Nhận", "Gửi", "Gửi lại", "Tiến trình"], all.iter().take(1000).map(|c| conn_row(c, false)).collect());
+    d.table(
+        "conns",
+        "Từng kết nối",
+        format!("ss -tnpi dst {ip}"),
+        s.st("conns"),
+        &["Hướng", "Trạng thái", "Trễ", "Nhận", "Gửi", "Gửi lại", "Tiến trình"],
+        all.iter().take(1000).map(|c| conn_row(c, false)).collect(),
+    );
     let ssh = s.get("ssh");
     let bad = ssh.lines().filter(|l| l.contains("Failed ") || l.contains("Invalid user") || l.contains("authenticating user")).count();
     let good = ssh.lines().filter(|l| l.contains("Accepted ")).count();
@@ -482,17 +705,40 @@ pub fn peer(s: &Secs, ip: &str, d: &mut Detail) {
     }
     let log = s.get("logins");
     if !log.trim().is_empty() {
-        let rows: Vec<Row> = log.lines().map(|l| {
-            let (f, rest) = words(l, 3);
-            let (at, stay) = visit(rest, s.zone);
-            Row { at, ..Row::new([f[0].to_string(), f[1].to_string(), stay]) }
-        }).collect();
+        let rows: Vec<Row> = log
+            .lines()
+            .map(|l| {
+                let (f, rest) = words(l, 3);
+                let (at, stay) = visit(rest, s.zone);
+                Row { at, ..Row::new([f[0].to_string(), f[1].to_string(), stay]) }
+            })
+            .collect();
         let dated = rows.iter().any(|r| r.at.is_some());
-        d.table("logins", "Phiên đăng nhập", format!("last -F -i | grep {ip}"), GOT, &["User", "Terminal", if dated { "Ở lại" } else { "Khi nào" }], rows);
+        d.table(
+            "logins",
+            "Phiên đăng nhập",
+            format!("last -F -i | grep {ip}"),
+            GOT,
+            &["User", "Terminal", if dated { "Ở lại" } else { "Khi nào" }],
+            rows,
+        );
     }
     // Without rights the log is silent, and that must not read as "nobody tried".
     if !s.root || !ssh.trim().is_empty() {
-        d.text("ssh", "Log SSH", format!("journalctl -t sshd | grep {ip}"), if s.root { GOT } else if ssh.trim().is_empty() { Denied } else { Partial }, "log", ssh);
+        d.text(
+            "ssh",
+            "Log SSH",
+            format!("journalctl -t sshd | grep {ip}"),
+            if s.root {
+                GOT
+            } else if ssh.trim().is_empty() {
+                Denied
+            } else {
+                Partial
+            },
+            "log",
+            ssh,
+        );
     }
 }
 

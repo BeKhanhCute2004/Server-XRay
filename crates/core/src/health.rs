@@ -3,21 +3,18 @@ use std::collections::BTreeMap;
 
 /// Databases and control ports that should rarely face every address.
 const SENSITIVE_PORTS: [(&str, &str); 7] = [
-    ("3306", "MySQL"), ("5432", "PostgreSQL"), ("6379", "Redis"), ("27017", "MongoDB"),
-    ("9200", "Elasticsearch"), ("11211", "Memcached"), ("2375", "Docker API"),
+    ("3306", "MySQL"),
+    ("5432", "PostgreSQL"),
+    ("6379", "Redis"),
+    ("27017", "MongoDB"),
+    ("9200", "Elasticsearch"),
+    ("11211", "Memcached"),
+    ("2375", "Docker API"),
 ];
 
-pub fn score(
-    host: &Host,
-    nodes: &mut BTreeMap<String, Node>,
-    groups: &BTreeMap<String, GroupStatus>,
-    log: &str,
-    mut out: Vec<Finding>,
-) -> Health {
+pub fn score(host: &Host, nodes: &mut BTreeMap<String, Node>, groups: &BTreeMap<String, GroupStatus>, log: &str, mut out: Vec<Finding>) -> Health {
     use Severity::*;
-    let mut add = |severity, penalty, title: String, node: Option<&str>| {
-        out.push(Finding { severity, penalty, title, node: node.map(Into::into) })
-    };
+    let mut add = |severity, penalty, title: String, node: Option<&str>| out.push(Finding { severity, penalty, title, node: node.map(Into::into) });
 
     if host.mem_total_kb > 0 {
         let free = host.mem_available_kb as f64 / host.mem_total_kb as f64 * 100.0;

@@ -41,7 +41,9 @@ fn target(dest: String, user: Option<String>) -> Result<(String, String, u16)> {
         Some((h, p)) if !p.contains(':') => (h.to_string(), p.parse().context("port không hợp lệ")?),
         _ => (rest, 22),
     };
-    if host.is_empty() || user.is_empty() { bail!("cần user@host") }
+    if host.is_empty() || user.is_empty() {
+        bail!("cần user@host")
+    }
     Ok((user, host, port))
 }
 
@@ -73,21 +75,31 @@ async fn main() -> Result<()> {
     let mut free = free.into_iter();
     match cmd.as_str() {
         "script" => match free.next() {
-            Some(id) => print!("{}", String::from_utf8_lossy(&xray_core::look::plan(&Ask { raw, ..Ask::new(&id) }, "NGẪU_NHIÊN").map_err(|e| anyhow!(e))?)),
+            Some(id) => {
+                print!("{}", String::from_utf8_lossy(&xray_core::look::plan(&Ask { raw, ..Ask::new(&id) }, "NGẪU_NHIÊN").map_err(|e| anyhow!(e))?))
+            }
             None => print!("{}", xray_core::SCAN_SCRIPT),
         },
-        "parse" => println!("{}", serde_json::to_string_pretty(&work::parse(&std::fs::read_to_string(free.next().ok_or_else(|| anyhow!(USAGE))?)?)?)?),
+        "parse" => {
+            println!("{}", serde_json::to_string_pretty(&work::parse(&std::fs::read_to_string(free.next().ok_or_else(|| anyhow!(USAGE))?)?)?)?)
+        }
         "open" | "scan" | "look" | "record" => {
             let me = std::env::var("USER").or_else(|_| std::env::var("USERNAME")).ok();
             let (user, host, ssh_port) = target(free.next().ok_or_else(|| anyhow!(USAGE))?, me)?;
             let place = if cmd == "look" { Some(free.next().ok_or_else(|| anyhow!(USAGE))?) } else { None };
-            if cmd == "record" && out.is_none() { bail!("record cần -o FILE") }
+            if cmd == "record" && out.is_none() {
+                bail!("record cần -o FILE")
+            }
             let c = Conn::open(Target { user, host, port: ssh_port, key, password, accept_new, sudo }).await?;
             match cmd.as_str() {
                 "open" => return serve::open(c, port, browser).await,
                 "scan" => {
                     let r = work::scan_raw(&c, work::WAIT).await?;
-                    if raw { print!("{r}") } else { println!("{}", serde_json::to_string_pretty(&work::parse(&r)?)?) }
+                    if raw {
+                        print!("{r}")
+                    } else {
+                        println!("{}", serde_json::to_string_pretty(&work::parse(&r)?)?)
+                    }
                     c.close().await;
                 }
                 "look" => {

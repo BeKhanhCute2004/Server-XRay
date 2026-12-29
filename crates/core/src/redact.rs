@@ -1,14 +1,10 @@
 //! Masks values that look like secrets, before anything is stored or shown.
 //! This is best effort: it cannot recognise every secret.
 
-const WORDS: [&str; 10] = [
-    "password", "passwd", "pwd", "secret", "token", "apikey", "api-key", "api_key", "credential", "private-key",
-];
+const WORDS: [&str; 10] = ["password", "passwd", "pwd", "secret", "token", "apikey", "api-key", "api_key", "credential", "private-key"];
 /// Short flags that carry a password as the next argument or glued to it,
 /// only for the programs that use them that way.
-const SHORT: [(&str, &str); 6] = [
-    ("mysql", "-p"), ("mysqldump", "-p"), ("mariadb", "-p"), ("redis-cli", "-a"), ("sshpass", "-p"), ("mongosh", "-p"),
-];
+const SHORT: [(&str, &str); 6] = [("mysql", "-p"), ("mysqldump", "-p"), ("mariadb", "-p"), ("redis-cli", "-a"), ("sshpass", "-p"), ("mongosh", "-p")];
 
 pub(crate) fn sensitive(name: &str) -> bool {
     let n = name.to_ascii_lowercase();
@@ -95,7 +91,11 @@ fn known_token(t: &str) -> bool {
     let long = |p: &str, n: usize| t.starts_with(p) && t.len() >= n;
     // crypt(3) hashes, cloud keys, GitHub and Slack tokens, JSON web tokens
     t.len() > 20 && t.starts_with('$') && t[1..].find('$').is_some_and(|i| i < 5)
-        || long("AKIA", 20) || long("ghp_", 30) || long("github_pat_", 30) || long("xoxb-", 20) || long("eyJ", 40) && t.matches('.').count() >= 2
+        || long("AKIA", 20)
+        || long("ghp_", 30)
+        || long("github_pat_", 30)
+        || long("xoxb-", 20)
+        || long("eyJ", 40) && t.matches('.').count() >= 2
 }
 
 /// Masks secrets inside a file, a log or a setting. Returns the text and how many were hidden.
@@ -146,14 +146,20 @@ pub fn line(l: &str, n: &mut usize) -> String {
             continue;
         }
         let mut j = i;
-        while j < b.len() && matches!(b[j], b'"' | b'\'') { j += 1; }
+        while j < b.len() && matches!(b[j], b'"' | b'\'') {
+            j += 1;
+        }
         let spaced = j < b.len() && matches!(b[j], b' ' | b'\t');
-        while j < b.len() && matches!(b[j], b' ' | b'\t') { j += 1; }
+        while j < b.len() && matches!(b[j], b' ' | b'\t') {
+            j += 1;
+        }
         let sep = j < b.len() && matches!(b[j], b'=' | b':');
         let first = l[..start].trim_matches(|c: char| c.is_whitespace() || "#;".contains(c)).is_empty();
         if sep {
             j += 1;
-            while j < b.len() && matches!(b[j], b'>' | b'=' | b' ' | b'\t') { j += 1; }
+            while j < b.len() && matches!(b[j], b'>' | b'=' | b' ' | b'\t') {
+                j += 1;
+            }
         } else if !(spaced && (redis || first && !word.contains('.'))) {
             continue;
         }

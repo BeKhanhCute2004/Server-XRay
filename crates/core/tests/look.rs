@@ -9,7 +9,12 @@ macro_rules! answer {
     };
 }
 fn rows<'a>(d: &'a Detail, part: &str) -> &'a [Row] {
-    d.parts.iter().find(|p| p.id == part).and_then(|p| p.table.as_ref()).map(|t| t.rows.as_slice()).unwrap_or_else(|| panic!("{} has no table {part}", d.id))
+    d.parts
+        .iter()
+        .find(|p| p.id == part)
+        .and_then(|p| p.table.as_ref())
+        .map(|t| t.rows.as_slice())
+        .unwrap_or_else(|| panic!("{} has no table {part}", d.id))
 }
 fn body<'a>(d: &'a Detail, part: &str) -> &'a str {
     &d.parts.iter().find(|p| p.id == part).and_then(|p| p.text.as_ref()).unwrap_or_else(|| panic!("{} has no text {part}", d.id)).body
@@ -164,7 +169,24 @@ fn an_answer_cut_anywhere_never_panics() {
     for cut in (0..raw.len()).step_by(997) {
         read(&Ask::new("svc:backup-nightly.service"), "xyz", &raw[..cut], 5);
     }
-    for id in ["dir:/x", "file:/x", "pid:1", "ctr:a", "port:tcp:public:1", "net", "cpu", "mem", "os", "disk:sda", "nic:eth0", "peer:10.0.0.1", "mnt:/", "size:/x", "big:/x", "grep:/x\ny"] {
+    for id in [
+        "dir:/x",
+        "file:/x",
+        "pid:1",
+        "ctr:a",
+        "port:tcp:public:1",
+        "net",
+        "cpu",
+        "mem",
+        "os",
+        "disk:sda",
+        "nic:eth0",
+        "peer:10.0.0.1",
+        "mnt:/",
+        "size:/x",
+        "big:/x",
+        "grep:/x\ny",
+    ] {
         read(&Ask::new(id), "xyz", b"", 5);
         read(&Ask::new(id), "xyz", b"\n@@xyz who\n", 5);
     }
@@ -179,7 +201,8 @@ fn file_contents_cannot_pretend_to_be_a_section() {
 
 /// What a line of shell would change on the server, if anything.
 fn harm(l: &str) -> Option<&'static str> {
-    const WORDS: [&str; 15] = ["rm", "mv", "cp", "tee", "kill", "chmod", "chown", "touch", "mkdir", "mktemp", "ln", "truncate", "reboot", "mount", "umount"];
+    const WORDS: [&str; 15] =
+        ["rm", "mv", "cp", "tee", "kill", "chmod", "chown", "touch", "mkdir", "mktemp", "ln", "truncate", "reboot", "mount", "umount"];
     const PHRASES: [&str; 7] = ["systemctl restart", "systemctl stop", "docker rm", "docker stop", "docker exec", " -delete", "sed -i"];
     let first = |c: &str| c.split_whitespace().find(|w| !matches!(*w, "$T" | "$L" | "do" | "then" | "else" | "!")).unwrap_or("").to_string();
     if let Some(w) = WORDS.into_iter().find(|w| l.split(['|', ';', '&', '(', ')', '`', '{']).any(|c| first(c) == *w)) {
@@ -189,11 +212,13 @@ fn harm(l: &str) -> Option<&'static str> {
         return Some(p);
     }
     // Output goes nowhere but back over SSH, or to /dev/null.
-    l.match_indices('>').any(|(i, _)| {
-        let to = l[i + 1..].trim_start_matches(['>', ' ']);
-        let quoted = l[..i].matches('\'').count() % 2 == 1 || l[..i].matches('"').count() % 2 == 1;
-        !quoted && !to.starts_with("/dev/null") && !to.starts_with('&')
-    }).then_some(">")
+    l.match_indices('>')
+        .any(|(i, _)| {
+            let to = l[i + 1..].trim_start_matches(['>', ' ']);
+            let quoted = l[..i].matches('\'').count() % 2 == 1 || l[..i].matches('"').count() % 2 == 1;
+            !quoted && !to.starts_with("/dev/null") && !to.starts_with('&')
+        })
+        .then_some(">")
 }
 
 #[test]
@@ -201,7 +226,25 @@ fn scripts_only_read() {
     for bad in ["$T rm -f /a", "echo x > /etc/a", "has a && kill 1", "if a; then mv b c; fi", "echo 1 >>/a", "x=$(mktemp)"] {
         assert!(harm(bad).is_some(), "the check itself misses: {bad}");
     }
-    let ids = ["dir:/a", "size:/a", "big:/a", "file:/a", "grep:/a\nb", "mnt:/a", "pid:1", "svc:a", "ctr:a", "port:tcp:public:1", "nic:a", "net", "peer:10.0.0.1", "disk:sda", "cpu", "mem", "os"];
+    let ids = [
+        "dir:/a",
+        "size:/a",
+        "big:/a",
+        "file:/a",
+        "grep:/a\nb",
+        "mnt:/a",
+        "pid:1",
+        "svc:a",
+        "ctr:a",
+        "port:tcp:public:1",
+        "nic:a",
+        "net",
+        "peer:10.0.0.1",
+        "disk:sda",
+        "cpu",
+        "mem",
+        "os",
+    ];
     let looks = ids.map(|id| (id, String::from_utf8(plan(&Ask::new(id), "xyz").unwrap()).unwrap()));
     for (id, s) in looks.iter().map(|(a, b)| (*a, b.as_str())).chain([("scan", xray_core::SCAN_SCRIPT)]) {
         for l in s.lines().filter(|l| !l.trim_start().starts_with('#')) {

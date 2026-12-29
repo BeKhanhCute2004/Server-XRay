@@ -75,7 +75,32 @@ fn cap(kind: &str) -> usize {
 
 /// Folders full of files nobody opens during an investigation.
 fn dull(path: &str) -> bool {
-    let skip = ["/sys", "/dev", "/run", "/boot", "/snap", "/lost+found", "/usr/lib", "/usr/share", "/usr/include", "/usr/src", "/lib", "/bin", "/sbin", "/usr/bin", "/usr/sbin", "/var/lib/dpkg", "/var/lib/apt", "/var/cache", "/etc/ssl/certs", "/etc/alternatives", "/etc/rc", "/etc/apparmor.d/", "/var/lib/docker/overlay2", "/var/lib/docker/rootfs"];
+    let skip = [
+        "/sys",
+        "/dev",
+        "/run",
+        "/boot",
+        "/snap",
+        "/lost+found",
+        "/usr/lib",
+        "/usr/share",
+        "/usr/include",
+        "/usr/src",
+        "/lib",
+        "/bin",
+        "/sbin",
+        "/usr/bin",
+        "/usr/sbin",
+        "/var/lib/dpkg",
+        "/var/lib/apt",
+        "/var/cache",
+        "/etc/ssl/certs",
+        "/etc/alternatives",
+        "/etc/rc",
+        "/etc/apparmor.d/",
+        "/var/lib/docker/overlay2",
+        "/var/lib/docker/rootfs",
+    ];
     // Files of a container are read through /proc/PID/root, which is worth keeping at the top level only.
     let inside = path.strip_prefix("/proc/").map(|p| !p.contains("/root") || p.matches('/').count() > 3);
     inside.unwrap_or(false) || skip.iter().any(|s| path.starts_with(s)) || path.contains("/node_modules/") || path.contains("/.git/")
@@ -91,7 +116,8 @@ fn rank(id: &str, depth: usize) -> i64 {
         "size" | "big" => 5,
         _ => 6,
     };
-    let near = ["/etc/nginx", "/etc/systemd/system", "/data", "/opt", "/srv", "/home", "/var/log", "/var/www", "/root"].iter().any(|p| arg.starts_with(p));
+    let near =
+        ["/etc/nginx", "/etc/systemd/system", "/data", "/opt", "/srv", "/home", "/var/log", "/var/www", "/root"].iter().any(|p| arg.starts_with(p));
     base * 10 + depth as i64 * 4 - if near { 8 } else { 0 }
 }
 
@@ -123,27 +149,43 @@ pub async fn record(c: Arc<Conn>, extra: Vec<String>, only: bool, minutes: u64) 
     let mut add = |heap: &mut BinaryHeap<_>, id: String, depth: usize, always: bool| {
         let kind = id.split(':').next().unwrap_or("").to_string();
         let arg = id.split_once(':').map(|x| x.1).unwrap_or("");
-        if !always && matches!(kind.as_str(), "dir" | "file" | "size") && dull(arg) || !seen.insert(id.clone()) { return }
+        if !always && matches!(kind.as_str(), "dir" | "file" | "size") && dull(arg) || !seen.insert(id.clone()) {
+            return;
+        }
         heap.push((std::cmp::Reverse((if always { -100 } else { rank(&id, depth) }, id)), kind, depth));
     };
-    for id in extra { add(&mut heap, Ask::new(&id).id, 0, true) }
-    for id in ["os", "net", "cpu", "mem", "dir:/", "size:/", "big:/"].into_iter().filter(|_| !only) { add(&mut heap, id.into(), 0, false) }
+    for id in extra {
+        add(&mut heap, Ask::new(&id).id, 0, true)
+    }
+    for id in ["os", "net", "cpu", "mem", "dir:/", "size:/", "big:/"].into_iter().filter(|_| !only) {
+        add(&mut heap, id.into(), 0, false)
+    }
     for n in snapshot.nodes.iter().filter(|_| !only) {
         match n.kind {
             Kind::Mount => {
                 add(&mut heap, n.id.clone(), 0, false);
-                for k in ["dir", "size", "big"] { add(&mut heap, format!("{k}:{}", n.label), 1, false) }
+                for k in ["dir", "size", "big"] {
+                    add(&mut heap, format!("{k}:{}", n.label), 1, false)
+                }
             }
             Kind::Volume => {
-                if let Some(p) = n.detail.get("path") { add(&mut heap, format!("dir:{p}"), 1, false) }
+                if let Some(p) = n.detail.get("path") {
+                    add(&mut heap, format!("dir:{p}"), 1, false)
+                }
             }
             Kind::Process => {}
             _ => add(&mut heap, n.id.clone(), 0, false),
         }
-        for m in &n.members { add(&mut heap, format!("pid:{}", m.pid), 1, false) }
+        for m in &n.members {
+            add(&mut heap, format!("pid:{}", m.pid), 1, false)
+        }
     }
-    for n in snapshot.host.nics.iter().filter(|_| !only) { add(&mut heap, format!("nic:{}", n.name), 0, false) }
-    for d in snapshot.host.disks.iter().filter(|_| !only) { add(&mut heap, format!("disk:{}", d.name), 0, false) }
+    for n in snapshot.host.nics.iter().filter(|_| !only) {
+        add(&mut heap, format!("nic:{}", n.name), 0, false)
+    }
+    for d in snapshot.host.disks.iter().filter(|_| !only) {
+        add(&mut heap, format!("disk:{}", d.name), 0, false)
+    }
 
     let end = Instant::now() + Duration::from_secs(minutes * 60);
     let mut details = BTreeMap::new();
@@ -152,7 +194,9 @@ pub async fn record(c: Arc<Conn>, extra: Vec<String>, only: bool, minutes: u64) 
         while jobs.len() < 3 && Instant::now() < end {
             let Some((std::cmp::Reverse((_, id)), kind, depth)) = heap.pop() else { break };
             let n = used.entry(kind.clone()).or_default();
-            if *n >= cap(&kind) { continue }
+            if *n >= cap(&kind) {
+                continue;
+            }
             *n += 1;
             let (c, names) = (c.clone(), names.clone());
             jobs.spawn(async move { (look(&c, &Ask::new(&id), &names).await, id, depth) });
@@ -163,14 +207,22 @@ pub async fn record(c: Arc<Conn>, extra: Vec<String>, only: bool, minutes: u64) 
             // A process that ended between the scan and now is not worth keeping.
             Ok(d) if !d.found && id.starts_with("pid:") => {}
             Ok(mut d) => {
-                let links = d.facts.iter().filter_map(|f| f.link.clone()).chain(d.parts.iter().filter_map(|p| p.table.as_ref()).flat_map(|t| t.rows.iter().filter_map(|r| r.link.clone())));
+                let links = d
+                    .facts
+                    .iter()
+                    .filter_map(|f| f.link.clone())
+                    .chain(d.parts.iter().filter_map(|p| p.table.as_ref()).flat_map(|t| t.rows.iter().filter_map(|r| r.link.clone())));
                 for l in links.filter(|_| !only) {
-                    if let Some(p) = l.strip_prefix("dir:").filter(|p| p.matches('/').count() < 4) { add(&mut heap, format!("size:{p}"), depth + 1, false) }
+                    if let Some(p) = l.strip_prefix("dir:").filter(|p| p.matches('/').count() < 4) {
+                        add(&mut heap, format!("size:{p}"), depth + 1, false)
+                    }
                     add(&mut heap, l, depth + 1, false);
                 }
                 shorten(&mut d);
                 details.insert(id, d);
-                if details.len() % 25 == 0 { eprintln!("Đã đọc {} chỗ", details.len()) }
+                if details.len() % 25 == 0 {
+                    eprintln!("Đã đọc {} chỗ", details.len())
+                }
             }
             Err(e) => eprintln!("Bỏ qua {id}: {e:#}"),
         }

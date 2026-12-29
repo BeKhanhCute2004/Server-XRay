@@ -117,6 +117,65 @@ fn a_partition_that_can_only_be_read_is_never_too_full() {
 }
 
 #[test]
+fn whoever_may_use_sudo_is_named() {
+    let look = |sudoers: &str| {
+        let users = "root:x:0:0:root:/root:/bin/bash\nan:x:1000:1000::/home/an:/bin/bash\nbinh:x:1001:1001::/home/binh:/bin/bash\nchi:x:1002:27::/home/chi:/bin/sh\nwww:x:33:33::/var/www:/usr/sbin/nologin";
+        let raw = format!("\n@@xyz who\n1000\n1798536873 +0700\n7\n\n@@xyz end who 0\n\n@@xyz users\n{users}\n\n@@xyz end users 0\n\n@@xyz groups\nroot:x:0:\nsudo:x:27:\nadmin:x:115:\ndocker:x:998:binh\nan:x:1000:\n\n@@xyz end groups 0\n\n@@xyz sudoers\n{sudoers}\n\n@@xyz end sudoers 0\n");
+        read(&Ask::new("os"), "xyz", raw.as_bytes(), 5)
+    };
+    let table = |d: &Detail, id: &str| rows(d, id).iter().map(|r| format!("{} [{}]", r.cells.join("|"), r.tag)).collect::<Vec<_>>();
+    let d = look("/etc/sudoers:root ALL=(ALL:ALL) ALL\n/etc/sudoers:%admin ALL=(ALL) ALL\n/etc/sudoers:%quantri ALL=(ALL) ALL\n/etc/sudoers:%sudo ALL=(ALL:ALL) ALL\n/etc/sudoers.d/an:an ALL=(ALL) NOPASSWD: ALL\n/etc/sudoers.d/web:binh ALL=(root) /usr/bin/systemctl restart nginx");
+    assert_eq!(
+        table(&d, "sudoers"),
+        [
+            "nhóm sudo (chi)|mọi lệnh|có|/etc/sudoers [on]",
+            "an|mọi lệnh|không hỏi|/etc/sudoers.d/an [on]",
+            "binh|/usr/bin/systemctl restart nginx|có|/etc/sudoers.d/web [on]",
+            "nhóm admin (chưa có ai)|mọi lệnh|có|/etc/sudoers []",
+            "nhóm quantri (server không có nhóm này)|mọi lệnh|có|/etc/sudoers []",
+        ]
+    );
+    let users: Vec<String> = rows(&d, "users").iter().map(|r| format!("{} {}", r.cells[0], r.cells[2])).collect();
+    assert_eq!(users, ["root ", "an sudo", "binh docker", "chi sudo"]);
+    let part = |d: &Detail| d.parts.iter().find(|p| p.id == "sudoers").map(|p| p.status);
+    assert_eq!(
+        (part(&d), part(&look("?/etc/sudoers")), part(&look("?/etc/sudoers\n/etc/sudoers.d/a:an ALL=ALL"))),
+        (Some(GroupStatus::Ok), Some(GroupStatus::Denied), Some(GroupStatus::Partial))
+    );
+    // Everybody is root here, but on openSUSE only whoever knows root's password is.
+    assert!(says(&look("/etc/sudoers.d/x:ALL ALL=(ALL) NOPASSWD: ALL"), "Tài khoản nào cũng làm được mọi việc bằng quyền root"));
+    let suse = look("/usr/etc/sudoers:Defaults targetpw\n/usr/etc/sudoers:ALL ALL=(ALL) ALL\n/etc/sudoers.d/an:an ALL=(ALL) ALL");
+    assert!(suse.notes.iter().all(|n| n.severity != Crit));
+    assert_eq!(table(&suse, "sudoers"), ["mọi tài khoản|mọi lệnh|của root|/usr/etc/sudoers []", "an|mọi lệnh|của root|/etc/sudoers.d/an []"]);
+    let ldap =
+        look("/etc/sudoers:%domain\\ admins ALL=(ALL) ALL\n\n@@xyz end sudoers 0\n\n@@xyz nss\ngroup: files sss\n\n@@xyz end nss 0\n\n@@xyz x");
+    assert_eq!(table(&ldap, "sudoers"), ["nhóm domain admins (thành viên nằm ở LDAP hay AD)|mọi lệnh|có|/etc/sudoers [on]"]);
+}
+
+#[test]
+fn docker_says_how_much_space_it_takes() {
+    let look = |ctr: &str| {
+        let raw = include_str!("look/mnt.txt").replace(" /data\n", " /\n").replace(" /data ", " / ") + &format!("\n@@xyz ctr\n{ctr}\n");
+        read(&Ask::new("mnt:/"), "xyz", raw.as_bytes(), 5)
+    };
+    let d = look("@docker\nTYPE            TOTAL     ACTIVE    SIZE      RECLAIMABLE\nImages          34        19        25.01GB   11.65GB (46%)\nContainers      19        19        281.7MB   0B (0%)\nLocal Volumes   47        1         5.761kB   5.761kB (100%)\nBuild Cache     14        0         30.82MB   20.48kB\n@@xyz end ctr 0");
+    let got: Vec<String> = rows(&d, "docker").iter().map(|r| r.cells.join("|")).collect();
+    assert_eq!(
+        got,
+        [
+            "Image|23.3 GB|10.8 GB|34, đang dùng 19",
+            "Container, phần ghi thêm|269 MB||19, đang dùng 19",
+            "Volume|5.6 KB|5.6 KB|47, đang dùng 1",
+            "Cache lúc build|29.4 MB|20.0 KB|14, đang dùng 0"
+        ]
+    );
+    assert!(says(&d, "10.8 GB là image và cache mà không container nào dùng. docker image prune -a và docker builder prune"), "{:?}", d.notes);
+    let part = |d: &Detail| d.parts.iter().find(|p| p.id == "docker").map(|p| p.status);
+    assert_eq!(part(&look("@docker\npermission denied while trying to connect to the docker API\n@@xyz end ctr 1")), Some(GroupStatus::Denied));
+    assert_eq!(part(&look("@podman\n@@xyz end ctr 127")), None);
+}
+
+#[test]
 fn a_port_knows_its_program_callers_and_firewall_rules() {
     let d = answer!("port", "port:tcp:public:443");
     assert_eq!((link(&d, "Chương trình đang nghe"), link(&d, "Thuộc về")), (Some("pid:503"), Some("svc:nginx.service")));

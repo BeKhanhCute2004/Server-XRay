@@ -321,6 +321,12 @@ impl Conn {
             return Err(fail("refused", "Server này không có lệnh sudo."));
         }
         let user = self.user().to_string();
+        // The last one is how the sudo of Ubuntu 26.04 says it, before it asks for any password.
+        let barred = |e: &str| ["sudoers", "not allowed", "may not run", "afraid I can't"].iter().any(|w| e.contains(w));
+        let no = || fail("refused", format!("User {user} không được dùng sudo trên server này."));
+        if barred(&r.err) {
+            return Err(no());
+        }
         for n in 0..3 {
             let q = Question::Sudo { host: self.server().host.clone(), user: user.clone(), again: n > 0 };
             let p = Zeroizing::new(ask.ask(q).await?.into_iter().next().unwrap_or_default());
@@ -334,8 +340,8 @@ impl Conn {
                 return Ok(());
             }
             let e = r.err.trim();
-            if ["sudoers", "not allowed", "may not run"].iter().any(|w| e.contains(w)) {
-                return Err(fail("refused", format!("User {user} không được dùng sudo trên server này.")));
+            if barred(e) {
+                return Err(no());
             }
             if e.contains("tty") {
                 return Err(fail(

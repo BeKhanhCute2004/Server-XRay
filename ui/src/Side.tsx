@@ -6,6 +6,7 @@ import { PLACE, clean, inside, isShare, dead, nameOf, needle, placeOf, split } f
 import { useOps } from './ops';
 import { Absent, type Source } from './source';
 import type { Detail, Snapshot, XNode } from './types';
+import { lack } from './words';
 
 export type Go = (id: string, part?: string) => void;
 const KIND: Record<XNode['kind'], string> = { port: 'Port', peer: 'Máy kết nối', service: 'Service', container: 'Container', process: 'Tiến trình', volume: 'Volume', mount: 'Phân vùng' };
@@ -122,7 +123,10 @@ export function CaseSide({ c, src, go, can, onLit }: { c: Case; src: Source; go:
 
   const steps = c.steps.map((st, i) => {
     const ids = st.at(s), have = ids.map(id => got[id]), wait = !!st.heavy && src.live && !asked.includes(i) && have.some(x => !x);
-    return { st, i, ids, wait, busy: !wait && have.some(x => !x), v: judge(st, have.filter(isDetail), s), error: have.length > 0 && have.every(x => x && !isDetail(x)) ? (have[0] as { error: string }).error : '' };
+    const v = judge(st, have.filter(isDetail), s), lost = have.some(x => x && !isDetail(x)), some = v.notes.length + v.clues.length > 0, gap = v.gap ?? (lost && 'failed');
+    const error = have.length > 0 && have.every(x => x && !isDetail(x)) ? (have[0] as { error: string }).error : '';
+    // Never "there is none" when nobody could look.
+    return { st, i, ids, wait, busy: !wait && have.some(x => !x), v, gap, tail: error || (gap ? `${some ? 'Có thể còn nữa' : 'Chưa biết chắc'}. ${v.why ?? lack(gap, src.info?.root)}` : some ? '' : st.none) };
   });
   const seen = steps.flatMap(x => [...x.v.notes, ...x.v.clues.filter(k => k.severity === 'warn' || k.severity === 'crit')]).flatMap(k => (k.link ? [k.link] : [])).join('\n');
   useEffect(() => { onLit(new Set(seen.split('\n').filter(Boolean))); }, [seen]); // eslint-disable-line
@@ -130,7 +134,7 @@ export function CaseSide({ c, src, go, can, onLit }: { c: Case; src: Source; go:
   const clock = Math.max(s.host.now || s.taken_at, ...Object.values(got).filter(isDetail).map(d => d.taken_at));
   const done = steps.every(x => !x.busy), all = steps.flatMap(x => x.v.notes), first = all.find(n => n.severity === 'crit') ?? all[0];
   const line = (k: Clue) => `${k.text}${k.note ? `: ${k.note}` : ''}${k.at ? ` (${moment(k.at)})` : ''}`;
-  const text = [`${s.host.hostname}, ${moment(s.host.now || s.taken_at)} giờ server. ${c.name}`, ...steps.filter(x => !x.wait).flatMap(x => [`${x.i + 1}. ${x.st.ask}`, ...[...x.v.notes, ...x.v.clues].map(k => `   ${k.severity === 'crit' || k.severity === 'warn' ? '! ' : '- '}${line(k)}`), ...(x.v.notes.length + x.v.clues.length ? [] : [`   ${x.error || x.st.none}`])])].join('\n');
+  const text = [`${s.host.hostname}, ${moment(s.host.now || s.taken_at)} giờ server. ${c.name}`, ...steps.filter(x => !x.wait).flatMap(x => [`${x.i + 1}. ${x.st.ask}`, ...[...x.v.notes, ...x.v.clues].map(k => `   ${k.severity === 'crit' || k.severity === 'warn' ? '! ' : '- '}${line(k)}`), ...(x.tail ? [`   ${x.tail}`] : [])])].join('\n');
   const Item = ({ k }: { k: Clue }) => {
     const body = <><span>{k.severity && k.severity !== 'ok' && <i className={k.severity} />}{k.text}</span>{(k.note || k.at) && <small>{k.note}{k.at ? <>{k.note && <br />}{ago(k.at, clock)}</> : ''}</small>}</>;
     return <li>{k.link && can(k.link) ? <button onClick={() => go(k.link!, k.part)}>{body}</button> : <p>{body}</p>}</li>;
@@ -140,14 +144,14 @@ export function CaseSide({ c, src, go, can, onLit }: { c: Case; src: Source; go:
       <p className="kind">Điều tra</p>
       <h2>{c.name}</h2>
       <p className="read">{c.lead}</p>
-      <p role="status" className={`note ${done ? (first?.severity ?? 'ok') : 'info'}`}>{!done ? 'Đang đọc từng chỗ...' : first ? <><b>Đáng nghi nhất:</b> {first.text}</> : 'Chưa thấy gì bất thường ở các bước này.'}</p>
+      <p role="status" className={`note ${done ? (first?.severity ?? 'ok') : 'info'}`}>{!done ? 'Đang đọc từng chỗ...' : first ? <><b>Đáng nghi nhất:</b> {first.text}</> : steps.some(x => x.gap && !x.wait) ? 'Chưa thấy gì bất thường, nhưng có bước chưa đọc được hết.' : 'Chưa thấy gì bất thường ở các bước này.'}</p>
       <ol>{steps.map(x => (
         <li key={x.st.ask} className={x.busy || x.wait ? 'wait' : x.v.severity}>
           <h3>{x.st.ask}</h3>
           {x.wait ? <button onClick={() => setAsked(a => [...a, x.i])}>Đo {x.ids[0].split(':')[1]}</button>
             : <>
               {(x.v.notes.length > 0 || x.v.clues.length > 0) && <ul className="rows tight">{x.v.notes.map(k => <Item key={k.text} k={k} />)}{x.v.clues.map((k, i) => <Item key={k.text + i} k={k} />)}</ul>}
-              {x.busy ? <p className="hint">Đang đọc...</p> : x.error ? <p className="hint">{x.error}</p> : !x.v.notes.length && !x.v.clues.length && <p className="hint">{x.st.none}</p>}
+              {(x.busy || x.tail) && <p className="hint">{x.busy ? 'Đang đọc...' : x.tail}</p>}
             </>}
         </li>
       ))}</ol>

@@ -46,7 +46,7 @@ Chưa có server để thử thì bấm **Xem máy mẫu** ở màn hình đầu
 
 **Nhìn toàn cảnh.** Ai đang nối vào, qua port nào, tới phần mềm nào, phần mềm đó dùng ổ đĩa nào. Chỗ có vấn đề được tô màu kèm lý do, cộng lại thành điểm sức khỏe. Lọc theo vấn đề, port mở ra ngoài, container; tìm theo tên, port, đường dẫn, PID, IP. Máy yếu hoặc cần in thì chuyển sang bản vẽ 2D.
 
-**Đi sâu từng chỗ.** Thư mục nào chiếm chỗ, file nào nặng nhất, nội dung file kèm metadata, log của một service, tiến trình và port bên trong container, luật firewall, chứng chỉ sắp hết hạn, file đã xóa mà chưa nhả chỗ.
+**Đi sâu từng chỗ.** Thư mục nào chiếm chỗ, file nào nặng nhất, nội dung file kèm metadata, log của một service, tiến trình và port bên trong container, luật firewall, chứng chỉ sắp hết hạn, file đã xóa mà chưa nhả chỗ, ai được dùng sudo và được làm gì.
 
 **Bảy bài điều tra có hướng dẫn.** Ổ đĩa đầy, máy chạy chậm, không vào được web, service chết, hết RAM, vừa thay đổi gì, nghi có người lạ.
 
@@ -88,7 +88,7 @@ Có một ngoại lệ: server đang gắn một ổ sshfs, rclone hay s3fs mà 
 
 ## Giới hạn đã biết
 
-- Server phải là Linux có `sh`, `awk`, `sed`. Đã thử trên Ubuntu 16.04 tới 24.04, Debian 10 tới 12, Rocky 8 và 9, CentOS 7, Alpine 3.20 và 3.25.
+- Server phải là Linux có `sh`, `awk`, `sed`. Đã thử trên Ubuntu 16.04 tới 26.04, Debian 10 tới 13, Rocky 8 tới 10, CentOS 7, Amazon Linux 2023, openSUSE Leap 15.6 và 16.0, Alpine 3.20 và 3.25.
 - Tài khoản thường vẫn dùng được, nhưng thiếu log, chủ của port và container. Chỗ nào không đọc được đều ghi rõ.
 - Tốc độ CPU, mạng và ổ đĩa được đo trong khoảng nửa giây, nên chỉ là một khoảnh khắc.
 - Cảnh chỉ tự cập nhật ngay sau mỗi lệnh khi shell là bash. Shell khác thì cập nhật chậm hơn một chút.
@@ -120,7 +120,7 @@ Bản cài nằm ở `target\release\bundle\nsis`, lệnh dòng lệnh ở `targ
 | `crates/desktop` | App Windows (Tauri 2), gọi thẳng engine, không mở port nào |
 | `crates/cli` | Lệnh `xray`, và máy chủ nhỏ trên `127.0.0.1` cho `xray open` |
 | `ui` | Giao diện: React, three.js, xterm.js, CodeMirror, đóng thành một file HTML |
-| `tests` | Kiểm thử với 13 server Linux trong container và bằng cách bấm giao diện thật |
+| `tests` | Kiểm thử với 19 server Linux trong container và bằng cách bấm giao diện thật |
 | `samples` | Phiên mẫu và cách dựng lại máy ảo mẫu |
 
 Kiểm tra trước khi sửa gì: `cargo test`, `cargo clippy --all-targets -- -D warnings`, và `npm run check` trong `ui`. Cách chạy phần kiểm thử với server thật nằm ở [tests/e2e/README.md](tests/e2e/README.md).

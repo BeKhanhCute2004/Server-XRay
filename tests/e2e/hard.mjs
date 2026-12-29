@@ -5,7 +5,8 @@
 import { execFile, execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { connect, createServer } from 'node:net';
-const XRAY = process.env.XRAY ?? 'target/release/xray', OUT = process.env.OUT ?? '/tmp/e2e', BOX = 'xe-ubuntu2404', IP = '10.77.0.11';
+import { IPS } from './lib.mjs';
+const XRAY = process.env.XRAY ?? 'target/release/xray', OUT = process.env.OUT ?? '/tmp/e2e', NAME = process.env.BOX ?? 'ubuntu2404', BOX = `xe-${NAME}`, IP = IPS[NAME];
 const CLI = process.env.DOCKER_CLI ?? execFileSync('sh', ['-c', 'readlink -f "$(command -v docker)"'], { encoding: 'utf8' }).trim();
 const sh = cmd => execFileSync('docker', ['exec', BOX, 'sh', '-c', cmd], { encoding: 'utf8' });
 const later = cmd => execFileSync('docker', ['exec', '-d', BOX, 'sh', '-c', cmd]);
@@ -23,10 +24,12 @@ const check = (ok, what) => { console.log(`  ${ok ? 'đạt' : 'SAI'}  ${what}`)
 const quiet = () => sh("for p in /proc/[0-9]*; do tr '\\0' ' ' < $p/cmdline 2>/dev/null; echo; done").split('\n').filter(l => /sh -s|nice -n 19|docker (ps|inspect)/.test(l));
 
 // With PAM: takes the key at once and then needs 12 seconds to set up the session. A broken systemd-logind, DNS or LDAP does the same.
+// The borrowed sshd only gets along with the PAM of the system it comes from.
+const pam = NAME === 'ubuntu2404';
 const stop = '[ ! -f /run/slow.pid ] || kill $(cat /run/slow.pid); rm -f /etc/pam.d/sshd.bin /etc/xsshd/slow /run/slow.*';
 sh(`${stop}; printf 'auth required pam_permit.so\\naccount required pam_permit.so\\nsession optional pam_exec.so quiet /bin/sleep 12\\n' > /etc/pam.d/sshd.bin
 sed -e 's/^Port .*/Port 2225/' -e 's#^PidFile .*#PidFile /run/slow.pid#' -e '/^UsePAM/d' -e '$aUsePAM yes' /etc/xsshd/config > /etc/xsshd/slow; /xsshd/sshd -r -f /etc/xsshd/slow -E /run/slow.log`);
-const slow = run('scan', `root@${IP}`, '-p', '2225');
+const slow = pam && run('scan', `root@${IP}`, '-p', '2225');
 
 console.log('Đường truyền chậm: 300 ms cho mỗi vòng đi về');
 {
@@ -43,8 +46,8 @@ console.log('Đường truyền chậm: 300 ms cho mỗi vòng đi về');
   line.close();
 }
 
-console.log('Đăng nhập được ngay nhưng 12 giây sau mới có phiên');
-{
+if (pam) {
+  console.log('Đăng nhập được ngay nhưng 12 giây sau mới có phiên');
   const { ok, ms, err } = await slow, logins = Number(sh('grep -c "Accepted publickey" /run/slow.log || true'));
   check(ok && ms > 12000, `chờ rồi vẫn quét được, sau ${ms} ms ${ok ? '' : err.slice(-200)}`);
   check(logins === 1, `chỉ đăng nhập ${logins} lần`);
@@ -149,5 +152,7 @@ await sleep(5000);
   check(fact(port, 'Đang nối') === '3000 kết nối' && port.v.notes.some(n => n.text.includes('kết nối. Đã đếm đủ')), `bấm vào port đó: ${fact(port, 'Đang nối')}, ${port.ms} ms`);
   check(/^600\d trên/.test(fact(proc, 'File đang mở')), `bấm vào tiến trình đó: mở ${fact(proc, 'File đang mở')} file, ${proc.ms} ms`);
 }
+// The next suite finds the server quiet again.
+sh('pkill -f "^python3 -c" || true');
 console.log(bad ? `\n${bad} chỗ sai` : '\nTất cả đều đạt');
 process.exit(bad ? 1 : 0);

@@ -2,8 +2,9 @@
 //   node matrix.mjs [name...]      XRAY=path to the binary, OUT=folder used by up.sh
 import { execFile, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';
+import { IPS } from './lib.mjs';
 const XRAY = process.env.XRAY ?? 'target/release/xray', OUT = process.env.OUT ?? '/tmp/e2e';
-const NAMES = ['ubuntu2404', 'ubuntu2204', 'ubuntu2004', 'ubuntu1804', 'ubuntu1604', 'debian12', 'debian11', 'debian10', 'rockylinux9', 'rockylinux8', 'centos7', 'alpine', 'openrc'];
+const NAMES = Object.keys(IPS);
 const pick = process.argv.slice(2), secrets = /Bi-mat|Mat-khau/;
 const PLACES = ['os', 'net', 'cpu', 'mem', 'disk:vda', 'nic:eth0', 'mnt:/', 'dir:/etc', 'dir:/', 'file:/etc/passwd', 'file:/srv/app/.env', 'file:/etc/app.conf', 'file:/srv/app/wp-config.php', 'file:/etc/wireguard/wg0.conf', 'file:/etc/cron.daily/backup-db', 'file:/srv/app/deploy.yaml', 'file:/srv/app/secrets/db', 'file:/srv/app/.pgpass',
   'size:/etc', 'big:/', 'grep:/etc:root', 'grep:/srv/app:define', 'grep:/srv/app:db', 'grep:/etc:mysqldump', 'grep:/srv/app/deploy.yaml:value', 'pid:1', 'svc:shop-api.service', 'svc:backup.service', 'port:tcp:public:8080', 'peer:10.77.0.1'];
@@ -20,7 +21,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 let bad = 0;
 
 async function one(name) {
-  const ip = `10.77.0.${11 + NAMES.indexOf(name)}`, on = user => [`${user}@${ip}`, '-i', `${OUT}/key`, '--accept-new'];
+  const ip = IPS[name], on = user => [`${user}@${ip}`, '-i', `${OUT}/key`, '--accept-new'];
   const say = [], check = (ok, what) => { if (!ok) { bad++; say.push(`  SAI  ${what}`); } };
   const bare = ['alpine', 'openrc'].includes(name), row = { name };
   // What a visit may leave behind: only the login records that sshd itself keeps.
@@ -63,6 +64,9 @@ async function one(name) {
     check(!secrets.test(r.out), `${user} ${p}: bí mật lọt ra`);
     for (const x of d.parts) if (x.status === 'failed') places.push(`${user} ${p} ${x.id}`);
     if (!d.found && !(name === 'alpine' && p.startsWith('svc:'))) places.push(`${user} ${p} không thấy`);
+    // deploy may use sudo by a file of its own, without being in any group.
+    const may = p === 'os' && d.parts.find(x => x.id === 'sudoers');
+    if (may) check(user === 'root' ? may.status === 'ok' && may.table.rows.some(r => r.cells[0] === 'deploy' && r.cells[1] === 'mọi lệnh' && r.cells[3] === '/etc/sudoers.d/deploy') : may.status !== 'ok', `${user}: ai được dùng sudo: ${may.status} ${JSON.stringify(may.table?.rows.map(r => r.cells))}`);
   }
   row.failed = places.join('; ') || 'không';
 
@@ -88,7 +92,7 @@ await Promise.all(Array.from({ length: 4 }, async () => {
 // Speed is measured on its own: one scan at a time, the middle one of three.
 for (const r of rows.filter(r => r.os)) {
   const t = [];
-  for (let i = 0; i < 3; i++) t.push((await run(['scan', `root@10.77.0.${11 + NAMES.indexOf(r.name)}`, '-i', `${OUT}/key`, '--accept-new'])).ms);
+  for (let i = 0; i < 3; i++) t.push((await run(['scan', `root@${IPS[r.name]}`, '-i', `${OUT}/key`, '--accept-new'])).ms);
   r.ms = t.sort((a, b) => a - b)[1];
 }
 rows.sort((a, b) => NAMES.indexOf(a.name) - NAMES.indexOf(b.name));

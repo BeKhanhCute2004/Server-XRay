@@ -6,7 +6,7 @@ import type { Go } from './Side';
 import { inside, needle, split } from './names';
 import { type Source } from './source';
 import type { Detail, Part, Severity, Text } from './types';
-import { STATUS } from './words';
+import { lack, STATUS } from './words';
 
 export const worst = (d: Detail, part: string): Severity | '' => (d.notes.some(n => n.part === part && n.severity === 'crit') ? 'crit' : d.notes.some(n => n.part === part && n.severity === 'warn') ? 'warn' : '');
 export const filled = (p: Part) => (p.table ? p.table.rows.length > 0 : !!p.text?.body.trim());
@@ -32,7 +32,7 @@ export function PartView({ p, d, src, go, can }: { p: Part; d: Detail; src: Sour
     <div className="part">
       <p className="cmd"><span>Tự gõ thì là</span><code>{p.command}</code><Copy text={p.command} /></p>
       {error && <p className="note crit" role="alert">{error}</p>}
-      {p.status !== 'ok' && <p className="note warn">{STATUS[p.status] ?? p.status}{(p.status === 'partial' || p.status === 'denied') && !src.info?.root ? ': dùng tài khoản có sudo thì thấy đủ hơn.' : '.'}</p>}
+      {p.status !== 'ok' && <p className="note warn">{lack(p.status, src.info?.root)}</p>}
       {text ? <Reader text={text} link={link} go={go} busy={busy} raw={page?.raw} onPage={src.live && d.kind === 'file' ? n => void read(n, !!page?.raw) : undefined} mark={d.kind === 'grep' ? needle(d.id)[1] : undefined} onRaw={src.live && !page?.raw ? () => void read(String(text.page), true) : undefined} />
         : p.table ? <Grid key={d.id + p.id} table={p.table} now={d.taken_at} go={go} can={can} /> : <p className="none">{p.status === 'ok' ? 'Không có gì ở đây.' : STATUS[p.status] ?? p.status}</p>}
     </div>

@@ -100,7 +100,7 @@ Server lạ có thể in ra liên kết trỏ tới bất kỳ đâu với chữ
 Dấu `>` của Windows PowerShell ghi UTF-16 và làm hỏng chữ tiếng Việt. Mọi lệnh in ra JSON đều nhận `-o`, và file UTF-16 vẫn đọc vào được.
 
 ## Kiểm bản Windows bằng ba cách
-Bản biên dịch chéo chạy qua Wine ngay trên máy Linux có 13 container (đăng nhập, quét, thao tác). App có cửa sổ thì cần WebView2 nên chạy trên máy Windows của GitHub Actions, nối tới một Linux trong WSL, bấm bằng phím và chuột thật.
+Bản biên dịch chéo chạy qua Wine ngay trên máy Linux có các container test (đăng nhập, quét, thao tác). App có cửa sổ thì cần WebView2 nên chạy trên máy Windows của GitHub Actions, nối tới một Linux trong WSL, bấm bằng phím và chuột thật.
 Trang của app được điều khiển thẳng qua cổng gỡ lỗi của WebView2, không qua EdgeDriver: driver phải đúng phiên bản với WebView2, và nó truyền cấu hình bằng biến môi trường, thứ WebView2 bỏ qua khi app chạy bằng quyền administrator như trên máy của GitHub.
 Phút chạy trên máy Windows của GitHub đắt hơn máy Linux (0,010 so với 0,006 đô mỗi phút, 12/2026), nên bản Windows chỉ dựng khi có người bấm chạy tay (Actions, Windows, Run workflow), xong thì để lại một bản phát hành nháp chờ bấm Publish. Phần kiểm tra thường ngày chạy trên Linux.
 
@@ -113,3 +113,13 @@ Chương trình nào đụng vào một ổ NFS, SMB hay sshfs mà máy bên kia
 Ổ nào không trả lời thì đó chính là vấn đề cần báo. Phép đo nào phải đi qua mọi file (`du`, `find`, `grep -r`) mà bên dưới có ổ như vậy thì không chạy, vì các lệnh này ghé qua cả những chỗ được dặn là bỏ qua.
 Với ổ dựa trên FUSE (sshfs, rclone, s3fs), kernel không cho dừng một câu hỏi đã giao đi, `kill -9` cũng không được. Đây là ngoại lệ duy nhất của việc không để lại gì trên server: một câu `stat -f -c xray` có thể nằm chờ tới khi ổ trả lời hoặc được gỡ ra.
 Nó không giữ file nào, app thấy nó thì không hỏi thêm câu thứ hai, và màn hình có ghi rõ. Với NFS và SMB thì câu hỏi dừng được nên không có gì ở lại.
+
+## Ai đã vào máy: hỏi `last` trước, không có thì đọc log của sshd
+Debian 13, Ubuntu 26.04 và openSUSE 16 bỏ `last` cùng các file wtmp, btmp vì định dạng cũ hỏng vào năm 2038. Gói thay thế (wtmpdb) không cài sẵn, mà app thì không cài gì lên server.
+Vì vậy khi `last` không có hoặc không biết gì, app ghép dòng "Accepted" với dòng "session closed" của cùng một phiên trong journal. Cách này còn cho biết người ta vào bằng khóa hay bằng mật khẩu.
+Log bị cắt theo ngày nên có thể thiếu lần cũ, và user thường không đọc được log của hệ thống: cả hai trường hợp đều hiện thành lời.
+
+## Chưa đọc được thì không nói là không có
+Bảy bài điều tra trả lời bằng cách đọc nhiều chỗ. Khi một chỗ bị thiếu quyền, hết giờ hoặc bị cắt mà câu trả lời vẫn là "không thấy gì lạ" thì người ta tin nhầm đúng lúc cần biết nhất.
+Mỗi bước vì vậy khai báo nó dựa vào phần nào. Phần nào chưa đọc hết thì bước đó ghi "Chưa biết chắc" kèm lý do, và kết luận của cả bài cũng nói theo. Tìm thấy vấn đề thì vẫn báo như thường, kèm chữ "có thể còn nữa".
+Log của sshd còn có một phép thử riêng: nó phải ghi ít nhất một lần đăng nhập, là lần của chính app. Không có dòng nào thì log đó không chứng minh được gì, dù đọc bằng root.

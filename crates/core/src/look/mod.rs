@@ -4,6 +4,7 @@
 mod fs;
 mod host;
 mod net;
+mod rights;
 mod run;
 pub(crate) use fs::base64;
 
@@ -234,11 +235,11 @@ fn body(kind: &str) -> Option<&'static str> {
         "port" => include_str!("port.sh"),
         "nic" => include_str!("nic.sh"),
         "net" => include_str!("net.sh"),
-        "peer" => include_str!("peer.sh"),
+        "peer" => concat!(include_str!("came.sh"), include_str!("peer.sh")),
         "disk" => include_str!("disk.sh"),
         "cpu" => include_str!("cpu.sh"),
         "mem" => include_str!("mem.sh"),
-        "os" => include_str!("os.sh"),
+        "os" => concat!(include_str!("came.sh"), include_str!("os.sh")),
         _ => return None,
     })
 }
@@ -668,7 +669,7 @@ fn visit(when: &str, zone: i64) -> (Option<i64>, String) {
         let (h, m) = hm.split_once(':')?;
         Some(d.parse::<f64>().ok()? * 1440.0 + h.parse::<f64>().ok()? * 60.0 + m.parse::<f64>().ok()?)
     });
-    let stay = stay.map(|m| if m < 1.0 { "chưa tới 1 phút".into() } else { span(m * 60.0) }).unwrap_or_default();
+    let stay = stay.map(|m| stayed(m * 60.0)).unwrap_or_default();
     let text = match rest {
         r if r.contains("still logged in") => "đang ở trong máy".into(),
         r if r.contains("still running") => "đang chạy".into(),
@@ -678,6 +679,37 @@ fn visit(when: &str, zone: i64) -> (Option<i64>, String) {
         _ => stay,
     };
     (Some(at - zone), text)
+}
+
+fn stayed(secs: f64) -> String {
+    if secs < 60.0 {
+        "chưa tới 1 phút".into()
+    } else {
+        span(secs)
+    }
+}
+
+/// The visits that came.sh found in the journal, "in out user address how": when, then who, from where, how they got in, and for how long.
+fn came(raw: &str) -> Vec<(i64, [String; 4])> {
+    raw.lines()
+        .filter_map(|l| {
+            let [at, out, user, from, how] = l.split(' ').collect::<Vec<_>>()[..] else { return None };
+            let at: i64 = at.parse().ok()?;
+            let how = match how {
+                "publickey" => "khóa SSH",
+                "password" => "mật khẩu",
+                "keyboard-interactive/pam" => "mật khẩu hoặc mã",
+                "none" => "không cần mật khẩu",
+                "console" => "ngồi tại máy",
+                x => x.split('-').next().unwrap_or(x),
+            };
+            let stay = match out {
+                "now" => "đang ở trong máy".into(),
+                t => t.parse::<i64>().map_or("không rõ ra lúc nào".into(), |t| stayed(t.saturating_sub(at) as f64)),
+            };
+            Some((at, [user.into(), if from == "-" { String::new() } else { from.into() }, how.into(), stay]))
+        })
+        .collect()
 }
 
 /// Splits off the first `n` words and leaves the rest of the line whole.
@@ -736,6 +768,21 @@ mod tests {
             (at, "chưa tới 1 phút, rồi máy tắt đột ngột".into())
         );
         assert_eq!(visit("Tue Dec 29 16:00 - 16:05  (00:05)", 25200), (None, "Tue Dec 29 16:00 - 16:05  (00:05)".into()));
+    }
+
+    #[test]
+    fn reads_logins_from_the_journal() {
+        let raw = "1798574172 1798574173 root 10.77.0.1 publickey\n1798570000 now an fd00::5 keyboard-interactive/pam\n1798560000 - ops 10.0.0.9 none\n1798550000 1798557260 root - console\nrác\n";
+        let got = came(raw).into_iter().map(|(at, c)| format!("{at} {}", c.join("|"))).collect::<Vec<_>>();
+        assert_eq!(
+            got,
+            [
+                "1798574172 root|10.77.0.1|khóa SSH|chưa tới 1 phút",
+                "1798570000 an|fd00::5|mật khẩu hoặc mã|đang ở trong máy",
+                "1798560000 ops|10.0.0.9|không cần mật khẩu|không rõ ra lúc nào",
+                "1798550000 root||ngồi tại máy|2 giờ 1 phút",
+            ]
+        );
     }
 
     #[test]

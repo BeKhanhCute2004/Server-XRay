@@ -60,7 +60,7 @@ fn conns(raw: &str) -> Vec<Conn> {
 fn states(raw: &str, all: &[Conn], live: &[&Conn], d: &mut Detail) -> BTreeMap<String, usize> {
     let mut sum: BTreeMap<String, usize> =
         raw.lines().filter_map(|l| l.strip_prefix("total ")?.split_once(' ')).filter_map(|(k, n)| Some((k.to_string(), n.parse().ok()?))).collect();
-    let n: usize = sum.values().sum();
+    let n = sum.values().fold(0usize, |a, n| a.saturating_add(*n));
     if n > all.len() {
         d.note(
             Info,
@@ -520,6 +520,8 @@ pub fn net(s: &Secs, d: &mut Detail) {
     let ufw = s.good("ufw");
     let fw = if ufw.contains("Status: active") {
         "ufw đang bật"
+    } else if s.st("fw") == GroupStatus::Missing {
+        "không có nft hay iptables"
     } else if s.st("fw") != GOT {
         "không đủ quyền để xem"
     } else if s.get("fw").contains("policy drop") || s.get("fw").contains(":INPUT DROP") || s.get("fw").contains(" drop") {
@@ -726,6 +728,18 @@ pub fn peer(s: &Secs, ip: &str, d: &mut Detail) {
         d.note(Warn, "ssh", format!("Máy này thử đăng nhập SSH {bad} lần mà không lần nào vào được. Giống đang dò mật khẩu."));
     }
     let log = s.get("logins");
+    let seen = came(s.get("came"));
+    if !seen.is_empty() {
+        let rows = seen.into_iter().map(|(at, [user, _, how, stay])| Row { at: Some(at), ..Row::new([user, how, stay]) }).collect();
+        d.table(
+            "logins",
+            "Phiên đăng nhập",
+            format!("journalctl -t sshd -t sshd-session | grep {ip}"),
+            s.st("came"),
+            &["User", "Vào bằng", "Ở lại"],
+            rows,
+        );
+    }
     if !log.trim().is_empty() {
         let rows: Vec<Row> = log
             .lines()
@@ -750,7 +764,7 @@ pub fn peer(s: &Secs, ip: &str, d: &mut Detail) {
         d.text(
             "ssh",
             "Log SSH",
-            format!("journalctl -t sshd | grep {ip}"),
+            format!("journalctl -t sshd -t sshd-session | grep {ip}"),
             if s.root {
                 GOT
             } else if ssh.trim().is_empty() {

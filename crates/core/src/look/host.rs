@@ -13,6 +13,11 @@ fn pressure(raw: &str) -> Option<f64> {
     raw.lines().find_map(|l| l.strip_prefix("some avg10=")).map(|x| num(x.split(' ').next().unwrap_or("")))
 }
 
+/// Whoever is in one of these can become root.
+const HIGH: [&str; 7] = ["root", "sudo", "wheel", "admin", "docker", "lxd", "disk"];
+
+const SILENT: &str = "Log của server không ghi lần đăng nhập nào, kể cả lần của app (có thể sshd ghi log ra chỗ khác)";
+
 struct Io<'a> {
     at: f64,
     disk: Vec<f64>,
@@ -584,6 +589,21 @@ pub fn mem(s: &Secs, d: &mut Detail) {
     d.text("info", "Toàn bộ số liệu", "cat /proc/meminfo", GOT, "conf", s.get("info"));
 }
 
+/// Each time the machine started, as the journal remembers it
+fn boots(json: &str) -> Vec<Row> {
+    let list: Vec<serde_json::Value> = serde_json::from_str(json.trim()).unwrap_or_default();
+    let when = |b: &serde_json::Value, k: &str| b[k].as_i64().map(|us| us / 1_000_000);
+    list.iter()
+        .rev()
+        .take(10)
+        .filter_map(|b| {
+            let (from, to) = (when(b, "first_entry")?, when(b, "last_entry")?);
+            let stay = if b["index"] == 0 { "đang chạy".into() } else { stayed((to - from) as f64) };
+            Some(Row { at: Some(from), ..Row::new(["bật máy".to_string(), String::new(), String::new(), stay]) }.tag("boot"))
+        })
+        .collect()
+}
+
 pub fn os(s: &Secs, d: &mut Detail) {
     let rel: HashMap<&str, &str> = s.get("rel").lines().filter_map(|l| l.split_once('=')).map(|(k, v)| (k, v.trim_matches('"').trim())).collect();
     let g = |k: &str| rel.get(k).copied().unwrap_or("");
@@ -669,7 +689,7 @@ pub fn os(s: &Secs, d: &mut Detail) {
         log,
     );
 
-    let last: Vec<Row> = s
+    let mut last: Vec<Row> = s
         .get("last")
         .lines()
         .filter(|l| !l.trim().is_empty() && !l.starts_with("wtmp"))
@@ -689,13 +709,41 @@ pub fn os(s: &Secs, d: &mut Detail) {
     if !now.is_empty() {
         d.fact("Đang có người", now.iter().map(|l| l.split_whitespace().next().unwrap_or("")).collect::<Vec<_>>().join(", "));
     }
+    // Without wtmp the log of sshd knows, and that is not for everybody to read.
+    let journal = s.has("came");
+    if journal {
+        let seen = came(s.get("came")).into_iter().map(|(at, c)| {
+            let link = if c[1].is_empty() { String::new() } else { format!("peer:{}", c[1]) };
+            Row { at: Some(at), ..Row::new(c) }.link(link).tag("login")
+        });
+        last.extend(seen);
+        // Somebody else only sees when their own log begins.
+        if s.root && last.iter().all(|r| r.tag != "boot") {
+            last.extend(boots(s.get("boots")));
+        }
+        last.sort_by_key(|r| std::cmp::Reverse(r.at));
+    }
+    let st = match s.st(if journal { "came" } else { "last" }) {
+        GOT if journal && s.root && last.iter().all(|r| r.tag != "login") => {
+            d.note(Info, "logins", format!("{SILENT}, nên không biết được ai đã vào."));
+            Partial
+        }
+        GOT if journal && !s.root => {
+            if last.iter().any(|r| r.tag == "login") {
+                Partial
+            } else {
+                Denied
+            }
+        }
+        x => x,
+    };
     let dated = last.iter().any(|r| r.at.is_some());
     d.table(
         "logins",
         "Ai đã đăng nhập",
-        "last -F -w -i",
-        s.st("last"),
-        &["User", "Từ máy", "Terminal", if dated { "Ở lại" } else { "Khi nào" }],
+        if journal { "journalctl -t sshd -t sshd-session -t login" } else { "last -F -w -i" },
+        st,
+        &["User", "Từ máy", if journal { "Vào bằng" } else { "Terminal" }, if dated { "Ở lại" } else { "Khi nào" }],
         last,
     );
     let mut from: BTreeMap<&str, (usize, std::collections::BTreeSet<&str>, i64)> = BTreeMap::new();
@@ -732,11 +780,15 @@ pub fn os(s: &Secs, d: &mut Detail) {
     if let Some(r) = bad.first().filter(|r| r.weight >= 5.0) {
         d.note(Warn, "failed", format!("{} đã thử đăng nhập SSH không được {} lần trong 24 giờ qua.", r.cells[0], r.cells[1]));
     }
+    let silent = s.st("failed") == GOT && s.get("failed").lines().any(|l| l == "silent");
+    if silent && s.root {
+        d.note(Info, "failed", format!("{SILENT}, nên không biết được có ai dò mật khẩu hay không."));
+    }
     d.table(
         "failed",
         "Đăng nhập SSH không được (24 giờ)",
-        "journalctl -t sshd --since -24h",
-        if s.root { s.st("failed") } else { Partial },
+        "journalctl -t sshd -t sshd-session --since -24h",
+        if s.root && !silent { s.st("failed") } else { Partial },
         &["Từ máy", "Số lần", "User đã thử"],
         bad,
     );
@@ -764,6 +816,7 @@ pub fn os(s: &Secs, d: &mut Detail) {
 
     let keys: HashMap<&str, &str> =
         s.get("keys").lines().filter_map(|l| l.split_once(' ')).map(|(n, p)| (p.trim_end_matches("/.ssh/authorized_keys"), n)).collect();
+    let (may, able) = rights::sudo(s.get("sudoers"), &rights::People::new(s));
     let mut roots = Vec::new();
     let users = s
         .get("users")
@@ -777,39 +830,47 @@ pub fn os(s: &Secs, d: &mut Detail) {
                 roots.push(f[0].to_string());
             }
             let shell = !f[6].ends_with("nologin") && !f[6].ends_with("false") && !f[6].ends_with("sync");
-            let groups: Vec<&str> = s
+            let mut power: Vec<&str> = s
                 .get("groups")
                 .lines()
                 .filter_map(|g| g.split_once(':'))
-                .filter(|(_, r)| r.rsplit(':').next().unwrap_or("").split(',').any(|u| u == f[0]))
+                .filter(|(g, r)| HIGH.contains(g) && r.rsplit(':').next().unwrap_or("").split(',').any(|u| u == f[0]))
                 .map(|x| x.0)
                 .collect();
+            if able.contains(&f[0]) && !power.contains(&"sudo") {
+                power.push("sudo");
+            }
             let n = keys.get(f[5]).copied().unwrap_or("0");
             shell.then(|| {
                 Row::new([
                     f[0].to_string(),
                     f[2].to_string(),
-                    groups.join(", "),
+                    power.join(", "),
                     if n == "0" { String::new() } else { format!("{n} khóa") },
                     f[5].to_string(),
                     f[6].to_string(),
                 ])
                 .link(if n == "0" { format!("dir:{}", f[5]) } else { format!("file:{}/.ssh/authorized_keys", f[5]) })
-                .tag(if f[2] == "0" || !groups.is_empty() { "admin" } else { "" })
+                .tag(if f[2] == "0" || !power.is_empty() { "admin" } else { "" })
             })
         })
         .collect();
     if roots.len() > 1 {
         d.note(Crit, "users", format!("Có {} tài khoản mang quyền root (uid 0): {}.", roots.len(), roots.join(", ")));
     }
-    d.table(
-        "users",
-        "Tài khoản đăng nhập được",
-        "cat /etc/passwd",
-        GOT,
-        &["User", "UID", "Nhóm quyền cao", "Khóa SSH", "Thư mục nhà", "Shell"],
-        users,
-    );
+    d.table("users", "Tài khoản đăng nhập được", "cat /etc/passwd", GOT, &["User", "UID", "Quyền cao", "Khóa SSH", "Thư mục nhà", "Shell"], users);
+    if s.has("sudoers") {
+        if let Some(r) = may.iter().find(|r| r.tag == "any") {
+            d.note(Crit, "sudoers", format!("Tài khoản nào cũng làm được mọi việc bằng quyền root qua sudo, vì {} cho phép.", r.cells[3]));
+        }
+        let closed = s.get("sudoers").lines().any(|l| l.starts_with('?'));
+        let st = match (closed, may.is_empty()) {
+            (true, true) => Denied,
+            (true, false) => Partial,
+            _ => s.st("sudoers"),
+        };
+        d.table("sudoers", "Ai được dùng sudo", "cat /etc/sudoers /etc/sudoers.d/*", st, &["Ai", "Được chạy gì", "Hỏi mật khẩu", "Khai báo ở"], may);
+    }
 
     let mut jobs: Vec<Row> = s
         .good("timers")

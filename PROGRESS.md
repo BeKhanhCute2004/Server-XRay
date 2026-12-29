@@ -24,7 +24,7 @@ host key dạng certificate bị từ chối; `ui/src/main.tsx` ôm quá nhiều
 
 - **A1** xong. Clippy 0 lỗi, định dạng một kiểu, 36 test vẫn qua.
 - **Pha 2** xong. Kết quả nghiên cứu ở `RESEARCH.md`, thêm vào TASKS: dấu vân tay cấu hình, đo tốc độ vẽ, gom khối, điều tiết terminal.
-- **B1 tới B4** xong. Dựng 13 server test có sshd thật (`tests/e2e/up.sh`), mỗi server có user root, user thường, user bị khóa shell, shell nói nhiều,
+- **B1 tới B4** xong. Dựng 13 server test (nay là 19) có sshd thật (`tests/e2e/up.sh`), mỗi server có user root, user thường, user bị khóa shell, shell nói nhiều,
   service hỏng, bí mật nằm ở dòng lệnh, file và unit. `matrix.mjs` quét, đọc sâu 20 chỗ bằng hai user, tìm bí mật lọt, ngắt giữa chừng, tìm file và tiến trình còn sót.
   Lỗi thật đã tìm ra và sửa:
   - Máy cgroup v1 (CentOS 7, Ubuntu 20.04 trở xuống): `ps` cắt cụt tên cgroup nên port không về đúng service. Giờ đọc từ `/proc`.
@@ -33,25 +33,31 @@ host key dạng certificate bị từ chối; `ui/src/main.tsx` ôm quá nhiều
   - `systemctl --value` không có trên systemd đời cũ nên mất danh sách tiến trình của service.
   - Alpine: có mạng, chủ của port và service OpenRC dù thiếu `ss` và systemd.
 
-### Ma trận distro (đo từng máy một, lấy số giữa của ba lần)
+### Ma trận distro (đo từng máy một, lấy số giữa của ba lần, tính cả đăng nhập)
 
 | Distro | Thời gian | Kết quả | root thiếu gì | user thường thiếu gì | Chỗ đọc sâu bị lỗi |
 | --- | --- | --- | --- | --- | --- |
-| Ubuntu 24.04.5 LTS | 0.68 s | 15 KB | không có Docker | không có Docker, log, chủ của port | không |
-| Ubuntu 22.04.5 LTS | 0.67 s | 16 KB | không có Docker | không có Docker, log, chủ của port | không |
-| Ubuntu 20.04.6 LTS | 0.66 s | 16 KB | không có Docker | không có Docker, log, chủ của port | không |
-| Ubuntu 18.04.6 LTS | 0.66 s | 15 KB | không có Docker | không có Docker, log, chủ của port, trạng thái service | không |
-| Ubuntu 16.04.7 LTS | 0.65 s | 14 KB | không có Docker | không có Docker, log, chủ của port, trạng thái service | không |
-| Debian GNU/Linux 12 (bookworm) | 0.68 s | 13 KB | không có Docker | không có Docker, log, chủ của port | không |
-| Debian GNU/Linux 11 (bullseye) | 0.66 s | 12 KB | không có Docker | không có Docker, log, chủ của port | không |
-| Debian GNU/Linux 10 (buster) | 0.66 s | 12 KB | không có Docker | không có Docker, log, chủ của port, trạng thái service | không |
-| Rocky Linux 9.9 (Blue Onyx) | 0.73 s | 12 KB | không có Docker | không có Docker, log, chủ của port | không |
-| Rocky Linux 8.10 (Green Obsidian) | 0.72 s | 11 KB | không có Docker | không có Docker, log, chủ của port | không |
-| CentOS Linux 7 (Core) | 0.67 s | 12 KB | không có Docker | không có Docker, log, chủ của port | không |
-| Alpine Linux v3.20 | 0.64 s | 11 KB | không có Docker, không có journal, không có service | không có Docker, không có journal, chủ của port, không có service | không |
-| Alpine Linux v3.25 | 0.63 s | 11 KB | không có Docker, không có journal | không có Docker, không có journal, chủ của port | không |
+| Ubuntu 26.04.1 LTS | 0.85 s | 16 KB | không có Docker | không có Docker, log, chủ của port | không |
+| Ubuntu 24.04.5 LTS | 0.72 s | 15 KB | không có Docker | không có Docker, log, chủ của port | không |
+| Ubuntu 22.04.5 LTS | 0.73 s | 15 KB | không có Docker | không có Docker, log, chủ của port | không |
+| Ubuntu 20.04.6 LTS | 0.71 s | 16 KB | không có Docker | không có Docker, log, chủ của port | không |
+| Ubuntu 18.04.6 LTS | 0.71 s | 15 KB | không có Docker | không có Docker, log, chủ của port, trạng thái service | không |
+| Ubuntu 16.04.7 LTS | 0.70 s | 14 KB | không có Docker | không có Docker, log, chủ của port, trạng thái service | không |
+| Debian GNU/Linux 13 (trixie) | 0.71 s | 13 KB | không có Docker | không có Docker, log, chủ của port | không |
+| Debian GNU/Linux 12 (bookworm) | 0.73 s | 13 KB | không có Docker | không có Docker, log, chủ của port | không |
+| Debian GNU/Linux 11 (bullseye) | 0.71 s | 12 KB | không có Docker | không có Docker, log, chủ của port | không |
+| Debian GNU/Linux 10 (buster) | 0.72 s | 11 KB | không có Docker | không có Docker, log, chủ của port, trạng thái service | không |
+| Rocky Linux 10.3 (Red Quartz) | 0.81 s | 13 KB | không có Docker | không có Docker, log, chủ của port | không |
+| Rocky Linux 9.9 (Blue Onyx) | 0.82 s | 12 KB | không có Docker | không có Docker, log, chủ của port | không |
+| Rocky Linux 8.10 (Green Obsidian) | 0.80 s | 11 KB | không có Docker | không có Docker, log, chủ của port | không |
+| CentOS Linux 7 (Core) | 0.74 s | 12 KB | không có Docker | không có Docker, log, chủ của port | không |
+| Amazon Linux 2023 | 0.80 s | 14 KB | không có Docker | không có Docker, log, chủ của port | không |
+| openSUSE Leap 16.0 | 0.79 s | 11 KB | không có Docker | không có Docker, log, chủ của port | không |
+| openSUSE Leap 15.6 | 0.80 s | 12 KB | không có Docker | không có Docker, log, chủ của port | không |
+| Alpine Linux v3.25 | 0.70 s | 11 KB | không có Docker, không có journal | không có Docker, không có journal, chủ của port | không |
+| Alpine Linux v3.20 | 0.69 s | 11 KB | không có Docker, không có journal, không có service | không có Docker, không có journal, chủ của port, không có service | không |
 
-Không máy nào còn file hay tiến trình sau khi quét, kể cả khi ngắt giữa chừng. Trong 0,7 giây có 0,5 giây là chờ để đo tốc độ CPU, mạng, đĩa.
+Không máy nào còn file hay tiến trình sau khi quét, kể cả khi ngắt giữa chừng. Thời gian trên gồm cả 0,5 giây chờ để đo tốc độ CPU, mạng, đĩa.
 
 ### Tình huống khó (`tests/e2e/hard.mjs`, máy Ubuntu 24.04)
 
@@ -133,12 +139,23 @@ Không máy nào còn file hay tiến trình sau khi quét, kể cả khi ngắt
   - Tài khoản đã chạm `ulimit -u` thì app nói "có thể không được phép chạy lệnh" hoặc chỉ báo hết giờ. Giờ nói đúng là server không mở thêm được tiến trình nào.
   - Trên Alpine, liên kết nào trong thư mục cũng bị gọi là "liên kết hỏng". Mật khẩu viết thẳng trong địa chỉ ổ mạng giờ được che.
   - Che bí mật viết lại: thử trên 4.290 file cấu hình thật (306.922 dòng), khoảng 200 dòng bị đổi.
+- **B5, H6, H7** xong. Thêm sáu distro mới ra vào bộ kiểm thử, quét và đọc sâu đạt ngay cả sáu. Nhưng so từng chỗ với Ubuntu 24.04 thì lộ ra câu trả lời sai mà bộ kiểm thử không thấy:
+  - Debian 13, Ubuntu 26.04 và openSUSE 16 không còn lệnh `last`, còn sshd đời mới ghi log bằng tên `sshd-session`. Bài "Nghi có người lạ" vì vậy nói là không ai đăng nhập, không ai dò mật khẩu.
+    Giờ các lần đăng nhập được ghép từ log của sshd, biết cả cách vào (khóa hay mật khẩu). Có kiểm tra riêng với sshd thật của Ubuntu 26.04.
+  - Bài điều tra nào cũng nói "không có gì" khi user không có quyền đọc phần đó. Giờ nói "chưa biết chắc" kèm lý do.
+  - Bước "Docker chiếm bao nhiêu" luôn trả lời là không có Docker. Giờ đọc được bảng dung lượng thật, kèm phần lấy lại được.
+  - Bước "Tài khoản nào có quyền cao?" chỉ nhìn nhóm, nên không nhắc tới người được cấp quyền bằng file riêng trong `/etc/sudoers.d`. Giờ có bảng "Ai được dùng sudo": ai, chạy được gì, có phải gõ mật khẩu không, khai báo ở file nào.
+  - Server mà sshd ghi log ra chỗ khác thì app nói "không thấy ai dò". Giờ app nhận ra log đó không có cả lần đăng nhập của chính nó, và nói là không dựa vào đó được.
+  - `sudo-rs` của Ubuntu 26.04 từ chối bằng câu khác, nên user không có quyền sudo bị hỏi mật khẩu ba lần rồi bị nói là sai mật khẩu. Giờ được báo ngay là không có quyền.
+  - Từ Ubuntu 22.10, port 22 hiện thêm một chủ là systemd. Giờ chỉ còn sshd.
+  - Chạy cả `operate.mjs` và `hard.mjs` trên Ubuntu 26.04: đạt. Cho bộ đọc xử lý thêm 2,7 triệu câu trả lời hỏng, lấy gốc từ sáu distro này và một máy có 19 container: tìm ra ba phép cộng tràn số, đã sửa.
+  - Bộ thử đăng nhập trượt khoảng 1 trong 60 lần chạy vì hai server giả tình cờ trùng port, và app từ chối đúng như phải làm khi vân tay khác đi. Giờ mỗi server giả có port riêng: 160 lần chạy không trượt lần nào.
 
 ### Kiểm toán bảo mật (G5)
 
 | Câu hỏi | Kết quả | Kiểm bằng |
 | --- | --- | --- |
-| Quét và đọc sâu có để lại gì trên server? | Không file, không tiến trình, kể cả khi ngắt giữa chừng, với root và user thường, trên 13 distro | `tests/e2e/matrix.mjs` |
+| Quét và đọc sâu có để lại gì trên server? | Không file, không tiến trình, kể cả khi ngắt giữa chừng, với root và user thường, trên 19 distro | `tests/e2e/matrix.mjs` |
 | Script đọc có lệnh nào ghi không? | Không. Test đọc từng script, cấm mọi lệnh ghi và mọi dấu `>` không nằm trong ngoặc | `scripts_only_read` trong `crates/core/tests/look.rs` |
 | Đang Chỉ xem thì có đường nào sửa được server? | Không. Nút bấm, ghi file, hoàn tác, mở và gõ terminal đều bị chặn trong engine, không phải ở giao diện | `tests/e2e/operate.mjs` |
 | Mật khẩu có nằm trên ổ đĩa máy mình? | Không. Dò cả thư mục home và dữ liệu sau khi đăng nhập bằng mật khẩu, passphrase, sudo | `tests/e2e/connect.mjs` |

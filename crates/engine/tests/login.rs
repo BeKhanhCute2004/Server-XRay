@@ -183,7 +183,19 @@ struct Server {
 }
 async fn server(rules: Rules, key: PrivateKey, preferred: Option<Preferred>) -> Server {
     home();
-    serve(tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap(), rules, key, preferred)
+    serve(listen().await, rules, key, preferred)
+}
+/// A port that no other server of this run has had. They share one known_hosts, where a second key on the same port is an attack.
+async fn listen() -> tokio::net::TcpListener {
+    static USED: Mutex<Vec<u16>> = Mutex::new(vec![]);
+    loop {
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let (port, mut used) = (l.local_addr().unwrap().port(), USED.lock().unwrap());
+        if !used.contains(&port) {
+            used.push(port);
+            return l;
+        }
+    }
 }
 fn serve(l: tokio::net::TcpListener, rules: Rules, key: PrivateKey, preferred: Option<Preferred>) -> Server {
     let (port, log, grace) = (l.local_addr().unwrap().port(), Arc::new(Log::default()), rules.grace_ms);
@@ -378,7 +390,7 @@ async fn wrong_answers_end_in_a_clear_message() {
     let p = Person::new(&["a", "b", "c", "d"]);
     let (c, text) = code(Conn::open(vec![hop(&s)], &p).await);
     assert!(c == "refused" && text.contains("không đúng") && p.kinds().len() == 4, "{text} {:?}", p.kinds());
-    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let l = listen().await;
     let shut = Server { port: l.local_addr().unwrap().port(), log: Default::default() };
     drop(l);
     assert_eq!(code(Conn::open(vec![hop(&shut)], &Person::new(&[])).await).0, "network");

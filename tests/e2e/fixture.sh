@@ -71,4 +71,11 @@ C
 sed -e 's/^Port .*/Port 2222/' -e 's/^MaxSessions .*/MaxSessions 1/' -e 's#xsshd.pid#xsshd2.pid#' -e '$aAuthenticationMethods publickey,password' /etc/xsshd/config > /etc/xsshd/config2
 /xsshd/sshd -r -f /etc/xsshd/config -E /run/xsshd.log
 /xsshd/sshd -r -f /etc/xsshd/config2 -E /run/xsshd.log
+# Ubuntu 26.04 has an sshd that signs its log in another name and a sudo written anew. This image comes with neither, so they are fetched, and
+# that sshd gets a port of its own.
+if grep -q '"26.04"' /etc/os-release; then
+  (apt-get update -qq; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq openssh-server libpam-systemd sudo-rs) >/dev/null 2>&1
+  mkdir -p /etc/ssh/sshd_config.d; printf 'Port 2200\nPermitRootLogin yes\n' > /etc/ssh/sshd_config.d/10-thu.conf
+  systemctl unmask ssh.service >/dev/null 2>&1; systemctl start sshd-keygen ssh
+fi
 sleep 1; cat /run/xsshd.log

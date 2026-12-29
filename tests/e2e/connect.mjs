@@ -53,6 +53,30 @@ try {
   r = await call.login({ host: D, user: 'ops', key, sudo: true }, ['Mat-khau-ops-1']);
   check(!r.session.root && /không được dùng sudo/.test(r.sudo_trouble), `không có quyền sudo vẫn vào được: ${r.sudo_trouble}`);
 
+  console.log('Ubuntu 26.04: sudo viết lại, sshd ghi log bằng tên khác, không còn lệnh last');
+  if (!sh('ubuntu2604', 'command -v sshd || true').trim()) console.log('  bỏ qua, vì lúc dựng server không tải được sshd của Ubuntu 26.04');
+  else {
+    const N = { host: IPS.ubuntu2604, port: 2200, key };
+    r = await call.login({ ...N, user: 'deploy', sudo: true }, ['sai', 'Mat-khau-deploy-1']);
+    check(r.kinds === 'host_key,sudo,sudo' && r.session.root && !r.sudo_trouble, `sudo: hỏi ${r.kinds}`);
+    s = await call('scan', { session: r.session.id });
+    const on = s.snapshot.edges.filter(e => e.from === 'port:tcp:public:2200' && e.kind === 'listens').map(e => e.to).join();
+    check(s.snapshot.groups.logs === 'ok' && on === 'svc:ssh.service', `đọc được như root, port 2200 là của ${on}`);
+    try { execFileSync('ssh', ['-p', '2200', '-i', '/khong/co', '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=/dev/null', `ai-do@${N.host}`, 'true'], { stdio: 'ignore' }); } catch { /* as it should */ }
+    const os = await call('look', { session: r.session.id, id: 'os' }), of = (d, id) => d.parts.find(p => p.id === id), first = of(os, 'logins').table.rows[0].cells;
+    check(first.slice(1).join() === '10.77.0.1,khóa SSH,đang ở trong máy' && os.facts.some(f => f.label === 'Đang có người' && f.value.includes('deploy')), `ai đang ở trong máy: ${first}`);
+    check(of(os, 'failed').table.rows.some(x => x.cells[2].includes('ai-do')) && of(os, 'sudo').table.rows.some(x => x.cells[1] === 'deploy'), 'ai đăng nhập hụt, ai gõ sudo');
+    const peer = await call('look', { session: r.session.id, id: 'peer:10.77.0.1' });
+    check(of(peer, 'logins').table.rows.length > 0 && /Accepted publickey/.test(of(peer, 'ssh').text.body), 'bấm vào máy khách thì thấy các lần nó đăng nhập');
+    r = await call.login({ ...N, user: 'ops', sudo: true });
+    check(r.kinds === '' && !r.session.root && /không được dùng sudo/.test(r.sudo_trouble), `không có quyền sudo thì nói ngay, không hỏi mật khẩu: ${r.sudo_trouble}`);
+    check(of(await call('look', { session: r.session.id, id: 'os' }), 'logins').status === 'denied', 'user thường không đọc được log thì ghi là không có quyền, không ghi là không có ai');
+    // The sshd of the other servers writes to a file of its own, so their journal has not even seen this visit.
+    r = await call.login({ host: IPS.debian13, user: 'root', key }, []);
+    const mute = await call('look', { session: r.session.id, id: 'os' });
+    check(['logins', 'failed'].every(id => of(mute, id).status === 'partial' && mute.notes.some(n => n.part === id && /kể cả lần của app/.test(n.text))), 'log không ghi cả lần app vừa vào thì nói là không dựa vào đó được');
+  }
+
   console.log('Máy trung gian và ssh config');
   r = await call.login({ to: 'trong' });
   check(r.session.via.join() === 'cua' && (await call('scan', { session: r.session.id })).snapshot.host.hostname === 'e2e-alpine', `ProxyJump qua ${r.session.via}`);

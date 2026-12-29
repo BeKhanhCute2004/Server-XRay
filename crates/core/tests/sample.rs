@@ -28,6 +28,17 @@ fn joins_ports_processes_containers_and_disks() {
 }
 
 #[test]
+fn systemd_that_holds_a_port_for_a_service_is_not_its_owner() {
+    let who = |users: &str| {
+        let s = parse(&RAW.replace("users:((\"sshd\",pid=640,fd=6))", users), 0);
+        s.edges.iter().filter(|e| e.from == "port:tcp:public:22" && e.kind == "listens").map(|e| e.to.clone()).collect::<Vec<_>>().join(",")
+    };
+    assert_eq!(who("users:((\"sshd\",pid=640,fd=3),(\"systemd\",pid=1,fd=67))"), "svc:ssh.service");
+    // Nobody has come in yet, so the service is not running.
+    assert!(who("users:((\"systemd\",pid=1,fd=67))").starts_with("proc:"));
+}
+
+#[test]
 fn secrets_never_reach_the_snapshot() {
     let j = serde_json::to_string(&sample()).unwrap();
     assert!(RAW.contains("S3cret") && RAW.contains("hunter2"));

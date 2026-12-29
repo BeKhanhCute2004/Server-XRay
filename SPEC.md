@@ -31,6 +31,7 @@ Không phải hệ thống giám sát như Zabbix hay Prometheus: không chạy 
 | Không lưu mật khẩu | Mật khẩu SSH, sudo, passphrase, OTP chỉ nằm trong RAM. Hồ sơ không có trường mật khẩu, và gõ `user:mật_khẩu@host` thì bị từ chối |
 | Che bí mật trước khi lưu | Mọi thứ vào SQLite, file phiên hay file xuất đều đã đi qua bộ che. Nội dung terminal và nội dung file đang sửa không được lưu ở đâu cả |
 | Thiếu quyền vẫn chạy | Phần đọc được vẫn vẽ đủ, phần thiếu có nhãn nói rõ thiếu gì và làm sao để đọc được |
+| Chưa đọc được thì không nói là không có | Chỗ đang xem, phép so sánh và bảy bài điều tra đều ghi "chưa biết chắc" kèm lý do khi một phần bị thiếu quyền, hết giờ hoặc bị cắt |
 
 ## 4. Kiến trúc
 
@@ -41,7 +42,7 @@ crates/engine    SSH (đăng nhập, bastion, kênh, terminal), phiên, SQLite, 
 crates/desktop   app Windows: cửa sổ Tauri 2, gọi thẳng engine
 crates/cli       lệnh `xray`: quét, so sánh, ghi phiên; `xray open` mở giao diện trong trình duyệt
 ui               React + three.js, một file HTML, dùng chung cho app và trình duyệt
-tests/e2e        13 server Linux trong container, kịch bản đăng nhập, quét, so sánh, thao tác
+tests/e2e        19 server Linux trong container, kịch bản đăng nhập, quét, so sánh, thao tác
 tests/ui         bấm giao diện thật, trong trình duyệt và trong cửa sổ app
 samples          phiên mẫu và cách dựng lại máy ảo mẫu
 ```
@@ -74,5 +75,5 @@ Giám sát liên tục và cảnh báo, server Windows hoặc macOS làm đích,
 truyền file, chuyển tiếp port, tự cập nhật app, ký số bản cài, bản cài cho Linux và macOS.
 
 ## 6. Hỗ trợ
-- Server đích: Linux có `sh`, `awk`, `sed`. Đã kiểm thật: Ubuntu 16.04 tới 24.04, Debian 10 tới 12, Rocky 8 và 9, CentOS 7, Alpine 3.20 và 3.25.
+- Server đích: Linux có `sh`, `awk`, `sed`. Đã kiểm thật: Ubuntu 16.04 tới 26.04, Debian 10 tới 13, Rocky 8 tới 10, CentOS 7, Amazon Linux 2023, openSUSE Leap 15.6 và 16.0, Alpine 3.20 và 3.25.
 - Máy chạy app: Windows 10 và 11, 64-bit. Code vẫn build được trên Linux vì các bộ kiểm thử chạy ở đó.

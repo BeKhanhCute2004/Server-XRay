@@ -683,7 +683,14 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
         let id = format!("port:{proto}:{sc}:{port}");
         let owners: BTreeSet<String> = match published.get(&(proto.into(), port.clone())) {
             Some(c) => [c.clone()].into(),
-            None => pids(l).iter().filter_map(|p| procs.get(p)).cloned().collect(),
+            None => {
+                // Behind ssh.socket and the like, systemd opened the port and still holds it. Who answers there is the service.
+                let mut who = pids(l);
+                if who.iter().any(|p| *p != 1) {
+                    who.retain(|p| *p != 1);
+                }
+                who.iter().filter_map(|p| procs.get(p)).cloned().collect()
+            }
         };
         let n = g.node(&id, Kind::Port, &format!("{port}/{proto}"));
         set(

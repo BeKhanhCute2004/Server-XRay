@@ -777,6 +777,41 @@ pub fn level(l: &str) -> Severity {
     }
 }
 
+/// "25.01GB" as docker and podman write it, a thousand to the step
+fn decimal(s: &str) -> f64 {
+    let at = s.find(|c: char| c.is_ascii_alphabetic()).unwrap_or(s.len());
+    let step = ["b", "kb", "mb", "gb", "tb"].iter().position(|u| s[at..].eq_ignore_ascii_case(u)).unwrap_or(0);
+    num(&s[..at]) * 1000f64.powi(step as i32)
+}
+
+/// What "docker system df" says, and how much of it are images and build cache that nothing uses
+fn engine_space(raw: &str) -> (Vec<Row>, f64) {
+    let mut spare = 0.0;
+    let rows = raw
+        .lines()
+        .filter_map(|l| {
+            let f: Vec<&str> = l.split("  ").map(str::trim).filter(|x| !x.is_empty()).collect();
+            let [kind, all, live, size, back] = f[..] else { return None };
+            let name = match kind {
+                "Images" => "Image",
+                "Containers" => "Container, phần ghi thêm",
+                "Local Volumes" => "Volume",
+                "Build Cache" => "Cache lúc build",
+                _ => return None,
+            };
+            let (size, back) = (decimal(size), decimal(back.split(' ').next().unwrap_or("")));
+            if matches!(kind, "Images" | "Build Cache") {
+                spare += back;
+            }
+            Some(
+                Row::new([name.to_string(), bytes(size), if back > 0.0 { bytes(back) } else { String::new() }, format!("{all}, đang dùng {live}")])
+                    .weight(size),
+            )
+        })
+        .collect();
+    (rows, spare)
+}
+
 pub fn mnt(s: &Secs, path: &str, d: &mut Detail) {
     let f: Vec<&str> = s.get("df").lines().nth(1).unwrap_or("").split_whitespace().collect();
     if f.len() < 7 {
@@ -853,8 +888,18 @@ pub fn mnt(s: &Secs, path: &str, d: &mut Detail) {
             "Log của systemd",
             s.line("journal").trim_start_matches("Archived and active journals take up ").trim_end_matches(" in the file system."),
         );
-        if s.st("ctr") == GOT {
-            d.text("docker", "Docker đang chiếm", "docker system df", GOT, "conf", s.get("ctr"));
+        if s.st("ctr") != GroupStatus::Missing {
+            let (rows, spare) = engine_space(s.get("ctr"));
+            if spare > 1e9 && s.st("ctr") == GOT {
+                let tool = if s.get("ctr").starts_with("@podman") { "podman" } else { "docker" };
+                let cache = if tool == "docker" { " và docker builder prune" } else { "" };
+                d.note(
+                    Info,
+                    "docker",
+                    format!("{} là image và cache mà không container nào dùng. {tool} image prune -a{cache} trả lại chỗ này. Volume thì đừng dọn khi chưa xem bên trong.", bytes(spare)),
+                );
+            }
+            d.table("docker", "Docker đang chiếm", "docker system df", s.st("ctr"), &["Loại", "Dung lượng", "Lấy lại được", "Số lượng"], rows);
         }
     }
     let load = used / (used + avail).max(1.0) * 100.0;

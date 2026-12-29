@@ -7,7 +7,7 @@
 set -e
 cd "$(dirname "$0")"
 OUT=${OUT:-/tmp/e2e}; NET=xray-e2e
-ALL="ubuntu2404 ubuntu2204 ubuntu2004 ubuntu1804 ubuntu1604 debian12 debian11 debian10 rockylinux9 rockylinux8 centos7 alpine openrc"
+ALL="ubuntu2404 ubuntu2204 ubuntu2004 ubuntu1804 ubuntu1604 debian12 debian11 debian10 rockylinux9 rockylinux8 centos7 alpine openrc ubuntu2604 debian13 rockylinux10 amazonlinux2023 opensuseleap16 opensuseleap15"
 if [ "$1" = down ]; then for i in $ALL; do docker rm -f "xe-$i" >/dev/null 2>&1 || true; done; docker network rm $NET >/dev/null 2>&1 || true; exit 0; fi
 
 mkdir -p "$OUT/sshd/lib"
@@ -31,7 +31,9 @@ for i in $ALL; do
     # Alpine with nothing but BusyBox, then Alpine that boots with OpenRC
     alpine) docker run -d --name "xe-$i" --hostname "e2e-$i" --network $NET --ip 10.77.0.$n --init -v "$OUT/sshd:/xsshd:ro" alpine:3.20 sleep infinity >/dev/null;;
     openrc) docker run -d --name "xe-$i" --hostname "e2e-$i" --network $NET --ip 10.77.0.$n --privileged --tmpfs /run --tmpfs /tmp -v "$OUT/sshd:/xsshd:ro" robertdebock/alpine:latest >/dev/null;;
-    *) docker run -d --name "xe-$i" --hostname "e2e-$i" --network $NET --ip 10.77.0.$n --privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /tmp \
+    # The newest systemd only starts on cgroup version 2, which a machine that still uses version 1 keeps one folder deeper.
+    *) CG=/sys/fs/cgroup; if [ "$i" = ubuntu2604 ] && [ -d $CG/unified ]; then CG=$CG/unified; fi
+       docker run -d --name "xe-$i" --hostname "e2e-$i" --network $NET --ip 10.77.0.$n --privileged --cgroupns=host -v $CG:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /tmp \
          -v "$OUT/sshd:/xsshd:ro" "geerlingguy/docker-$i-ansible" >/dev/null;;
   esac
   (sleep 3; docker exec "xe-$i" sh /xsshd/fixture.sh >"$OUT/fixture-$i.log" 2>&1 && echo "$i 10.77.0.$n ready" || echo "$i 10.77.0.$n FAILED, see $OUT/fixture-$i.log") &

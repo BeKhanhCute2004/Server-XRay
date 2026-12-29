@@ -65,7 +65,7 @@ pub struct Diff {
 }
 
 /// Started by a person or by another program for a moment; coming and going is their nature.
-const PASSING: &str = "bash sh zsh fish dash ash ssh sshd sshd-session sudo su sleep ps top htop less more vim vi nano man cat tail grep curl wget scp sftp-server login (sd-pam)";
+const PASSING: &str = "bash sh zsh fish dash ash ssh sshd sshd-session sshd-auth sudo su sleep ps top htop less more vim vi nano man cat tail grep curl wget scp sftp-server login (sd-pam)";
 /// Services that systemd starts on demand and that stop again by themselves.
 const ON_DEMAND: &str = "systemd-hostnamed systemd-timedated systemd-localed packagekit PackageKit fwupd apt-daily apt-daily-upgrade man-db logrotate dnf-makecache fstrim e2scrub_all motd-news update-notifier-download snapd";
 
@@ -214,11 +214,11 @@ fn machine(a: &Snapshot, b: &Snapshot, gap: u64, o: &mut Out) -> bool {
     use How::*;
     use Severity::*;
     let (x, y) = (&a.host, &b.host);
-    let rebooted = y.uptime_s > 0 && y.uptime_s + 120 < x.uptime_s + gap;
+    let rebooted = y.uptime_s > 0 && y.uptime_s.saturating_add(120) < x.uptime_s.saturating_add(gap);
     if rebooted {
         o.add(Changed, Group::Machine, Warn, Some("os"), "Máy đã khởi động lại", "", format!("chạy được {}", span(y.uptime_s)));
         if let Some(c) = o.list.last_mut().filter(|_| y.now > 0) {
-            c.at = Some(y.now - y.uptime_s as i64);
+            c.at = Some(y.now.saturating_sub(y.uptime_s as i64));
         }
     }
     for (title, p, q) in [("Tên máy", &x.hostname, &y.hostname), ("Hệ điều hành", &x.os, &y.os), ("Nhân Linux", &x.kernel, &y.kernel)] {

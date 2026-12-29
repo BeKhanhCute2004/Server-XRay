@@ -13,6 +13,7 @@ Làm từ trên xuống. Một task chỉ được đánh dấu xong khi test, c
 - [x] B2. Đường lui khi thiếu `ss`, thiếu cờ `-H`, thiếu `ip`, thiếu `journalctl`, `timeout` đời cũ
 - [x] B3. `hidepid`, không có quyền Docker, shell bị khóa, server không phải Linux: báo rõ, không văng
 - [x] B4. Đo tốc độ, dung lượng, timeout và dấu vết để lại trên từng distro, ghi vào `PROGRESS.md`
+- [x] B5. Thêm các distro mới ra: Ubuntu 26.04, Debian 13, Rocky 10, Amazon Linux 2023, openSUSE Leap 15.6 và 16.0
 
 ## C. Kết nối
 - [x] C1. Đăng nhập từng bước có hỏi đáp: host key, passphrase, mật khẩu, OTP, sudo
@@ -51,3 +52,6 @@ Làm từ trên xuống. Một task chỉ được đánh dấu xong khi test, c
 - [x] H3. Server cho vào rất chậm: chờ như `ssh`, một lần đăng nhập, nói rõ đang chờ gì
 - [x] H4. Ổ mạng đã chết: lần quét chỉ ra ổ nào không trả lời, bấm vào thì biết ngay ai đang kẹt và cách gỡ, không đi qua ổ đó
 - [x] H5. Server không mở thêm được tiến trình nào (Cannot fork): nói đúng như vậy thay vì "không được phép chạy lệnh"
+- [x] H6. Server không còn lệnh `last`, sshd ghi log bằng tên khác, `sudo` viết lại: vẫn trả lời đúng ai đã vào máy, ai dò mật khẩu
+- [x] H7. Bảy bài điều tra: bước nào chưa đọc được thì nói là chưa biết chắc và vì sao, không nói là không có gì
+- [x] H8. Ai có quyền cao: đọc luật của sudo (cả `/etc/sudoers.d`), không chỉ nhìn nhóm

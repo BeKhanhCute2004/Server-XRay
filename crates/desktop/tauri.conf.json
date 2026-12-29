@@ -39,6 +39,7 @@
       },
       "nsis": {
         "installMode": "currentUser",
+        "installerHooks": "uninstall.nsh",
         "languages": [
           "Vietnamese"
         ]

@@ -5,6 +5,7 @@ import { type PointerEvent as Drag, useCallback, useEffect, useMemo, useRef, use
 import { ipc, why } from './api';
 import { Confirm } from './Modal';
 import { CLOSING, hold } from './desktop';
+import { harmless } from './lines';
 import type { Wish } from './ops';
 import { copy } from './Reader';
 import { Shells } from './shell';
@@ -19,13 +20,15 @@ const THEME = {
 /** Paths and addresses in the output lead to the place they name. */
 const PLACES = /(?<![\w./:~-])(\/(?:[\w.@+~-]+\/)*[\w.@+~-]*[\w@+~-])|(?<![\d.])((?:\d{1,3}\.){3}\d{1,3})(?![\d.]*\d)/g;
 
-type Screen = { id: string; shells: Shells; shown: boolean; over: string | null; onEnd: () => void; go: (id: string) => void; onHide: () => void };
-function One({ id, shells, shown, over, onEnd, go, onHide }: Screen) {
+type Screen = { id: string; shells: Shells; shown: boolean; over: string | null; onEnd: () => void; go: (id: string) => void; onHide: () => void; say: (t: string) => void };
+function One({ id, shells, shown, over, onEnd, go, onHide, say }: Screen) {
   const box = useRef<HTMLDivElement>(null), term = useRef<Terminal>(null), fit = useRef<FitAddon>(null), [paste, setPaste] = useState<string | null>(null);
-  const now = useRef({ onEnd, go, onHide });
-  now.current = { onEnd, go, onHide };
+  const now = useRef({ onEnd, go, onHide, say });
+  now.current = { onEnd, go, onHide, say };
   useEffect(() => {
-    const el = box.current!, t = new Terminal({ theme: THEME, fontFamily: getComputedStyle(el).fontFamily, fontSize: 14, lineHeight: 1.2, scrollback: 5000, cursorBlink: true, macOptionIsMeta: true, rightClickSelectsWord: false }), f = new FitAddon();
+    const el = box.current!, t = new Terminal({ theme: THEME, fontFamily: getComputedStyle(el).fontFamily, fontSize: 14, lineHeight: 1.2, scrollback: 5000, cursorBlink: true, macOptionIsMeta: true, rightClickSelectsWord: false,
+      // A program may print a link that shows one address and leads to another. Here it is copied, where it can be read first.
+      linkHandler: { activate: (_, url) => { void copy(url).then(() => now.current.say(`Đã chép liên kết: ${url}`)); } } }), f = new FitAddon();
     t.loadAddon(f); t.open(el); f.fit();
     term.current = t; fit.current = f;
     const born = performance.now(), drawing = new Set<() => void>();
@@ -50,8 +53,8 @@ function One({ id, shells, shown, over, onEnd, go, onHide }: Screen) {
       return !(e.ctrlKey && e.shiftKey && e.code === 'KeyV');
     });
     // A shell without bracketed paste runs each pasted line at once.
-    const runs = (x: string) => /[\r\n]./.test(x) && !t.modes.bracketedPasteMode;
-    const guard = (e: ClipboardEvent) => { const x = e.clipboardData?.getData('text') ?? ''; if (runs(x)) { e.preventDefault(); e.stopPropagation(); setPaste(x); } };
+    const put = (text: string) => { const x = harmless(text); if (/[\r\n]./.test(x) && !t.modes.bracketedPasteMode) setPaste(x); else { t.paste(x); t.focus(); } };
+    const guard = (e: ClipboardEvent) => { e.preventDefault(); e.stopPropagation(); put(e.clipboardData?.getData('text') ?? ''); };
     el.addEventListener('paste', guard, true);
     // The right button copies what is selected, and pastes when nothing is. A program that uses the mouse itself gets it instead, unless Shift is down.
     const right = (e: MouseEvent) => {
@@ -59,7 +62,7 @@ function One({ id, shells, shown, over, onEnd, go, onHide }: Screen) {
       e.preventDefault(); e.stopPropagation();
       if (t.modes.mouseTrackingMode !== 'none' && !e.shiftKey) return;
       if (t.hasSelection()) { void copy(t.getSelection()).then(() => { t.clearSelection(); t.focus(); }); return; }
-      void navigator.clipboard.readText().then(x => { if (runs(x)) setPaste(x); else { t.paste(x); t.focus(); } }, () => {});
+      void navigator.clipboard.readText().then(put, () => {});
     };
     el.addEventListener('contextmenu', right, true);
     const links = t.registerLinkProvider({
@@ -121,7 +124,7 @@ export function Term({ info, wish, shown, onShow, onEnd, go, say, count }: Props
         <button aria-pressed={follow} title="Quét lại sau mỗi lệnh, cách nhau ít nhất 5 giây" onClick={() => { setFollow(!follow); remember('follow', follow ? '0' : '1'); }}>Cảnh tự cập nhật</button>
         <button onClick={() => onShow(false)}>Thu lại</button>
       </div>
-      {tabs.map(t => <One key={t.id} id={t.id} shells={shells} shown={shown && t.id === now?.id} over={t.over} go={go} onHide={() => onShow(false)} onEnd={() => { if (follow) onEnd(); }} />)}
+      {tabs.map(t => <One key={t.id} id={t.id} shells={shells} shown={shown && t.id === now?.id} over={t.over} go={go} say={say} onHide={() => onShow(false)} onEnd={() => { if (follow) onEnd(); }} />)}
       {drop && <Confirm title="Đang có lệnh chạy trong terminal này" yes="Vẫn đóng" danger onYes={() => close(drop)} onClose={() => setDrop(null)}><p>{CLOSING}</p></Confirm>}
     </div>
   );

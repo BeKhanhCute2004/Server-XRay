@@ -9,7 +9,7 @@ import { check, finish, IPS, OUT, sh, sleep } from '../e2e/lib.mjs';
 import { APP, desktop, until, WINDOWS } from './window.mjs';
 
 const { SERVER = `root@${IPS.debian12}`, WSL, IDENTITY = `${OUT}/key` } = process.env, address = SERVER.split('@')[1];
-const remote = cmd => (WSL ? execFileSync('wsl', ['-d', WSL, '-u', 'root', '-e', 'sh', '-c', cmd], { encoding: 'utf8' }) : sh('debian12', cmd)).trim(), name = remote('hostname');
+const remote = cmd => (WSL ? execFileSync('wsl', ['-d', WSL, '-u', 'root', '-e', 'sh'], { input: cmd, encoding: 'utf8' }) : sh('debian12', cmd)).trim(), name = remote('hostname');
 const shells = () => Number(remote('ps -eo tty,args | grep -c "[p]ts/.*bash" || true')), others = shells();
 const w = await desktop([SERVER], `Host *\n  IdentityFile ${IDENTITY}\n`);
 const screen = async (text, t = 6000) => !!await w.until(`t => (document.querySelector('.screen .xterm-rows')?.innerText ?? '').includes(t)`, t, text);

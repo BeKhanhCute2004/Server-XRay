@@ -56,3 +56,6 @@ export function around(lines: Line[], keep = 3): (Line | null)[] {
   lines.forEach((l, i) => { if (near[i]) out.push(l); else if (out.at(-1) !== null) out.push(null); });
   return out;
 }
+
+/** Pasted text without hidden control codes. A web page can put the code that ends a paste into what it lets people copy, and whatever follows would run at once. */
+export const harmless = (text: string) => text.replace(/(?![\t\r\n])\p{Cc}/gu, '');

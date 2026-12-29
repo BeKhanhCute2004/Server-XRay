@@ -6,10 +6,9 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { OUT, sleep } from '../e2e/lib.mjs';
-import { SHOTS } from './lib.mjs';
 
 export const WINDOWS = process.platform === 'win32', APP = resolve(process.env.APP ?? `target/release/server-xray${WINDOWS ? '.exe' : ''}`);
-const PORT = 4477, KEY = 'element-6066-11e4-a52e-4f735466cecf';
+const SHOTS = process.env.SHOTS ?? '/tmp/ui-shots', PORT = 4477, KEY = 'element-6066-11e4-a52e-4f735466cecf';
 export const until = async (f, t = 8000) => { for (const end = Date.now() + t; Date.now() < end; await sleep(80)) if (await f()) return true; return false; };
 
 /** Hands and eyes on Windows; see windows.ps1. */

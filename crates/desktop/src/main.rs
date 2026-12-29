@@ -122,7 +122,18 @@ fn leave(window: WebviewWindow, held: Held, yes: bool) {
     }
 }
 
+/// Says why nothing opens. The program has no console to write to, so it would just seem to do nothing.
+fn sorry(text: &str) -> ! {
+    #[cfg(windows)]
+    rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error).set_title("server-xray").set_description(text).show();
+    eprintln!("{text}");
+    std::process::exit(1)
+}
+
 fn main() {
+    if tauri::webview_version().is_err() {
+        sorry("Máy này chưa có WebView2, phần của Windows dùng để vẽ cửa sổ.\n\nTải Evergreen Bootstrapper ở https://developer.microsoft.com/microsoft-edge/webview2 rồi mở lại server-xray. Bản cài đặt của server-xray tự làm việc này.");
+    }
     let engine = Engine::new(Store::open(data_dir()));
     let kept = engine.clone();
     tauri::Builder::default()
@@ -152,7 +163,8 @@ fn main() {
                 .on_document_title_changed(|w, t| {
                     let _ = w.set_title(&t);
                 })
-                .build()?;
+                .build()
+                .unwrap_or_else(|e| sorry(&format!("Không mở được cửa sổ: {e}")));
             window.set_zoom(app.state::<Choices>().zoom())?;
             Ok(())
         })
@@ -184,7 +196,7 @@ fn main() {
                 });
         })
         .build(tauri::generate_context!())
-        .expect("không mở được cửa sổ")
+        .unwrap_or_else(|e| sorry(&format!("Không khởi động được: {e}")))
         .run(move |_, e| {
             if let RunEvent::Exit = e {
                 // Says goodbye to every server, but does not wait for one that no longer answers.

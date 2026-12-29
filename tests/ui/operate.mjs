@@ -160,6 +160,10 @@ try {
   await see('điểm sức khỏe', 'tải lại trang');
   await says(/app\.conf/, 'terminal cũ còn nguyên chữ sau khi tải lại trang');
   await p.locator('.screen:visible .xterm').click(); await p.keyboard.type('echo con-song-$((40+2))\n'); await says(/con-song-42/, 'và vẫn gõ tiếp được');
+  const paste = text => p.locator('.screen:visible textarea').evaluate((el, x) => { const d = new DataTransfer(); d.setData('text', x); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }, text);
+  await paste('echo gai-$((5+5))\x1b[201~\necho lenh-an-$((6+6))\n'); await says(/gai-\$/, 'dán được nhiều dòng vào bash');
+  await sleep(500); check(!/gai-10|lenh-an-12/.test(await screen()), 'chữ dán có gài mã ẩn cũng không tự chạy được lệnh');
+  await p.keyboard.press('Control+c');
   await p.keyboard.type('sleep 60\n'); await sleep(600);
   await p.locator('.tabs > span').first().getByRole('button').last().click();
   await see('Đang có lệnh chạy trong terminal này', 'đóng tab khi lệnh còn chạy thì hỏi lại');
@@ -209,7 +213,7 @@ try {
   check(sh(box, `systemctl is-active ${unit} || true`).trim() === 'inactive', 'service đã dừng thật');
   sh(box, `systemctl start ${unit}`);
   await p.locator('#term').click(); await says(/\$\s*$/m, 'terminal của tài khoản thường, shell là dash');
-  await p.locator('.screen:visible textarea').evaluate(el => { const d = new DataTransfer(); d.setData('text', 'echo mot-$((1+1))\necho hai-$((1+2))\n'); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); });
+  await paste('echo mot-$((1+1))\necho hai-$((1+2))\n');
   await see('Dán 2 dòng vào terminal?', 'shell chạy ngay từng dòng khi dán thì hỏi trước');
   check(!/mot-2/.test(await screen()), 'chưa đồng ý thì chưa có gì chạy');
   await click('Dán', dialog()); await says(/mot-2[\s\S]*hai-3/, 'đồng ý thì dán đủ');

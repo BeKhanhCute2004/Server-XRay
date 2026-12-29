@@ -3,7 +3,7 @@ import type { Snapshot, XNode } from './types';
 /** What each kind of place is called. Ids are "kind:argument". */
 export const PLACE: Record<string, string> = {
   dir: 'Thư mục', file: 'File', mnt: 'Phân vùng', svc: 'Service', ctr: 'Container', pid: 'Tiến trình', proc: 'Nhóm tiến trình', port: 'Port', peer: 'Máy kết nối',
-  grep: 'Tìm chữ', nic: 'Card mạng', net: 'Mạng', disk: 'Ổ đĩa', cpu: 'CPU', mem: 'RAM', os: 'Hệ điều hành', case: 'Điều tra',
+  grep: 'Tìm chữ', nic: 'Card mạng', net: 'Mạng', disk: 'Ổ đĩa', cpu: 'CPU', mem: 'RAM', os: 'Hệ điều hành', case: 'Điều tra', diff: 'So sánh',
 };
 export const split = (id: string): [string, string] => { const i = id.indexOf(':'); return i < 0 ? [id, ''] : [id.slice(0, i), id.slice(i + 1)]; };
 /** A search is "grep:<path>\n<text>". */

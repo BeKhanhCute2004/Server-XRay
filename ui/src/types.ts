@@ -28,7 +28,8 @@ export type Table = { columns: string[]; rows: Row[] };
 export type Text = { body: string; lang: string; masked: number; page: number; pages: number };
 export type Part = { id: string; title: string; status: string; command: string; table?: Table; text?: Text };
 export type Detail = { id: string; kind: string; title: string; taken_at: number; took_ms: number; found: boolean; moved?: string; facts: Fact[]; notes: Note[]; parts: Part[] };
-export type Session = { schema: number; target?: string; snapshot: Snapshot; details?: Record<string, Detail> };
+/** What `xray record` writes. `before` is an older scan of the same server, already compared. */
+export type Session = { schema: number; target?: string; snapshot: Snapshot; details?: Record<string, Detail>; before?: { snapshot: Snapshot; diff: Diff } };
 
 // ---- What the engine keeps on this computer
 
@@ -43,3 +44,8 @@ export type Question =
   | { kind: 'passphrase'; host: string; path: string; again: boolean }
   | { kind: 'password' | 'sudo'; host: string; user: string; again: boolean }
   | { kind: 'prompts'; host: string; user: string; title: string; text: string; prompts: { text: string; echo: boolean }[]; again: boolean };
+
+// ---- Two scans side by side
+
+export type Change = { how: 'added' | 'removed' | 'changed'; group: string; id: string | null; title: string; before: string; after: string; at: number | null; severity: Severity };
+export type Diff = { from: number; to: number; changes: Change[]; meters: { label: string; before: string; after: string }[]; notes: string[] };

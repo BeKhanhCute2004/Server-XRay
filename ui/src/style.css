@@ -54,6 +54,7 @@ main canvas{touch-action:none}
 .labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .labels span{position:absolute;left:0;top:0;white-space:nowrap;font-size:13px;line-height:20px;padding:1px 9px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-variant-numeric:tabular-nums}
 .labels .name{border-color:transparent;padding:0 6px;border-radius:4px}
+.labels .mark{background:var(--net);border-color:var(--line);color:light-dark(#fff,#10131a);font-weight:600}
 .labels .crit{background:#d92316;color:#fff;font-weight:600}.labels .warn{background:#f5a623;color:#111;font-weight:600}
 .tip{position:absolute;left:0;top:0;z-index:2;max-width:min(380px,80%);padding:8px 12px;border-radius:6px;background:light-dark(#10131a,#eef1f7);color:light-dark(#fff,#10131a);font-size:14px;line-height:1.4;pointer-events:none;overflow-wrap:anywhere}.tip b,.tip span{display:block}.tip span{opacity:.85}
 .foot3{position:absolute;left:20px;right:20px;bottom:12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px;pointer-events:none}.foot3 button{pointer-events:auto;min-height:36px;padding:0 11px}
@@ -104,6 +105,12 @@ section{margin-top:18px}h2{margin:0;font-size:22px;line-height:1.2;overflow-wrap
 .tight button,.tight p{min-height:36px;padding:6px 0}
 .rows span:has(>i){position:relative;padding-left:18px}.rows span>i{position:absolute;left:0;top:.35em;width:9px;height:9px;border-radius:50%;background:var(--net)}.rows span>i.crit{background:var(--crit)}.rows span>i.warn{background:var(--warn)}
 .rows .bar{display:block;height:6px;margin-top:5px;padding:0;border-radius:3px;background:var(--rule);overflow:hidden}.rows .bar>i{position:static;display:block;height:100%;width:auto;border-radius:0;background:var(--service)}
+.changes em{display:block}.rows .changes,.changes small{display:block;max-width:none;text-align:left}.changes span{padding-left:22px;position:relative}.changes .sign{position:absolute;left:0;top:0;width:auto;height:auto;border-radius:0;background:none;font:700 17px/1.25 var(--mono);color:var(--link)}.changes .sign.crit,.changes .sign.warn{background:none}.changes .sign.crit{color:var(--crit)}.changes .sign.warn{color:light-dark(#9a5b00,var(--warn))}.changes em b{font-weight:400}
+.meters{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}.meters div{display:block}.meters dt{font-size:13px}
+summary{min-height:40px;padding:8px 0;border-top:1px solid var(--rule);font-weight:600;cursor:pointer}details[open] summary{border-bottom:0}
+.times{list-style:none;margin:0;padding:0}.times li{border-top:1px solid var(--rule);padding:6px 0 8px}.times .go{display:block;width:100%;min-height:0;padding:4px 0;border:0;background:none;text-align:left;color:var(--text);opacity:1}.times .go:hover:enabled b{text-decoration:underline}.times small{display:block;margin:0}.times li.on{box-shadow:inset 4px 0 var(--net);padding-left:14px}.times li.now{box-shadow:inset 4px 0 var(--text);padding-left:14px}
+.acts{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.acts .mini{min-height:32px}
+.link{display:inline;min-height:0;padding:0;border:0;border-radius:0;background:none;color:var(--link)}.link:hover{text-decoration:underline}
 .plain{margin:0;padding:0;list-style:none;font-size:15px;color:var(--dim)}.plain b{color:var(--text);font-weight:600}.plain code{display:block;font-size:13px;line-height:1.45;overflow-wrap:anywhere}.plain li{padding:3px 0}
 dl{margin:14px 0 0;font-size:15px}dl div{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:8px;padding:6px 0;border-top:1px solid var(--rule)}dt{color:var(--dim)}dd{margin:0;overflow-wrap:anywhere}dd small{color:var(--dim)}dl .crit dd{color:var(--crit);font-weight:600}dl .warn dd{font-weight:600}
 .note{display:block;width:100%;min-height:0;margin:10px 0 0;padding:8px 12px;border:0;border-radius:6px;text-align:left;line-height:1.4;background:color-mix(in srgb,var(--net) 14%,transparent)}.note.crit{background:color-mix(in srgb,var(--crit) 18%,transparent)}.note.warn{background:color-mix(in srgb,var(--warn) 22%,transparent)}.note.ok{background:var(--wash)}button.note:hover{text-decoration:underline}

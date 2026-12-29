@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { CASES } from './cases';
 import { CHAPTERS, ChapterPanel } from './Panels';
 import type { Go } from './Side';
@@ -6,7 +7,7 @@ import type { Chapter, Snapshot } from './types';
 import { GROUP, STATUS } from './words';
 
 /** The panel beside the whole server: what is wrong, where to start, and what could not be read. */
-export function Overview({ src, shown, chapter, go, scanning, onPatient, onElevate }: { src: Source; shown: Snapshot; chapter: Chapter; go: Go; scanning: boolean; onPatient: () => void; onElevate: () => void }) {
+export function Overview({ src, shown, chapter, go, scanning, onPatient, onElevate, since }: { src: Source; shown: Snapshot; chapter: Chapter; go: Go; scanning: boolean; onPatient: () => void; onElevate: () => void; since: ReactNode }) {
   const lacking = Object.entries(shown.groups).filter(([, v]) => v !== 'ok'), late = lacking.some(([, v]) => v === 'timeout'), closed = lacking.some(([, v]) => v === 'denied' || v === 'partial');
   const about = <section><p className="read">{CHAPTERS.find(c => c.id === chapter)!.read}</p>{chapter !== 'all' && <ChapterPanel id={chapter} s={shown} jump={go} />}</section>;
   if (chapter !== 'all') return about;
@@ -21,6 +22,7 @@ export function Overview({ src, shown, chapter, go, scanning, onPatient, onEleva
             : <p><span><i className={f.severity} />{f.title}</span><small>{f.penalty ? `−${f.penalty}` : ''}</small></p>}</li>
         ))}</ul>
       </section>
+      {since}
       <section>
         <h3>Đang gặp chuyện gì?</h3>
         <div className="cases">{CASES.map(c => <button key={c.id} onClick={() => go(`case:${c.id}`)}>{c.name}</button>)}</div>

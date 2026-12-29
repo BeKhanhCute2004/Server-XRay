@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { call, talk, why } from './api';
 import { Tags } from './bits';
 import { CASES } from './cases';
+import { mark, merge, useSince, useVersus } from './compare';
 import { gb, moment, setZone, span } from './format';
+import { CompareSide, Since } from './History';
 import { Waiting, absent, useLook } from './look';
 import { Overview } from './Overview';
 import { usePalette } from './palette';
@@ -13,7 +15,7 @@ import { Results, useFind } from './Search';
 import Scene, { type Api, type Entry, type Pose } from './Scene';
 import { CaseSide, type Go, PlaceSide } from './Side';
 import { PLACE, clean, nameOf, placeOf, split } from './names';
-import { type Source, live, openFile } from './source';
+import { type Source, live, openFile, past } from './source';
 import type { Chapter, Info, Part, Session } from './types';
 import { build, stress } from './world';
 
@@ -36,13 +38,18 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
 
   const s = src.snapshot, h = s.host, now = h.now || s.taken_at, info = src.info;
   setZone(h.tz || '');
-  const here = trail.at(-1) ?? null, theCase = here?.startsWith('case:') ? CASES.find(c => c.id === here.slice(5)) : undefined, place = here && !theCase ? here : null;
+  const here = trail.at(-1) ?? null, theCase = here?.startsWith('case:') ? CASES.find(c => c.id === here.slice(5)) : undefined, versus = here?.startsWith('diff:') ? Number(here.slice(5)) : null, place = here && !theCase && versus === null ? here : null;
   const [kind, arg] = split(place ?? '');
 
   const toastTimer = useRef(0);
   const say = useCallback((t: string) => { setToast(t); clearTimeout(toastTimer.current); toastTimer.current = window.setTimeout(() => setToast(''), 6000); }, []);
   useEffect(() => { if (first.said) say(first.said); return () => clearTimeout(toastTimer.current); }, [first, say]);
   const take = (x: Source) => { setSrc(x); setRounds({}); onChange(x); };
+
+  // ---- Now and then
+  const since = useSince(src), [fresh, setFresh] = useState<number | null>(null);
+  // Scanned again: what differs from the scan just before stays marked until someone has seen it.
+  const recent = versus === null && fresh === src.scan && since.last ? since.last.entry.id : null, cmp = useVersus(src, versus ?? recent);
 
   // ---- What is known about the place on screen
   const { d, error: failed, busy } = useLook(src, place, place ? rounds[place] : 0);
@@ -62,8 +69,8 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
   const entries = (dir.d ?? d)?.parts.find(p => p.id === 'entries')?.table?.rows;
 
   // ---- The world on screen
-  const shown = useMemo(() => (heavy ? stress(s) : s), [s, heavy]);
-  const root = useMemo(() => build(shown), [shown]);
+  const shown = useMemo(() => (heavy ? stress(s) : cmp.v ? merge(s, cmp.v.old, cmp.v.diff) : s), [s, heavy, cmp.v]);
+  const { world: root, ids: moved } = useMemo(() => mark(build(shown), cmp.v?.diff), [shown, cmp.v]);
   const placeWorld = useMemo(() => (d && place ? buildPlace(d, extra, s) : null), [d, extra, s, place]);
   const world = place ? placeWorld ?? root : root, scene3 = !place || !!placeWorld;
   const firstText = parts.find(p => filled(p)) ?? parts[0], tab = place && d ? (tabs[place] && (tabs[place] === '3d' ? scene3 : parts.some(p => p.id === tabs[place])) ? tabs[place] : scene3 ? '3d' : firstText?.id) : '3d';
@@ -82,7 +89,7 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
   const up = (n: number) => travel(trail.slice(0, n), 'out');
   const go: Go = (raw, tabId) => {
     const id = placeOf(raw, s);
-    if (id !== here && !id.startsWith('case:') && !can(id)) return say(absent(src, nameOf(id, s)));
+    if (id !== here && !/^(case|diff):/.test(id) && !can(id)) return say(absent(src, nameOf(id, s)));
     if (tabId) setTabs(t => ({ ...t, [id]: tabId }));
     if (id === here) return;
     const i = trail.indexOf(id);
@@ -127,15 +134,16 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
   const lit = useMemo(() => {
     if (place) return only && entries ? new Set(entries.filter(r => LEGEND.find(l => l.tone === only)!.tags.includes(r.tag ?? '')).map(r => r.link ?? '')) : null;
     if (theCase) return caseLit.size && [...caseLit].some(id => root.at.has(id)) ? caseLit : null;
+    if (versus !== null && moved.size && !near) return moved;
     if (found.q) return new Set(found.hits.map(n => n.id));
     if (near && s.nodes.some(n => n.id === near)) return new Set([near, ...s.edges.flatMap(e => (e.from === near ? [e.to] : e.to === near ? [e.from] : []))]);
     return null;
-  }, [place, only, entries, theCase, caseLit, root, found, near, s]);
+  }, [place, only, entries, theCase, caseLit, root, versus, moved, found, near, s]);
 
   // ---- The server
   const work = async (job: () => Promise<Source>) => {
     setScanning(true); setError('');
-    try { take(await job()); } catch (e) { setError(why(e)); }
+    try { const x = await job(); take(x); setFresh(x.scan ?? null); } catch (e) { setError(why(e)); }
     setScanning(false);
   };
   const rescan = (patient = false) => work(() => src.rescan!(patient));
@@ -163,6 +171,7 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
 
   const crumb = (id: string, i: number) => {
     if (id.startsWith('case:')) return CASES.find(c => c.id === id.slice(5))?.name ?? '';
+    if (id.startsWith('diff:')) return cmp.v ? `So với ${moment(cmp.v.taken).slice(0, 16)}` : 'So sánh';
     const [k, a] = split(id), before = split(trail[i - 1] ?? '')[1];
     // Going down a tree, only the new part of the path is worth repeating.
     return (k === 'dir' || k === 'file') && before.startsWith('/') && a.startsWith(before === '/' ? '/' : `${before}/`) ? clean(a.slice(before === '/' ? 1 : before.length + 1)) : nameOf(id, s);
@@ -187,7 +196,9 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
           </div>
         )}
         <div className="bar3">
+          {src.now && <button className="main" onClick={() => onOpen(src.now!)}>Về lúc này</button>}
           {src.live && <button className="main" disabled={scanning} onClick={() => void rescan()}>{scanning ? 'Đang quét...' : 'Quét lại'}</button>}
+          {(src.scan || src.before) && versus === null && <button onClick={() => go(`diff:${since.last?.entry.id ?? 0}`)}>Lịch sử</button>}
           {onLeave && <button onClick={onLeave}>Đổi server</button>}
         </div>
       </header>
@@ -219,6 +230,7 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
               <button onClick={() => setPlaying(!playing)}>{playing ? 'Dừng chuyển động' : 'Chạy chuyển động'}</button>
               <span className="heat">CPU ít <i /> CPU nhiều</span>
               {!heavy && <span className="say">{touch() ? 'Chạm để đi vào trong, hai ngón để phóng to' : 'Rê chuột để xem nhanh, bấm để đi vào trong'}</span>}
+              {recent !== null && moved.size > 0 && <button onClick={() => setFresh(null)}>Bỏ dấu thay đổi</button>}
               {root.hiddenLinks > 0 && !near && <span>Ẩn bớt {root.hiddenLinks} đường nối</span>}
             </>}
           </div>
@@ -238,11 +250,14 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
         <label htmlFor="q">Tìm tên, port, đường dẫn, PID, IP</label>
         <input id="q" ref={search} type="search" value={query} placeholder="nginx, 5432, /etc/nginx" onChange={e => setQuery(e.target.value)} onKeyDown={e => { const first = found.typed[0] ?? found.hits[0]?.id; if (e.key === 'Enter' && first) { e.currentTarget.blur(); go(first); } }} />
         {found.q ? <Results found={found} src={src} go={go} />
+          : versus !== null ? <CompareSide key={versus} src={src} v={cmp.v} error={cmp.error} list={since.list} go={go} can={can} reload={since.reload}
+            onPick={id => (id ? travel([...trail.slice(0, -1), `diff:${id}`], null) : up(trail.length - 1))}
+            onLook={e => void call('snapshot', { id: e.id }).then(x => onOpen({ ...past(x.entry, x.target, x.snapshot), now: src.now ?? src }), e => setError(why(e)))} />
           : theCase ? <CaseSide key={theCase.id} c={theCase} src={src} go={go} can={can} onLit={setCaseLit} />
           : place ? d ? <PlaceSide key={place} d={d} src={src} go={go} can={can} follow={src.live && !/^(proc|grep|size|big):/.test(place)} again={src.live && !place.startsWith('proc:') ? again : undefined} /> : <section><p className="kind">{PLACE[kind]}</p><h2>{nameOf(place, s)}</h2></section>
-          : !heavy && <Overview src={src} shown={shown} chapter={chapter} go={go} scanning={scanning} onPatient={() => void rescan(true)} onElevate={() => void rights('elevate')} />}
+          : !heavy && <Overview src={src} shown={shown} chapter={chapter} go={go} scanning={scanning} onPatient={() => void rescan(true)} onElevate={() => void rights('elevate')} since={since.last && <Since diff={since.last.diff} taken={since.last.entry.taken} go={go} can={can} onAll={() => go(`diff:${since.last!.entry.id}`)} />} />}
 
-        {!place && !theCase && !found.q && <section className="foot">
+        {!here && !found.q && <section className="foot">
           {src.live && <>
             <h3>Phiên này</h3>
             <div className="btns"><button onClick={save}>Lưu ra file</button>{info && (info.root && info.user !== 'root' ? <button disabled={scanning} onClick={() => void rights('lower')}>Thôi dùng sudo</button> : !info.root && <button disabled={scanning} onClick={() => void rights('elevate')}>Đọc bằng sudo</button>)}</div>

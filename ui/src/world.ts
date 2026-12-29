@@ -17,7 +17,7 @@ export type Box = { x: number; y: number; z: number; w: number; h: number; d: nu
 export type Cyl = { x: number; y: number; z: number; r: number; h: number; tone: Tone; id?: string };
 /** "on" is the surface the text is printed on, so that the text gets a colour that can be read there. */
 export type Decal = { text: string; x: number; y: number; z: number; size: number; face: 'top' | 'front'; max: number; on?: Tone; ink?: Tone; px?: number; id?: string };
-export type Pin = { text: string; x: number; y: number; z: number; tone: 'plain' | 'warn' | 'crit' | 'name'; id?: string; rank: number; chapter?: Chapter };
+export type Pin = { text: string; x: number; y: number; z: number; tone: 'plain' | 'warn' | 'crit' | 'name' | 'mark'; id?: string; rank: number; chapter?: Chapter };
 export type V3 = [number, number, number];
 export type Link = { a: V3; b: V3; from: string; to: string; flow: number; tone: Tone; flat?: boolean };
 export type Zone = { x: number; y: number; z: number; w: number; d: number };

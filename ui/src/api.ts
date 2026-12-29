@@ -2,7 +2,7 @@
  * The only way to the engine: HTTP from the page of `xray open`, IPC in the desktop app.
  * A page that was merely saved to disk has no engine and shows what was recorded in it.
  */
-import type { Entry, Info, Profile, Question, Snapshot } from './types';
+import type { Diff, Entry, Info, Profile, Question, Snapshot } from './types';
 
 type Ipc = { invoke: (cmd: string, args?: unknown) => Promise<unknown> };
 const ipc = (globalThis as { __TAURI_INTERNALS__?: Ipc }).__TAURI_INTERNALS__;
@@ -87,6 +87,7 @@ type Calls = {
   targets: [object, { target: string; count: number; last: Entry }[]];
   history: [{ target: string }, Entry[]];
   snapshot: [{ id: number }, { entry: Entry; target: string; snapshot: Snapshot }];
+  diff: [{ a: number | Snapshot; b: number | Snapshot }, Diff];
   snapshot_label: [{ id: number; label?: string; pinned?: boolean }, object];
   snapshot_delete: [{ id: number }, object];
   forget: [{ target: string }, object];

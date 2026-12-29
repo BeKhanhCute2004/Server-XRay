@@ -10,6 +10,10 @@ export type Source = {
   info?: Info;
   /** Where past scans of the same server are, and which of them this is. */
   target?: string; scan?: number; entry?: Entry;
+  /** An older scan that came along in the same file. */
+  before?: Session['before'];
+  /** What was on screen before someone looked back in time. */
+  now?: Source;
   look: (id: string, o?: Asked) => Promise<Detail>;
   /** What is already here, so it can be shown without asking the server. */
   peek: (id: string) => Detail | null;
@@ -65,7 +69,7 @@ function local(id: string, s: Snapshot): Detail | null {
 export function recorded(x: Session, sample: boolean): Source {
   const kept = new Map(Object.entries(x.details ?? {}));
   return {
-    live: false, sample, name: x.target ?? x.snapshot.host.hostname, snapshot: x.snapshot, kept, stale: () => false,
+    live: false, sample, name: x.target ?? x.snapshot.host.hostname, snapshot: x.snapshot, before: x.before, kept, stale: () => false,
     peek: id => kept.get(id) ?? local(id, x.snapshot),
     look: async (id, o) => {
       const d = kept.get(id) ?? local(id, x.snapshot);

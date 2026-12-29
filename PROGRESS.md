@@ -73,3 +73,5 @@ Không máy nào còn file hay tiến trình sau khi quét, kể cả khi ngắt
 - **D2** xong. `crates/core/src/diff.rs` so hai lần quét: máy khởi động lại, port, service, container, phân vùng (kèm dự đoán bao lâu nữa thì đầy), user, nhóm quyền cao, khóa SSH, sudoers, cron, file cấu hình, gói phần mềm.
   Thứ gì một trong hai lần không đọc được thì ghi chú chứ không báo là thay đổi. Lệnh `xray diff SERVER` quét rồi so với lần đã lưu gần nhất; so được cả file với file, file với server, có `--json`.
   `tests/e2e/diff.mjs` đổi thật trên server test rồi so: 15 kiểm tra đều đạt, và khi không đổi gì thì không báo gì. 67 unit test qua.
+- **D3** xong. Bấm Quét lại là thấy ngay khác gì so với lần trước, trên cảnh 3D (mới, đổi, không còn) và trong danh sách. Phần Lịch sử so được với lần quét bất kỳ, đặt tên, ghim, xóa,
+  mở lại nguyên lần cũ. `tests/ui/history.mjs`: 23 kiểm tra với server thật đều đạt.

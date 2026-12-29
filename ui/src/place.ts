@@ -281,7 +281,7 @@ export function buildPlace(d: Detail, x: Extra, snap: Snapshot): World | null {
   }
 
   if (d.kind === 'cpu') {
-    const cores = rows(d, 'cores'), k = Math.ceil(Math.sqrt(cores.length * 1.4)), step = 3.1, W = Math.max(11, k * step + 1), D = Math.max(7, Math.ceil(cores.length / k) * step + 1);
+    const cores = rows(d, 'cores'), k = Math.max(1, Math.ceil(Math.sqrt(cores.length * 1.4))), step = 3.1, W = Math.max(11, k * step + 1), D = Math.max(7, Math.ceil(cores.length / k) * step + 1);
     const chip: Section = {
       w: W + 1.6, d: D + 2.6,
       draw(st, px, pz) {

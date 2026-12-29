@@ -4,6 +4,7 @@ import { Tags } from './bits';
 import Blueprint from './Blueprint';
 import { Editor } from './Editor';
 import { Export } from './Export';
+import { Guard } from './Guard';
 import { FILTERS, chain, filtered, part as only_ } from './filter';
 import { CASES } from './cases';
 import { mark, merge, signs, useSince, useVersus } from './compare';
@@ -305,8 +306,8 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
 
       <main>
         <div className="stage" style={flat ? { visibility: 'hidden' } : undefined}>
-          {sheet ? <Blueprint plan={sheet} paper={palette} lit={lit} near={theCase ? null : near} focus={focus} signs={marks} onPick={pick} onHover={hover} />
-            : <Scene world={world} palette={palette} lit={lit} selected={place || theCase ? null : near} hovered={hovered} chapter={place ? 'all' : chapter} playing={playing && !flat} focus={tied} entry={entry} tag={`${placeWorld ? place : ''}|${heavy}`} onPick={pick} onHover={hover} api={api} labels={labels} onLost={lost} onSlow={crawl} />}
+          <Guard on={sheet ?? world} more={!paper && <button onClick={() => setPaper(true)}>Dùng bản vẽ 2D</button>}>{sheet ? <Blueprint plan={sheet} paper={palette} lit={lit} near={theCase ? null : near} focus={focus} signs={marks} onPick={pick} onHover={hover} />
+            : <Scene world={world} palette={palette} lit={lit} selected={place || theCase ? null : near} hovered={hovered} chapter={place ? 'all' : chapter} playing={playing && !flat} focus={tied} entry={entry} tag={`${placeWorld ? place : ''}|${heavy}`} onPick={pick} onHover={hover} api={api} labels={labels} onLost={lost} onSlow={crawl} />}</Guard>
           <div className="labels" ref={setLabels} aria-hidden />
           <div className="tip" ref={tipBox} style={tip && !flat ? undefined : { visibility: 'hidden' }} aria-hidden>{tip && tip.split('\n').map((t, i) => (i ? <span key={i}>{t}</span> : <b key={i}>{t}</b>))}</div>
           <div className="foot3">
@@ -329,7 +330,7 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
           ? <div className="part ask"><p>{measure.text} Lệnh chạy ở mức ưu tiên thấp nhất và tự dừng nếu quá lâu.</p>
             {src.live ? <button className="main" disabled={measure.look.busy} onClick={() => setAsked(a => [...a, measure.id])}>{measure.look.busy ? 'Đang đo...' : 'Đo'}</button> : <p>{absent(src, 'phép đo này')}</p>}
             {measure.look.error && <p className="note crit" role="alert">{measure.look.error}</p>}</div>
-          : <PartView key={place + part.id} p={part} d={part.id === 'entries' && dir.d ? dir.d : part.id === 'sizes' && size.d ? size.d : part.id === 'big' && big.d ? big.d : d} src={src} go={go} can={can} />)}
+          : <Guard key={place + part.id} on={d}><PartView p={part} d={part.id === 'entries' && dir.d ? dir.d : part.id === 'sizes' && size.d ? size.d : part.id === 'big' && big.d ? big.d : d} src={src} go={go} can={can} /></Guard>)}
         {flat && !part && d?.found && <div className="cover"><p>Chỗ này không có bảng hay chữ để đọc, số liệu nằm ở khung bên.</p></div>}
         {place && !d && <div className="cover">{failed ? <div className="note crit" role="alert">{failed === 'absent' ? absent(src, nameOf(place, s)) : failed}<div className="btns">{failed !== 'absent' && <button onClick={again}>Thử lại</button>}<button onClick={() => up(trail.length - 1)}>Quay lại</button></div></div> : busy && <Waiting what={nameOf(place, s)} />}</div>}
         {d && !d.found && !parts.some(filled) && <div className="cover"><div className="note warn">Không thấy {nameOf(d.id, s)} trên server này.<div className="btns"><button onClick={() => up(trail.length - 1)}>Quay lại</button></div></div></div>}
@@ -341,6 +342,7 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
       <aside ref={side}>
         <label htmlFor="q">Tìm tên, port, đường dẫn, PID, IP</label>
         <input id="q" ref={search} type="search" value={query} placeholder="nginx, 5432, /etc/nginx" onChange={e => setQuery(e.target.value)} onKeyDown={e => { const first = found.typed[0] ?? found.hits[0]?.id; if (e.key === 'Enter' && first) { e.currentTarget.blur(); go(first); } }} />
+        <Guard on={`${found.q}|${versus}|${theCase?.id}|${place}|${s.taken_at}`}>
         {found.q ? <Results found={found} src={src} go={go} />
           : versus !== null ? <CompareSide key={versus} src={src} v={cmp.v} error={cmp.error} list={since.list} go={go} can={can} reload={since.reload}
             onPick={id => (id ? travel([...trail.slice(0, -1), `diff:${id}`], null) : up(trail.length - 1))}
@@ -348,6 +350,7 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
           : theCase ? <CaseSide key={theCase.id} c={theCase} src={src} go={go} can={can} onLit={setCaseLit} />
           : place ? d ? <PlaceSide key={place} d={d} src={src} go={go} can={can} follow={src.live && !/^(proc|grep|size|big):/.test(place)} again={src.live && !place.startsWith('proc:') ? again : undefined} onShow={spot ? () => show(spot) : undefined} /> : <section><p className="kind">{PLACE[kind]}</p><h2>{nameOf(place, s)}</h2></section>
           : !heavy && <Overview src={src} shown={shown} chapter={chapter} go={go} scanning={scanning} onPatient={() => void rescan(true)} onElevate={() => void rights('elevate')} since={last && <Since diff={last.diff} taken={last.entry.taken} go={go} can={can} onAll={() => go(`diff:${last.entry.id}`)} />} />}
+        </Guard>
 
         {!here && !found.q && <section className="foot">
           {ops && <><h3>Đã làm gì ở đây</h3><div className="btns"><button onClick={() => setDid(true)}>Nhật ký thao tác</button></div></>}
@@ -369,7 +372,7 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
           {bench && <p role="status" className="bench">{bench}</p>}</>}
         </section>}
       </aside>
-      {ops && <Term info={ops.info} wish={wish} shown={term} onShow={setTerm} onEnd={() => soon(300)} go={go} say={say} count={setTerms} />}
+      {ops && <Guard on={term}><Term info={ops.info} wish={wish} shown={term} onShow={setTerm} onEnd={() => soon(300)} go={go} say={say} count={setTerms} /></Guard>}
       {ops && editing && <Editor key={editing} path={editing} ops={ops} onInfo={know} onSaved={changed} say={say} onClose={() => setEditing(null)} />}
       {did && info && <Journal target={info.target} name={h.hostname} onClose={() => setDid(false)} />}
       {out && <Export shown={shown} session={session} signs={marks} shoot={paper || flat ? undefined : shoot} onClose={() => setOut(false)} />}

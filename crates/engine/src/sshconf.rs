@@ -483,6 +483,33 @@ mod tests {
         assert!(Spec::parse("ssh -N -D 1080 an@web1").unwrap_err().to_string().contains("-D"), "says which one");
     }
 
+    /// Pieces of addresses, commands and config files, put together at random.
+    #[test]
+    fn nothing_typed_or_written_takes_it_down() {
+        let bits: Vec<&str> =
+            "ssh ;ssh.exe ;-p;-i;-J;-l;-tA;--; ;  ;\t;\n;\r\n;\";';\\;@;:;[;];:22;:99999999999;[::1];%h;%%;%;~;~/;*;?;!;!*;,;=; = ;#;\
+            Host ;Match ;host ;exec ;all;HostName ;ProxyJump ;Port ;IdentityFile ;a;ệ;\u{feff}"
+                .split(';')
+                .collect();
+        let mut dice = 0x9e37_79b9_7f4a_7c15_u64;
+        let mut roll = |sides: usize| {
+            dice ^= dice << 13;
+            dice ^= dice >> 7;
+            dice ^= dice << 17;
+            (dice % sides as u64) as usize
+        };
+        for _ in 0..30_000 {
+            let mut text = |n: usize| (0..=roll(n)).map(|_| bits[roll(bits.len())]).collect::<String>();
+            let (typed, written) = (text(8), text(30));
+            if let Ok(s) = Spec::parse(&typed) {
+                let c = config(&written);
+                c.summary(&s.host);
+                let _ = c.route(&s.with(None, Some(text(4))));
+            }
+            decode(written.as_bytes());
+        }
+    }
+
     #[test]
     fn first_value_wins_and_patterns_exclude() {
         let c = config(

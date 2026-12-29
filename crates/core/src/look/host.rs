@@ -235,7 +235,7 @@ struct Tick<'a> {
 fn tick(raw: &str) -> Tick<'_> {
     let (sys, procs) = raw.split_once("\n@p\n").unwrap_or((raw, ""));
     let mut t = Tick { cpu: vec![], other: HashMap::new(), at: 0.0, procs: HashMap::new() };
-    for l in sys.lines().filter(|l| !l.is_empty()) {
+    for l in sys.lines().filter(|l| !l.trim().is_empty()) {
         let f: Vec<&str> = l.split_whitespace().collect();
         if f[0].starts_with("cpu") {
             t.cpu.push((f[0], f[1..].iter().map(|x| num(x)).collect()));
@@ -595,7 +595,7 @@ pub fn os(s: &Secs, d: &mut Detail) {
     );
     let up = num(g("uptime").split(' ').next().unwrap_or(""));
     d.fact("Đã chạy", span(up));
-    d.moment("Bật máy lúc", s.now - up as i64);
+    d.moment("Bật máy lúc", s.now.saturating_sub(up as i64));
     d.moment("Giờ trên server", s.now);
     let clock: HashMap<&str, &str> = s.good("clock").lines().filter_map(|l| l.split_once('=')).collect();
     if let Some(z) = clock.get("Timezone") {

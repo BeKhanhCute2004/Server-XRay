@@ -268,10 +268,11 @@ pub fn pid(s: &Secs, arg: &str, d: &mut Detail) {
         .lines()
         .skip(1)
         .filter(|l| l.len() > 47)
-        .map(|l| {
-            let v: Vec<&str> = l[26..].split_whitespace().collect();
+        .filter_map(|l| l.split_at_checked(26))
+        .map(|(name, l)| {
+            let v: Vec<&str> = l.split_whitespace().collect();
             Row::new([
-                l[..26].trim().trim_start_matches("Max ").to_string(),
+                name.trim().trim_start_matches("Max ").to_string(),
                 v.first().unwrap_or(&"").replace("unlimited", "không giới hạn"),
                 v.get(1).unwrap_or(&"").replace("unlimited", "không giới hạn"),
             ])

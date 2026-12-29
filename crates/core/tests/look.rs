@@ -205,7 +205,6 @@ fn file_contents_cannot_pretend_to_be_a_section() {
     assert_eq!(fact(&read(&Ask::new("file:/etc/shop/worker.env"), "xyz", &raw, 5), "Quyền"), "rw-r----- (640)");
 }
 
-/// What a line of shell would change on the server, if anything.
 /// The recorded answer with more lines at the end of one section.
 fn with(raw: &str, section: &str, more: &str) -> Vec<u8> {
     let end = format!("\n@@xyz end {section} 0");
@@ -234,6 +233,7 @@ fn a_crowd_is_counted_by_the_server() {
     assert!(says(&d, "Chạm trần") && says(&d, "Có tới 1000 file đang mở"), "{:?} {:?}", d.notes, d.facts);
 }
 
+/// What a line of shell would change on the server, if anything.
 fn harm(l: &str) -> Option<&'static str> {
     const WORDS: [&str; 15] =
         ["rm", "mv", "cp", "tee", "kill", "chmod", "chown", "touch", "mkdir", "mktemp", "ln", "truncate", "reboot", "mount", "umount"];

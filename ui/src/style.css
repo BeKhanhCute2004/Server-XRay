@@ -63,6 +63,8 @@ main canvas{touch-action:none}
 .heat i{display:inline-block;width:90px;height:10px;margin:0 6px;border-radius:2px;background:linear-gradient(90deg,var(--metal),var(--hot),var(--hotter))}
 .cover{display:grid;place-content:center;padding:24px;background:color-mix(in srgb,var(--bg) 78%,transparent)}.cover>*{max-width:60ch}.wait{font-size:18px}
 .toast.bad{background:var(--crit);color:#fff}.toast .mini{margin-left:10px;background:transparent;border-color:#fff8}
+.slip{position:fixed;top:auto;bottom:12px;z-index:20}.slip button{min-height:32px;margin-left:10px;background:transparent;border-color:#fff8;color:inherit}
+.broken{padding:24px 0}.stage>.broken{position:absolute;inset:0;z-index:2;display:grid;place-content:center;padding:24px}.broken .note{max-width:60ch}.oops{margin:8px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
 .toast{position:absolute;left:20px;right:20px;top:8px;z-index:3;width:fit-content;max-width:70ch;margin:0 auto;padding:10px 16px;border-radius:6px;background:light-dark(#10131a,#eef1f7);color:light-dark(#fff,#10131a)}
 
 .switch{display:flex;flex:none}nav .switch{margin-left:auto}.switch button{border-radius:0}.switch button:first-child{border-radius:6px 0 0 6px}.switch button:last-child{border-radius:0 6px 6px 0;border-left:0}

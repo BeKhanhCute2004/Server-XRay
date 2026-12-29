@@ -209,7 +209,7 @@ impl Engine {
 
 /// Lets work go on to its end, also when the page that asked for it is closed meanwhile.
 pub(crate) async fn finish<T: Send + 'static>(work: impl std::future::Future<Output = Result<T>> + Send + 'static) -> Result<T> {
-    tokio::spawn(work).await?
+    tokio::spawn(crate::caught(work)).await?
 }
 
 #[cfg(test)]

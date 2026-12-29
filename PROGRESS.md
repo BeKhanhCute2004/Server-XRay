@@ -37,19 +37,19 @@ host key dạng certificate bị từ chối; `ui/src/main.tsx` ôm quá nhiều
 
 | Distro | Thời gian | Kết quả | root thiếu gì | user thường thiếu gì | Chỗ đọc sâu bị lỗi |
 | --- | --- | --- | --- | --- | --- |
-| Ubuntu 24.04.5 LTS | 0.69 s | 14 KB | không có Docker | không có Docker, log, chủ của port | không |
-| Ubuntu 22.04.5 LTS | 0.68 s | 15 KB | không có Docker | không có Docker, log, chủ của port | không |
-| Ubuntu 20.04.6 LTS | 0.70 s | 16 KB | không có Docker | không có Docker, log, chủ của port | không |
-| Ubuntu 18.04.6 LTS | 0.68 s | 15 KB | không có Docker | không có Docker, log, chủ của port, trạng thái service | không |
-| Ubuntu 16.04.7 LTS | 0.68 s | 14 KB | không có Docker | không có Docker, log, chủ của port, trạng thái service | không |
-| Debian GNU/Linux 12 (bookworm) | 0.71 s | 12 KB | không có Docker | không có Docker, log, chủ của port | không |
-| Debian GNU/Linux 11 (bullseye) | 0.70 s | 12 KB | không có Docker | không có Docker, log, chủ của port | không |
-| Debian GNU/Linux 10 (buster) | 0.68 s | 11 KB | không có Docker | không có Docker, log, chủ của port, trạng thái service | không |
-| Rocky Linux 9.9 (Blue Onyx) | 0.77 s | 12 KB | không có Docker | không có Docker, log, chủ của port | không |
-| Rocky Linux 8.10 (Green Obsidian) | 0.76 s | 11 KB | không có Docker | không có Docker, log, chủ của port | không |
-| CentOS Linux 7 (Core) | 0.70 s | 12 KB | không có Docker | không có Docker, log, chủ của port | không |
-| Alpine Linux v3.20 | 0.65 s | 10 KB | không có Docker, không có journal, không có service | không có Docker, không có journal, chủ của port, không có service | không |
-| Alpine Linux v3.25 | 0.65 s | 11 KB | không có Docker, không có journal | không có Docker, không có journal, chủ của port | không |
+| Ubuntu 24.04.5 LTS | 0.68 s | 15 KB | không có Docker | không có Docker, log, chủ của port | không |
+| Ubuntu 22.04.5 LTS | 0.67 s | 16 KB | không có Docker | không có Docker, log, chủ của port | không |
+| Ubuntu 20.04.6 LTS | 0.66 s | 16 KB | không có Docker | không có Docker, log, chủ của port | không |
+| Ubuntu 18.04.6 LTS | 0.66 s | 15 KB | không có Docker | không có Docker, log, chủ của port, trạng thái service | không |
+| Ubuntu 16.04.7 LTS | 0.65 s | 14 KB | không có Docker | không có Docker, log, chủ của port, trạng thái service | không |
+| Debian GNU/Linux 12 (bookworm) | 0.68 s | 13 KB | không có Docker | không có Docker, log, chủ của port | không |
+| Debian GNU/Linux 11 (bullseye) | 0.66 s | 12 KB | không có Docker | không có Docker, log, chủ của port | không |
+| Debian GNU/Linux 10 (buster) | 0.66 s | 12 KB | không có Docker | không có Docker, log, chủ của port, trạng thái service | không |
+| Rocky Linux 9.9 (Blue Onyx) | 0.73 s | 12 KB | không có Docker | không có Docker, log, chủ của port | không |
+| Rocky Linux 8.10 (Green Obsidian) | 0.72 s | 11 KB | không có Docker | không có Docker, log, chủ của port | không |
+| CentOS Linux 7 (Core) | 0.67 s | 12 KB | không có Docker | không có Docker, log, chủ của port | không |
+| Alpine Linux v3.20 | 0.64 s | 11 KB | không có Docker, không có journal, không có service | không có Docker, không có journal, chủ của port, không có service | không |
+| Alpine Linux v3.25 | 0.63 s | 11 KB | không có Docker, không có journal | không có Docker, không có journal, chủ của port | không |
 
 Không máy nào còn file hay tiến trình sau khi quét, kể cả khi ngắt giữa chừng. Trong 0,7 giây có 0,5 giây là chờ để đo tốc độ CPU, mạng, đĩa.
 
@@ -62,7 +62,7 @@ Không máy nào còn file hay tiến trình sau khi quét, kể cả khi ngắt
 | Docker không trả lời | quét 2,7 giây, nhóm container ghi "quá thời gian", các nhóm khác đủ |
 | Không có quyền dùng Docker | nhóm container ghi "thiếu quyền" kèm câu báo của Docker |
 | `hidepid=2` | nhóm tiến trình ghi "thiếu quyền", port và service vẫn thấy |
-| 1.500 tiến trình, 6.000 đầu kết nối | 1,0 giây, nhận 824 KB |
+| 1.500 tiến trình, 6.000 đầu kết nối | 1,0 giây, nhận 840 KB; đếm đủ, và cảnh nói rõ là chỉ vẽ một phần |
 
 - **A2, C1, C2, C3, D1** xong phần engine. `crates/engine` giữ kết nối, đăng nhập, lịch sử; dòng lệnh và trang web gọi chung một hàm `Engine::call`.
   60 unit test qua, trong đó 12 bài đăng nhập chạy với server SSH dựng ngay trong test: host key mới và host key bị đổi, passphrase chỉ hỏi khi server muốn khóa đó,
@@ -117,6 +117,9 @@ Không máy nào còn file hay tiến trình sau khi quét, kể cả khi ngắt
   - Server quá tải làm `ss`, `journalctl` hay `ps` hết giờ giữa chừng thì app tưởng là đã đọc hết, rồi ghi "không có gì" hoặc báo nhầm là thay đổi. Kết quả đi qua `head`, `grep` nên mã thoát thật bị che mất.
     Giờ mọi lệnh hết giờ đều tự báo, nhóm đó ghi "quá giờ", chỗ đang xem nói rõ là chưa đọc hết, so sánh thì bỏ qua phần đó. Thử bằng cách cho `ss` và `journalctl` treo thật.
   - Server có trên 5.000 kết nối thì app chỉ đếm phần đọc được, rồi khi so sánh lại gọi những máy ngoài phần đó là "lần trước không thấy". Giờ server tự đếm hết, cảnh nói rõ là chỉ vẽ một phần; bấm vào port, máy bên ngoài hay tiến trình đang mở hàng chục nghìn file cũng vậy.
+  - Lỗi bên trong app thì nút vừa bấm chờ mãi không có câu trả lời, lỗi trong giao diện thì cửa sổ trắng trơn. Giờ lỗi nào cũng hiện thành lời kèm vị trí trong code, phần còn lại vẫn dùng tiếp được, tải lại giao diện thì phiên SSH và terminal vẫn còn.
+    Tìm bằng cách cho bộ đọc xử lý 1,1 triệu câu trả lời bị làm hỏng ngẫu nhiên, lấy gốc từ 8 distro (`crates/core/tests/mangled.rs`). Ba chỗ làm app dừng đã sửa, trong đó một chỗ gặp được ngoài đời: server không có `ss` mà bảng kết nối bị cắt giữa dòng.
+    2.900 kết quả từ những câu trả lời đó đưa qua giao diện: 95.000 phép tính và 11.000 lần vẽ, không chỗ nào vấp nữa.
   - Dán nguyên lệnh `ssh -p 2222 user@host` vào ô địa chỉ thì app đăng nhập bằng user tên là "ssh -p 2222 user". Giờ hiểu cả lệnh, gồm `-p`, `-i`, `-l`, `-J`; thứ gì không làm được (`-L`, `-D`, lệnh kèm theo) thì nói rõ.
     `xray open SERVER -i KHÓA` trước đây lặng lẽ bỏ qua khóa, giờ dùng đúng.
   - Che bí mật viết lại: thử trên 4.290 file cấu hình thật (306.922 dòng), khoảng 200 dòng bị đổi.

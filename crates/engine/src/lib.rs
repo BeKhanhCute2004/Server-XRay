@@ -17,9 +17,12 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sshconf::{Config, Spec};
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::future::Future;
-use std::sync::{Arc, Mutex};
+use std::panic::{catch_unwind, set_hook, take_hook, AssertUnwindSafe};
+use std::sync::{Arc, Mutex, Once};
+use std::task::Poll;
 use std::time::Duration;
 use store::{Profile, Store};
 use tokio::sync::mpsc;
@@ -45,6 +48,31 @@ pub fn fail(code: &'static str, text: impl Into<String>) -> anyhow::Error {
 /// What to show for any error, also one that nobody foresaw.
 pub fn explain(e: &anyhow::Error) -> Fail {
     e.chain().find_map(|e| e.downcast_ref::<Fail>()).cloned().unwrap_or_else(|| Fail { code: "error", text: format!("{e:#}") })
+}
+
+/// Work that always comes to an end somebody hears about. A fault of the app itself comes back as an error that names its place in the code;
+/// without this, whoever asked would wait for ever.
+pub(crate) async fn caught<T>(work: impl Future<Output = Result<T>>) -> Result<T> {
+    thread_local! { static PLACE: Cell<String> = const { Cell::new(String::new()) } }
+    static LISTEN: Once = Once::new();
+    LISTEN.call_once(|| {
+        let before = take_hook();
+        set_hook(Box::new(move |p| {
+            PLACE.set(p.location().map(|l| format!("{}:{}", l.file().rsplit(['/', '\\']).next().unwrap_or(""), l.line())).unwrap_or_default());
+            before(p);
+        }));
+    });
+    let mut work = std::pin::pin!(work);
+    std::future::poll_fn(|cx| {
+        catch_unwind(AssertUnwindSafe(|| work.as_mut().poll(cx))).unwrap_or_else(|p| {
+            let what = p.downcast_ref::<String>().map(String::as_str).or(p.downcast_ref::<&str>().copied()).unwrap_or("không rõ");
+            Poll::Ready(Err(fail(
+                "bug",
+                format!("App vấp lỗi ở bên trong, server không sao ({}: {what}). Các phần khác vẫn dùng tiếp được.", PLACE.take()),
+            )))
+        })
+    })
+    .await
 }
 
 pub fn now() -> u64 {
@@ -159,6 +187,9 @@ impl Engine {
 
     /// The one door to everything. Arguments and results are JSON.
     pub async fn call(self: &Arc<Self>, method: &str, v: Value) -> Result<Value> {
+        caught(self.answer(method, v)).await
+    }
+    async fn answer(self: &Arc<Self>, method: &str, v: Value) -> Result<Value> {
         #[derive(Deserialize)]
         struct Id {
             id: i64,
@@ -510,7 +541,7 @@ impl Engine {
         let (steps, got) = mpsc::unbounded_channel();
         let (answers, asked) = mpsc::unbounded_channel();
         let ask = Remote { steps: steps.clone(), answers: Arc::new(tokio::sync::Mutex::new(asked)) };
-        let job = work(ask);
+        let job = caught(work(ask));
         tokio::spawn(async move {
             // Nobody listens any more once the person has cancelled.
             tokio::select! {
@@ -562,5 +593,23 @@ impl Engine {
             all.spawn(async move { tokio::time::timeout(Duration::from_secs(2), s.conn.close()).await });
         }
         all.join_all().await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_fault_inside_comes_back_as_an_error() {
+        let work = |n: usize| async move {
+            tokio::task::yield_now().await;
+            anyhow::Ok([1, 2][n])
+        };
+        assert_eq!(caught(work(1)).await.unwrap(), 2);
+        for e in [caught(work(7)).await, finish(work(8)).await] {
+            let f = explain(&e.unwrap_err());
+            assert!(f.code == "bug" && f.text.contains("(lib.rs:") && f.text.contains("index out of bounds"), "{f:?}");
+        }
     }
 }

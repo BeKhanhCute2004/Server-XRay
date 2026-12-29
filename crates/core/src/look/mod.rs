@@ -399,9 +399,10 @@ impl Secs {
             .lines()
             .nth(1)
             .and_then(|l| l.split(' ').nth(1)?.trim().parse::<i64>().ok())
+            .filter(|z| (-2400..=2400).contains(z))
             .map(|z| (z / 100 * 60 + z % 100) * 60)
             .unwrap_or(0);
-        s.now = s.get("who").lines().nth(1).and_then(|l| l.split(' ').next()?.parse().ok()).unwrap_or(0);
+        s.now = s.get("who").lines().nth(1).and_then(|l| l.split(' ').next()?.parse().ok()).filter(|t| (0..=END_OF_TIME).contains(t)).unwrap_or(0);
         s
     }
     pub fn get(&self, n: &str) -> &str {
@@ -582,8 +583,11 @@ pub(crate) fn span(secs: f64) -> String {
 }
 
 fn num(s: &str) -> f64 {
-    s.trim().parse().unwrap_or(0.0)
+    s.trim().parse().ok().filter(|x: &f64| x.is_finite()).unwrap_or(0.0)
 }
+
+/// The last second of the year 9999. A clock beyond that is a broken line, not a time.
+const END_OF_TIME: i64 = 253_402_300_799;
 
 /// Days from 1970 to a date (Howard Hinnant's method).
 fn days(y: i64, m: i64, d: i64) -> i64 {
@@ -639,8 +643,9 @@ fn gmt(s: &str) -> Option<i64> {
     let f: Vec<&str> = s.split_whitespace().collect();
     let m =
         ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].iter().position(|m| Some(m) == f.first())? as i64 + 1;
-    let t: Vec<i64> = f.get(2)?.split(':').filter_map(|x| x.parse().ok()).collect();
-    Some(days(f.get(3)?.parse().ok()?, m, f.get(1)?.parse().ok()?) * 86400 + t.first()? * 3600 + t.get(1)? * 60 + t.get(2)?)
+    let t: Vec<i64> = f.get(2)?.split(':').filter_map(|x| x.parse().ok()).filter(|x| (0..=60).contains(x)).collect();
+    let (year, day) = (f.get(3)?.parse().ok().filter(|y| (0..=9999).contains(y))?, f.get(1)?.parse().ok().filter(|d| (1..=31).contains(d))?);
+    Some(days(year, m, day) * 86400 + t.first()? * 3600 + t.get(1)? * 60 + t.get(2)?)
 }
 
 /// The end of a line of `last`: "Tue Dec 29 16:00:12 2026 - Tue Dec 29 16:05:40 2026  (00:05)".

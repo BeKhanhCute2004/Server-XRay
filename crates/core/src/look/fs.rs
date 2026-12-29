@@ -243,7 +243,7 @@ pub fn dir(s: &Secs, path: &str, d: &mut Detail) {
         d.note(Info, "entries", format!("{broken} liên kết trỏ tới chỗ không còn tồn tại."));
     }
     if newest.0 > s.now - 86400 && newest.0 <= s.now + 60 {
-        d.note(Info, "entries", format!("{} vừa sửa cách đây {}.", newest.1, span((s.now - newest.0) as f64)));
+        d.note(Info, "entries", format!("{} vừa sửa cách đây {}.", newest.1, span(s.now.saturating_sub(newest.0) as f64)));
     }
     let st = if s.st("list") == GOT && s.get("list").contains("Permission denied") { Partial } else { s.st("list") };
     d.table("entries", "Bên trong", format!("ls -la {path}"), st, &["Tên", "Dung lượng", "Quyền", "Chủ"], rows);

@@ -131,7 +131,7 @@ fn from_kernel(sock: &str) -> (String, String) {
         let show = |(ip, port): &(String, u16)| if ip.contains(':') { format!("[{ip}]:{port}") } else { format!("{ip}:{port}") };
         let who: Vec<String> = f.get(9).and_then(|i| owner.get(i)).into_iter().flatten().map(|p| format!("(\"\",pid={p},fd=0)")).collect();
         let who = if who.is_empty() { String::new() } else { format!("users:({})", who.join(",")) };
-        match (proto, f[3]) {
+        match (proto, f.get(3).map_or("", |state| *state)) {
             ("tcp", "0A") => listen.push_str(&format!("tcp LISTEN 0 0 {} *:* {who}\n", show(&at))),
             ("udp", "07") if there.1 == 0 => listen.push_str(&format!("udp UNCONN 0 0 {} *:* {who}\n", show(&at))),
             ("tcp", "01") => {
@@ -156,6 +156,11 @@ pub(crate) fn container_id(cgroup: &str) -> Option<&str> {
 
 pub(crate) fn service_name(cgroup: &str) -> Option<&str> {
     cgroup.split('/').find(|p| p.ends_with(".service"))
+}
+
+/// A number that can be reckoned with. "nan" and "inf" would spread into every sum.
+fn float(s: &str) -> Option<f64> {
+    s.parse().ok().filter(|x: &f64| x.is_finite())
 }
 
 fn pct(s: &str) -> Option<u32> {
@@ -186,14 +191,14 @@ impl Counters {
         let mut c = Counters::default();
         let (s, procs) = s.split_once("@proc\n").unwrap_or((s, ""));
         for l in procs.lines() {
-            if let Some((pid, ticks)) = l.split_once(' ').and_then(|(p, t)| Some((p.parse().ok()?, t.parse().ok()?))) {
+            if let Some((pid, ticks)) = l.split_once(' ').and_then(|(p, t)| Some((p.parse().ok()?, float(t)?))) {
                 c.proc.insert(pid, ticks);
             }
         }
         let mut in_disk = false;
         for l in s.lines() {
             let f: Vec<&str> = l.split_whitespace().collect();
-            let num = |i: usize| f.get(i).and_then(|x| x.parse::<f64>().ok()).unwrap_or(0.0);
+            let num = |i: usize| f.get(i).and_then(|x| float(x)).unwrap_or(0.0);
             if l == "@disk" {
                 in_disk = true;
             } else if in_disk {
@@ -208,7 +213,7 @@ impl Counters {
             } else if f.first() == Some(&"now") {
                 c.now = num(1);
             } else if let Some((name, rest)) = l.split_once(':') {
-                let v: Vec<f64> = rest.split_whitespace().filter_map(|x| x.parse().ok()).collect();
+                let v: Vec<f64> = rest.split_whitespace().filter_map(float).collect();
                 if v.len() >= 9 {
                     c.net.insert(name.trim().into(), (v[0], v[8]));
                 }
@@ -353,21 +358,22 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
     // The container ids every process of this server carries, when the server is a container itself.
     let mut own_box: Vec<&str> = Vec::new();
     for l in body("host").lines() {
-        let kb = |v: &str| v.split_whitespace().next().and_then(|x| x.parse().ok()).unwrap_or(0);
+        // No server has a million terabytes. A line that says so is broken, and must not spoil the sums.
+        let kb = |v: &str| v.split_whitespace().next().and_then(|x| x.parse().ok()).filter(|kb| *kb < 1 << 50).unwrap_or(0);
         if let Some((k, v)) = l.split_once('=') {
             match k {
                 "hostname" => host.hostname = v.into(),
                 "kernel" => host.kernel = v.into(),
                 "cores" => host.cores = v.parse().unwrap_or(0),
                 "uptime" => host.uptime_s = v.split('.').next().and_then(|x| x.parse().ok()).unwrap_or(0),
-                "loadavg" => host.load1 = v.split_whitespace().next().and_then(|x| x.parse().ok()).unwrap_or(0.0),
+                "loadavg" => host.load1 = v.split_whitespace().next().and_then(float).unwrap_or(0.0),
                 "uid" => uid = v.into(),
                 "sid" => me = v,
                 "init" => {
                     own_box = v.split(|c: char| !c.is_ascii_hexdigit()).filter(|p| p.len() == 64).collect();
                     host.boxed = !own_box.is_empty() || v.contains(":/lxc");
                 }
-                "hz" => hz = v.parse().unwrap_or(100.0),
+                "hz" => hz = float(v).filter(|x| *x > 0.0).unwrap_or(100.0),
                 "now" => {
                     let (t, z) = v.split_once(' ').unwrap_or((v, ""));
                     host.now = t.parse().unwrap_or(0);
@@ -585,9 +591,9 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
         // ps only knows the average since the process started; the two samples give the load now.
         let cpu = match (c1.proc.get(&pid), c2.proc.get(&pid)) {
             (Some(a), Some(b)) if secs_apart > 0.05 => ((b - a).max(0.0) / hz / secs_apart * 1000.0).round() / 10.0,
-            _ => f[4].parse().unwrap_or(0.0),
+            _ => float(f[4]).unwrap_or(0.0),
         };
-        let rss: u64 = f[5].parse().unwrap_or(0);
+        let rss: u64 = f[5].parse().ok().filter(|kb| *kb < 1 << 50).unwrap_or(0);
         let threads: u32 = f[6].parse().unwrap_or(1);
         let state = f[3].chars().next().unwrap_or('?').to_string();
         *host.states.entry(state.clone()).or_default() += 1;

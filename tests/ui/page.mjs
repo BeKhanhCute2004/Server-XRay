@@ -1,4 +1,6 @@
 // The page as a plain file: no program behind it, only the recorded sample.
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { check, finish } from '../e2e/lib.mjs';
 import { browser, layout, page } from './lib.mjs';
 
@@ -39,5 +41,32 @@ check((await layout(p)).length === 0, `bố cục điện thoại: ${await layou
 await p.shot('page-phone');
 check(asked.length === 0, `không gọi ra mạng: ${asked}`);
 check(p.trouble.length === 0, `trình duyệt không báo lỗi: ${p.trouble.slice(0, 5).join(' | ')}`);
+
+console.log('File hỏng, và lỗi bên trong giao diện');
+{
+  // What breaks here is expected, so this page has complaints of its own.
+  const q = await page(b), good = JSON.parse(gunzipSync(readFileSync('samples/session.json.gz')).toString()), says = async (t, what) => check(await q.getByText(t).first().waitFor({ timeout: 8000 }).then(() => true, () => false), what);
+  const open = async spoil => {
+    const x = structuredClone(good); spoil(x);
+    await q.goto(`file://${process.cwd()}/ui/dist/index.html`); await q.getByText('máy ảo mẫu').waitFor();
+    await q.setInputFiles('#file', { name: 'hong.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(x)) });
+  };
+  await open(x => { x.snapshot.nodes = 'không phải danh sách'; });
+  await says('File này không phải kết quả', 'file không đúng kiểu thì bị từ chối bằng lời');
+  await open(x => { x.snapshot.health = {}; });
+  await says('Phần này vấp lỗi', 'khung bên không vẽ được thì nói ra');
+  check(await q.locator('canvas').isVisible() && await q.getByRole('button', { name: 'Mạng', exact: true }).isVisible(), 'cảnh 3D và các nút vẫn còn');
+  await q.shot('page-broken-1');
+  await q.fill('#q', 'nginx'); await q.keyboard.press('Enter');
+  await says('Liên quan', 'đi tới chỗ khác thì dùng tiếp được');
+  await q.evaluate(() => { setTimeout(() => { throw new Error('thử nút hỏng'); }); });
+  await says('thử nút hỏng', 'nút bấm bị lỗi thì cũng hiện thành lời');
+  await q.getByRole('button', { name: 'Đóng', exact: true }).last().click();
+  await open(x => { x.snapshot.edges = [null]; });
+  await says('Giao diện vấp lỗi nên phải dừng lại', 'hỏng tới mức không vẽ được gì thì vẫn có lời, không phải cửa sổ trắng');
+  await q.shot('page-broken-2');
+  await q.getByRole('button', { name: 'Tải lại giao diện' }).click();
+  await says('máy ảo mẫu', 'tải lại là dùng được');
+}
 await b.close();
 finish();

@@ -14,6 +14,8 @@ public static class Win {
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] static extern void keybd_event(byte k, byte s, uint f, UIntPtr x);
+  [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code, uint type);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern short VkKeyScan(char c);
   [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e);
   [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref Point p);
@@ -25,6 +27,21 @@ public static class Win {
   }
   // Windows only lets the program in front hand this over; a tap on Alt counts as a person asking for it.
   public static bool Front(IntPtr h) { keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero); return SetForegroundWindow(h); }
+  // With its scan code, as a keyboard sends it. Insert is the one beside the letters, not the one among the numbers.
+  static void Key(int k, bool up) { keybd_event((byte)k, (byte)MapVirtualKey((uint)k, 0), (k == 0x2D ? 1u : 0u) | (up ? 2u : 0u), UIntPtr.Zero); }
+  public static void Press(int[] keys, int rest) {
+    foreach (int k in keys) Key(k, false);
+    System.Threading.Thread.Sleep(rest);
+    for (int i = keys.Length - 1; i >= 0; i--) Key(keys[i], true);
+    System.Threading.Thread.Sleep(rest);
+  }
+  public static void Type(string text) {
+    foreach (char c in text) {
+      int v = VkKeyScan(c), held = v >> 8; var keys = new List<int>();
+      if ((held & 1) != 0) keys.Add(0x10); if ((held & 2) != 0) keys.Add(0x11); if ((held & 4) != 0) keys.Add(0x12);
+      keys.Add(v & 255); Press(keys.ToArray(), 8);
+    }
+  }
   public static Point Corner(IntPtr h) { var p = new Point(); ClientToScreen(h, ref p); return p; }
   public static void Click(int x, int y, bool right, int times) {
     SetCursorPos(x, y); System.Threading.Thread.Sleep(80);
@@ -42,7 +59,8 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
       'pid' { $p = Get-Process server-xray -ErrorAction SilentlyContinue | Select-Object -First 1; $r = if ($p) { $p.Id } else { 0 } }
       'titles' { $r = @(Mine | ForEach-Object { $_.Value }) }
       'front' { $w = Mine | Where-Object { $_.Value -like $c.title } | Select-Object -First 1; $r = if ($w) { [Win]::Front($w.Key) } else { $false } }
-      'keys' { [System.Windows.Forms.SendKeys]::SendWait($c.text) }
+      'keys' { [Win]::Press([int[]]$c.keys, 40) }
+      'write' { [Win]::Type($c.text) }
       'copy' { [System.Windows.Forms.Clipboard]::SetText($c.text) }
       'pasted' { $r = [System.Windows.Forms.Clipboard]::GetText() }
       'click' { $w = Mine | Where-Object { $_.Value -like '*server-xray' } | Select-Object -First 1; $p = [Win]::Corner($w.Key); [Win]::Click($p.X + $c.x, $p.Y + $c.y, $c.right, $c.times) }

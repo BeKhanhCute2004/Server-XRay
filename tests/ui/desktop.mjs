@@ -11,13 +11,15 @@ import { APP, desktop, until, WINDOWS } from './window.mjs';
 const { SERVER = `root@${IPS.debian12}`, WSL, IDENTITY = `${OUT}/key` } = process.env, address = SERVER.split('@')[1];
 const remote = cmd => (WSL ? execFileSync('wsl', ['-d', WSL, '-u', 'root', '-e', 'sh'], { input: cmd, encoding: 'utf8' }) : sh('debian12', cmd)).trim(), name = remote('hostname');
 const shells = () => Number(remote('ps -eo tty,args | grep -c "[p]ts/.*bash" || true')), others = shells();
-const w = await desktop([SERVER], `Host *\n  IdentityFile ${IDENTITY}\n`);
+const w = await desktop(`Host *\n  IdentityFile ${IDENTITY}\n`);
 const screen = async (text, t = 6000) => !!await w.until(`t => (document.querySelector('.screen .xterm-rows')?.innerText ?? '').includes(t)`, t, text);
 const window = async (title, t) => until(async () => (await w.titles()).includes(title), t), dialog = () => w.run(`() => document.querySelector('dialog')?.innerText ?? ''`), main = `${name} - server-xray`;
 
 try {
   console.log('Mở cửa sổ');
-  check(await w.sees('Lần đầu nối tới'), `mở sau ${w.opened} ms và tự nối tới server ghi ở dòng lệnh`);
+  check(await w.sees('Server cần soi'), `mở sau ${w.opened} ms`);
+  await w.front('*server-xray'); await w.write(SERVER); await w.keys('Return');
+  check(await w.sees('Lần đầu nối tới'), 'mở lên là gõ được ngay, Enter là nối');
   let t = Date.now();
   await w.click('Đúng máy này, nhớ lại');
   check(await w.sees('điểm sức khỏe', 30000), `đăng nhập và quét xong, vào cảnh sau ${Date.now() - t} ms`);
@@ -49,8 +51,8 @@ try {
   await w.click('Đóng'); await sleep(200);
   await w.keys('alt+F4');
   check(await until(async () => !await w.pid()), 'không có gì dang dở thì đóng là đóng luôn');
-  await w.open();
-  check(await w.sees('điểm sức khỏe', 30000) && !await dialog(), 'mở lại thì nhớ server đã tin, không hỏi nữa');
+  await w.open(SERVER);
+  check(await w.sees('điểm sức khỏe', 30000) && !await dialog(), `mở lại sau ${w.opened} ms, tự nối tới server ghi ở dòng lệnh, nhớ là đã tin nó`);
 
   console.log('Terminal bằng bàn phím và chuột thật');
   await w.front('*server-xray'); await w.click('Terminal'); await w.sees('Cho phép thao tác'); await w.click('Bật Thao tác');

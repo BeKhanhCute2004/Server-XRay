@@ -45,8 +45,8 @@ export async function inside(port, t = 40000) {
 async function onWindows() {
   const p = spawn('powershell', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', join(import.meta.dirname, 'windows.ps1')], { stdio: ['pipe', 'pipe', 'inherit'] }), wait = [];
   createInterface({ input: p.stdout }).on('line', l => { const x = JSON.parse(l), [ok, no] = wait.shift(); if (x.ok) ok(x.value); else no(new Error(x.value)); });
-  const ask = (op, a = {}) => new Promise((ok, no) => { wait.push([ok, no]); p.stdin.write(`${JSON.stringify({ op, ...a })}\n`); });
-  const names = { Return: '{ENTER}', Escape: '{ESC}', Insert: '{INSERT}', F4: '{F4}', F5: '{F5}', equal: '=' }, held = { ctrl: '^', shift: '+', alt: '%' };
+  const ask = (op, a = {}) => Promise.race([new Promise((ok, no) => { wait.push([ok, no]); p.stdin.write(`${JSON.stringify({ op, ...a })}\n`); }), sleep(20000).then(() => { throw new Error(`${op}: Windows không làm được trong 20 giây`); })]);
+  const codes = { ctrl: 0x11, shift: 0x10, alt: 0x12, Return: 0x0d, Escape: 0x1b, Insert: 0x2d, F4: 0x73, F5: 0x74, equal: 0xbb };
   const home = homedir(), local = process.env.LOCALAPPDATA, FLAGS = 'HKLM\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments';
   let app = null;
   return {
@@ -61,8 +61,7 @@ async function onWindows() {
       return it;
     },
     plain: () => execFileSync('reg', ['delete', FLAGS, '/v', basename(APP), '/f'], { stdio: 'ignore' }),
-    keys: k => { const l = k.split('+'), last = l.pop(); return ask('keys', { text: l.map(h => held[h]).join('') + (names[last] ?? last) }); },
-    write: text => ask('keys', { text: text.replace(/[+^%~(){}[\]]/g, '{$&}') }),
+    keys: k => ask('keys', { keys: k.split('+').map(x => codes[x] ?? x.toUpperCase().charCodeAt(0)) }), write: text => ask('write', { text }),
     copy: text => ask('copy', { text }), pasted: () => ask('pasted'), titles: () => ask('titles').then(t => [t?.value ?? t ?? []].flat()), front: title => ask('front', { title }),
     mouse: (x, y, { right = false, times = 1 } = {}) => ask('click', { x: Math.round(x), y: Math.round(y), right, times }),
     pid: () => ask('pid'), ports: pid => ask('ports', { pid }), shot: file => ask('shot', { file: resolve(file) }),
@@ -113,15 +112,15 @@ async function onLinux() {
 }
 
 /** The app in its window. `ssh` is what its user has in ~/.ssh/config. */
-export async function desktop(args, ssh) {
+export async function desktop(ssh) {
   const h = await (WINDOWS ? onWindows() : onLinux()), tested = { ...h.env, TAURI_AUTOMATION: 'true', TAURI_WEBVIEW_AUTOMATION: 'true' };
   mkdirSync(join(h.home, '.ssh'), { recursive: true }); mkdirSync(SHOTS, { recursive: true });
   writeFileSync(join(h.home, '.ssh/config'), ssh);
   let page = null;
   const w = {
     ...h, opened: 0,
-    /** Opens the app, once more after it was closed. */
-    async open() { await page?.close(); const t = Date.now(); page = await h.page(args, tested); w.opened = Date.now() - t; },
+    /** Opens the app, also once more after it was closed. */
+    async open(...args) { await page?.close(); const t = Date.now(); page = await h.page(args, tested); w.opened = Date.now() - t; },
     run: (code, ...a) => page.run(code, ...a), click: name => page.click(name),
     /** Waits until the code gives something true. */
     async until(code, t = 15000, ...a) { let v = null; await until(async () => (v = await w.run(code, ...a)), t); return v; },

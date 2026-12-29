@@ -1,4 +1,5 @@
 use super::*;
+use crate::act;
 use crate::parse::{container_id, pids, scope, service_name, split_addr};
 use crate::redact;
 use serde_json::Value;
@@ -301,6 +302,24 @@ pub fn pid(s: &Secs, arg: &str, d: &mut Detail) {
             ),
         );
     }
+    // Nothing can be sent to the kernel's own threads, nor to something that is already dead.
+    if state != "Z" && !args.is_empty() {
+        let mut mine = HashSet::new();
+        let mut at = s.me.parse().unwrap_or(0);
+        for _ in 0..20 {
+            // The list leaves out this very script, so its own line is looked up in the full one.
+            let up = s
+                .get("ps")
+                .lines()
+                .filter_map(|l| words(l, 3).0[1..].iter().map(|x| x.parse().ok()).collect::<Option<Vec<u32>>>())
+                .find(|x| x[0] == at);
+            let Some(x) = up.filter(|x| x[1] > 1) else { break };
+            at = x[1];
+            mine.insert(at);
+        }
+        let owner = home(s.get("cgroup")).map(|h| h.0).unwrap_or_default();
+        d.acts = act::of_process(&d.id, st.f.get(19).unwrap_or(&""), mine.contains(&me), &owner);
+    }
     if state == "Z" {
         d.note(Warn, "tree", "Zombie: tiến trình đã chết, tiến trình cha chưa dọn. Không kill được, phải xử lý tiến trình cha.");
     }
@@ -447,7 +466,9 @@ pub fn svc(s: &Secs, name: &str, d: &mut Detail) {
         );
     }
 
-    let mine: std::collections::HashSet<u32> = s.get("procs").lines().filter_map(|l| l.trim().parse().ok()).collect();
+    d.acts = act::of_service(&d.id, g);
+
+    let mine: HashSet<u32> = s.get("procs").lines().filter_map(|l| l.trim().parse().ok()).collect();
     let rows = s
         .ps()
         .filter_map(|l| {
@@ -671,6 +692,15 @@ pub fn ctr(s: &Secs, name: &str, d: &mut Detail) {
     if mem == 0.0 && status == "running" {
         d.note(Info, "limits", "Chưa đặt giới hạn RAM: nếu rò bộ nhớ, nó có thể ăn hết RAM của cả máy.");
     }
+
+    let boss = if labels["io.kubernetes.pod.name"].is_string() {
+        "Kubernetes"
+    } else if labels["com.docker.swarm.service.name"].is_string() {
+        "Docker Swarm"
+    } else {
+        ""
+    };
+    d.acts = act::of_container(&d.id, s.line("manager"), &status, boss);
 
     // Processes: ids as the server sees them, so each can be opened
     let rows = s

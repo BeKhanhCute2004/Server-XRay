@@ -7,7 +7,8 @@ if has systemctl; then
 else
   # OpenRC, said with the names systemd uses
   b show; if has rc-service && [ -e "/etc/init.d/$B" ]; then
-    $T rc-service "$B" status 2>&1 | awk '/started/ { s = "active running" } /crashed/ { s = "failed failed" } END { split(s == "" ? "inactive dead" : s, a, " "); print "ActiveState=" a[1] "\nSubState=" a[2] }'
+    $T rc-service "$B" status 2>&1 | awk '/started/ { s = "active running" } /crashed/ { s = "failed failed" } END { split(s == "" ? "inactive dead" : s, a, " "); print "ActiveState=" a[1] "\nSubState=" a[2] "\nInit=openrc" }'
+    sed -n '/^ *extra_started_commands=/,/"[^"]*"/p' "/etc/init.d/$B" 2>/dev/null | grep -qw reload && echo "CanReload=yes"
     echo "LoadState=loaded"; if rc-update show 2>/dev/null | grep -qE "^ *$B \|"; then echo "UnitFileState=enabled"; else echo "UnitFileState=disabled"; fi
     echo "Description=$(sed -n 's/^description="*\([^"]*\)"*$/\1/p' "/etc/init.d/$B" 2>/dev/null | head -n 1)"; echo "FragmentPath=/etc/init.d/$B"
     [ -f "/etc/conf.d/$B" ] && echo "EnvironmentFiles=/etc/conf.d/$B"; e show 0; else e show 127; fi

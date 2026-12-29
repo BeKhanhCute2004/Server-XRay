@@ -112,8 +112,12 @@ impl Conn {
         let h = self.server();
         format!("{}@{}{}", h.user, h.alias, if h.port == 22 { String::new() } else { format!(":{}", h.port) })
     }
+    /// Root is reached through sudo, not by logging in as root.
+    pub fn by_sudo(&self) -> bool {
+        self.sudo.lock().unwrap().is_some()
+    }
     pub fn is_root(&self) -> bool {
-        self.user() == "root" || self.sudo.lock().unwrap().is_some()
+        self.user() == "root" || self.by_sudo()
     }
 
     /// Replaces a dead line. Several callers may notice at once; only the first one dials.
@@ -197,7 +201,11 @@ impl Conn {
                 std::future::pending::<()>().await
             };
             let drain = async {
-                while let Some(m) = read.wait().await {
+                loop {
+                    let next = read.wait();
+                    // What the command has started may keep the channel open long after the command itself has ended.
+                    let m = if o.code.is_some() { tokio::time::timeout(Duration::from_millis(1500), next).await.unwrap_or(None) } else { next.await };
+                    let Some(m) = m else { break };
                     match m {
                         ChannelMsg::Data { data } => {
                             o.out.extend_from_slice(&data);
@@ -299,8 +307,12 @@ impl Conn {
         *self.sudo.lock().unwrap() = None;
     }
 
-    /// A terminal. It keeps one lane until it is closed.
+    /// A terminal. It keeps one lane until it is closed, and one lane is always left to scan with.
     pub async fn shell(&self, command: &str, cols: u32, rows: u32) -> Result<(ChannelReadHalf, Writer)> {
+        let (held, lanes) = (self.held.load(SeqCst), self.lanes.load(SeqCst));
+        if held > 0 && held + 1 >= lanes {
+            return Err(fail("busy", format!("Đang mở {held} terminal, mở thêm nữa thì không còn chỗ để quét. Đóng bớt một cái rồi thử lại.")));
+        }
         let (ch, lane) = self.channel(Duration::from_secs(20)).await?;
         ch.request_pty(true, "xterm-256color", cols, rows, 0, 0, &[(Pty::IUTF8, 1)]).await?;
         ch.exec(true, command).await?;

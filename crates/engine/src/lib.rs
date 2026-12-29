@@ -3,20 +3,22 @@
 
 pub mod conn;
 pub mod login;
+mod operate;
 pub mod sshconf;
 pub mod store;
+mod term;
 pub mod work;
 
 use anyhow::Result;
 use conn::Conn;
 use login::{Answer, Asker, Question};
+use operate::finish;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sshconf::{Config, Spec};
 use std::collections::HashMap;
 use std::future::Future;
-use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use store::{Profile, Store};
@@ -57,8 +59,10 @@ pub struct Session {
     pub target: String,
     pub name: String,
     pub production: bool,
-    /// False: this engine refuses everything that could change the server.
-    operate: AtomicBool,
+    /// While it is closed this engine refuses everything that could change the server.
+    gate: operate::Gate,
+    files: operate::Files,
+    shells: term::Shells,
     names: Mutex<work::Names>,
     last: Mutex<Option<(i64, Arc<Snapshot>)>>,
     /// One scan at a time, however many ask for one.
@@ -69,7 +73,7 @@ impl Session {
     fn info(&self) -> Value {
         json!({
             "id": self.id, "name": self.name, "address": self.conn.name(), "target": self.target, "user": self.conn.user(),
-            "root": self.conn.is_root(), "production": self.production, "operate": self.operate.load(SeqCst), "banner": self.conn.banner,
+            "root": self.conn.is_root(), "production": self.production, "operate": self.operating(), "word": self.word(), "banner": self.conn.banner,
             "via": self.conn.route.iter().rev().skip(1).rev().map(|h| h.alias.clone()).collect::<Vec<_>>(),
         })
     }
@@ -117,6 +121,11 @@ fn args<T: DeserializeOwned>(v: Value) -> Result<T> {
 #[derive(Deserialize)]
 struct One {
     session: String,
+}
+#[derive(Deserialize)]
+struct Path {
+    session: String,
+    path: String,
 }
 #[derive(Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -213,6 +222,7 @@ impl Engine {
             "disconnect" => {
                 let s = self.sessions.lock().unwrap().remove(&args::<One>(v)?.session);
                 if let Some(s) = s {
+                    s.shells.close_all();
                     s.conn.close().await;
                 }
                 json!({})
@@ -301,6 +311,113 @@ impl Engine {
                 self.store.forget(&args::<A>(v)?.target)?;
                 json!({})
             }
+            "operate" => {
+                #[derive(Deserialize)]
+                struct A {
+                    session: String,
+                    on: bool,
+                    name: Option<String>,
+                }
+                let a: A = args(v)?;
+                let s = self.session(&a.session)?;
+                self.operate(&s, a.on, a.name.as_deref())?;
+                json!({ "session": s.info() })
+            }
+            "act" => {
+                #[derive(Deserialize)]
+                struct A {
+                    session: String,
+                    id: String,
+                    verb: String,
+                    command: String,
+                    #[serde(default)]
+                    guard: String,
+                }
+                let a: A = args(v)?;
+                let (me, s) = (self.clone(), self.session(&a.session)?);
+                json!(finish(async move { me.act(&s, &a.id, &a.verb, &a.command, &a.guard).await }).await?)
+            }
+            "file_open" => {
+                let a: Path = args(v)?;
+                json!(self.file_open(&*self.session(&a.session)?, &a.path).await?)
+            }
+            "file_save" => {
+                #[derive(Deserialize)]
+                struct A {
+                    session: String,
+                    path: String,
+                    sum: String,
+                    text: String,
+                    #[serde(default)]
+                    keep: bool,
+                    #[serde(default)]
+                    copy: bool,
+                }
+                let a: A = args(v)?;
+                let (me, s) = (self.clone(), self.session(&a.session)?);
+                json!(finish(async move { me.file_save(&s, &a.path, &a.sum, &a.text, a.keep, a.copy).await }).await?)
+            }
+            "file_undo" => {
+                let a: Path = args(v)?;
+                let (me, s) = (self.clone(), self.session(&a.session)?);
+                json!(finish(async move { me.file_undo(&s, &a.path).await }).await?)
+            }
+            "shell_open" => {
+                #[derive(Deserialize)]
+                struct A {
+                    session: String,
+                    cols: u32,
+                    rows: u32,
+                    folder: Option<String>,
+                    inside: Option<String>,
+                }
+                let a: A = args(v)?;
+                let (me, s) = (self.clone(), self.session(&a.session)?);
+                let w = term::Wish { cols: a.cols, rows: a.rows, folder: a.folder, inside: a.inside };
+                json!({ "id": finish(async move { me.shell_open(s, w).await }).await? })
+            }
+            "shell_read" => {
+                #[derive(Deserialize)]
+                struct A {
+                    session: String,
+                    have: HashMap<String, u64>,
+                }
+                let a: A = args(v)?;
+                self.session(&a.session)?.shells.read(&a.have).await
+            }
+            "shell_send" => {
+                #[derive(Deserialize)]
+                struct A {
+                    session: String,
+                    id: String,
+                    text: String,
+                }
+                let a: A = args(v)?;
+                self.shell_send(&*self.session(&a.session)?, &a.id, a.text).await?;
+                json!({})
+            }
+            "shell_size" => {
+                #[derive(Deserialize)]
+                struct A {
+                    session: String,
+                    id: String,
+                    cols: u32,
+                    rows: u32,
+                }
+                let a: A = args(v)?;
+                self.shell_size(&*self.session(&a.session)?, &a.id, a.cols, a.rows).await?;
+                json!({})
+            }
+            "shell_close" => {
+                #[derive(Deserialize)]
+                struct A {
+                    session: String,
+                    id: String,
+                }
+                let a: A = args(v)?;
+                self.session(&a.session)?.shells.close(&a.id);
+                json!({})
+            }
             "journal" => {
                 #[derive(Deserialize)]
                 struct A {
@@ -356,7 +473,9 @@ impl Engine {
                 target: conn.target(),
                 conn,
                 production: c.production,
-                operate: AtomicBool::new(false),
+                gate: Default::default(),
+                files: Default::default(),
+                shells: Default::default(),
                 names: Default::default(),
                 last: Default::default(),
                 scanning: Default::default(),
@@ -420,6 +539,7 @@ impl Engine {
     pub async fn close(&self) {
         let all: Vec<_> = self.sessions.lock().unwrap().drain().map(|x| x.1).collect();
         for s in all {
+            s.shells.close_all();
             let _ = tokio::time::timeout(Duration::from_secs(2), s.conn.close()).await;
         }
     }

@@ -1,4 +1,5 @@
 D=docker; has docker || D=podman
+b manager; echo $D; e manager 0
 b inspect; if has $D; then $T $D inspect --type container -- "$A" 2>&1; C=$?; else C=127; fi; e inspect $C
 # A daemon that gives no answer is asked once, not six times.
 [ $C = 0 ] || exit 0

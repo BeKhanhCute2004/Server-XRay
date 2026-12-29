@@ -6,9 +6,10 @@ mod host;
 mod net;
 mod run;
 
+use crate::act::Act;
 use crate::model::{GroupStatus, Severity};
 use serde::Serialize;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use GroupStatus::{Denied, Failed, Partial, Timeout};
 use Severity::{Crit, Info, Warn};
 
@@ -31,6 +32,9 @@ pub struct Detail {
     pub facts: Vec<Fact>,
     pub notes: Vec<Note>,
     pub parts: Vec<Part>,
+    /// What can be done to it. The commands run only when a person asks for one.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub acts: Vec<Act>,
 }
 
 #[derive(Serialize, Clone, Debug, Default)]
@@ -153,7 +157,7 @@ pub(crate) fn decode(mut b: &[u8]) -> String {
     out
 }
 
-fn encode(s: &str) -> Vec<u8> {
+pub(crate) fn encode(s: &str) -> Vec<u8> {
     let mut out = Vec::with_capacity(s.len());
     let mut buf = [0; 4];
     for c in s.chars() {
@@ -171,7 +175,7 @@ fn needle(arg: &str) -> (&str, &str) {
 }
 
 /// 'it'\''s' : inside single quotes the shell expands nothing.
-fn quote(s: &str) -> Vec<u8> {
+pub(crate) fn quote(s: &str) -> Vec<u8> {
     let mut out = vec![b'\''];
     for b in encode(s) {
         if b == b'\'' {
@@ -181,6 +185,35 @@ fn quote(s: &str) -> Vec<u8> {
         }
     }
     out.push(b'\'');
+    out
+}
+
+/// A name this program is willing to put into a command.
+pub(crate) fn named(kind: &str, arg: &str) -> bool {
+    let word = |extra: &str| {
+        !arg.is_empty() && arg.len() < 300 && !arg.starts_with('-') && arg.chars().all(|c| c.is_ascii_alphanumeric() || extra.contains(c))
+    };
+    match kind {
+        "svc" => word("@._:\\-"),
+        "ctr" => word("_.-"),
+        "nic" => word("_.@:-") && !arg.contains(".."),
+        "disk" => word("_-!"),
+        "pid" => arg.len() < 11 && arg.parse::<u32>().is_ok(),
+        _ => false,
+    }
+}
+
+/// What to send to `sh -s`: values first, each in quotes, then the head every script starts with, then the work.
+pub(crate) fn script<S: AsRef<str>>(vars: &[(&str, S)], parts: &[&str]) -> Vec<u8> {
+    let mut out = Vec::new();
+    for (k, v) in vars {
+        out.extend_from_slice(k.as_bytes());
+        out.push(b'=');
+        out.extend(quote(v.as_ref()));
+        out.push(b'\n');
+    }
+    out.extend_from_slice(HEAD.as_bytes());
+    parts.iter().for_each(|p| out.extend_from_slice(p.as_bytes()));
     out
 }
 
@@ -213,9 +246,6 @@ fn body(kind: &str) -> Option<&'static str> {
 pub fn plan(ask: &Ask, nonce: &str) -> Result<Vec<u8>, String> {
     let (kind, arg) = ask.split();
     let script = body(kind).ok_or_else(|| format!("không có loại '{kind}'"))?;
-    let word = |extra: &str| {
-        !arg.is_empty() && arg.len() < 300 && !arg.starts_with('-') && arg.chars().all(|c| c.is_ascii_alphanumeric() || extra.contains(c))
-    };
     let mut vars: Vec<(&str, String)> = vec![("N", nonce.into())];
     let mut arg = arg;
     if kind == "grep" {
@@ -232,11 +262,7 @@ pub fn plan(ask: &Ask, nonce: &str) -> Result<Vec<u8>, String> {
     }
     let ok = match kind {
         "dir" | "size" | "big" | "file" | "grep" | "mnt" => arg.starts_with('/') && arg.len() <= 4096 && !arg.contains('\0'),
-        "pid" => arg.len() < 11 && arg.parse::<u32>().is_ok(),
-        "svc" => word("@._:\\-"),
-        "ctr" => word("_.-"),
-        "nic" => word("_.@:-") && !arg.contains(".."),
-        "disk" => word("_-!"),
+        "pid" | "svc" | "ctr" | "nic" | "disk" => named(kind, arg),
         "peer" => arg.parse::<std::net::IpAddr>().is_ok(),
         "port" => {
             // tcp:public:443, udp:local:53, tcp:10.0.0.5:5432, tcp:fe80::1:22
@@ -264,16 +290,7 @@ pub fn plan(ask: &Ask, nonce: &str) -> Result<Vec<u8>, String> {
         }
         vars.push(("P", at));
     }
-    let mut out = Vec::new();
-    for (k, v) in vars {
-        out.extend_from_slice(k.as_bytes());
-        out.push(b'=');
-        out.extend(quote(&v));
-        out.push(b'\n');
-    }
-    out.extend_from_slice(HEAD.as_bytes());
-    out.extend_from_slice(script.as_bytes());
-    Ok(out)
+    Ok(self::script(&vars, &[script]))
 }
 
 /// Reads the answer to [`plan`]. Missing pieces only make their own part incomplete.
@@ -320,7 +337,7 @@ pub(crate) struct Secs {
 }
 
 impl Secs {
-    fn new(raw: &str, nonce: &str) -> Self {
+    pub fn new(raw: &str, nonce: &str) -> Self {
         let mark = format!("\n@@{nonce} ");
         let mut map: HashMap<String, (String, Option<i32>)> = HashMap::new();
         let mut open: Option<(String, usize)> = None;

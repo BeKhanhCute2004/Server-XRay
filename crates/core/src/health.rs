@@ -1,4 +1,5 @@
 use crate::model::*;
+use crate::parse::SILENT;
 use std::collections::BTreeMap;
 
 /// Databases and control ports that should rarely face every address.
@@ -44,18 +45,27 @@ pub fn score(host: &Host, nodes: &mut BTreeMap<String, Node>, groups: &BTreeMap<
         let d = |k: &str| n.detail.get(k).map(String::as_str).unwrap_or("");
         let p = |k: &str| d(k).trim_end_matches('%').parse::<u32>().unwrap_or(0);
         match n.kind {
+            Kind::Mount if !d("problem").is_empty() => {
+                let from = if d("server").is_empty() { String::new() } else { format!(" (máy {})", d("server")) };
+                if d("problem") == SILENT {
+                    add(Crit, 25, format!("Ổ mạng {} không trả lời{from}, chương trình đụng vào sẽ bị treo", n.label), Some(&n.id));
+                } else {
+                    add(Crit, 20, format!("Ổ mạng {} báo lỗi{from}: {}", n.label, d("problem")), Some(&n.id));
+                }
+            }
             Kind::Mount if d("read_only") == "locked" => {
                 add(Crit, 25, format!("Ổ đĩa {} đã bị khóa ghi, thường là do lỗi ổ đĩa", n.label), Some(&n.id));
             }
             // One that is read-only on purpose is an image made to measure: full is how it should be.
             Kind::Mount if d("read_only").is_empty() => {
+                let what = if n.detail.contains_key("server") { "Ổ mạng" } else { "Ổ đĩa" };
                 match p("used") {
-                    x if x >= 90 => add(Crit, 20, format!("Ổ đĩa {} đã dùng {x}%", n.label), Some(&n.id)),
-                    x if x >= 80 => add(Warn, 8, format!("Ổ đĩa {} đã dùng {x}%", n.label), Some(&n.id)),
+                    x if x >= 90 => add(Crit, 20, format!("{what} {} đã dùng {x}%", n.label), Some(&n.id)),
+                    x if x >= 80 => add(Warn, 8, format!("{what} {} đã dùng {x}%", n.label), Some(&n.id)),
                     _ => {}
                 }
                 if p("inodes_used") >= 90 {
-                    add(Crit, 15, format!("Ổ đĩa {} sắp hết inode ({}%)", n.label, p("inodes_used")), Some(&n.id));
+                    add(Crit, 15, format!("{what} {} sắp hết inode ({}%)", n.label, p("inodes_used")), Some(&n.id));
                 }
             }
             Kind::Service if d("state") == "failed" => {

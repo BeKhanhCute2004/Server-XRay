@@ -1,3 +1,4 @@
+import { isShare } from './names';
 import type { Snapshot, XNode } from './types';
 
 /** Programs everybody knows by name, so naming them gives nothing away. */
@@ -21,8 +22,11 @@ export function masker(s: Snapshot, names = false): { snapshot: Snapshot; text: 
   const host = s.host.hostname;
   give(host, 'server');
   if (host.includes('.')) alias.set(host.split('.')[0], alias.get(host)!);
+  // Machines whose shares are used here, and the accounts used for that.
+  const shares = s.nodes.filter(isShare), far = shares.flatMap(n => n.detail.server.split(', ')).filter(x => !/^[\d.]*$|:/.test(x)), login = shares.flatMap(n => /^([\w.-]+)@/.exec(n.detail.device ?? '')?.[1] ?? []);
+  for (const x of far) give(x, 'server');
   const own = (u: string) => u && !SYSTEM.has(u) && !u.startsWith('systemd') && !u.startsWith('_') && !/^\d+$/.test(u);
-  const people = new Set([...Object.keys(s.marks?.users ?? {}), ...Object.values(s.marks?.groups ?? {}).flat(), ...s.nodes.flatMap(n => [n.detail.user ?? '', ...n.members.map(m => m.user)])]);
+  const people = new Set([...Object.keys(s.marks?.users ?? {}), ...Object.values(s.marks?.groups ?? {}).flat(), ...s.nodes.flatMap(n => [n.detail.user ?? '', ...n.members.map(m => m.user)]), ...login]);
   for (const m of JSON.stringify(s).matchAll(/\/home\/([\w.-]+)/g)) people.add(m[1]);
   // "postgre+" is how ps shortens a long name.
   for (const u of [...people].filter(u => own(u) && !u.endsWith('+') && !KNOWN.has(u)).sort()) give(u, 'user');

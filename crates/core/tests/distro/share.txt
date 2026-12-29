@@ -1,0 +1,7 @@
+
+@@XRAY share
+124 fuse.sshfs an@nas01:/kho - /srv/kho 
+1 fuse.glusterfs nas02:/cu - /srv/cu stat: cannot read file system information for '/srv/cu': Transport endpoint is not connected
+0 fuse.cephfs nas03:/day - /srv/day 4096 500000000 35000000 35000000 10000000 9000000
+
+@@END share 0

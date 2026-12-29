@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { gb, rate } from './format';
+import { room } from './names';
 import type { Chapter, Snapshot, XNode } from './types';
 
 const Bar = ({ v, tone = '' }: { v: number; tone?: string }) => <span className="bar"><i className={tone} style={{ width: `${Math.min(100, Math.max(1, v))}%` }} /></span>;
@@ -72,7 +73,7 @@ export function ChapterPanel({ id, s, jump }: { id: Chapter; s: Snapshot; jump: 
       <ul className="rows">{h.disks.map(d => <Row key={d.name} name={d.name} note={`đọc ${rate(d.read_bps)}, ghi ${rate(d.write_bps)}`} onClick={() => jump(`disk:${d.name}`)}><Bar v={d.busy_pct} tone={level(d.busy_pct, 70, 90)} /></Row>)}</ul>
       <p className="hint">Thanh ở đây là độ bận của ổ, không phải mức đầy.</p></>}
       <h3>Phân vùng</h3>
-      <ul className="rows">{of('mount').map(m => <Row key={m.id} name={m.label} note={`${m.detail.used} của ${m.detail.size}${m.detail.read_only === 'yes' ? ', chỉ đọc' : ''}`} onClick={() => jump(m.id)}><Bar v={m.load ?? 0} tone={m.severity === 'crit' || m.severity === 'warn' ? m.severity : ''} /></Row>)}</ul>
+      <ul className="rows">{of('mount').map(m => <Row key={m.id} name={m.label} note={room(m)} onClick={() => jump(m.id)}><Bar v={m.load ?? 0} tone={m.severity === 'crit' || m.severity === 'warn' ? m.severity : ''} /></Row>)}</ul>
       {vols.length > 0 && <><h3>Volume</h3>
       <ul className="rows">{vols.map(v => <Row key={v.id} name={v.label} note={s.edges.filter(e => e.to === v.id).map(e => name(e.from)).join(', ')} onClick={() => jump(v.id)} />)}</ul></>}
     </>

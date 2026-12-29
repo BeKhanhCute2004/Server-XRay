@@ -218,7 +218,7 @@ pub(crate) fn script<S: AsRef<str>>(vars: &[(&str, S)], parts: &[&str]) -> Vec<u
     out
 }
 
-const HEAD: &str = concat!(include_str!("../ps.sh"), include_str!("head.sh"));
+const HEAD: &str = concat!(include_str!("../ps.sh"), include_str!("../shares.sh"), include_str!("head.sh"));
 
 fn body(kind: &str) -> Option<&'static str> {
     Some(match kind {
@@ -300,7 +300,14 @@ pub fn read(ask: &Ask, nonce: &str, out: &[u8], took_ms: u64) -> Detail {
     let (kind, arg) = ask.split();
     let now = s.now;
     let mut d = Detail { id: ask.id.clone(), kind: kind.into(), title: arg.into(), taken_at: now, took_ms, found: true, ..Default::default() };
+    let path = if kind == "grep" { needle(arg).0 } else { arg };
     match kind {
+        _ if fs::hung(&s, path, &mut d) => {}
+        "size" if fs::blocked(&s, "sizes", "Dung lượng từng thư mục", format!("du -xh -d 2 {path}"), &mut d) => {}
+        "big" if fs::blocked(&s, "big", "File lớn nhất", format!("find {path} -xdev -type f -size +20M"), &mut d) => {}
+        "grep" if fs::blocked(&s, "hits", "Dòng khớp", format!("grep -rniF -e '...' {path}"), &mut d) => {
+            d.title = format!("\"{}\"", needle(arg).1)
+        }
         "dir" => fs::dir(&s, arg, &mut d),
         "size" => fs::size(&s, arg, &mut d),
         "big" => fs::big(&s, arg, &mut d),
@@ -407,6 +414,9 @@ impl Secs {
     }
     pub fn get(&self, n: &str) -> &str {
         self.map.get(n).map(|x| x.0.as_str()).unwrap_or("")
+    }
+    pub fn has(&self, n: &str) -> bool {
+        self.map.contains_key(n)
     }
     pub fn line(&self, n: &str) -> &str {
         self.get(n).lines().next().unwrap_or("").trim()

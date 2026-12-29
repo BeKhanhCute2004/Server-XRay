@@ -1,5 +1,5 @@
 use super::*;
-use crate::parse::whole_disk;
+use crate::parse::{share_host, share_source, unescape, whole_disk};
 use crate::redact::Veil;
 
 const MAX_ROWS: usize = 3000;
@@ -60,13 +60,18 @@ fn rwx(mode: &str) -> String {
 
 /// The mount that holds `path`: (mount point, options, type, source)
 fn mount_of(info: &str, path: &str) -> Option<(String, String, String, String)> {
-    let un = |s: &str| s.replace("\\040", " ").replace("\\011", "\t").replace("\\134", "\\");
     info.lines()
         .filter_map(|l| {
             let (a, b) = l.split_once(" - ")?;
             let a: Vec<&str> = a.split(' ').collect();
             let b: Vec<&str> = b.split(' ').collect();
-            Some((un(a.get(4)?), a.get(5)?.to_string(), b.first()?.to_string(), un(b.get(1)?), b.get(2).copied().unwrap_or("").to_string()))
+            Some((
+                unescape(a.get(4)?),
+                a.get(5)?.to_string(),
+                b.first()?.to_string(),
+                share_source(b.get(1)?),
+                b.get(2).copied().unwrap_or("").to_string(),
+            ))
         })
         .filter(|(m, ..)| m == "/" || path == m || path.starts_with(&format!("{m}/")))
         // Later lines cover earlier ones at the same place.
@@ -96,6 +101,17 @@ struct Item<'a> {
     to: &'a str,
 }
 
+/// What could not even be listed: "find: '/mnt/data': Stale file handle" -> ("data", "Stale file handle")
+fn unlisted(raw: &str) -> Vec<(&str, &str)> {
+    let named = |l| -> Option<(&str, &str)> {
+        let l: &str = l;
+        let (place, why) = l.strip_prefix("find: ").or(l.strip_prefix("stat: "))?.rsplit_once(": ")?;
+        let place = place.trim_start_matches("can't stat ").trim_start_matches("cannot stat ").trim_start_matches("cannot statx ");
+        Some((place.trim_matches(['\'', '"', '`']).rsplit('/').next()?, why))
+    };
+    raw.split(['\0', '\n']).filter_map(named).filter(|(n, _)| !n.is_empty()).collect()
+}
+
 fn items(raw: &str) -> Vec<Item<'_>> {
     fn item<'a>(f: &[&'a str], name: &'a str, to: &'a str) -> Option<Item<'a>> {
         let kind = match f[0] {
@@ -114,6 +130,11 @@ fn items(raw: &str) -> Vec<Item<'_>> {
             .0
             .iter()
             .filter_map(|[line, to]| {
+                // An error of find ends up in front of the next name.
+                let mut line = *line;
+                while let Some((_, rest)) = line.split_once('\n').filter(|_| line.starts_with("find: ")) {
+                    line = rest;
+                }
                 let f: Vec<&str> = line.splitn(9, '|').collect();
                 if f.len() == 9 {
                     item(&f, f[8], to)
@@ -134,6 +155,121 @@ fn items(raw: &str) -> Vec<Item<'_>> {
             })
             .collect()
     }
+}
+
+/// A share over the network that gives no answer
+struct Dead {
+    kind: String,
+    source: String,
+    host: String,
+    place: String,
+}
+
+/// "type source address place", as head.sh lists them
+fn dead(list: &str) -> Vec<Dead> {
+    list.lines()
+        .filter_map(|l| match l.splitn(4, ' ').collect::<Vec<_>>()[..] {
+            [kind, source, addr, place] => {
+                let source = share_source(source);
+                Some(Dead { kind: kind.into(), host: share_host(kind, &source, addr), source, place: place.into() })
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// The path of a file inside a container starts with /proc/PID/root, which says nothing to a person.
+fn seen(place: &str) -> &str {
+    place.strip_prefix("/proc/").and_then(|r| r.split_once("/root/")).map_or(place, |(pid, _)| &place["/proc//root".len() + pid.len()..])
+}
+
+/// A question of this app that is still waiting for a share
+pub fn ours(args: &str) -> bool {
+    args.contains("stat -f -c xray ")
+}
+
+/// Whether nothing was read because the path lies on a share that gives no answer: whoever goes there waits for ever.
+pub fn hung(s: &Secs, path: &str, d: &mut Detail) -> bool {
+    if !s.has("hung") {
+        return false;
+    }
+    d.title = path.into();
+    let end = "Chương trình nào đụng vào cũng bị treo, kể cả ls và df, nên app dừng lại ở đây.";
+    let why = s.line("why").rsplit(": ").next().unwrap_or("");
+    match dead(s.get("hung")).into_iter().max_by_key(|x| x.place.len()) {
+        Some(x) => {
+            let place = seen(&x.place);
+            let who = if x.host.is_empty() { String::new() } else { format!(" (máy {})", x.host) };
+            d.note(
+                Crit,
+                "",
+                if why.is_empty() {
+                    format!("Ổ mạng {place} không trả lời{who}. {end}")
+                } else {
+                    format!("Ổ mạng {place} báo lỗi{who}: {why}.")
+                },
+            );
+            if place == x.place {
+                let plain = |c: char| c.is_alphanumeric() || "/._-+@:".contains(c);
+                let arg = if place.chars().all(plain) { place.to_string() } else { decode(&quote(place)) };
+                let first = "Kiểm tra máy đó còn chạy không và đường mạng tới nó.";
+                let then = if why.is_empty() {
+                    format!("Nếu nó không quay lại, umount -f -l {arg} gỡ ổ này ra, chương trình đang kẹt sẽ nhận lỗi rồi chạy tiếp.")
+                } else {
+                    format!("Thường phải gỡ ra rồi gắn lại: umount -l {arg}, sau đó mount như cũ.")
+                };
+                d.note(Info, "", format!("{first} {then}"));
+                d.fact("Gắn ở", place).link = Some(format!("mnt:{place}"));
+            } else {
+                d.fact("Gắn trong container ở", place);
+            }
+            d.fact("Thiết bị", x.source);
+            d.fact("Kiểu", x.kind);
+        }
+        None if why.is_empty() => d.note(Crit, "", format!("Đường dẫn này dẫn tới một ổ mạng không trả lời. {end}")),
+        None => d.note(Crit, "", format!("Đường dẫn này dẫn tới một ổ báo lỗi: {why}.")),
+    }
+    if !why.is_empty() {
+        d.text("why", "Server trả lời", format!("stat -f {path}"), GOT, "conf", s.get("why"));
+        return true;
+    }
+    let rows: Vec<Row> = s
+        .ps()
+        .filter_map(|l| {
+            let mut rest = l;
+            let f: Vec<&str> = (0..5)
+                .map_while(|i| {
+                    rest = rest.trim_start();
+                    let (a, b) = if i == 4 { (rest, "") } else { rest.split_once(' ')? };
+                    rest = b;
+                    Some(a)
+                })
+                .collect();
+            (f.len() == 5).then(|| Row::new([f[4], f[0], f[2], f[3]]).link(format!("pid:{}", f[0])).sev(Warn))
+        })
+        .collect();
+    let ours = rows.iter().filter(|r| ours(&r.cells[0])).count();
+    if ours > 0 {
+        d.note(Info, "stuck", format!("{ours} tiến trình stat -f -c xray là câu app đã hỏi ổ này. Kernel không cho dừng nó, nó tự hết khi ổ trả lời hoặc được gỡ ra, và app không hỏi thêm lần nào nữa."));
+    }
+    d.table("stuck", "Tiến trình đang kẹt", "ps -eo pid,stat,user,wchan,args", GOT, &["Lệnh", "PID", "User", "Chờ trong kernel"], rows);
+    true
+}
+
+/// Whether nothing was measured because such a share lies somewhere below: these walks look at everything they pass.
+pub fn blocked(s: &Secs, part: &str, title: &str, command: String, d: &mut Detail) -> bool {
+    let list = dead(s.get("dead"));
+    if list.is_empty() {
+        return false;
+    }
+    let names = list.iter().take(3).map(|x| seen(&x.place)).collect::<Vec<_>>().join(", ");
+    d.note(
+        Crit,
+        part,
+        format!("Bên trong có ổ mạng không trả lời: {names}. Đi qua hết mọi file thì sẽ kẹt ở đó, nên app không làm. Hãy chọn một thư mục con khác."),
+    );
+    d.table(part, title, command, Timeout, &["Tên"], vec![]);
+    true
 }
 
 pub fn dir(s: &Secs, path: &str, d: &mut Detail) {
@@ -170,7 +306,9 @@ pub fn dir(s: &Secs, path: &str, d: &mut Detail) {
             ("d", _) if mounts.contains(&full) => ("mount", format!("dir:{full}")),
             ("d", _) => ("dir", format!("dir:{full}")),
             ("l", "d") => ("link", format!("dir:{full}")),
-            ("l", "f") => ("link", format!("file:{full}")),
+            // Not followed: busybox does not say where a link leads, and next to a share that gives no answer nobody asks.
+            // Asked for as a file, a folder says so itself.
+            ("l", "f" | "?" | "-") => ("link", format!("file:{full}")),
             ("l", _) => ("broken", format!("file:{full}")),
             ("f", _) => (family(&full), format!("file:{full}")),
             ("s", _) => ("sock", format!("file:{full}")),
@@ -204,6 +342,19 @@ pub fn dir(s: &Secs, path: &str, d: &mut Detail) {
     }
     let cut = rows.len() > MAX_ROWS || s.get("list").len() > 1_990_000;
     rows.truncate(MAX_ROWS);
+    let base = path.trim_end_matches('/');
+    for (name, why) in unlisted(s.get("list")) {
+        // Gone between two steps of the listing: nothing to say about it.
+        if !why.contains("No such file") {
+            d.note(if why.contains("denied") { Info } else { Crit }, "entries", format!("Không đọc được {name}: {why}."));
+            rows.insert(0, Row::new([name, "", "", ""]).link(format!("dir:{}", join(path, name))).sev(Crit).tag("broken"));
+        }
+    }
+    for x in dead(s.get("dead")) {
+        let Some(name) = x.place.strip_prefix(base).and_then(|r| r.strip_prefix('/')).filter(|r| !r.is_empty() && !r.contains('/')) else { continue };
+        d.note(Crit, "entries", format!("Ổ mạng {} không trả lời, nên ở đây chỉ có tên của nó.", seen(&x.place)));
+        rows.insert(0, Row::new([name, "", "", ""]).link(format!("mnt:{}", x.place)).sev(Crit).tag("mount"));
+    }
     d.fact(
         "Số mục",
         format!("{dirs} thư mục, {files} file{}", if total > dirs + files { format!(", {} loại khác", total - dirs - files) } else { String::new() }),

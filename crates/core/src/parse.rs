@@ -167,8 +167,43 @@ fn pct(s: &str) -> Option<u32> {
     s.trim_end_matches('%').parse().ok()
 }
 
+/// What a share that gives no answer is said to do.
+pub(crate) const SILENT: &str = "không trả lời";
+
+/// Names in the mount table have their spaces written as \040.
+pub(crate) fn unescape(s: &str) -> String {
+    s.replace("\\040", " ").replace("\\011", "\t").replace("\\012", "\n").replace("\\134", "\\")
+}
+
+/// Where a share comes from, as the mount table tells it, without the password some people write into it.
+pub(crate) fn share_source(raw: &str) -> String {
+    let s = redact::line(&unescape(raw), &mut 0);
+    match s.rsplit_once('@').and_then(|(login, rest)| Some((login.split_once(':')?.0, login, rest))) {
+        Some((user, login, rest)) if !login.contains('/') => format!("{user}:***@{rest}"),
+        _ => s,
+    }
+}
+
+/// The machine behind "nas01:/data", "//nas01/data", "backup@nas01:/data" or "https://nas01/data", with its address when the mount table tells.
+pub(crate) fn share_host(kind: &str, source: &str, addr: &str) -> String {
+    let s = source.split_once("://").map(|x| x.1).unwrap_or(source.trim_start_matches('/'));
+    let s = s.rsplit_once('@').filter(|(u, _)| !u.contains('/')).map(|x| x.1).unwrap_or(s);
+    let named = kind != "fuse.rclone" && (source.starts_with("//") || source.contains("://") || source.contains(':'));
+    let host = match s.strip_prefix('[') {
+        Some(six) => six.split(']').next().unwrap_or(""),
+        None => s.split([':', '/']).next().unwrap_or(""),
+    };
+    match (if named { host } else { "" }, if addr == "-" { "" } else { addr }) {
+        ("", a) => a.into(),
+        (h, a) if a.is_empty() || a == h => h.into(),
+        (h, a) => format!("{h}, {a}"),
+    }
+}
+
 pub(crate) fn mb(kb: u64) -> String {
-    if kb >= 1024 * 1024 {
+    if kb >= 1024 * 1024 * 1024 {
+        format!("{:.1} TB", kb as f64 / 1024.0 / 1024.0 / 1024.0)
+    } else if kb >= 1024 * 1024 {
         format!("{:.1} GB", kb as f64 / 1024.0 / 1024.0)
     } else {
         format!("{} MB", kb / 1024)
@@ -815,9 +850,41 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
             }
         }
     }
+    // Shares over the network: exit code, type, source, address, place, then the numbers or what went wrong
+    for l in body("share").lines() {
+        let f: Vec<&str> = l.splitn(6, ' ').collect();
+        if f.len() < 5 {
+            continue;
+        }
+        let (mp, said) = (unescape(f[4]), f.get(5).copied().unwrap_or("").trim());
+        let n = g.node(&format!("mnt:{mp}"), Kind::Mount, &mp);
+        set(n, "device", share_source(f[2]));
+        set(n, "filesystem", f[1]);
+        set(n, "server", share_host(f[1], f[2], f[3]));
+        let x: Vec<u64> = said.split(' ').map_while(|v| v.parse().ok()).collect();
+        match (f[0], &x[..]) {
+            ("0", [unit, all, free, left, files, spare]) => {
+                let part = |used: u64, of: u64| (used as f64 / of as f64 * 100.0).ceil().min(100.0);
+                let used = all.saturating_sub(*free);
+                if used.saturating_add(*left) > 0 {
+                    n.load = Some(part(used, used.saturating_add(*left)));
+                    set(n, "size", mb(all.saturating_mul(*unit) / 1024));
+                    set(n, "used", format!("{}%", n.load.unwrap_or(0.0)));
+                }
+                if *files > 0 {
+                    set(n, "inodes_used", format!("{}%", part(files.saturating_sub(*spare), *files)));
+                }
+            }
+            ("124" | "137" | "143", _) => set(n, "problem", SILENT),
+            // Somebody else's share, which this account may not look at.
+            _ if said.is_empty() || said.contains("ermission denied") || said.contains("not permitted") => {}
+            _ => set(n, "problem", said.rsplit(": ").next().unwrap_or(said).chars().take(100).collect::<String>()),
+        }
+        mounts.push(mp);
+    }
     for l in body("ro").lines() {
         let (mp, wanted) = l.split_once(' ').unwrap_or((l, "-"));
-        if let Some(n) = g.nodes.get_mut(&format!("mnt:{}", mp.replace("\\040", " "))) {
+        if let Some(n) = g.nodes.get_mut(&format!("mnt:{}", unescape(mp))) {
             // A CD is read-only whatever fstab says; these take writes unless told otherwise.
             let writes = matches!(n.detail.get("filesystem").map_or("", |t| t), "ext2" | "ext3" | "ext4" | "xfs" | "btrfs" | "f2fs" | "jfs" | "vfat");
             let locked = wanted == "!" || writes && wanted == "rw";
@@ -893,7 +960,7 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
 
 #[cfg(test)]
 mod tests {
-    use super::{from_kernel, kernel_addr, pids, whole_disk, Below};
+    use super::{from_kernel, kernel_addr, pids, share_host, share_source, whole_disk, Below};
     #[test]
     fn reads_the_kernel_tables_without_ss() {
         assert_eq!(kernel_addr("0100007F:1F90"), Some(("127.0.0.1".into(), 8080)));
@@ -909,6 +976,31 @@ mod tests {
         let (_, conn) = from_kernel(&format!("@tcp\n{one}{one}total 9000\n@tcp6\n{one}@udp\n{one}total 0\n@fd\n"));
         assert_eq!((conn.lines().count(), conn.lines().last()), (4, Some("total 9001")));
         assert_eq!((pids("users:((\"a\",pid=5,fd=1),(\"b\",pid=6,fd=1))"), pids("users:((\"a\",5,1),(\"b\",6,1))")), (vec![5, 6], vec![5, 6]));
+    }
+    #[test]
+    fn who_holds_a_share() {
+        for (kind, source, addr, host) in [
+            ("nfs4", "nas01:/data", "10.0.0.5", "nas01, 10.0.0.5"),
+            ("nfs4", "10.0.0.5:/data", "10.0.0.5", "10.0.0.5"),
+            ("nfs", "[fd00::5]:/data", "fd00::5", "fd00::5"),
+            ("cifs", "//nas01/chung", "-", "nas01"),
+            ("fuse.sshfs", "an@nas01:/home/an", "-", "nas01"),
+            ("fuse.davfs2", "https://nas01/dav", "-", "nas01"),
+            ("ceph", "10.0.0.1:6789,10.0.0.2:6789:/", "-", "10.0.0.1"),
+            // A nickname in somebody's settings, and programs that only give their own name
+            ("fuse.rclone", "gdrive:sao-luu", "-", ""),
+            ("fuse.s3fs", "s3fs", "-", ""),
+        ] {
+            assert_eq!(share_host(kind, source, addr), host, "{source}");
+        }
+        for (raw, shown) in [
+            ("nas01:/anh\\040chụp", "nas01:/anh chụp"),
+            ("an:matkhau@nas01:/x", "an:***@nas01:/x"),
+            ("curlftpfs#ftp://an:matkhau@nas01/", "curlftpfs#ftp://an:***@nas01/"),
+            ("an@nas01:/x", "an@nas01:/x"),
+        ] {
+            assert_eq!(share_source(raw), shown);
+        }
     }
     #[test]
     fn partition_names() {

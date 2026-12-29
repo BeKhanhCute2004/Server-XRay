@@ -74,6 +74,8 @@ Chưa có server để thử thì bấm **Xem máy mẫu** ở màn hình đầu
 
 **Trên server còn lại gì.** Không file, không tiến trình nào của app. Ngoài app thì server vẫn tự ghi những gì nó luôn ghi: lần đăng nhập trong log của sshd, lệnh `sudo` trong log của sudo, giờ "đọc gần nhất" của file (khi đọc bằng root thì app tránh được). Nếu bạn dùng terminal thì shell của bạn ghi `.bash_history` như thường.
 
+Có một ngoại lệ: server đang gắn một ổ sshfs, rclone hay s3fs mà bên kia đã chết thì một câu `stat` của app có thể nằm chờ tới khi ổ đó trả lời hoặc được gỡ ra, vì kernel không cho dừng nó. App chỉ hỏi một lần và nói rõ khi việc này xảy ra.
+
 **Không làm nặng server.** Mọi lệnh chạy ở mức ưu tiên thấp nhất và có giới hạn thời gian. Một lần quét tốn khoảng 0,2 giây CPU, tối đa 4 kênh SSH cùng lúc. Những phép đo phải đi qua nhiều file (dung lượng thư mục, file nặng nhất) chỉ chạy khi bạn bấm.
 
 **Mật khẩu.** Mật khẩu SSH, sudo, passphrase và OTP chỉ nằm trong RAM, đóng app là mất.

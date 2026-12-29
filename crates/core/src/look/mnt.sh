@@ -1,7 +1,8 @@
+guard
 r df df -PTk -- "$A"
 r inode df -Pi -- "$A"
 b mounts; cat /proc/self/mountinfo; e mounts $?
-under() { for x in "$1"/slaves/*; do if [ -e "$x" ]; then under "$x"; else basename "$(readlink -f "$1")"; fi; done; }
+under() { [ -e "$1" ] || return; for x in "$1"/slaves/*; do if [ -e "$x" ]; then under "$x"; else basename "$(readlink -f "$1")"; fi; done; }
 b under; under "/sys/dev/block/$(awk -v m="$A" '$5 == m { d = $3 } END { print d }' /proc/self/mountinfo)" 2>/dev/null | sort -u; e under 0
 # Removed files that a program still has open, on this partition only. Same inode = same file.
 V=$(stat -c %d -- "$A/." 2>/dev/null)

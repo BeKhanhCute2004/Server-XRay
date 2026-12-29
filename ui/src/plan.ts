@@ -1,4 +1,5 @@
 import { gb, moment, rate, span } from './format';
+import { NET, byDrive, drives, room } from './names';
 import type { Severity, Snapshot, XNode } from './types';
 import { shortAlert } from './world';
 
@@ -115,12 +116,12 @@ export function plan(s: Snapshot, title = false): Plan {
 
   // ---- Storage: file systems inside the drives that hold them
   let dy = start;
-  const mounts = of('mount').sort((a, b) => a.id.localeCompare(b.id)), drives = [...new Set(mounts.map(m => m.detail.disk ?? ''))].sort((a, b) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b)));
-  for (const name of drives) {
-    const own = mounts.filter(m => (m.detail.disk ?? '') === name), disk = h.disks.find(d => d.name === name), hh = 34 + own.length * (MOUNT + 8);
-    put({ id: name ? `disk:${name}` : undefined, x: DISK.x, y: dy, w: DISK.w, h: hh, label: name ? `Ổ ${name}${disk ? `, bận ${Math.round(disk.busy_pct)}%` : ''}` : 'Ổ khác', ink: 'none', severity: 'ok', small: true });
+  const mounts = of('mount').sort((a, b) => a.id.localeCompare(b.id)), plates = [...new Set(mounts.map(m => drives(m)[0]))].sort(byDrive);
+  for (const name of plates) {
+    const own = mounts.filter(m => drives(m)[0] === name), away = name === NET, disk = h.disks.find(d => d.name === name), hh = 34 + own.length * (MOUNT + 8);
+    put({ id: name && !away ? `disk:${name}` : undefined, x: DISK.x, y: dy, w: DISK.w, h: hh, label: away ? 'Ổ mạng' : name ? `Ổ ${name}${disk ? `, bận ${Math.round(disk.busy_pct)}%` : ''}` : 'Ổ khác', ink: 'none', severity: 'ok', small: true });
     own.forEach((m, i) => {
-      put({ id: m.id, x: DISK.x + 10, y: dy + 32 + i * (MOUNT + 8), w: DISK.w - 20, h: MOUNT, label: cut(m.label, 15, DISK.w - 44), sub: `${m.detail.used} của ${m.detail.size}${m.detail.read_only === 'yes' ? ', chỉ đọc' : ''}`, ink: 'metal', severity: m.severity, fill: (m.load ?? 0) / 100 });
+      put({ id: m.id, x: DISK.x + 10, y: dy + 32 + i * (MOUNT + 8), w: DISK.w - 20, h: MOUNT, label: cut(m.label, 15, DISK.w - 44), sub: cut(room(m), THIN, DISK.w - 38), ink: 'metal', severity: m.severity, fill: (m.load ?? 0) / 100 });
     });
     dy += hh + 14;
   }

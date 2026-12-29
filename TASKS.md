@@ -49,4 +49,5 @@ Làm từ trên xuống. Một task chỉ được đánh dấu xong khi test, c
 - [x] H1. Server quá tải, lệnh treo giữa chừng, quá đông kết nối: nói "chưa đọc hết", không bao giờ nói "không có"
 - [x] H2. Lỗi bên trong app hay giao diện hiện thành lời, không để nút bấm chờ mãi hay cửa sổ trắng
 - [x] H3. Server cho vào rất chậm: chờ như `ssh`, một lần đăng nhập, nói rõ đang chờ gì
-- [ ] H4. Ổ mạng đã chết: lần quét chỉ ra ổ nào không trả lời, bấm vào thì biết ngay, không để lại tiến trình nào trên server
+- [x] H4. Ổ mạng đã chết: lần quét chỉ ra ổ nào không trả lời, bấm vào thì biết ngay ai đang kẹt và cách gỡ, không đi qua ổ đó
+- [x] H5. Server không mở thêm được tiến trình nào (Cannot fork): nói đúng như vậy thay vì "không được phép chạy lệnh"

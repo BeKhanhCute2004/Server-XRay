@@ -356,8 +356,8 @@ function Pins({ world, lit, selected, chapter, host }: { world: World; lit: Set<
       if (n >= els.current.length) break;
       const [x, y] = see(p.x, p.y, p.z), y0 = Math.max(34, y), w = p.text.length * 7.6 + 18;
       if (v.z > 1 || x < 0 || x > size.width || y < 0 || y > size.height) continue;
-      // One step up when the place is taken. A warning is worth covering a name, but not another warning.
-      const box = (up: number) => [x - w / 2, y0 - 32 - up, x + w / 2, y0 - 6 - up], up = [0, 26].find(u => u < y0 - 32 && !clash(box(u), 0)) ?? (p.rank >= 80 && !clash(box(0), printed) ? 0 : undefined);
+      // One step up when the place is taken, for a warning two. A warning is worth covering a name, but not another warning.
+      const box = (up: number) => [x - w / 2, y0 - 32 - up, x + w / 2, y0 - 6 - up], up = (p.rank >= 80 ? [0, 26, 52] : [0, 26]).find(u => u < y0 - 32 && !clash(box(u), 0)) ?? (p.rank >= 80 && !clash(box(0), printed) ? 0 : undefined);
       if (up === undefined) continue;
       seen.push(box(up));
       const el = els.current[n++];

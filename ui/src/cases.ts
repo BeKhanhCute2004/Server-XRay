@@ -55,6 +55,7 @@ export const CASES: Case[] = [
       { ask: 'CPU có nghẽn không?', none: 'CPU còn thoải mái.', at: () => ['cpu'], parts: ['', 'procs', 'blocked'], show: d => [...facts(d, 'Đang dùng', 'Tải 1, 5, 15 phút'), ...top(d, 'procs', 3, r => ({ text: `${r.cells[4] || r.cells[0].slice(0, 60)}`, note: `${r.cells[1]} một nhân` }))] },
       { ask: 'RAM có thiếu không?', none: 'RAM còn đủ.', at: () => ['mem'], show: d => facts(d, 'Còn dùng được', 'Swap', 'Có việc phải chờ RAM') },
       { ask: 'Ổ đĩa có nghẽn không?', none: 'Không ổ nào phải chờ.', at: s => disks(s).slice(0, 4), parts: ['', 'io', 'smart', 'raid', 'kernel'], show: d => [{ text: d.title, note: `bận ${d.facts.find(f => f.label === 'Bận')?.value.replace(' thời gian', '') ?? '?'}`, link: d.id }] },
+      { ask: 'Có ổ mạng nào không trả lời không?', none: 'Không có ổ nào như vậy.', at: s => of(s, 'mount').filter(m => m.detail.problem).slice(0, 4).map(n => n.id), show: d => top(d, 'stuck', 5, r => ({ text: r.cells[0].slice(0, 60), note: `đang kẹt, PID ${r.cells[1]}` })) },
       { ask: 'Đường mạng có rớt gói không?', none: 'Không thấy rớt gói.', at: s => ['net', ...s.host.nics.slice(0, 2).map(n => `nic:${n.name}`)], parts: ['', 'raw'], show: d => facts(d, 'Phải gửi lại', 'Gói lỗi, gói bị bỏ') },
       { ask: 'Có cái nào bị bóp CPU vì giới hạn không?', none: 'Không có.', at: () => ['cpu'], parts: ['throttle'], show: d => top(d, 'throttle', 3, r => ({ note: `bị bóp ${r.cells[1]} số lần` })) },
     ],

@@ -21,7 +21,7 @@ import { type Extra, LEGEND, READ, buildPlace } from './place';
 import { Results, useFind } from './Search';
 import Scene, { type Api, type Entry, type Pose } from './Scene';
 import { CaseSide, type Go, PlaceSide } from './Side';
-import { PLACE, clean, nameOf, placeOf, split } from './names';
+import { PLACE, clean, nameOf, placeOf, split, dead } from './names';
 import { type Source, live, openFile, past } from './source';
 import { Term } from './Term';
 import type { Chapter, Info, Part, Session, Snapshot } from './types';
@@ -80,6 +80,7 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
   const parts = useMemo((): Part[] => {
     if (!d) return [];
     const own = [...d.parts];
+    if (dead(d)) return own;
     if (kind === 'mnt' && dir.d) own.unshift(...dir.d.parts);
     if (folder) {
       const blank = (id: string, title: string, command: string): Part => ({ id, title, status: 'ask', command });
@@ -87,6 +88,11 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
     }
     return own;
   }, [d, dir.d, size.d, big.d, kind, folder, arg]);
+  // What was listed or measured afterwards may have found something wrong too.
+  const told = useMemo(() => {
+    const more = [dir.d, size.d, big.d].flatMap(x => x?.notes.filter(n => n.severity === 'crit' || n.severity === 'warn') ?? []);
+    return d && more.length && !dead(d) ? { ...d, notes: [...new Map([...d.notes, ...more].map(n => [n.text, n])).values()] } : d;
+  }, [d, dir.d, size.d, big.d]);
   const extra = useMemo((): Extra => ({ dir: dir.d ?? undefined, size: size.d ?? undefined }), [dir.d, size.d]);
   const entries = (dir.d ?? d)?.parts.find(p => p.id === 'entries')?.table?.rows;
 
@@ -314,7 +320,7 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
             {place ? <>
               {present.map(l => <button key={l.tone} className="chip" aria-pressed={only === l.tone} onClick={() => setOnly(only === l.tone ? null : l.tone)}><i style={{ background: `var(--${l.tone})` }} />{l.name}<small>{l.n}</small></button>)}
               {folder && !size.d && src.live && <button disabled={size.busy} onClick={() => setAsked(a => [...a, sizeId])}>{size.busy ? 'Đang đo...' : 'Đo dung lượng thư mục con'}</button>}
-              {placeWorld && <span className="say">{folder && !size.d ? 'Thư mục chưa đo nên vẽ rộng bằng nhau. File càng rộng càng nặng, càng cao càng mới sửa.' : READ[kind]}</span>}
+              {placeWorld && <span className="say">{d && dead(d) ? READ.dead : folder && !size.d ? 'Thư mục chưa đo nên vẽ rộng bằng nhau. File càng rộng càng nặng, càng cao càng mới sửa.' : READ[kind]}</span>}
             </> : <>
               {around && <button aria-pressed onClick={() => setFocus(null)}>Quanh {nameOf(focus!, s)}: {around.needs.size} thứ nó cần, {around.users.size} thứ cần nó ✕</button>}
               {!around && !theCase && versus === null && sieve.map(f => <button key={f.id} aria-pressed={only === f.id} onClick={() => setOnly(only === f.id ? null : f.id)}>{f.name}<small>{f.n}</small></button>)}
@@ -348,7 +354,7 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
             onPick={id => (id ? travel([...trail.slice(0, -1), `diff:${id}`], null) : up(trail.length - 1))}
             onLook={e => void call('snapshot', { id: e.id }).then(x => onOpen({ ...past(x.entry, x.target, x.snapshot), now: src.now ?? src }), e => setError(why(e)))} />
           : theCase ? <CaseSide key={theCase.id} c={theCase} src={src} go={go} can={can} onLit={setCaseLit} />
-          : place ? d ? <PlaceSide key={place} d={d} src={src} go={go} can={can} follow={src.live && !/^(proc|grep|size|big):/.test(place)} again={src.live && !place.startsWith('proc:') ? again : undefined} onShow={spot ? () => show(spot) : undefined} /> : <section><p className="kind">{PLACE[kind]}</p><h2>{nameOf(place, s)}</h2></section>
+          : place ? d ? <PlaceSide key={place} d={told ?? d} src={src} go={go} can={can} follow={src.live && !/^(proc|grep|size|big):/.test(place)} again={src.live && !place.startsWith('proc:') ? again : undefined} onShow={spot ? () => show(spot) : undefined} /> : <section><p className="kind">{PLACE[kind]}</p><h2>{nameOf(place, s)}</h2></section>
           : !heavy && <Overview src={src} shown={shown} chapter={chapter} go={go} scanning={scanning} onPatient={() => void rescan(true)} onElevate={() => void rights('elevate')} since={last && <Since diff={last.diff} taken={last.entry.taken} go={go} can={can} onAll={() => go(`diff:${last.entry.id}`)} />} />}
         </Guard>
 

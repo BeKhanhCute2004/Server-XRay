@@ -1,3 +1,4 @@
+guard below; [ -z "$DEAD" ] || exit 0
 A=$(inside "$A")
 b big
 if find / -maxdepth 0 -printf '' >/dev/null 2>&1; then

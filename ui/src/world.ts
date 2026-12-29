@@ -1,5 +1,5 @@
 import { gb, rate } from './format';
-import { tip } from './names';
+import { NET, byDrive, drives, tip } from './names';
 import type { Chapter, Snapshot, XNode } from './types';
 
 /**
@@ -61,7 +61,7 @@ export function shelf<T>(items: { item: T; w: number; d: number }[], maxW: numbe
 /** What is wrong with something, in a few words that can follow its name. */
 export const shortAlert = (n: XNode): string => {
   const d = n.detail;
-  if (n.kind === 'mount') return d.read_only === 'locked' ? 'bị khóa ghi' : `đầy ${d.used}`;
+  if (n.kind === 'mount') return d.problem ? (d.problem.length < 16 ? d.problem : 'báo lỗi') : d.read_only === 'locked' ? 'bị khóa ghi' : `đầy ${d.used}`;
   if (n.kind === 'service') return 'bị lỗi';
   if (n.kind === 'port') return 'mở ra mọi địa chỉ';
   if (d.status?.includes('(unhealthy)')) return 'báo không khỏe';
@@ -72,10 +72,10 @@ export const shortAlert = (n: XNode): string => {
 export function build(s: Snapshot): World {
   const boxes: Box[] = [], cyls: Cyl[] = [], decals: Decal[] = [], pins: Pin[] = [], links: Link[] = [];
   const at = new Map<string, V3>(), members = new Map<string, Pin[]>(), tips = new Map(s.nodes.map(n => [n.id, tip(n)]));
-  const h = s.host;
+  const h = s.host, cost = new Map((s.health.findings ?? []).map(f => [f.node, f.penalty]));
   const kind = (...k: string[]) => s.nodes.filter(n => k.includes(n.kind)).sort((a, b) => a.id.localeCompare(b.id));
   const alert = (n: XNode, x: number, y: number, z: number) => {
-    if (n.severity === 'crit' || n.severity === 'warn') pins.push({ text: `${n.label.length > 24 ? `${n.label.slice(0, 23)}…` : n.label} ${shortAlert(n)}`, x, y, z, tone: n.severity, id: n.id, rank: n.severity === 'crit' ? 90 : 80 });
+    if (n.severity === 'crit' || n.severity === 'warn') pins.push({ text: `${n.label.length > 24 ? `${n.label.slice(0, 23)}…` : n.label} ${shortAlert(n)}`, x, y, z, tone: n.severity, id: n.id, rank: (n.severity === 'crit' ? 90 : 80) + Math.min(9, (cost.get(n.id) ?? 0) / 3) });
   };
 
   // ---- Applications, on one shared kernel
@@ -265,9 +265,8 @@ export function build(s: Snapshot): World {
   // ---- Storage: one plate per drive, one tank per mounted file system
   const mounts = kind('mount'), vols = kind('volume');
   // LVM and RAID may spread one file system over several drives. It stands on the first, with a line to the others.
-  const below = (m: XNode) => (m.detail.disks ?? m.detail.disk ?? '').split(', ');
-  const plates = [...new Set(mounts.flatMap(below))].sort((a, b) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b)))
-    .map(name => ({ name, disk: h.disks.find(d => d.name === name), tanks: mounts.filter(m => below(m)[0] === name), shared: mounts.filter(m => below(m).indexOf(name) > 0) }));
+  const plates = [...new Set(mounts.flatMap(drives))].sort(byDrive)
+    .map(name => ({ name, disk: h.disks.find(d => d.name === name), tanks: mounts.filter(m => drives(m)[0] === name), shared: mounts.filter(m => drives(m).indexOf(name) > 0) }));
   const pitch = (m: XNode) => Math.max(2.5, Math.min(4, textWidth(m.label, 0.42) + 0.5));
   const plateW = Math.max(7, ...plates.map(p => sum(p.tanks.slice(0, 5).map(pitch)) + 3.4));
   const vCols = Math.max(vols.length ? 1 : 0, Math.ceil(vols.length / Math.max(6, Math.floor((D - 2) / 1.7))));
@@ -283,12 +282,12 @@ export function build(s: Snapshot): World {
     at.set(n.id, [x + 0.15, 1.4, z]);
   });
   plates.forEach((p, i) => {
-    const x0 = SX - SW / 2 + VW + 0.9, z = SZ - SD / 2 + 3 + i * 5, y = 0.95, id = p.name ? `disk:${p.name}` : '#disk';
+    const x0 = SX - SW / 2 + VW + 0.9, z = SZ - SD / 2 + 3 + i * 5, y = 0.95, away = p.name === NET, id = p.name && !away ? `disk:${p.name}` : '#disk';
     if (p.disk) tips.set(id, `Ổ ${p.name}, bận ${Math.round(p.disk.busy_pct)}%\nđọc ${rate(p.disk.read_bps)}, ghi ${rate(p.disk.write_bps)}`);
     at.set(id, [x0 + 1.5, y + 1.7, z - 0.4]);
     boxes.push({ x: x0 + plateW / 2, y: 0.6, z, w: plateW, h: 0.35, d: 4.4, tone: 'deck', id });
-    for (let k = 0; k < 3; k++) cyls.push({ x: x0 + 1.5, y: y + k * 0.52, z: z - 0.4, r: 1, h: 0.44, tone: k === 1 ? 'store' : 'metal', id });
-    decals.push({ text: p.name || 'Ổ khác', x: x0 + 0.35, y, z: z + 1.6, size: 0.52, face: 'top', max: 3, id });
+    for (let k = 0; k < 3; k++) cyls.push({ x: x0 + 1.5, y: y + k * 0.52, z: z - 0.4, r: 1, h: 0.44, tone: k === 1 ? (away ? 'net' : 'store') : 'metal', id });
+    decals.push({ text: away ? 'Ổ mạng' : p.name || 'Ổ khác', x: x0 + 0.35, y, z: z + 1.6, size: 0.52, face: 'top', max: 3, id });
     if (p.disk) {
       const d = p.disk;
       pins.push({ text: `Bận ${Math.round(d.busy_pct)}%`, x: x0 + 1.5, y: y + 1.7, z: z - 0.4, id, tone: d.busy_pct > 90 ? 'crit' : d.busy_pct > 70 ? 'warn' : 'plain', rank: 40 + d.busy_pct / 5 });
@@ -301,11 +300,11 @@ export function build(s: Snapshot): World {
     p.tanks.slice(0, 5).forEach(m => {
       const w = pitch(m), pct = m.load ?? 0, H = 2.6, mx = x + w / 2 - 0.1, tone = m.severity === 'crit' || m.severity === 'warn' ? m.severity : 'store';
       boxes.push({ x: mx, y: y + 0.02, z: z - 0.4, w: 1.62, h: Math.max(0.05, (H * pct) / 100), d: 1.62, tone, id: m.id });
-      boxes.push({ x: mx, y, z: z - 0.4, w: 1.75, h: H, d: 1.75, tone: 'metal', id: m.id, glass: true });
+      boxes.push({ x: mx, y, z: z - 0.4, w: 1.75, h: H, d: 1.75, tone: m.detail.problem ? 'crit' : 'metal', id: m.id, glass: true });
       decals.push({ text: m.label, x: mx - 0.85, y, z: z + 1.05, size: 0.42, face: 'top', max: w - 0.2, id: m.id });
       at.set(m.id, [mx, y + H, z - 0.4]);
       if (m.severity === 'crit' || m.severity === 'warn') alert(m, mx, y + H, z - 0.4);
-      else pins.push({ text: m.detail.read_only ? 'chỉ đọc' : `${pct}%`, x: mx, y: y + H, z: z - 0.4, tone: 'plain', rank: 30, id: m.id });
+      else pins.push({ text: m.detail.read_only ? 'chỉ đọc' : m.detail.size ? `${pct}%` : 'không rõ', x: mx, y: y + H, z: z - 0.4, tone: 'plain', rank: 30, id: m.id });
       x += w;
     });
     if (!p.tanks.length && p.shared.length) decals.push({ text: `Cùng giữ ${p.shared.map(m => m.label).join(', ')}`, x: x0 + 3, y, z: z - 0.4, size: 0.42, face: 'top', max: plateW - 3.4, id });

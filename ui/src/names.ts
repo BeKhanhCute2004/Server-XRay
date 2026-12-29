@@ -1,4 +1,4 @@
-import type { Snapshot, XNode } from './types';
+import type { Detail, Snapshot, XNode } from './types';
 
 /** What each kind of place is called. Ids are "kind:argument". */
 export const PLACE: Record<string, string> = {
@@ -38,17 +38,28 @@ export function placeOf(id: string, s: Snapshot): string {
   return id;
 }
 
+/** Nothing was read there, because it lies on a share over the network that gives no answer, or only an error. */
+export const dead = (d: Detail) => d.parts.some(p => p.id === 'stuck' || p.id === 'why');
+export const isShare = (m?: XNode) => m?.detail.server !== undefined;
+/** How full a mount is, or why nobody knows. */
+export const room = (m: XNode) => m.detail.problem ?? `${m.detail.size ? `${m.detail.used} của ${m.detail.size}` : 'không rõ dung lượng'}${m.detail.read_only === 'yes' ? ', chỉ đọc' : ''}`;
+/** Shares over the network lie on no drive of this server, so they stand together. */
+export const NET = '~';
+export const drives = (m: XNode) => (m.detail.disks ?? m.detail.disk ?? (isShare(m) ? NET : '')).split(', ');
+/** Drives by name, then the shares, then what lies on none that is known. */
+export const byDrive = (a: string, b: string) => Number(a === '') - Number(b === '') || Number(a === NET) - Number(b === NET) || a.localeCompare(b);
+
 /** What the scan said about a node, for the small box that follows the mouse. */
 export function tip(n: XNode): string {
   const d = n.detail;
-  const say: Record<string, (string | undefined)[]> = {
+  const say: Record<string, (string | undefined | false)[]> = {
     port: [d.address && `nghe ở ${d.address}`, d.connections && `${d.connections} kết nối`],
     peer: [`${d.connections} kết nối`],
     service: [d.description, d.memory && `RAM ${d.memory}, CPU ${d.cpu}`],
     container: [d.image, d.status, d.memory && `RAM ${d.memory}, CPU ${d.cpu}`],
     process: [d.memory && `RAM ${d.memory}, CPU ${d.cpu}`],
     volume: [d.path],
-    mount: [`đã dùng ${d.used} của ${d.size}`, d.read_only === 'locked' ? 'bị khóa ghi' : d.read_only ? 'chỉ đọc' : ''],
+    mount: [isShare(n) && `ổ mạng ${d.device}`, d.problem || !d.size ? room(n) : `đã dùng ${d.used} của ${d.size}`, d.read_only === 'locked' ? 'bị khóa ghi' : d.read_only ? 'chỉ đọc' : ''],
   };
   return [n.label, ...say[n.kind].filter(Boolean)].join('\n');
 }

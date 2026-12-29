@@ -59,6 +59,8 @@ Không máy nào còn file hay tiến trình sau khi quét, kể cả khi ngắt
 | --- | --- |
 | Đường truyền chậm, mỗi vòng đi về 300 ms (như VPN ra nước ngoài) | đăng nhập và quét xong sau 3,6 giây; 200 ms thì 2,6 giây, 50 ms thì 1,1 giây |
 | Đăng nhập được ngay nhưng 12 giây sau server mới mở phiên, như khi systemd-logind hỏng | chờ rồi quét được, chỉ đăng nhập một lần |
+| Ba ổ mạng: một không trả lời, một báo lỗi, một đầy 93% | quét 2,7 giây, nói đúng cả ba; bấm mười chỗ cùng lúc thì chỗ lâu nhất 0,3 giây; gỡ ổ ra thì server không còn tiến trình nào của app |
+| Tài khoản đã chạm giới hạn số tiến trình | nói ngay là server không mở thêm được tiến trình (Cannot fork) và nên thử gì |
 | `ss` và `journalctl` in được vài dòng rồi treo | nhóm mạng, kết nối, log ghi "quá giờ"; bấm vào port, RAM, hệ điều hành, máy bên ngoài đều được báo là chưa đọc hết |
 | Docker không trả lời | quét 2,7 giây, nhóm container ghi "quá thời gian", các nhóm khác đủ |
 | Không có quyền dùng Docker | nhóm container ghi "thiếu quyền" kèm câu báo của Docker |
@@ -125,6 +127,11 @@ Không máy nào còn file hay tiến trình sau khi quét, kể cả khi ngắt
     `xray open SERVER -i KHÓA` trước đây lặng lẽ bỏ qua khóa, giờ dùng đúng.
   - Server hỏng systemd-logind, DNS hay LDAP vẫn nhận mật khẩu ngay, nhưng khoảng 25 giây sau mới cho vào. App bỏ cuộc sau 10 giây, đăng nhập lại tới 7 lần rồi báo một lỗi không đúng, trong khi `ssh` thường thì vào được.
     Giờ app chờ như `ssh` với một lần đăng nhập duy nhất, và từ giây thứ 10 thì nói rõ đang chờ gì: vào được sau 25,8 giây, so với 25,3 giây của `ssh`. Bastion và `sudo` chậm kiểu đó cũng qua được.
+  - Máy chủ NFS, SMB hay sshfs chết thì `df`, `ls`, `find` đụng vào ổ đó là treo mãi. Lần quét không nhắc gì tới ổ chết, bấm vào thì chờ 40 giây, và tiến trình treo nằm lại trên server.
+    Giờ lần quét hỏi riêng từng ổ mạng trong 2 giây rồi chỉ ra ổ nào không trả lời. Bấm vào thấy ngay lý do, tiến trình nào đang kẹt và cách gỡ; đo dung lượng hay tìm chữ ở thư mục phía trên thì nói là có ổ chết chứ không đi vào.
+    Đã thử với NFS thật trong máy ảo (cho máy chủ NFS đứng hình rồi mở 16 loại chỗ xem, chỗ nào cũng trả lời, không còn tiến trình nào ở lại) và với ổ FUSE trên 7 distro. Lệnh `umount -f -l` mà app khuyên cũng đã thử: tiến trình kẹt được thả ra ngay.
+  - Tài khoản đã chạm `ulimit -u` thì app nói "có thể không được phép chạy lệnh" hoặc chỉ báo hết giờ. Giờ nói đúng là server không mở thêm được tiến trình nào.
+  - Trên Alpine, liên kết nào trong thư mục cũng bị gọi là "liên kết hỏng". Mật khẩu viết thẳng trong địa chỉ ổ mạng giờ được che.
   - Che bí mật viết lại: thử trên 4.290 file cấu hình thật (306.922 dòng), khoảng 200 dòng bị đổi.
 
 ### Kiểm toán bảo mật (G5)

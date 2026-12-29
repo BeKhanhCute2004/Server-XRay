@@ -57,10 +57,17 @@ elif has rc-status; then
   # OpenRC, written in the columns systemctl uses
   $T rc-status -a 2>&1 | sed 's/\x1b\[[0-9;]*[A-Za-z]//g' | awk '/\[ *(started|crashed|stopped|inactive)/ { n = $1; w = ($0 ~ /started/) ? "active running" : ($0 ~ /crashed/) ? "failed failed" : "inactive dead"; if (!(n in seen)) print n ".service loaded " w " " n; seen[n] = 1 }'; e svc 0
 else e svc 127; fi
-# -l: local file systems only, so a dead NFS mount cannot hang the scan. BusyBox does not know it.
-if df -Pl / >/dev/null 2>&1; then l=l; else l=""; fi
-b df; $T df -PTk$l; e df $?
-b inode; $T df -Pi$l; e inode $?
+b df; local_df blocks; e df $?
+b inode; local_df inodes; e inode $?
+# Shares are asked all at once, each on its own. Not with limit: that says this server is slow, and here it is another one that does not answer.
+b share; ASK=$LIM; NET=$(mounted net | awk '!s[$2]++' | head -n 40)
+if [ -n "$NET" ] && [ -n "$ASK" ]; then
+  OLD=$(case "$NET" in (*fuse*) waiting;; esac)
+  printf '%s\n' "$NET" | { while read -r t s a m; do {
+    p=$(plain "$m"); O=""; C=124; if answers "$t" "$p"; then O=$($ASK stat -f -c '%S %b %f %a %c %d' -- "$p" 2>&1 3>&-); C=$?; fi
+    printf '%s %s %s %s %s %s\n' "$C" "$t" "$s" "$a" "$m" "$O"
+  } & done; wait; }
+fi; e share 0
 # File systems nobody can write to, each with what /etc/fstab wants: "ro", "rw", or "-" when it has no line there. One that should take writes
 # was locked by the kernel after an error; newer kernels say so themselves, and get a "!". The options stay here, passwords of shares are in them.
 b ro; F=/etc/fstab; [ -r $F ] || F=/dev/null
@@ -92,14 +99,12 @@ else
   else tail -c 400000 "$F" | grep -E "^($(date '+%b %e')|$(date '+%Y-%m-%d')|$(date -d @$(($(date +%s) - 86400)) '+%b %e' 2>/dev/null || date '+%b %e'))" | grep -iE 'error|fail|panic|out of memory|oom-kill|segfault' | tail -n 200; e log 0; fi
 fi
 # A cheap fingerprint of the files that decide who may do what. Only size, time, owner and a checksum: never the contents.
-# Home folders on a network share are left alone: a share that does not answer would hang the scan.
 b marks
-H=/home; grep -qE ' /(home|root)[^ ]* (nfs|cifs|smb|fuse|autofs|ceph|afs|gluster)' /proc/mounts && H=/nowhere
 real() { for f in "$@"; do [ -f "$f" ] && printf '%s\n' "$f"; done | head -n 300; }
 O=$IFS; IFS='
 '
 set -- $(real /etc/passwd /etc/group /etc/shadow /etc/sudoers /etc/sudoers.d/* /etc/ssh/sshd_config /etc/ssh/sshd_config.d/* /etc/crontab /etc/cron.d/* /var/spool/cron/crontabs/* /var/spool/cron/* \
-  /root/.ssh/authorized_keys "$H"/*/.ssh/authorized_keys /etc/hosts /etc/resolv.conf /etc/fstab /etc/sysctl.conf /etc/sysctl.d/* /etc/ld.so.preload /etc/docker/daemon.json /etc/nginx/nginx.conf)
+  $(key_files) /etc/hosts /etc/resolv.conf /etc/fstab /etc/sysctl.conf /etc/sysctl.d/* /etc/ld.so.preload /etc/docker/daemon.json /etc/nginx/nginx.conf)
 IFS=$O
 P=$(real /var/lib/dpkg/status /var/lib/rpm/rpmdb.sqlite /var/lib/rpm/Packages /lib/apk/db/installed)
 $T stat -L -c 's|%Y|%s|%a|%U|%n' "$@" $P 2>/dev/null

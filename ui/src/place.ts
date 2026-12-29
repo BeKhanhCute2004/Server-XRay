@@ -1,6 +1,6 @@
 import { ago, bytes, day, dayNumber, value } from './format';
 import { Stage, bar, board, city, columns, compose, layers, tank, tiles, type Item, type Plot, type Section, type Seg } from './kit';
-import { clean, inside, nameOf } from './names';
+import { clean, inside, nameOf, dead } from './names';
 import type { Detail, Row, Severity, Snapshot } from './types';
 import { sum, type Tone, type World } from './world';
 
@@ -40,6 +40,7 @@ export const READ: Record<string, string> = {
   cpu: 'Mỗi ống là một nhân. Từ dưới lên: chương trình, kernel, chờ ổ đĩa, ngắt.',
   mem: 'Thanh lớn là RAM chia theo việc dùng. Trước mặt là từng service và container.',
   os: 'Mỗi cột là một ngày, càng cao càng nhiều thay đổi.',
+  dead: 'Mỗi khối là một tiến trình đang kẹt ở đây. Bấm vào để xem nó là ai.',
 };
 const rows = (d: Detail, id: string): Row[] => d.parts.find(p => p.id === id)?.table?.rows ?? [];
 const fact = (d: Detail, label: string) => d.facts.find(f => f.label === label);
@@ -112,6 +113,12 @@ export function buildPlace(d: Detail, x: Extra, snap: Snapshot): World | null {
   const s = new Stage(), arg = d.id.slice(d.id.indexOf(':') + 1), name = (id: string) => nameOf(id, snap);
   const known = (r: Row, tone: Tone, o: Partial<Item> = {}): Item => ({ label: clean(r.cells[0]), id: r.link, tone, severity: r.severity, ...o });
 
+  if (dead(d)) {
+    // Whoever went there and waits, in a red case. An error is better read than drawn.
+    if (!d.parts.some(p => p.id === 'stuck')) return null;
+    compose(s, { mid: columns(`Đang kẹt ở ${short(clean(d.title), 40)}`, rows(d, 'stuck').map(r => known(r, 'metal', { label: short(clean(r.cells[0]), 40), sub: `PID ${r.cells[1]}, ${r.cells[2]}`, size: 0.2 })), { part: 'stuck', tone: 'slab', glass: true, severity: 'crit' }) });
+    return s.done();
+  }
   if (d.kind === 'dir' || (d.kind === 'mnt' && x.dir)) {
     const f = d.kind === 'dir' ? d : x.dir!, { list, more } = plots(f, x), boxed = inside(arg, snap);
     const up = arg !== '/' && arg !== boxed?.top ? arg.replace(/\/$/, '').replace(/\/[^/]*$/, '') || '/' : null;

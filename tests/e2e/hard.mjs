@@ -1,8 +1,9 @@
 // Situations that break naive scanners, each made for real inside a test container: a docker daemon that never answers,
-// no right to use docker, commands that never finish, hidden processes, a crowded server, a line to the other side of the world.
+// no right to use docker, network shares that have died, commands that never finish, hidden processes, no room for
+// another process, a crowded server, a line to the other side of the world.
 //   node hard.mjs      XRAY=path to the binary, OUT=folder used by up.sh, DOCKER_CLI=path to a docker client
 import { execFile, execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { connect, createServer } from 'node:net';
 const XRAY = process.env.XRAY ?? 'target/release/xray', OUT = process.env.OUT ?? '/tmp/e2e', BOX = 'xe-ubuntu2404', IP = '10.77.0.11';
 const CLI = process.env.DOCKER_CLI ?? execFileSync('sh', ['-c', 'readlink -f "$(command -v docker)"'], { encoding: 'utf8' }).trim();
@@ -50,6 +51,38 @@ console.log('Đăng nhập được ngay nhưng 12 giây sau mới có phiên');
   sh(stop);
 }
 
+console.log('Ổ mạng: một ổ không trả lời, một ổ báo lỗi, một ổ gần đầy');
+execFileSync('docker', ['exec', '-i', BOX, 'sh', '-c', 'cat > /run/share.py'], { input: readFileSync(`${import.meta.dirname}/share.py`) });
+for (const x of ['fuse.sshfs an@nas01:/kho /srv/kho silent', 'fuse.glusterfs nas02:/cu /srv/cu gone', 'fuse.cephfs nas03:/day /srv/day 93']) later(`exec python3 /run/share.py ${x}`);
+await sleep(1000);
+later('exec ls /srv/kho');
+// Of this visit. What is stuck there anyway, like the ls above, is not counted.
+const left = () => sh("for p in /proc/[0-9]*; do tr '\\0' ' ' < $p/cmdline 2>/dev/null; echo; done").split('\n').filter(l => /^(sh -s|stat|nice|timeout|df|find|du|grep|ls -) /.test(l));
+try {
+  const said = x => x.v?.health.findings.map(f => f.title).filter(t => t.startsWith('Ổ mạng')).sort().join('; ');
+  const all = 'Ổ mạng /srv/cu báo lỗi (máy nas02): Transport endpoint is not connected; Ổ mạng /srv/day đã dùng 93%; Ổ mạng /srv/kho không trả lời (máy nas01), chương trình đụng vào sẽ bị treo';
+  for (const who of ['root', 'ops']) {
+    const x = await run('scan', `${who}@${IP}`);
+    check(x.ok && x.ms < 6000 && x.v.groups.storage === 'ok' && said(x) === all, `quét bằng ${who} mất ${x.ms} ms, nói đúng cả ba ổ${said(x) === all ? '' : `: ${said(x)} ${x.err.slice(-100)}`}`);
+  }
+  // Clicked one after the other without waiting, as people do.
+  const ids = ['mnt:/srv/kho', 'dir:/srv/kho/anh', 'file:/srv/kho/a.txt', 'dir:/srv', 'size:/srv', 'big:/srv', 'grep:/srv\nx', 'mnt:/', 'mnt:/srv/day', 'dir:/srv/cu'];
+  const got = Object.fromEntries(await Promise.all(ids.map(async id => [id, await run('look', `root@${IP}`, id)]))), note = id => got[id].v?.notes.map(n => n.text).join(' ') ?? '';
+  const on = ids.slice(0, 3), above = ids.slice(4, 7), slowest = Math.max(...ids.map(id => got[id].ms));
+  check(ids.every(id => got[id].ok) && slowest < 8000, `bấm vào mười chỗ cùng lúc, chỗ lâu nhất ${slowest} ms`);
+  check(on.every(id => /\/srv\/kho không trả lời \(máy nas01\)/.test(note(id)) && /umount -f -l \/srv\/kho /.test(note(id))), 'bấm vào ổ chết, hay thư mục và file trên đó: nói rõ vì sao và cách gỡ');
+  check(on.every(id => got[id].v.parts.find(p => p.id === 'stuck')?.table.rows.some(r => r.cells[0] === 'ls /srv/kho')), 'chỉ ra lệnh ls đang kẹt ở đó');
+  check(above.every(id => /Bên trong có ổ mạng không trả lời: \/srv\/kho/.test(note(id))), 'đo dung lượng và tìm chữ ở thư mục phía trên: nói là có ổ chết nên không đi vào');
+  const names = got['dir:/srv'].v?.parts.find(p => p.id === 'entries').table.rows.map(r => r.cells[0]) ?? [];
+  check(['kho', 'cu', 'day'].every(n => names.includes(n)) && /Không đọc được cu: Transport/.test(note('dir:/srv')), `thư mục phía trên vẫn liệt kê được: ${names}`);
+  check(/93%/.test(got['mnt:/srv/day'].v?.facts[0]?.value) && /báo lỗi.*umount -l \/srv\/cu/.test(note('dir:/srv/cu')), 'ổ còn sống xem được như thường, ổ báo lỗi thì nói cách gắn lại');
+  await sleep(4000);
+  const waits = left();
+  check(waits.length === 1 && waits[0].startsWith('stat -f -c xray -- /srv/kho'), `ổ còn chết: kernel giữ lại đúng một câu hỏi của app: ${waits.join(' | ')}`);
+} finally { sh('pkill -f "^python3 /run/share.py"; rm -f /run/share.py'); }
+await sleep(1000);
+check(!left().length && !sh('grep /srv/ /proc/mounts || true'), `gỡ ổ ra thì không còn gì ${left().join(' | ')}`);
+
 console.log('Docker không trả lời, và user không có quyền dùng Docker');
 execFileSync('docker', ['cp', CLI, `${BOX}:/usr/local/bin/docker`]);
 later("python3 -c \"import socket,os,time; p='/run/docker.sock'; os.path.exists(p) and os.unlink(p); s=socket.socket(socket.AF_UNIX); s.bind(p); os.chmod(p,0o660); s.listen(64); time.sleep(40)\"");
@@ -94,6 +127,13 @@ try {
   const pid = await run('look', `ops@${IP}`, 'pid:1');
   check(pid.ok, `bấm vào tiến trình bị giấu: ${pid.v?.found}, ${pid.err.slice(-120)}`);
 } finally { sh('mount -o remount,hidepid=0 /proc'); }
+
+console.log('Tài khoản đã chạm giới hạn số tiến trình');
+sh(`printf '#!/bin/bash\\nulimit -u 1\\nexec /bin/sh "$@"\\n' > /usr/local/bin/few; chmod 755 /usr/local/bin/few; usermod -s /usr/local/bin/few ops`);
+try {
+  const { ok, err } = await run('scan', `ops@${IP}`);
+  check(!ok && /không mở thêm được tiến trình nào \(Cannot fork\).*ulimit -u/.test(err), err.trim().split('\n').at(-1).slice(0, 110));
+} finally { sh('usermod -s /bin/sh ops; rm -f /usr/local/bin/few'); }
 
 console.log('Máy đông: 1.500 tiến trình, 3.000 kết nối');
 later("python3 -c \"import os,time\nfor i in range(1500):\n  if os.fork()==0: time.sleep(45); os._exit(0)\ntime.sleep(45)\"");

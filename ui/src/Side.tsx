@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { type Case, type Clue, judge } from './cases';
 import { ago, moment, span } from './format';
 import { Copy } from './Reader';
-import { PLACE, clean, inside, nameOf, needle, placeOf, split } from './names';
+import { PLACE, clean, inside, isShare, dead, nameOf, needle, placeOf, split } from './names';
 import { useOps } from './ops';
 import { Absent, type Source } from './source';
 import type { Detail, Snapshot, XNode } from './types';
@@ -12,7 +12,7 @@ const KIND: Record<XNode['kind'], string> = { port: 'Port', peer: 'Máy kết n�
 const LINK: Record<string, [string, string]> = {
   listens: ['do', 'mở'], calls: ['gọi tới', 'được gọi bởi'], connects: ['kết nối tới', 'nhận kết nối từ'], uses: ['dùng', 'được dùng bởi'], stored_on: ['nằm trên', 'chứa'],
 };
-export const kindName = (n: XNode) => KIND[n.kind];
+export const kindName = (n: XNode) => (isShare(n) ? 'Ổ mạng' : KIND[n.kind]);
 
 /** "/var/log/nginx" with every folder of it as its own link. */
 export function Path({ id, s, go, can }: { id: string; s: Snapshot; go: Go; can: (id: string) => boolean }) {
@@ -46,7 +46,7 @@ function Doing({ d }: { d: Detail }) {
   const ops = useOps(), [kind, arg] = split(d.id), text = d.parts.find(p => p.id === 'body')?.text;
   if (!ops || !d.found) return null;
   const edit = kind === 'file' && !!text && !/^(hex|log)$/.test(text.lang) && text.pages <= 16 && !/\.(gz|xz|bz2|zst)$/.test(arg);
-  const folder = kind === 'dir' || kind === 'mnt' ? arg : kind === 'file' ? arg.replace(/\/[^/]*$/, '') || '/' : null, enter = kind === 'ctr' && d.facts.some(f => f.label === 'Tiến trình chính');
+  const folder = dead(d) ? null : kind === 'dir' || kind === 'mnt' ? arg : kind === 'file' ? arg.replace(/\/[^/]*$/, '') || '/' : null, enter = kind === 'ctr' && d.facts.some(f => f.label === 'Tiến trình chính');
   if (!d.acts?.length && !edit && !folder && !enter) return null;
   return (
     <>
@@ -68,11 +68,11 @@ export function PlaceSide({ d, src, go, can, again, follow, onShow }: { d: Detai
   // Waits for each answer before asking again, so a slow server is never asked twice at once.
   useEffect(() => { if (!auto || !again) return; const t = setTimeout(() => { if (!document.hidden) again(); }, 5000); return () => clearTimeout(t); }, [auto, d]); // eslint-disable-line
   const [kind, arg] = split(d.id), s = src.snapshot, path = ['dir', 'file', 'mnt'].includes(kind);
-  const past = path ? [...src.kept.keys()].filter(k => k.startsWith(`grep:${arg}\n`)) : [], search = path && arg !== '/' && (src.live || past.length > 0);
+  const past = path ? [...src.kept.keys()].filter(k => k.startsWith(`grep:${arg}\n`)) : [], search = path && arg !== '/' && !dead(d) && (src.live || past.length > 0), type = (kind === 'mnt' || dead(d)) && isShare(s.nodes.find(n => n.id === `mnt:${arg}`)) ? 'Ổ mạng' : path && dead(d) ? 'Đường dẫn' : PLACE[kind] ?? kind;
   const up = path && kind !== 'mnt' && arg !== '/' && arg !== inside(arg, s)?.top ? `dir:${arg.replace(/\/$/, '').replace(/\/[^/]*$/, '') || '/'}` : null;
   return (
     <section className="first">
-      {PLACE[kind] !== d.title && <p className="kind">{PLACE[kind] ?? kind}</p>}
+      {type !== d.title && <p className="kind">{type}</p>}
       <h2>{path ? clean(arg.replace(/\/$/, '').split('/').pop() || nameOf(d.id, s)) : clean(d.title)}</h2>
       {path && arg !== '/' && <Path id={d.id} s={s} go={go} can={can} />}
       {(up || again || onShow) && <div className="btns">{up && can(up) && <button onClick={() => go(up)}>Thư mục chứa nó</button>}{onShow && <button onClick={onShow}>Ai cần nó, nó cần ai</button>}{again && <button onClick={again}>Đọc lại</button>}{again && follow && <button aria-pressed={auto} onClick={() => setAuto(!auto)}>{auto ? 'Đang tự đọc lại' : 'Tự đọc mỗi 5 giây'}</button>}</div>}

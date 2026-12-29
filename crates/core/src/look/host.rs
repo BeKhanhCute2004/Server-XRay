@@ -377,7 +377,8 @@ pub fn cpu(s: &Secs, d: &mut Detail) {
                 );
             }
         }
-        if f[2].starts_with('D') {
+        // Who waits for a share behind FUSE counts as asleep until somebody tries to end it. A question of ours is told about where the share is.
+        if (f[2].starts_with('D') || f[4].starts_with("request_wait")) && !super::fs::ours(args) {
             blocked.push(Row::new([redact::args(args), pid.to_string(), f[1].to_string(), f[4].to_string()]).link(format!("pid:{pid}")).sev(Warn));
         }
     }
@@ -387,12 +388,12 @@ pub fn cpu(s: &Secs, d: &mut Detail) {
     }
     d.table("procs", "Ai đang dùng CPU", "top", s.st("ps"), &["Lệnh", "CPU lúc này", "PID", "User", "Thuộc về"], procs);
     if !blocked.is_empty() {
-        d.note(Warn, "blocked", format!("{} tiến trình đang kẹt chờ ổ đĩa hoặc mạng (trạng thái D).", blocked.len()));
+        d.note(Warn, "blocked", format!("{} tiến trình đang kẹt, chờ ổ đĩa hoặc ổ mạng trả lời.", blocked.len()));
     }
     d.table(
         "blocked",
         "Tiến trình đang kẹt",
-        "ps -eo stat,pid,wchan,args | grep ^D",
+        "ps -eo stat,pid,wchan,args | grep -E '^D|request_wait'",
         s.st("ps"),
         &["Lệnh", "PID", "User", "Kẹt ở đâu trong kernel"],
         blocked,

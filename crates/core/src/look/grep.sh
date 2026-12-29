@@ -1,3 +1,4 @@
+guard below; [ -z "$DEAD" ] || exit 0
 A=$(inside "$A")
 # Fixed text, any letter case. Devices and pipes are skipped, because reading them can hang.
 b hits

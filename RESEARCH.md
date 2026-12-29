@@ -12,6 +12,8 @@ Chỉ ghi thứ dùng được ngay. Cột cuối trỏ tới task trong `TASKS.
 | `hidepid=2` làm user thường chỉ thấy tiến trình của mình; Red Hat khuyên không dùng nhưng vẫn gặp trên máy "hardening" ([Red Hat](https://access.redhat.com/solutions/6704531)) | Không thấy PID 1 thì ghi nhãn thiếu quyền, không coi là máy trống | B3 |
 | Output đổi theo ngôn ngữ máy làm hỏng parse ([bình luận về Sib](https://dev.to/abuzhuma/sib-agentless-linux-server-monitoring-over-ssh-7fg)) | Đã có `LC_ALL=C` ở mọi script, thêm test chặn lùi | B1 |
 | Podman dùng cùng mẫu `--format` với Docker cho các cột đang cần ([podman ps](https://docs.podman.io/en/v6.2.1/markdown/podman-ps.1.html)) | Giữ một đường code cho cả hai | B1 |
+| Máy chủ NFS chết thì `df` treo theo ([Red Hat](https://access.redhat.com/solutions/27570)). Đo thêm: `df -l`, `find -prune`, `du --exclude`, `grep --exclude-dir` vẫn đụng vào ổ đó, chỉ có liệt kê tên (`ls -1fA`) là không | Đọc bảng mount trước, bỏ ổ mạng ra khỏi `df` bằng `-x`, hỏi riêng từng ổ bằng `stat -f` trong 2 giây; có ổ chết bên dưới thì không chạy các phép đo đi qua mọi file | H4 |
+| Câu hỏi đã giao cho một chương trình FUSE thì SIGKILL cũng không rút lại được ([docs.kernel.org](https://docs.kernel.org/7.2/_sources/filesystems/fuse/fuse.rst.txt)); `umount -f` cắt được kết nối, miễn là chưa gỡ kiểu lazy trước đó | Mỗi ổ chỉ hỏi một câu, thấy câu cũ còn chờ thì thôi; khuyên `umount -f -l` trong cùng một lệnh, đã thử với cả FUSE và NFS | H4 |
 
 ## 2. SSH, terminal, đồ họa, đóng gói
 

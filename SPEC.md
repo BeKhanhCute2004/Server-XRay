@@ -23,7 +23,7 @@ Không phải hệ thống giám sát như Zabbix hay Prometheus: không chạy 
 
 | Luật | Con số hoặc cách kiểm |
 | --- | --- |
-| Không để lại gì trên server | Script đi qua stdin của SSH, không ghi file, không chạy nền. `matrix.mjs` so file và tiến trình trước, sau, kể cả khi ngắt giữa chừng |
+| Không để lại gì trên server | Script đi qua stdin của SSH, không ghi file, không chạy nền. `matrix.mjs` so file và tiến trình trước, sau, kể cả khi ngắt giữa chừng. Ngoại lệ duy nhất là một câu `stat` chờ ổ FUSE đã chết, kernel không cho dừng nó (xem `DECISIONS.md`) |
 | Mặc định chỉ đọc | Engine từ chối mọi lệnh ghi và terminal khi phiên chưa bật Thao tác. Kiểm ở engine, không chỉ ở giao diện. Có test đọc từng script để chắc không có lệnh ghi nào |
 | Không làm nặng server | `nice -n 19`, tối đa 4 kênh SSH cùng lúc kể cả terminal, một lần quét dưới 0,5 giây CPU trên máy cỡ vừa. Phép đo đi qua nhiều file chỉ chạy khi người dùng bấm |
 | Luôn có trần | Bắt tay SSH 45 giây, mỗi bước đăng nhập 75 giây, một lệnh 2 giây (chờ lâu: 10), một lần quét 20 giây (chờ lâu: 60), một lần đọc sâu 40 giây, kết quả tối đa 16 MB, file sửa được tới 1 MB |

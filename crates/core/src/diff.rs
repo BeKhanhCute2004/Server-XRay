@@ -389,6 +389,22 @@ fn storage(a: &Snapshot, b: &Snapshot, gap: u64, volumes: bool, o: &mut Out) {
             o.add(Added, Group::Storage, Info, Some(id), format!("Phân vùng {}", n.label), "", join(&["mới gắn", d(n, "device"), d(n, "size")]));
             continue;
         };
+        if d(m, "problem") != d(n, "problem") {
+            let say = |n: &Node| if d(n, "problem").is_empty() { "dùng được" } else { d(n, "problem") }.to_string();
+            o.add(
+                Changed,
+                Group::Storage,
+                if d(n, "problem").is_empty() { Info } else { Crit },
+                Some(id),
+                format!("Ổ mạng {}", n.label),
+                say(m),
+                say(n),
+            );
+            continue;
+        }
+        if m.load.is_none() || n.load.is_none() {
+            continue;
+        }
         if d(m, "size") != d(n, "size") && d(m, "device") == d(n, "device") {
             o.add(Changed, Group::Storage, Info, Some(id), format!("Dung lượng của {}", n.label), d(m, "size"), d(n, "size"));
         }

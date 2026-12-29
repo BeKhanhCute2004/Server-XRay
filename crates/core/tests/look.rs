@@ -205,6 +205,73 @@ fn file_contents_cannot_pretend_to_be_a_section() {
     assert_eq!(fact(&read(&Ask::new("file:/etc/shop/worker.env"), "xyz", &raw, 5), "Quyền"), "rw-r----- (640)");
 }
 
+const DEAD: &str = "nfs4 nas01:/exports/kho 10.0.0.5 /mnt/kho";
+/// An answer of a few sections
+fn made(sections: &[(&str, &str)]) -> Vec<u8> {
+    let all = [("who", "0\n1000 +0000\n9")].iter().chain(sections).map(|(n, body)| format!("\n@@xyz {n}\n{body}\n\n@@xyz end {n} 0\n"));
+    all.collect::<String>().into_bytes()
+}
+
+#[test]
+fn nobody_goes_where_a_share_gives_no_answer() {
+    let ps = "9 77 D root nfs_wait_bit_killable stat -f -c xray -- /mnt/kho\n1 501 D an rpc_wait_bit_killable tar cf /tmp/a.tar /mnt/kho\n1 502 D root rpc_wait_bit_killable stat -f -c xray -- /mnt/kho";
+    let raw = made(&[("hung", DEAD), ("why", ""), ("ps", ps)]);
+    for id in ["mnt:/mnt/kho", "dir:/mnt/kho/anh", "file:/mnt/kho/a.txt", "size:/mnt/kho", "big:/mnt/kho", "grep:/mnt/kho\nx"] {
+        let d = read(&Ask::new(id), "xyz", &raw, 5);
+        assert!(d.found && d.notes[0].severity == Crit, "{id}");
+        assert!(says(&d, "Ổ mạng /mnt/kho không trả lời (máy nas01, 10.0.0.5)") && says(&d, "umount -f -l /mnt/kho "), "{id}: {:?}", d.notes);
+        assert_eq!((fact(&d, "Thiết bị"), link(&d, "Gắn ở")), ("nas01:/exports/kho", Some("mnt:/mnt/kho")));
+        // Who is stuck there, without what this very visit asked. A question of an earlier one is named as such.
+        assert_eq!(rows(&d, "stuck").iter().map(|r| r.link.as_deref().unwrap()).collect::<Vec<_>>(), ["pid:501", "pid:502"], "{id}");
+        assert!(says(&d, "1 tiến trình stat -f -c xray là câu app đã hỏi"), "{:?}", d.notes);
+    }
+    // It does answer, but with an error
+    let why = "stat: cannot read file system information for '/mnt/kho': Stale file handle";
+    let d = read(&Ask::new("dir:/mnt/kho"), "xyz", &made(&[("hung", DEAD), ("why", why), ("ps", "")]), 5);
+    assert!(says(&d, "báo lỗi (máy nas01, 10.0.0.5): Stale file handle.") && !says(&d, "bị treo"), "{:?}", d.notes);
+    assert_eq!(body(&d, "why").trim(), why);
+    // Inside a container, where its path on the server says nothing to a person
+    let boxed = made(&[("hung", "fuse.sshfs an@nas:/a\\040b - /proc/42/root/srv/ảnh"), ("why", ""), ("ps", "")]);
+    let d = read(&Ask::new("dir:/proc/42/root/srv/ảnh"), "xyz", &boxed, 5);
+    assert!(says(&d, "Ổ mạng /srv/ảnh không trả lời (máy nas)") && !says(&d, "umount"), "{:?}", d.notes);
+    assert_eq!((fact(&d, "Thiết bị"), link(&d, "Gắn trong container ở")), ("an@nas:/a b", None));
+}
+
+#[test]
+fn a_dead_share_further_down_is_named_and_not_walked_into() {
+    for (id, part) in [("size:/mnt", "sizes"), ("big:/mnt", "big"), ("grep:/mnt\nx", "hits")] {
+        let d = read(&Ask::new(id), "xyz", &made(&[("dead", DEAD)]), 5);
+        assert!(says(&d, "Bên trong có ổ mạng không trả lời: /mnt/kho."), "{id}: {:?}", d.notes);
+        assert_eq!(d.parts.iter().find(|p| p.id == part).unwrap().status, GroupStatus::Timeout, "{id}");
+    }
+    // The folder right above still lists everything else, and says what it could not look at.
+    let raw = include_str!("look/dir.txt").replace(
+        "\n@@xyz list\n",
+        &format!(
+            "\n@@xyz dead\n{DEAD}\n\n@@xyz end dead 0\n\n@@xyz list\nfind: './cu': Stale file handle\nfind: './mat': No such file or directory\n"
+        ),
+    );
+    let d = read(&Ask::new("dir:/mnt"), "xyz", raw.as_bytes(), 5);
+    let all = rows(&d, "entries");
+    assert_eq!((all[0].cells[0].as_str(), all[0].link.as_deref(), all[0].severity), ("kho", Some("mnt:/mnt/kho"), Crit));
+    assert_eq!((all[1].cells[0].as_str(), all[1].link.as_deref(), all.len()), ("cu", Some("dir:/mnt/cu"), 17 + 2));
+    assert!(
+        says(&d, "Ổ mạng /mnt/kho không trả lời, nên ở đây chỉ có tên của nó.") && says(&d, "Không đọc được cu: Stale file handle."),
+        "{:?}",
+        d.notes
+    );
+    // Elsewhere nothing changes.
+    let d = read(&Ask::new("dir:/etc/nginx"), "xyz", raw.as_bytes(), 5);
+    assert!(!says(&d, "Ổ mạng"), "{:?}", d.notes);
+}
+
+#[test]
+fn a_link_nobody_followed_is_not_called_broken() {
+    let list = "symbolic link|-|777|root|root|12|900|1|mtab\nsymbolic link|?|777|root|root|12|900|1|kho";
+    let d = read(&Ask::new("dir:/etc"), "xyz", &made(&[("self", "directory|755|drwxr-xr-x|root|root|900|2|1"), ("list", list)]), 5);
+    assert_eq!(rows(&d, "entries").iter().map(|r| r.tag.as_str()).collect::<Vec<_>>(), ["link", "link"]);
+}
+
 /// The recorded answer with more lines at the end of one section.
 fn with(raw: &str, section: &str, more: &str) -> Vec<u8> {
     let end = format!("\n@@xyz end {section} 0");
@@ -238,7 +305,8 @@ fn harm(l: &str) -> Option<&'static str> {
     const WORDS: [&str; 15] =
         ["rm", "mv", "cp", "tee", "kill", "chmod", "chown", "touch", "mkdir", "mktemp", "ln", "truncate", "reboot", "mount", "umount"];
     const PHRASES: [&str; 7] = ["systemctl restart", "systemctl stop", "docker rm", "docker stop", "docker exec", " -delete", "sed -i"];
-    let first = |c: &str| c.split_whitespace().find(|w| !matches!(*w, "$T" | "$L" | "do" | "then" | "else" | "!")).unwrap_or("").to_string();
+    const BEFORE: [&str; 8] = ["$T", "$L", "$ASK", "$LIM", "do", "then", "else", "!"];
+    let first = |c: &str| c.split_whitespace().find(|w| !BEFORE.contains(w) && w.parse::<u32>().is_err()).unwrap_or("").to_string();
     if let Some(w) = WORDS.into_iter().find(|w| l.split(['|', ';', '&', '(', ')', '`', '{']).any(|c| first(c) == *w)) {
         return Some(w);
     }
@@ -257,7 +325,16 @@ fn harm(l: &str) -> Option<&'static str> {
 
 #[test]
 fn scripts_only_read() {
-    for bad in ["$T rm -f /a", "echo x > /etc/a", "has a && kill 1", "if a; then mv b c; fi", "echo 1 >>/a", "x=$(mktemp)"] {
+    for bad in [
+        "$T rm -f /a",
+        "$ASK umount /a",
+        "$LIM 3 touch /a",
+        "echo x > /etc/a",
+        "has a && kill 1",
+        "if a; then mv b c; fi",
+        "echo 1 >>/a",
+        "x=$(mktemp)",
+    ] {
         assert!(harm(bad).is_some(), "the check itself misses: {bad}");
     }
     let ids = [

@@ -79,6 +79,43 @@ fn a_read_only_file_system_is_full_on_purpose_unless_it_was_locked() {
 }
 
 #[test]
+fn a_share_that_gives_no_answer_is_named() {
+    let with = |lines: &str| parse(&RAW.replace("@@XRAY inode\n", &format!("@@XRAY share\n{lines}\n@@END share 0\n\n@@XRAY inode\n")), 0);
+    let s = with(
+        "124 nfs4 nas01:/exports/kho 10.0.0.5 /mnt/kho \n\
+         1 fuse.s3fs s3fs - /mnt/may-khac stat: cannot read file system information for '/mnt/may-khac': Transport endpoint is not connected\n\
+         0 cifs //nas02/kho\\040chung 10.0.0.6 /mnt/kho\\040chung 4096 500000000 35000000 35000000 10000000 9000000\n\
+         0 fuse.sshfs an:matkhau@nas03:/x - /home/an/x 4096 0 0 0 0 0\n\
+         1 fuse.sshfs nas04:/x - /home/binh/x stat: cannot read file system information for '/home/binh/x': Permission denied",
+    );
+    let about = |id: &str| s.health.findings.iter().filter(|f| f.node.as_deref() == Some(id)).map(|f| f.title.as_str()).collect::<Vec<_>>();
+    assert_eq!(about("mnt:/mnt/kho"), ["Ổ mạng /mnt/kho không trả lời (máy nas01, 10.0.0.5), chương trình đụng vào sẽ bị treo"]);
+    assert_eq!(about("mnt:/mnt/may-khac"), ["Ổ mạng /mnt/may-khac báo lỗi: Transport endpoint is not connected"]);
+    assert_eq!(about("mnt:/mnt/kho chung"), ["Ổ mạng /mnt/kho chung đã dùng 93%"]);
+    let node = |id: &str| s.nodes.iter().find(|n| n.id == id).unwrap_or_else(|| panic!("no {id}"));
+    assert_eq!(
+        (node("mnt:/mnt/kho chung").detail["size"].as_str(), node("mnt:/mnt/kho chung").detail["server"].as_str()),
+        ("1.9 TB", "nas02, 10.0.0.6")
+    );
+    assert!(!serde_json::to_string(&s).unwrap().contains("matkhau"));
+    // Not known is neither empty nor broken.
+    for id in ["mnt:/home/an/x", "mnt:/home/binh/x"] {
+        assert!(about(id).is_empty() && node(id).load.is_none() && !node(id).detail.contains_key("size"), "{id}");
+    }
+    assert_eq!(s.groups["storage"], GroupStatus::Ok);
+
+    let (up, down) =
+        ("0 nfs4 nas01:/exports/kho 10.0.0.5 /mnt/kho 4096 500000 350000 350000 100 90", "124 nfs4 nas01:/exports/kho 10.0.0.5 /mnt/kho ");
+    let change = |a, b| {
+        let d = xray_core::diff::diff(&with(a), &Snapshot { taken_at: 2, ..with(b) });
+        d.changes.into_iter().map(|c| (c.title, c.before, c.after, c.severity)).collect::<Vec<_>>()
+    };
+    assert_eq!(change(up, down), [("Ổ mạng /mnt/kho".into(), "dùng được".into(), "không trả lời".into(), Severity::Crit)]);
+    assert_eq!(change(down, up), [("Ổ mạng /mnt/kho".into(), "không trả lời".into(), "dùng được".into(), Severity::Info)]);
+    assert!(change(down, down).is_empty());
+}
+
+#[test]
 fn time_that_ran_out_behind_a_pipe_is_not_taken_for_nothing_there() {
     let s = parse(&RAW.replace("\n@@END conn 0", "\n@@SLOW\n\n@@END conn 0").replace("\n@@END marks 0", "\n@@SLOW\n\n@@END marks 0"), 0);
     assert_eq!(s.groups["connections"], GroupStatus::Timeout);

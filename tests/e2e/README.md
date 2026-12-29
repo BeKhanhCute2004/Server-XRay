@@ -17,7 +17,7 @@ Chạy từ thư mục gốc của repo, mỗi lúc một bộ, vì các bộ d�
 | `tests/e2e/matrix.mjs` | Quét và đọc sâu trên 13 distro, bằng root và user thường. So file và tiến trình trên server trước và sau, tìm bí mật giả trong kết quả |
 | `tests/e2e/connect.mjs` | Mọi cách đăng nhập, sudo, bastion, rớt kết nối, `xray open` |
 | `tests/e2e/diff.mjs` | Thay đổi server thật rồi so hai lần quét |
-| `tests/e2e/hard.mjs` | Docker treo, lệnh treo giữa chừng, đường truyền chậm, thiếu quyền, `hidepid`, máy có 1.500 tiến trình và 6.000 đầu kết nối |
+| `tests/e2e/hard.mjs` | Ổ mạng đã chết, Docker treo, lệnh treo giữa chừng, đường truyền chậm, thiếu quyền, `hidepid`, tài khoản hết chỗ cho tiến trình mới, máy có 1.500 tiến trình và 6.000 đầu kết nối |
 | `tests/e2e/operate.mjs` | Cổng thao tác, nút bấm, sửa file, terminal |
 | `tests/ui/page.mjs`, `tests/ui/view.mjs` | Trang mở từ file với máy mẫu: cảnh 3D, bản vẽ 2D, lọc, xuất file |
 | `tests/ui/connect.mjs`, `tests/ui/history.mjs`, `tests/ui/operate.mjs` | Bấm giao diện trong trình duyệt với server thật |

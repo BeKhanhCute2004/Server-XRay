@@ -15,6 +15,7 @@ const secret: Snapshot = {
     node('port:tcp:fd12:3456::9:443', 'port', '443/tcp', { address: 'fd12:3456::9' }), node('port:tcp:public:22', 'port', '22/tcp', { address: 'mọi địa chỉ' }),
     node('svc:thanh-toan.service', 'service', 'thanh-toan', { user: 'khoa', command: '/home/khoa/run --host=db.vnpay.vn --mail khoa@vnpay.vn --peer 10.20.30.77' }),
     node('svc:nginx.service', 'service', 'nginx', { user: 'www-data', command: 'nginx: master process' }),
+    node('mnt:/mnt/kho', 'mount', '/mnt/kho', { device: 'minhtu@nas-ketoan:/kho', server: 'nas-ketoan, 10.20.30.8', filesystem: 'fuse.sshfs' }),
   ],
   edges: [{ from: 'peer:10.20.30.77', to: 'port:tcp:public:22', kind: 'connects', count: 2 }, { from: 'port:tcp:public:22', to: 'svc:thanh-toan.service', kind: 'listens', count: 0 }],
   health: { score: 90, not_assessed: [], findings: [{ severity: 'warn', penalty: 5, title: 'vnpay-db01 gọi 10.20.30.77', node: 'svc:thanh-toan.service' }] },
@@ -23,7 +24,7 @@ const secret: Snapshot = {
 
 test('nothing that names a company, a person or a network is left', () => {
   const a = anonymise(secret, true), t = JSON.stringify(a);
-  for (const x of ['vnpay', 'khoa', '10.20.30', '113.160', 'fd12', '8.8.4.4', 'thanh-toan', '/etc/shadow', '"sum"']) expect(t).not.toContain(x);
+  for (const x of ['vnpay', 'khoa', '10.20.30', '113.160', 'fd12', '8.8.4.4', 'thanh-toan', 'minhtu', 'ketoan', '/etc/shadow', '"sum"']) expect(t).not.toContain(x);
   expect(isSnapshot(a)).toBe(true);
 });
 test('well known names stay, own ones only when asked', () => {

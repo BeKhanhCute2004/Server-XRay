@@ -83,6 +83,17 @@ fn lost() -> anyhow::Error {
     fail("network", "Mất kết nối giữa chừng.")
 }
 
+/// The words of dash, busybox and bash for "no more processes"
+fn no_room(err: &str) -> bool {
+    ["annot fork", "an't fork", "fork: "].iter().any(|x| err.contains(x))
+}
+fn crowded() -> anyhow::Error {
+    fail(
+        "refused",
+        "Server không mở thêm được tiến trình nào (Cannot fork). Thường là tài khoản này đã chạm giới hạn ulimit -u, hoặc cả server đã hết RAM hay hết PID. Thử vào bằng root.",
+    )
+}
+
 impl Conn {
     pub async fn open(route: Vec<Hop>, ask: &dyn Asker) -> Result<Conn> {
         let mut memory = Memory::default();
@@ -249,6 +260,8 @@ impl Conn {
         };
         match tokio::time::timeout(limit, work).await {
             Ok(r) => r?,
+            // bash keeps trying for a quarter of a minute before it says so.
+            Err(_) if no_room(&o.err) => return Err(crowded()),
             Err(_) => return Err(fail("timeout", format!("Server chưa trả lời xong sau {} giây nên đã dừng.", limit.as_secs()))),
         }
         o.took = start.elapsed();
@@ -276,6 +289,9 @@ impl Conn {
             o = self.exec(&command, &stdin, limit).await;
         }
         let o = o.map_err(|e| if e.downcast_ref::<Fail>().is_some() { e } else { lost() })?;
+        if o.code != Some(0) && no_room(&o.err) {
+            return Err(crowded());
+        }
         if o.out.is_empty() {
             let why = o.err.trim();
             return Err(fail(

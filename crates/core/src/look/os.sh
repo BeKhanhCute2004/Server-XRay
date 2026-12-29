@@ -6,7 +6,7 @@ b failed; if has journalctl; then $T journalctl --no-pager -o short-iso --since 
 b sudo; if has journalctl; then $T journalctl --no-pager -o short-iso --since -7d -t sudo 2>/dev/null | grep COMMAND= | tail -n 100; e sudo 0; else e sudo 127; fi
 b users; cat /etc/passwd; e users 0
 b groups; grep -E '^(sudo|wheel|admin|docker|root):' /etc/group; e groups 0
-b keys; for f in /root/.ssh/authorized_keys /home/*/.ssh/authorized_keys; do [ -r "$f" ] && echo "$(grep -c -v -E '^(#|$)' "$f") $f"; done; e keys 0
+b keys; key_files | while read -r f; do [ -r "$f" ] && echo "$(grep -c -v -E '^(#|$)' "$f") $f"; done; e keys 0
 r timers systemctl list-timers --all --no-pager --no-legend
 b cron; for f in /etc/crontab /etc/cron.d/* /var/spool/cron/crontabs/* /var/spool/cron/*; do [ -f "$f" ] && [ -r "$f" ] && grep -H -v -E '^[[:space:]]*(#|$)|^[A-Z_]+=' "$f"; done 2>/dev/null; e cron 0
 b etc; $T find /etc -xdev -type f -mtime -14 -printf '%T@|%u|%s|%p\0' 2>/dev/null | head -c 200000; e etc 0

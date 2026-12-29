@@ -1,3 +1,4 @@
+guard below; [ -z "$DEAD" ] || exit 0
 A=$(inside "$A")
 Z=""; du -0 -s /dev/null >/dev/null 2>&1 && Z="-0"
 # -x: stay on this file system. Stops after 15 seconds and keeps what it has measured so far.

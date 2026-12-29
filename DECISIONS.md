@@ -107,3 +107,9 @@ Phút chạy trên máy Windows của GitHub đắt hơn máy Linux (0,010 so v�
 ## Server chậm thì chờ, không đăng nhập lại
 Máy hỏng systemd-logind, DNS hay LDAP cần khoảng 25 giây mới cho vào, mà đó lại đúng là máy người ta mở app ra để xem. Đăng nhập lần nữa cũng phải chờ ngần ấy, còn làm nó nặng thêm và bị fail2ban để ý.
 Vì vậy mỗi bước đăng nhập được chờ tới 75 giây trên một kết nối duy nhất, dưới mức 80 giây im lặng mà kết nối tự cắt. Màn hình nói đang chờ gì và luôn có nút Hủy.
+
+## Ổ mạng được hỏi riêng, và không bao giờ đi qua ổ đã chết
+Chương trình nào đụng vào một ổ NFS, SMB hay sshfs mà máy bên kia đã chết cũng bị treo, kể cả `df`, `ls`, `find` và phép thử `[ -e ]` của shell. Vì vậy app đọc bảng mount trước, bỏ ổ mạng ra khỏi `df`, rồi hỏi riêng từng ổ bằng một câu `stat -f` có giới hạn 2 giây.
+Ổ nào không trả lời thì đó chính là vấn đề cần báo. Phép đo nào phải đi qua mọi file (`du`, `find`, `grep -r`) mà bên dưới có ổ như vậy thì không chạy, vì các lệnh này ghé qua cả những chỗ được dặn là bỏ qua.
+Với ổ dựa trên FUSE (sshfs, rclone, s3fs), kernel không cho dừng một câu hỏi đã giao đi, `kill -9` cũng không được. Đây là ngoại lệ duy nhất của việc không để lại gì trên server: một câu `stat -f -c xray` có thể nằm chờ tới khi ổ trả lời hoặc được gỡ ra.
+Nó không giữ file nào, app thấy nó thì không hỏi thêm câu thứ hai, và màn hình có ghi rõ. Với NFS và SMB thì câu hỏi dừng được nên không có gì ở lại.

@@ -1,3 +1,4 @@
+guard
 A=$(inside "$A")
 F='%F|%a|%A|%U|%u|%G|%g|%s|%b|%B|%h|%i|%X|%Y|%Z|%W'
 r stat stat -c "$F" -- "$A"

@@ -1,0 +1,22 @@
+
+@@xyz who
+0
+1798572675 +0000
+123934
+
+@@xyz end who 0
+
+@@xyz hung
+fuse.sshfs an@nas01:/kho - /srv/kho
+
+@@xyz end hung 0
+
+@@xyz why
+
+
+@@xyz end why 0
+
+@@xyz ps
+ 123860  123860 Ss   root                             request_wait_answer              ls /srv/kho
+
+@@xyz end ps 0

@@ -17,10 +17,16 @@ type Busy = { name: string; scanning: boolean; off: AbortController };
 type Targets = Awaited<ReturnType<typeof call<'targets'>>>;
 
 const clock = () => Date.now() / 1000;
-const Seconds = () => {
+/** What the app is waiting for, and since when. The time somebody needs to answer a question does not count. */
+const Waiting = ({ busy, onStop }: { busy: Busy; onStop: () => void }) => {
   const [s, set] = useState(0);
-  useEffect(() => { const t = setInterval(() => set(x => x + 1), 1000); return () => clearInterval(t); }, []);
-  return s > 1 ? <>, {s} giây</> : null;
+  useEffect(() => { const t = setInterval(() => set(x => (document.querySelector('dialog') ? 0 : x + 1)), 1000); return () => clearInterval(t); }, []);
+  return (
+    <div className="note info" role="status">
+      {busy.scanning ? 'Đang quét' : 'Đang đăng nhập'} {busy.name}{s > 1 && `, ${s} giây`}... <button className="mini" onClick={onStop}>Hủy</button>
+      {s > 9 && <p>Server trả lời rất chậm, app vẫn đang chờ. Thường là máy quá tải, hoặc systemd-logind, DNS, LDAP trên đó trục trặc.</p>}
+    </div>
+  );
 };
 
 /** Chooses what to look at: a server over SSH, a past scan, a file, or the sample. */
@@ -140,7 +146,7 @@ export default function Start() {
             </div>
           )}
         </form>
-        {busy && <p className="note info" role="status">{busy.scanning ? `Đang quét ${busy.name}` : `Đang đăng nhập ${busy.name}`}<Seconds key={String(busy.scanning)} />... <button className="mini" onClick={() => { busy.off.abort(); setBusy(null); }}>Hủy</button></p>}
+        {busy && <Waiting key={String(busy.scanning)} busy={busy} onStop={() => { busy.off.abort(); setBusy(null); }} />}
         {error && <p className="note crit" role="alert">{error}</p>}
         <section>
           <h3>Không có server trong tay?</h3>

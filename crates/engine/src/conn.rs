@@ -33,6 +33,8 @@ pub struct Conn {
     /// Held for long by terminals
     held: Arc<AtomicUsize>,
     sudo: Mutex<Option<Sudo>>,
+    /// What sudo alone takes. Half a minute where systemd-logind does not answer, and that comes on top of the time any work needs.
+    lag: Mutex<Duration>,
     used: Mutex<Instant>,
 }
 
@@ -41,6 +43,7 @@ pub struct Output {
     pub out: Vec<u8>,
     pub err: String,
     pub code: Option<u32>,
+    pub took: Duration,
 }
 
 /// Closes the channel when the work is dropped half way, so the server ends the command too.
@@ -93,6 +96,7 @@ impl Conn {
             lanes: AtomicUsize::new(LANES),
             held: Default::default(),
             sudo: Mutex::new(None),
+            lag: Default::default(),
             used: Mutex::new(Instant::now()),
         })
     }
@@ -140,10 +144,10 @@ impl Conn {
 
     async fn live(&self) -> Result<Arc<Vec<Line>>> {
         let now = self.lines.lock().await.clone();
-        let last = &now.last().context("no line")?.handle;
+        let last = now.last().context("no line")?;
         // A laptop that slept, or a VPN that changed, leaves a line that looks open but leads nowhere.
-        let idle = self.used.lock().unwrap().elapsed() > Duration::from_secs(15);
-        if last.is_closed() || idle && tokio::time::timeout(Duration::from_secs(4), last.send_ping()).await.is_err() {
+        let idle = last.worked.load(SeqCst) && self.used.lock().unwrap().elapsed() > Duration::from_secs(15);
+        if last.handle.is_closed() || idle && tokio::time::timeout(Duration::from_secs(4), last.handle.send_ping()).await.is_err() {
             return self.reopen(&now, &Nobody).await;
         }
         *self.used.lock().unwrap() = Instant::now();
@@ -152,6 +156,7 @@ impl Conn {
 
     async fn channel(&self, wait: Duration) -> Result<(Channel<Msg>, OwnedSemaphorePermit)> {
         let taken = || fail("busy", "Server chỉ cho rất ít phiên cùng lúc (MaxSessions) và terminal đang giữ hết. Đóng terminal rồi thử lại.");
+        let mut dialled = 0;
         for _ in 0..LANES + 2 {
             if self.held.load(SeqCst) >= self.lanes.load(SeqCst) {
                 return Err(taken());
@@ -160,7 +165,14 @@ impl Conn {
                 .await
                 .map_err(|_| fail("busy", "Server đang bận trả lời các câu hỏi trước, thử lại sau một chút."))??;
             let line = self.live().await?;
-            match tokio::time::timeout(Duration::from_secs(10), line.last().unwrap().handle.channel_open_session()).await {
+            let last = line.last().unwrap();
+            // Right after the login the server may still be busy letting it in. Another login would have to wait just as long.
+            let fresh = !last.worked.load(SeqCst);
+            let opened = tokio::time::timeout(if fresh { login::SLOW } else { Duration::from_secs(10) }, last.handle.channel_open_session()).await;
+            if matches!(opened, Ok(Ok(_) | Err(russh::Error::ChannelOpenFailure(_)))) {
+                last.worked.store(true, SeqCst);
+            }
+            match opened {
                 Ok(Ok(ch)) => return Ok((ch, lane)),
                 Ok(Err(russh::Error::ChannelOpenFailure(_))) => {
                     // The server allows fewer sessions than hoped for: carry on with one lane less.
@@ -170,9 +182,20 @@ impl Conn {
                         tokio::time::sleep(Duration::from_millis(300)).await;
                     }
                 }
-                _ => {
+                Err(_) if fresh => {
+                    let s = login::SLOW.as_secs();
+                    return Err(fail(
+                        "network",
+                        format!(
+                            "Server cho đăng nhập nhưng sau {s} giây vẫn chưa mở phiên. Thường là systemd-logind, DNS hoặc LDAP trên đó trục trặc."
+                        ),
+                    ));
+                }
+                _ if dialled < 2 => {
+                    dialled += 1;
                     self.reopen(&line, &Nobody).await?;
                 }
+                _ => break,
             }
         }
         Err(fail("refused", "Server cho đăng nhập nhưng không cho mở phiên chạy lệnh."))
@@ -187,7 +210,7 @@ impl Conn {
     async fn collect(&self, ch: Channel<Msg>, lane: OwnedSemaphorePermit, command: &str, stdin: &[u8], limit: Duration) -> Result<Output> {
         let (mut read, write) = ch.split();
         let w = Writer { half: Some(write), held: None, lane: Some(lane) };
-        let mut o = Output::default();
+        let (mut o, start) = (Output::default(), Instant::now());
         let work = async {
             w.half().exec(true, command).await?;
             // Both ways at once: a command may start to answer before it has read everything.
@@ -228,6 +251,7 @@ impl Conn {
             Ok(r) => r?,
             Err(_) => return Err(fail("timeout", format!("Server chưa trả lời xong sau {} giây nên đã dừng.", limit.as_secs()))),
         }
+        o.took = start.elapsed();
         *self.used.lock().unwrap() = Instant::now();
         Ok(o)
     }
@@ -245,6 +269,7 @@ impl Conn {
     /// Runs one read-only script at the lowest priority. The script travels over stdin.
     pub async fn run(&self, script: &[u8], limit: Duration) -> Result<Vec<u8>> {
         let (command, stdin) = self.as_root("nice -n 19 sh -s", script);
+        let limit = limit + *self.lag.lock().unwrap() * 2;
         let mut o = self.exec(&command, &stdin, limit).await;
         // Reading twice does no harm, so a line that broke half way is simply tried again.
         if matches!(&o, Err(e) if e.downcast_ref::<Fail>().is_none()) || matches!(&o, Ok(o) if o.code.is_none() && o.out.is_empty()) {
@@ -269,9 +294,10 @@ impl Conn {
         if self.is_root() {
             return Ok(());
         }
-        let limit = Duration::from_secs(20);
+        let limit = login::SLOW;
         let r = self.exec("sudo -n true", b"", limit).await?;
         if r.code == Some(0) {
+            *self.lag.lock().unwrap() = r.took;
             *self.sudo.lock().unwrap() = Some(Sudo::Free);
             return Ok(());
         }
@@ -287,6 +313,7 @@ impl Conn {
             }
             let r = self.exec("sudo -k -S -p '' true", format!("{}\n", *p).as_bytes(), limit).await?;
             if r.code == Some(0) {
+                *self.lag.lock().unwrap() = r.took;
                 *self.sudo.lock().unwrap() = Some(Sudo::Password(p));
                 return Ok(());
             }
@@ -305,6 +332,7 @@ impl Conn {
     }
     pub fn drop_root(&self) {
         *self.sudo.lock().unwrap() = None;
+        *self.lag.lock().unwrap() = Duration::ZERO;
     }
 
     /// A terminal. It keeps one lane until it is closed, and one lane is always left to scan with.

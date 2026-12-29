@@ -24,7 +24,15 @@ Cần Windows 10 hoặc 11, bản 64-bit.
 | `server-xray_1.0.0_x64-setup.exe` | Cài app có cửa sổ riêng. Cài cho tài khoản đang dùng nên không cần quyền admin |
 | `xray.exe` | Lệnh chạy trong PowerShell, một file duy nhất, không cần cài. `xray open` mở cùng giao diện đó trong trình duyệt |
 
-Bản cài chưa được ký số nên lần đầu Windows sẽ hiện "Windows protected your PC". Bấm **More info** rồi **Run anyway**. App vẽ giao diện bằng WebView2, có sẵn trong Windows 11 và hầu hết Windows 10; máy nào thiếu thì bản cài tự tải về từ Microsoft.
+Hai file này chưa được ký số nên Windows sẽ cảnh báo. Đối chiếu mã SHA-256 ghi ở trang phát hành trước khi cho chạy:
+
+| Lúc nào | Windows nói gì | Bấm gì |
+| --- | --- | --- |
+| Tải bằng Edge | "isn't commonly downloaded" | **...** rồi **Keep**, **Show more**, **Keep anyway** |
+| Mở file lần đầu | "Windows protected your PC" | **More info** rồi **Run anyway** |
+| Mở file trên Windows 11 đang bật Smart App Control | "Smart App Control blocked an app that may be unsafe" | Không có nút cho qua riêng một app. Chỉ còn cách tắt nó ở Windows Security, mục App & browser control, và khi đó Windows cũng thôi chặn các app lạ khác. Windows 11 cập nhật từ tháng 4/2026 thì bật lại được, bản cũ hơn phải cài lại Windows |
+
+App vẽ giao diện bằng WebView2, có sẵn trong Windows 11 và hầu hết Windows 10; máy nào thiếu thì bản cài tự tải về từ Microsoft.
 
 ## Dùng lần đầu
 
@@ -85,7 +93,7 @@ Chưa có server để thử thì bấm **Xem máy mẫu** ở màn hình đầu
 - Trong terminal, `tmux` và `vim` chạy được, nhưng chưa có truyền file, chuyển tiếp port hay X11.
 - Sửa được file chữ tới 1 MB, mỗi lần một file. Mỗi lúc xem một server, các server khác vẫn mở ở phía sau.
 - Bản cài được thử tự động trên Windows Server 2025, cùng nền với Windows 11. Windows 10 thì chưa thử.
-- Chưa ký số, chưa tự cập nhật, chưa có bản cho Windows trên chip ARM.
+- Chưa ký số nên Smart App Control của Windows 11, nếu đang bật, sẽ chặn hẳn. Chưa tự cập nhật, chưa có bản cho Windows trên chip ARM.
 
 ## Build từ mã nguồn
 

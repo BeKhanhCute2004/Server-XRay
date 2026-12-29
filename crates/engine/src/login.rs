@@ -14,6 +14,7 @@ use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncWrite};
@@ -21,7 +22,11 @@ use zeroize::Zeroizing;
 
 /// sshd hangs up after six refused tries, and tools such as fail2ban count them. Leaves room for a password.
 const MAX_KEYS: usize = 4;
-const REPLY: Duration = Duration::from_secs(30);
+/// How long a server may take over one step. With a broken systemd-logind, DNS or LDAP it needs 25 seconds and more to let somebody in, and
+/// it is just the server that somebody wants to look at. After 80 seconds of silence the line itself gives up.
+pub const SLOW: Duration = Duration::from_secs(75);
+/// An overloaded server takes the connection at once, and may need long to say who it is.
+const GREETING: Duration = Duration::from_secs(45);
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct Prompt {
@@ -194,6 +199,8 @@ impl client::Handler for Watch {
 pub struct Line {
     pub handle: Handle<Watch>,
     pub banner: String,
+    /// Something has been opened on it, so the server is done with letting this login in.
+    pub worked: AtomicBool,
     /// The program from ProxyCommand; it ends with the line.
     _proxy: Option<tokio::process::Child>,
 }
@@ -285,6 +292,16 @@ impl AsyncWrite for Pipe {
     }
 }
 
+async fn shake<S>(config: Arc<client::Config>, stream: S, watch: Watch, place: &str, limit: Duration) -> Result<Handle<Watch>>
+where
+    S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+{
+    tokio::time::timeout(limit, client::connect_stream(config, stream, watch)).await.map_err(|_| {
+        let s = limit.as_secs();
+        fail("network", format!("{place} nhận kết nối nhưng sau {s} giây vẫn chưa bắt tay SSH xong: server quá tải, hoặc đây không phải port SSH."))
+    })?
+}
+
 async fn dial(hop: &Hop, via: Option<&Line>, m: &HopMemory, seen: &Arc<Mutex<Seen>>) -> Result<Line> {
     let (host, port) = known_name(hop);
     let limit = Duration::from_secs(hop.timeout);
@@ -298,9 +315,19 @@ async fn dial(hop: &Hop, via: Option<&Line>, m: &HopMemory, seen: &Arc<Mutex<See
     });
     let place = format!("{}:{}", hop.host, hop.port);
     let mut proxy = None;
-    let shake = async {
+    let work = async {
         if let Some(l) = via {
-            let ch = l.handle.channel_open_direct_tcpip(hop.host.clone(), hop.port.into(), "127.0.0.1", 0).await.map_err(|e| {
+            let open = l.handle.channel_open_direct_tcpip(hop.host.clone(), hop.port.into(), "127.0.0.1", 0);
+            // The clock starts when the machine in between answers at all: it can be the one that is slow to let people in.
+            let late = async {
+                let _ = tokio::time::timeout(SLOW, l.handle.send_ping()).await;
+                tokio::time::sleep(limit + Duration::from_secs(5)).await;
+            };
+            let opened = tokio::select! {
+                r = open => r,
+                _ = late => return Err(fail("network", format!("Máy trung gian không nối được tới {place}: không có trả lời."))),
+            };
+            let ch = opened.map_err(|e| {
                 fail(
                     "network",
                     match e {
@@ -312,7 +339,7 @@ async fn dial(hop: &Hop, via: Option<&Line>, m: &HopMemory, seen: &Arc<Mutex<See
                     },
                 )
             })?;
-            client::connect_stream(config, ch.into_stream(), watch).await
+            shake(config, ch.into_stream(), watch, &place, GREETING).await
         } else if let Some(cmd) = &hop.proxy {
             #[cfg(windows)]
             let mut c = {
@@ -332,24 +359,22 @@ async fn dial(hop: &Hop, via: Option<&Line>, m: &HopMemory, seen: &Arc<Mutex<See
             let mut child = c.spawn().map_err(|e| fail("network", format!("Không chạy được ProxyCommand: {e}")))?;
             let pipe = Pipe(child.stdout.take().unwrap(), child.stdin.take().unwrap());
             proxy = Some(child);
-            client::connect_stream(config, pipe, watch).await
+            shake(config, pipe, watch, &place, limit + GREETING).await
         } else {
-            client::connect_stream(config, tcp(&hop.host, hop.port, limit).await?, watch).await
+            shake(config, tcp(&hop.host, hop.port, limit).await?, watch, &place, GREETING).await
         }
     };
-    let r = tokio::time::timeout(limit + Duration::from_secs(5), shake).await;
+    let r = work.await;
     if let Some(r) = seen.lock().unwrap().refused.clone() {
         return Err(anyhow!(NotTrusted(r)));
     }
-    let handle = r.map_err(|_| fail("network", format!("{place} có trả lời nhưng không bắt tay SSH xong. Đúng là port SSH chứ?")))?.map_err(|e| {
-        match e.downcast_ref::<russh::Error>() {
-            Some(russh::Error::NoCommonAlgo { .. }) => e,
-            _ if e.downcast_ref::<Fail>().is_some() => e,
-            _ if hop.proxy.is_some() => fail("network", format!("ProxyCommand không mở được đường tới {place}: {e}")),
-            _ => fail("network", format!("{place} đóng kết nối lúc bắt tay SSH: {e}")),
-        }
+    let handle = r.map_err(|e| match e.downcast_ref::<russh::Error>() {
+        Some(russh::Error::NoCommonAlgo { .. }) => e,
+        _ if e.downcast_ref::<Fail>().is_some() => e,
+        _ if hop.proxy.is_some() => fail("network", format!("ProxyCommand không mở được đường tới {place}: {e}")),
+        _ => fail("network", format!("{place} đóng kết nối lúc bắt tay SSH: {e}")),
     })?;
-    Ok(Line { handle, banner: String::new(), _proxy: proxy })
+    Ok(Line { handle, banner: String::new(), worked: false.into(), _proxy: proxy })
 }
 
 #[derive(Clone)]
@@ -527,7 +552,7 @@ fn public_half(p: &Path, text: &str) -> Option<PublicKey> {
 }
 
 async fn timed<T>(f: impl Future<Output = T>) -> Result<T> {
-    tokio::time::timeout(REPLY, f).await.map_err(|_| fail("network", "Server ngừng trả lời giữa lúc đăng nhập."))
+    tokio::time::timeout(SLOW, f).await.map_err(|_| fail("network", format!("Server ngừng trả lời {} giây giữa lúc đăng nhập.", SLOW.as_secs())))
 }
 
 struct Doing<'a> {
@@ -613,7 +638,7 @@ impl Doing<'_> {
                 let r = match &**id {
                     AgentIdentity::PublicKey { key, .. } => {
                         // The agent may ask its owner first, on a hardware key for example.
-                        tokio::time::timeout(Duration::from_secs(60), self.s.authenticate_publickey_with(user, key.clone(), hash, &mut a)).await
+                        tokio::time::timeout(SLOW, self.s.authenticate_publickey_with(user, key.clone(), hash, &mut a)).await
                     }
                     _ => return Ok(None),
                 };

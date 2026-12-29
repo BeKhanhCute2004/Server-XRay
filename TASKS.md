@@ -6,7 +6,7 @@ Làm từ trên xuống. Một task chỉ được đánh dấu xong khi test, c
 - [x] A1. Clippy sạch với `-D warnings`, một kiểu định dạng cho Rust (`rustfmt.toml`)
 - [x] A2. Tách `crates/engine` khỏi CLI: SSH, phiên, một bộ API dùng chung cho trình duyệt và desktop
 - [x] A3. Giao diện: tách `main.tsx`, một lớp gọi API duy nhất, thêm lint và unit test cho phần thuần tính toán
-- [ ] A4. CI: test, clippy, typecheck cho pull request; bấm chạy tay thì build, cài, dùng thử bản Windows rồi để lại bản phát hành nháp
+- [x] A4. CI: test, clippy, typecheck cho pull request; bấm chạy tay thì build, cài, dùng thử bản Windows rồi để lại bản phát hành nháp
 
 ## B. Chạy đúng trên nhiều distro
 - [x] B1. Ma trận container có sshd thật: Ubuntu, Debian, Rocky, CentOS 7, Alpine; user root, sudo, không quyền
@@ -39,8 +39,14 @@ Làm từ trên xuống. Một task chỉ được đánh dấu xong khi test, c
 
 ## G. Đóng gói cho Windows
 - [x] G1. Vỏ Tauri 2: IPC, hộp thoại lưu file, icon, hỏi trước khi đóng, phóng to chữ
-- [ ] G2. Bản cài Windows (.exe) và binary `xray.exe` chạy thẳng không cần cài
+- [x] G2. Bản cài Windows (.exe) và binary `xray.exe` chạy thẳng không cần cài
 - [x] G3. Phần riêng của Windows: khóa `.ppk` của PuTTY, ssh-agent và Pageant, file cấu hình có BOM và CRLF, tên người dùng có dấu, chuột phải để dán, phím của trình duyệt không cướp phím của terminal, không nháy cửa sổ console
-- [ ] G4. Mở bản cài trên Windows thật và chạy hết luồng lõi
-- [ ] G5. Kiểm toán bảo mật: dấu vết trên server, bí mật trong SQLite và file xuất, trần thời gian và dung lượng
+- [x] G4. Mở bản cài trên Windows thật và chạy hết luồng lõi
+- [x] G5. Kiểm toán bảo mật: dấu vết trên server, bí mật trong SQLite và file xuất, trần thời gian và dung lượng
 - [ ] G6. README đầy đủ, dọn code thừa, Release Report
+
+## H. Tự soi lại như người trực lúc 3 giờ sáng
+- [x] H1. Server quá tải, lệnh treo giữa chừng, quá đông kết nối: nói "chưa đọc hết", không bao giờ nói "không có"
+- [x] H2. Lỗi bên trong app hay giao diện hiện thành lời, không để nút bấm chờ mãi hay cửa sổ trắng
+- [x] H3. Server cho vào rất chậm: chờ như `ssh`, một lần đăng nhập, nói rõ đang chờ gì
+- [ ] H4. Ổ mạng đã chết: lần quét chỉ ra ổ nào không trả lời, bấm vào thì biết ngay, không để lại tiến trình nào trên server

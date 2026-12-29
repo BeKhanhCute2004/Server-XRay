@@ -21,6 +21,12 @@ let bad = 0;
 const check = (ok, what) => { console.log(`  ${ok ? 'đạt' : 'SAI'}  ${what}`); if (!ok) bad++; };
 const quiet = () => sh("for p in /proc/[0-9]*; do tr '\\0' ' ' < $p/cmdline 2>/dev/null; echo; done").split('\n').filter(l => /sh -s|nice -n 19|docker (ps|inspect)/.test(l));
 
+// With PAM: takes the key at once and then needs 12 seconds to set up the session. A broken systemd-logind, DNS or LDAP does the same.
+const stop = '[ ! -f /run/slow.pid ] || kill $(cat /run/slow.pid); rm -f /etc/pam.d/sshd.bin /etc/xsshd/slow /run/slow.*';
+sh(`${stop}; printf 'auth required pam_permit.so\\naccount required pam_permit.so\\nsession optional pam_exec.so quiet /bin/sleep 12\\n' > /etc/pam.d/sshd.bin
+sed -e 's/^Port .*/Port 2225/' -e 's#^PidFile .*#PidFile /run/slow.pid#' -e '/^UsePAM/d' -e '$aUsePAM yes' /etc/xsshd/config > /etc/xsshd/slow; /xsshd/sshd -r -f /etc/xsshd/slow -E /run/slow.log`);
+const slow = run('scan', `root@${IP}`, '-p', '2225');
+
 console.log('Đường truyền chậm: 300 ms cho mỗi vòng đi về');
 {
   const half = 150, line = createServer(a => {
@@ -34,6 +40,14 @@ console.log('Đường truyền chậm: 300 ms cho mỗi vòng đi về');
   const { ok, ms, err } = await run('scan', ...at);
   check(ok && ms < 5000, `đăng nhập và quét xong sau ${ms} ms ${ok ? '' : err.slice(-200)}`);
   line.close();
+}
+
+console.log('Đăng nhập được ngay nhưng 12 giây sau mới có phiên');
+{
+  const { ok, ms, err } = await slow, logins = Number(sh('grep -c "Accepted publickey" /run/slow.log || true'));
+  check(ok && ms > 12000, `chờ rồi vẫn quét được, sau ${ms} ms ${ok ? '' : err.slice(-200)}`);
+  check(logins === 1, `chỉ đăng nhập ${logins} lần`);
+  sh(stop);
 }
 
 console.log('Docker không trả lời, và user không có quyền dùng Docker');

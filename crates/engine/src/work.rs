@@ -38,7 +38,15 @@ pub async fn scan_raw(c: &Conn, wait: u64) -> Result<String> {
 
 /// Scans, and once more with patience when something did not answer in time. Gives what the server said and what it means.
 pub async fn scan(c: &Conn, say: impl Fn(String)) -> Result<(String, Snapshot)> {
-    let mut raw = scan_raw(c, WAIT).await?;
+    let first = scan_raw(c, WAIT);
+    tokio::pin!(first);
+    let mut raw = tokio::select! {
+        r = &mut first => r?,
+        _ = tokio::time::sleep(Duration::from_secs(8)) => {
+            say("Server trả lời rất chậm, vẫn đang chờ".into());
+            first.await?
+        }
+    };
     let mut s = parse(&raw)?;
     if s.groups.values().any(|g| *g == GroupStatus::Timeout) {
         say("Server đang chậm, quét lại và chờ lâu hơn".into());

@@ -58,6 +58,7 @@ Không máy nào còn file hay tiến trình sau khi quét, kể cả khi ngắt
 | Tình huống | Kết quả |
 | --- | --- |
 | Đường truyền chậm, mỗi vòng đi về 300 ms (như VPN ra nước ngoài) | đăng nhập và quét xong sau 3,6 giây; 200 ms thì 2,6 giây, 50 ms thì 1,1 giây |
+| Đăng nhập được ngay nhưng 12 giây sau server mới mở phiên, như khi systemd-logind hỏng | chờ rồi quét được, chỉ đăng nhập một lần |
 | `ss` và `journalctl` in được vài dòng rồi treo | nhóm mạng, kết nối, log ghi "quá giờ"; bấm vào port, RAM, hệ điều hành, máy bên ngoài đều được báo là chưa đọc hết |
 | Docker không trả lời | quét 2,7 giây, nhóm container ghi "quá thời gian", các nhóm khác đủ |
 | Không có quyền dùng Docker | nhóm container ghi "thiếu quyền" kèm câu báo của Docker |
@@ -122,6 +123,8 @@ Không máy nào còn file hay tiến trình sau khi quét, kể cả khi ngắt
     2.900 kết quả từ những câu trả lời đó đưa qua giao diện: 95.000 phép tính và 11.000 lần vẽ, không chỗ nào vấp nữa.
   - Dán nguyên lệnh `ssh -p 2222 user@host` vào ô địa chỉ thì app đăng nhập bằng user tên là "ssh -p 2222 user". Giờ hiểu cả lệnh, gồm `-p`, `-i`, `-l`, `-J`; thứ gì không làm được (`-L`, `-D`, lệnh kèm theo) thì nói rõ.
     `xray open SERVER -i KHÓA` trước đây lặng lẽ bỏ qua khóa, giờ dùng đúng.
+  - Server hỏng systemd-logind, DNS hay LDAP vẫn nhận mật khẩu ngay, nhưng khoảng 25 giây sau mới cho vào. App bỏ cuộc sau 10 giây, đăng nhập lại tới 7 lần rồi báo một lỗi không đúng, trong khi `ssh` thường thì vào được.
+    Giờ app chờ như `ssh` với một lần đăng nhập duy nhất, và từ giây thứ 10 thì nói rõ đang chờ gì: vào được sau 25,8 giây, so với 25,3 giây của `ssh`. Bastion và `sudo` chậm kiểu đó cũng qua được.
   - Che bí mật viết lại: thử trên 4.290 file cấu hình thật (306.922 dòng), khoảng 200 dòng bị đổi.
 
 ### Kiểm toán bảo mật (G5)

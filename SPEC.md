@@ -26,7 +26,7 @@ Không phải hệ thống giám sát như Zabbix hay Prometheus: không chạy 
 | Không để lại gì trên server | Script đi qua stdin của SSH, không ghi file, không chạy nền. `matrix.mjs` so file và tiến trình trước, sau, kể cả khi ngắt giữa chừng |
 | Mặc định chỉ đọc | Engine từ chối mọi lệnh ghi và terminal khi phiên chưa bật Thao tác. Kiểm ở engine, không chỉ ở giao diện. Có test đọc từng script để chắc không có lệnh ghi nào |
 | Không làm nặng server | `nice -n 19`, tối đa 4 kênh SSH cùng lúc kể cả terminal, một lần quét dưới 0,5 giây CPU trên máy cỡ vừa. Phép đo đi qua nhiều file chỉ chạy khi người dùng bấm |
-| Luôn có trần | Một lệnh 2 giây (chờ lâu: 10), một lần quét 20 giây (chờ lâu: 60), một lần đọc sâu 40 giây, kết quả tối đa 16 MB, file sửa được tới 1 MB |
+| Luôn có trần | Bắt tay SSH 45 giây, mỗi bước đăng nhập 75 giây, một lệnh 2 giây (chờ lâu: 10), một lần quét 20 giây (chờ lâu: 60), một lần đọc sâu 40 giây, kết quả tối đa 16 MB, file sửa được tới 1 MB |
 | Dữ liệu ở máy mình | Không gửi đi đâu, không telemetry, không tự cập nhật ngầm. App desktop không mở port nào |
 | Không lưu mật khẩu | Mật khẩu SSH, sudo, passphrase, OTP chỉ nằm trong RAM. Hồ sơ không có trường mật khẩu, và gõ `user:mật_khẩu@host` thì bị từ chối |
 | Che bí mật trước khi lưu | Mọi thứ vào SQLite, file phiên hay file xuất đều đã đi qua bộ che. Nội dung terminal và nội dung file đang sửa không được lưu ở đâu cả |

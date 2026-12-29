@@ -22,6 +22,8 @@ async function part(title, work) {
   console.log(title);
   try { await work(); } catch (e) { check(false, String(e.stack)); await w.shot(`desktop-err-${++broken}`).catch(() => {}); await w.open(SERVER).then(() => scene(30000)).catch(x => console.log(`  mở lại cũng không được: ${x.message}`)); }
 }
+/** What the page offers after a fault of its own. For a moment there is nothing in the window then, which is no failure. */
+const reload = async () => { await w.run('() => { setTimeout(() => location.reload(), 100); }'); await sleep(1200); return until(() => w.sees('điểm sức khỏe', 1).catch(() => false), 30000); };
 const terminal = async () => { await w.front('*server-xray'); await w.click('Terminal'); if (await w.sees('Cho phép thao tác', 1500)) await w.click('Bật Thao tác'); await screen('#'); await sleep(500); };
 
 await part('Mở cửa sổ', async () => {
@@ -46,6 +48,9 @@ await part('Phóng to, thu nhỏ, quét lại', async () => {
   check(await until(async () => await wide() === was), 'Ctrl 0 trả về cỡ cũ');
   await w.keys('F5');
   check(await w.sees('So với lần quét trước'), 'F5 quét lại chứ không tải lại trang');
+  // The next part closes the window, which must not ask about something that went away with the old page.
+  await w.run(`() => { __TAURI_INTERNALS__.invoke('hold', { why: 'Còn dở.' }); }`);
+  check(await reload(), 'tải lại giao diện thì về đúng server đang xem');
 });
 
 await part('Lưu ra file bằng hộp thoại của máy', async () => {
@@ -92,6 +97,8 @@ await part('Terminal bằng bàn phím và chuột thật', async () => {
     await w.copy('echo dan-chuot'); await sleep(200); await w.mouse(...await at('dan-hai'), { right: true }); await sleep(500); await w.keys('Return');
     check(await screen('\ndan-chuot'), 'không bôi đen gì thì chuột phải là dán');
   }
+  // The app was started for one server this time, which must not mean a second connection to it.
+  check(await reload() && await screen('\ndan-hai', 15000) && shells() === others + 1, 'tải lại giao diện thì về đúng phiên đang mở, terminal còn nguyên chữ cũ');
   await w.shot('desktop-2');
 });
 

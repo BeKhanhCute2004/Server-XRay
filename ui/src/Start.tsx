@@ -76,7 +76,8 @@ export default function Start() {
     if (MODE === 'page') { unpack(packed).then(x => show(recorded(x, true)), e => setFatal(why(e))); return; }
     enter().then(refresh).then(h => {
       const last = h.sessions.find(s => s.id === sessionStorage.getItem('xray-session'));
-      if (wanted) { setForm({ ...BLANK, to: wanted }); void connect(wanted, { to: wanted }); } else if (last) back(last);
+      // Loaded again, the page goes back to where it was, also when the app was started for one server.
+      if (last) back(last); else if (wanted) { setForm({ ...BLANK, to: wanted }); void connect(wanted, { to: wanted }); }
     }).catch(e => setFatal(why(e)));
   }, [refresh, connect, back, show]);
 

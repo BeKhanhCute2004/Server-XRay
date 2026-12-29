@@ -62,8 +62,10 @@ impl Choices {
 }
 
 /// What the page starts with: a server named on the command line, to connect to right away, and the choices made before.
+/// A page that was loaded again has nothing to lose yet, whatever it said before.
 #[tauri::command]
-fn wanted(choices: State<Choices>) -> Value {
+fn wanted(choices: State<Choices>, held: Held) -> Value {
+    *held.lock().unwrap() = Hold::default();
     let to = std::env::args().nth(1).filter(|a| !a.starts_with('-'));
     serde_json::json!({ "to": to, "choices": *choices.0.lock().unwrap() })
 }

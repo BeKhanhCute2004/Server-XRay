@@ -132,7 +132,7 @@ async fn run() -> Result<()> {
             if sudo {
                 c.elevate(&ask).await?;
             }
-            let new = work::parse(&work::scan_raw(&c, work::WAIT).await?)?;
+            let new = work::scan(&c, |t| eprintln!("{t}")).await?.1;
             let store = Store::open(if keep { data_dir() } else { None });
             let last = store.scans(&c.target())?.first().map(|e| e.id);
             store.add_scan(&c.target(), c.user(), c.is_root(), &new)?;
@@ -157,10 +157,16 @@ async fn run() -> Result<()> {
             match cmd.as_str() {
                 "scan" => {
                     let t = Instant::now();
-                    let r = work::scan_raw(&c, work::WAIT).await?;
-                    eprintln!("Quét xong trong {} ms, nhận {} KB", t.elapsed().as_millis(), r.len() / 1024);
+                    let (size, text) = if raw {
+                        let r = work::scan_raw(&c, work::WAIT).await?;
+                        (r.len(), r)
+                    } else {
+                        let (r, s) = work::scan(&c, |t| eprintln!("{t}")).await?;
+                        (r.len(), serde_json::to_string_pretty(&s)? + "\n")
+                    };
+                    eprintln!("Quét xong trong {} ms, nhận {} KB", t.elapsed().as_millis(), size / 1024);
                     c.close().await;
-                    give(if raw { r } else { serde_json::to_string_pretty(&work::parse(&r)?)? + "\n" })?;
+                    give(text)?;
                 }
                 "look" => {
                     let d = work::look(&c, &Ask { raw, ..Ask::new(&place.unwrap()) }, &work::Names::new()).await?;

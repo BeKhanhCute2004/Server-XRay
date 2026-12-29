@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use tauri::window::Color;
 use tauri::{AppHandle, Manager, RunEvent, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, FilePath, MessageDialogButtons, MessageDialogKind};
 use xray_engine::sshconf::home;
@@ -73,11 +74,15 @@ fn keep(choices: State<Choices>, key: String, value: String) {
 }
 
 /// Makes the page larger or smaller, 0 puts it back.
+///
+/// Async, as every command that touches the window has to be: the others run while WebView2 waits for their answer, and it would wait for ever
+/// if it also had to do something in the meantime.
 #[tauri::command]
-fn zoom(window: WebviewWindow, choices: State<Choices>, way: i32) {
+async fn zoom(window: WebviewWindow, choices: State<'_, Choices>, way: i32) -> Result<(), Trouble> {
     let to = if way == 0 { 1. } else { (choices.zoom() * 1.1f64.powi(way.signum())).clamp(0.5, 3.) };
-    let _ = window.set_zoom(to);
+    window.set_zoom(to).map_err(trouble)?;
     choices.keep("zoom".into(), to.to_string());
+    Ok(())
 }
 
 /// The place somebody chose in a dialog of the system; None when they changed their mind.
@@ -115,10 +120,28 @@ fn hold(held: Held, why: Option<String>) {
 
 /// The answer to the question whether to close the window all the same.
 #[tauri::command]
-fn leave(window: WebviewWindow, held: Held, yes: bool) {
+async fn leave(window: WebviewWindow, held: Held<'_>, yes: bool) -> Result<(), Trouble> {
     held.lock().unwrap().asking = false;
     if yes {
-        let _ = window.destroy();
+        window.destroy().map_err(trouble)?;
+    }
+    Ok(())
+}
+
+/// The colour of the page, which follows Windows. Needed before there is a page: starting the web view can take seconds, and a white window
+/// is no way to greet somebody in a dark room.
+fn paper() -> Color {
+    #[cfg(windows)]
+    let dark = winreg::HKCU
+        .open_subkey(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize")
+        .and_then(|k| k.get_value::<u32, _>("AppsUseLightTheme"))
+        .is_ok_and(|light| light == 0);
+    #[cfg(not(windows))]
+    let dark = false;
+    if dark {
+        Color(20, 23, 31, 255)
+    } else {
+        Color(228, 232, 240, 255)
     }
 }
 
@@ -160,6 +183,7 @@ fn main() {
                 .inner_size(w, h)
                 .min_inner_size(380., 480.)
                 .center()
+                .background_color(paper())
                 .on_document_title_changed(|w, t| {
                     let _ = w.set_title(&t);
                 })

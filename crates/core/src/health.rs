@@ -12,6 +12,13 @@ const SENSITIVE_PORTS: [(&str, &str); 7] = [
     ("2375", "Docker API"),
 ];
 
+/// A container that keeps restarting looks healthy for a few seconds each time, so its state alone does not tell.
+pub(crate) fn looping(n: &Node) -> bool {
+    let d = |k: &str| n.detail.get(k).map(String::as_str).unwrap_or("");
+    let fresh = d("status").starts_with("Up") && (d("status").contains("second") || d("status").contains("Less than"));
+    d("state") == "restarting" || d("state") == "running" && fresh && d("restarts").parse::<u32>().is_ok_and(|r| r >= 5)
+}
+
 pub fn score(host: &Host, nodes: &mut BTreeMap<String, Node>, groups: &BTreeMap<String, GroupStatus>, log: &str, mut out: Vec<Finding>) -> Health {
     use Severity::*;
     let mut add = |severity, penalty, title: String, node: Option<&str>| out.push(Finding { severity, penalty, title, node: node.map(Into::into) });
@@ -52,7 +59,7 @@ pub fn score(host: &Host, nodes: &mut BTreeMap<String, Node>, groups: &BTreeMap<
             }
             Kind::Container => {
                 let r = p("restarts");
-                if d("state") == "restarting" {
+                if looping(n) {
                     add(Crit, 15, format!("Container {} khởi động lại liên tục ({r} lần)", n.label), Some(&n.id));
                 } else if d("status").contains("(unhealthy)") {
                     add(Warn, 8, format!("Container {} báo unhealthy", n.label), Some(&n.id));

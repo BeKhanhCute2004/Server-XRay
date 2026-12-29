@@ -20,13 +20,23 @@ Chỉ ghi thứ dùng được ngay. Cột cuối trỏ tới task trong `TASKS.
 | CIS yêu cầu `MaxSessions` từ 4 trở xuống ([Tenable](https://www.tenable.com/audits/items/CIS_Ubuntu_18.04_LTS_Server_v2.0.1_L1.audit:aee84009064cb0f6e68acfceff111c28)) | Tổng số kênh mở cùng lúc tối đa 4, tính cả terminal; bị từ chối thì tự giảm | C3 |
 | Dấu OSC 133: `A` trước prompt, `C` trước khi chạy lệnh, `D;mã` khi xong ([kitty](https://github.com/kovidgoyal/kitty/blob/master/docs/shell-integration.rst)). kitty chép file lên server, bản này thì không được phép | Truyền `PROMPT_COMMAND` và `PS0` qua môi trường của đúng phiên bash đó. Shell khác thì đoán theo lúc output ngừng | F2 |
 | xterm.js bỏ dữ liệu khi hàng đợi quá 50 MB, xử lý 5 tới 35 MB/s; nên báo nhận theo ngưỡng 100 KB ([flow control](https://xtermjs.org/docs/guides/flowcontrol/)) | Giao diện báo đã vẽ tới đâu, engine ngừng đọc kênh SSH khi nợ quá ngưỡng, server tự chậm lại | F2 |
-| WebKitGTK trên NVIDIA: cửa sổ trắng, `Error 71`. Chữa bằng `__NV_DISABLE_EXPLICIT_SYNC=1` rồi `WEBKIT_DISABLE_DMABUF_RENDERER=1`, không bật đại trà ([Tauri](https://v2.tauri.app/develop/debug/linux-graphics/)) | Chỉ đặt khi thấy driver NVIDIA và người dùng chưa tự đặt | G1 |
+| WebKitGTK trên NVIDIA: cửa sổ trắng, `Error 71`. Chữa bằng `__NV_DISABLE_EXPLICIT_SYNC=1` rồi `WEBKIT_DISABLE_DMABUF_RENDERER=1`, không bật đại trà ([Tauri](https://v2.tauri.app/develop/debug/linux-graphics/)) | Không áp dụng nữa: app chỉ đóng gói cho Windows | - |
 | Trong WebKitGTK, WebGL có thể chạy chậm mà không báo, tên card luôn là "Apple GPU" nên không đoán được | Đo tốc độ vẽ thật, chậm thì mời chuyển sang bản vẽ 2D, và luôn có nút chọn | E1, E3 |
 | Ít hơn 500 lệnh vẽ, dưới 2 triệu tam giác; theo dõi `renderer.info.memory` khi đổi cảnh ([three.js forum](https://discourse.threejs.org/t/cutting-webgl-draw-calls-with-instancedmesh-and-explicit-geometry-disposal/97954)) | Đang ở khoảng 12 lệnh vẽ. Thêm kiểm tra tự động: đổi cảnh 40 lần, số geometry và texture không tăng | E3 |
-| AppImage phải build trên nền cũ nhất còn WebKitGTK 4.1, tức Ubuntu 22.04 ([Tauri](https://v2.tauri.app/distribute/appimage/)) | Build bản Linux trong container Ubuntu 22.04 | G2 |
-| Bản cài Windows chỉ được hỗ trợ chính thức với MSVC; build chéo từ Linux là đường cuối ([Tauri](https://v2.tauri.app/distribute/windows-installer/)) | Build chéo bằng MinGW để có bản dùng ngay, kèm workflow GitHub Actions build bằng MSVC | G2, A4 |
+| AppImage phải build trên nền cũ nhất còn WebKitGTK 4.1, tức Ubuntu 22.04 ([Tauri](https://v2.tauri.app/distribute/appimage/)) | Không áp dụng nữa: app chỉ đóng gói cho Windows | - |
+| Bản cài Windows chỉ được hỗ trợ chính thức với MSVC; build chéo từ Linux là đường cuối ([Tauri](https://v2.tauri.app/distribute/windows-installer/)) | Bản phát hành build bằng MSVC trên máy Windows của GitHub Actions. Build chéo bằng MinGW chỉ để thử nhanh qua Wine | G2, A4 |
 
-## 3. Trải nghiệm cho người trực hệ thống
+## 3. Riêng cho Windows
+
+| Phát hiện | Áp dụng | Task |
+| --- | --- | --- |
+| Chương trình Rust build bằng MSVC mặc định cần `vcruntime140.dll`, máy Windows mới cài không có ([static_vcruntime](https://docs.rs/static_vcruntime)). Tauri tự gắn sẵn cho app, còn lệnh dòng lệnh thì không | Gắn luôn vào `xray.exe`, và workflow kiểm cả hai file không cần DLL đó | G2 |
+| Git trên Windows đổi LF thành CRLF khi lấy code về, script gửi lên server hỏng theo | `.gitattributes` giữ LF, và không biên dịch nếu script có CR | G4 |
+| WebView2 bỏ qua biến môi trường `WEBVIEW2_*` và khóa `HKCU` khi app chạy bằng quyền administrator, chỉ nghe khóa `HKLM` ([Microsoft](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/security)) | Kiểm thử trên máy GitHub mở cổng gỡ lỗi qua `HKLM`. App không tự đọc các biến này | G4 |
+| PowerShell giữ lại dấu `--` khi gọi script `.ps1`, và dấu `>` của bản 5.1 ghi UTF-16 | Workflow gọi Tauri qua `node`; lệnh `xray` có `-o` và đọc được UTF-16 | G2, G3 |
+| Người dùng Windows giữ khóa ở một trong hai nơi: ssh-agent đi kèm Windows (named pipe `openssh-ssh-agent`) hoặc Pageant của PuTTY (đường riêng) | Thử `SSH_AUTH_SOCK` nếu có, rồi ssh-agent, trống thì tới Pageant | G3 |
+
+## 4. Trải nghiệm cho người trực hệ thống
 
 | Phát hiện | Áp dụng | Task |
 | --- | --- | --- |
@@ -38,6 +48,6 @@ Chỉ ghi thứ dùng được ngay. Cột cuối trỏ tới task trong `TASKS.
 | Đồ thị lớn đọc được nhờ gom nhóm và thu gọn, mở ra khi cần ([yWorks](https://www.yworks.com/blog/case-study-jdisc)) | Khi quá nhiều khối: gom phần không có vấn đề, luôn vẽ phần có vấn đề và phần có mạng | E3 |
 | NetVisor không có so sánh và không có xuất, phải tự tay gom nhóm ([GitHub](https://github.com/secureonelabs/netvisor)) | So sánh và Blueprint là điểm khác biệt, làm cho kỹ | D3, E2 |
 
-## 4. Đo trên container thật
+## 5. Đo trên container thật
 
 Xem bảng trong `PROGRESS.md`, mục B4.

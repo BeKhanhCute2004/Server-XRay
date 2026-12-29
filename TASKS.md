@@ -40,7 +40,7 @@ Làm từ trên xuống. Một task chỉ được đánh dấu xong khi test, c
 ## G. Đóng gói cho Windows
 - [x] G1. Vỏ Tauri 2: IPC, hộp thoại lưu file, icon, hỏi trước khi đóng, phóng to chữ
 - [ ] G2. Bản cài Windows (.exe) và binary `xray.exe` chạy thẳng không cần cài
-- [ ] G3. Phần riêng của Windows: khóa `.ppk` của PuTTY, ssh-agent và Pageant, file cấu hình có BOM và CRLF, tên người dùng có dấu, chuột phải để dán, phím của trình duyệt không cướp phím của terminal, không nháy cửa sổ console
+- [x] G3. Phần riêng của Windows: khóa `.ppk` của PuTTY, ssh-agent và Pageant, file cấu hình có BOM và CRLF, tên người dùng có dấu, chuột phải để dán, phím của trình duyệt không cướp phím của terminal, không nháy cửa sổ console
 - [ ] G4. Mở bản cài trên Windows thật và chạy hết luồng lõi
 - [ ] G5. Kiểm toán bảo mật: dấu vết trên server, bí mật trong SQLite và file xuất, trần thời gian và dung lượng
 - [ ] G6. README đầy đủ, dọn code thừa, Release Report

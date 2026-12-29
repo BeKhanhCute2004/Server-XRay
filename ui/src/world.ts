@@ -64,10 +64,9 @@ export const shortAlert = (n: XNode): string => {
   if (n.kind === 'mount') return `đầy ${d.used}`;
   if (n.kind === 'service') return 'bị lỗi';
   if (n.kind === 'port') return 'mở ra mọi địa chỉ';
-  if (d.state === 'restarting') return `khởi động lại ${d.restarts} lần`;
   if (d.status?.includes('(unhealthy)')) return 'báo không khỏe';
   if (d.state === 'exited') return 'đã dừng vì lỗi';
-  return 'cần xem';
+  return Number(d.restarts) > 0 ? `khởi động lại ${d.restarts} lần` : 'cần xem';
 };
 
 export function build(s: Snapshot): World {

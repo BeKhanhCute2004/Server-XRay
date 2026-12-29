@@ -13,6 +13,7 @@ public static class Win {
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] static extern void keybd_event(byte k, byte s, uint f, UIntPtr x);
   [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code, uint type);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern short VkKeyScan(char c);
@@ -25,8 +26,9 @@ public static class Win {
     EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); if (p == pid && IsWindowVisible(h)) { var s = new StringBuilder(512); GetWindowText(h, s, 512); if (s.Length > 0) all.Add(new KeyValuePair<IntPtr, string>(h, s.ToString())); } return true; }, IntPtr.Zero);
     return all;
   }
-  // Windows only lets the program in front hand this over; a tap on Alt counts as a person asking for it.
-  public static bool Front(IntPtr h) { keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero); return SetForegroundWindow(h); }
+  // Windows only lets the program in front hand this over; a tap on Alt counts as a person asking for it. In a window that is already in front
+  // it would open the menu, and that would take the next letter.
+  public static bool Front(IntPtr h) { if (GetForegroundWindow() == h) return true; keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero); return SetForegroundWindow(h); }
   // With its scan code, as a keyboard sends it. Insert is the one beside the letters, not the one among the numbers.
   static void Key(int k, bool up) { keybd_event((byte)k, (byte)MapVirtualKey((uint)k, 0), (k == 0x2D ? 1u : 0u) | (up ? 2u : 0u), UIntPtr.Zero); }
   public static void Press(int[] keys, int rest) {
@@ -35,9 +37,18 @@ public static class Win {
     for (int i = keys.Length - 1; i >= 0; i--) Key(keys[i], true);
     System.Threading.Thread.Sleep(rest);
   }
+  [StructLayout(LayoutKind.Sequential)] struct Stroke { public ushort Key, Scan; public uint Flags, Time; public UIntPtr Extra; }
+  [StructLayout(LayoutKind.Explicit, Size = 40)] struct Input { [FieldOffset(0)] public uint Kind; [FieldOffset(8)] public Stroke Key; }
+  [DllImport("user32.dll")] static extern uint SendInput(uint n, Input[] all, int size);
+  // A letter no key has, the way UniKey and other input methods send it
+  static void Letter(char c) {
+    var all = new Input[2]; for (int i = 0; i < 2; i++) { all[i].Kind = 1; all[i].Key.Scan = c; all[i].Key.Flags = i == 0 ? 4u : 6u; }
+    SendInput(2, all, 40); System.Threading.Thread.Sleep(16);
+  }
   public static void Type(string text) {
     foreach (char c in text) {
       int v = VkKeyScan(c), held = v >> 8; var keys = new List<int>();
+      if (v == -1 || c > 126) { Letter(c); continue; }
       if ((held & 1) != 0) keys.Add(0x10); if ((held & 2) != 0) keys.Add(0x11); if ((held & 4) != 0) keys.Add(0x12);
       keys.Add(v & 255); Press(keys.ToArray(), 8);
     }

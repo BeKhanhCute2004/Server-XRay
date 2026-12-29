@@ -13,23 +13,32 @@ const remote = cmd => (WSL ? execFileSync('wsl', ['-d', WSL, '-u', 'root', '-e',
 const shells = () => Number(remote('ps -eo tty,args | grep -c "[p]ts/.*bash" || true')), others = shells();
 const w = await desktop(`Host *\n  IdentityFile ${IDENTITY}\n`);
 const screen = async (text, t = 6000) => !!await w.until(`t => (document.querySelector('.screen .xterm-rows')?.innerText ?? '').includes(t)`, t, text);
+const scene = async t => { await w.until(`() => /điểm sức khỏe|Đúng máy này/.test(document.body.innerText)`, t); if (await w.sees('Đúng máy này', 1)) await w.click('Đúng máy này, nhớ lại'); return w.sees('điểm sức khỏe', t); };
 const window = async (title, t) => until(async () => (await w.titles()).includes(title), t), dialog = () => w.run(`() => document.querySelector('dialog')?.innerText ?? ''`), main = `${name} - server-xray`;
 
-try {
-  console.log('Mở cửa sổ');
-  check(await w.sees('Server cần soi'), `mở sau ${w.opened} ms`);
+/** One part of the visit. When something breaks in the middle, the parts after it still get an app that shows the server. */
+let broken = 0;
+async function part(title, work) {
+  console.log(title);
+  try { await work(); } catch (e) { check(false, String(e.stack)); await w.shot(`desktop-err-${++broken}`).catch(() => {}); await w.open(SERVER).then(() => scene(30000)).catch(x => console.log(`  mở lại cũng không được: ${x.message}`)); }
+}
+const terminal = async () => { await w.front('*server-xray'); await w.click('Terminal'); if (await w.sees('Cho phép thao tác', 1500)) await w.click('Bật Thao tác'); await screen('#'); await sleep(500); };
+
+await part('Mở cửa sổ', async () => {
+  check(await w.sees('Server cần soi'), `khung cửa sổ hiện sau ${w.framed} ms, trang sau ${w.opened} ms`);
   await w.front('*server-xray'); await w.write(SERVER); await w.keys('Return');
   check(await w.sees('Lần đầu nối tới'), 'mở lên là gõ được ngay, Enter là nối');
-  let t = Date.now();
+  const t = Date.now();
   await w.click('Đúng máy này, nhớ lại');
-  check(await w.sees('điểm sức khỏe', 30000), `đăng nhập và quét xong, vào cảnh sau ${Date.now() - t} ms`);
+  if (!check(await w.sees('điểm sức khỏe', 30000), `đăng nhập và quét xong, vào cảnh sau ${Date.now() - t} ms`)) throw new Error('chưa vào được cảnh');
   check(await window(main), 'tên server nằm trên thanh tiêu đề');
   await sleep(1500);
   const gl = await w.run(`() => { const g = document.createElement('canvas').getContext('webgl2'), d = g?.getExtension('WEBGL_debug_renderer_info'); return g ? g.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : g.RENDERER) : ''; }`);
   check(await w.run(`() => !!document.querySelector('canvas') && document.querySelectorAll('.labels span').length > 2`), `cảnh 3D chạy được, vẽ bằng ${gl}`);
-  await w.front(`*server-xray`); await w.shot('desktop-1');
+  await w.front('*server-xray'); await w.shot('desktop-1');
+});
 
-  console.log('Phóng to, thu nhỏ, quét lại');
+await part('Phóng to, thu nhỏ, quét lại', async () => {
   const wide = () => w.run('() => innerWidth'), was = await wide();
   await w.keys('ctrl+equal'); await w.keys('ctrl+equal');
   check(await until(async () => await wide() < was * 0.9), `Ctrl + làm chữ to hơn: khung từ ${was} còn ${await wide()}`);
@@ -37,8 +46,9 @@ try {
   check(await until(async () => await wide() === was), 'Ctrl 0 trả về cỡ cũ');
   await w.keys('F5');
   check(await w.sees('So với lần quét trước'), 'F5 quét lại chứ không tải lại trang');
+});
 
-  console.log('Lưu ra file bằng hộp thoại của máy');
+await part('Lưu ra file bằng hộp thoại của máy', async () => {
   const file = join(tmpdir(), 'thu xuat.svg'); rmSync(file, { force: true });
   const save = () => w.run(`() => { [...document.querySelectorAll('dialog button')].find(b => /in khổ lớn/.test(b.textContent)).click(); }`);
   await w.click('Xuất file'); await sleep(300); await save();
@@ -52,13 +62,20 @@ try {
   await w.keys('alt+F4');
   check(await until(async () => !await w.pid()), 'không có gì dang dở thì đóng là đóng luôn');
   await w.open(SERVER);
-  check(await w.sees('điểm sức khỏe', 30000) && !await dialog(), `mở lại sau ${w.opened} ms, tự nối tới server ghi ở dòng lệnh, nhớ là đã tin nó`);
+  check(await w.sees('điểm sức khỏe', 30000) && !await dialog(), `mở lại, trang hiện sau ${w.opened} ms, tự nối tới server ghi ở dòng lệnh, nhớ là đã tin nó`);
+});
 
-  console.log('Terminal bằng bàn phím và chuột thật');
-  await w.front('*server-xray'); await w.click('Terminal'); await w.sees('Cho phép thao tác'); await w.click('Bật Thao tác');
-  await screen('#'); await sleep(500);
+await part('Terminal bằng bàn phím và chuột thật', async () => {
+  await terminal();
   await w.write('echo tieng-$((40+2))'); await w.keys('Return');
   check(await screen('tieng-42'), 'gõ lệnh, có kết quả');
+  // What UniKey does when somebody types "tieesng": takes letters back and sends others in their place. A shell without a UTF-8 locale would
+  // take back half a letter, in every terminal, so this one gets one. On Linux xdotool loses such letters now and then, before the app sees them.
+  if (WINDOWS) {
+    await w.write('export LC_ALL=C.utf8'); await w.keys('Return'); await sleep(300);
+    await w.write('echo tie'); await w.keys('BackSpace'); await w.write('ê'); await w.keys('BackSpace'); await w.write('ếng-Việt'); await w.keys('Return');
+    check(await screen('\ntiếng-Việt'), 'gõ tiếng Việt có dấu kiểu UniKey');
+  }
   await w.keys('ctrl+r'); check(await screen('reverse-i-search'), 'Ctrl R là tìm lệnh cũ, không phải tải lại trang');
   await w.keys('Escape'); await w.keys('Return'); await sleep(300);
   await w.copy('echo dan-mot'); await w.keys('ctrl+shift+v'); await sleep(300); await w.keys('Return');
@@ -76,8 +93,10 @@ try {
     check(await screen('\ndan-chuot'), 'không bôi đen gì thì chuột phải là dán');
   }
   await w.shot('desktop-2');
+});
 
-  console.log('Đóng khi còn việc dở');
+await part('Đóng khi còn việc dở', async () => {
+  if (!await screen('#', 500)) await terminal();
   const old = await w.pid();
   await w.keys('alt+F4');
   check(await w.sees('Đóng server-xray?') && await w.sees('Đang mở 1 terminal'), 'còn terminal thì hỏi lại');
@@ -87,12 +106,13 @@ try {
   check(await window('Đóng server-xray?'), 'đóng lần hai thì hệ điều hành hỏi, phòng khi trang bị đơ');
   await sleep(500); await w.keys('Escape'); await sleep(500);
   check(await w.pid() === old, 'Esc thì vẫn ở lại');
-  t = Date.now(); await w.click('Vẫn đóng').catch(() => {});
+  const t = Date.now(); await w.click('Vẫn đóng').catch(() => {});
   check(await until(async () => !await w.pid()), `chọn Vẫn đóng thì app thoát sau ${Date.now() - t} ms`);
   check(await until(() => shells() === others), 'trên server không còn shell nào của app');
+});
 
-  console.log('Như người dùng mở, không có trình điều khiển kiểm thử');
-  w.plain(); const env = { ...w.env }, before = w.files().length, p = spawn(APP, [SERVER], { env, stdio: 'ignore' });
+await part('Như người dùng mở, không có trình điều khiển kiểm thử', async () => {
+  w.plain(); const before = w.files().length, p = spawn(APP, [SERVER], { env: { ...w.env }, stdio: 'ignore' });
   check(await window(main, 30000), 'vào tới cảnh');
   await sleep(2500); await w.shot('desktop-4');
   check(await w.ports(await w.pid()) === 0, 'app không mở port nào trên máy mình');
@@ -100,5 +120,5 @@ try {
   check(await until(() => p.exitCode === 0), 'đóng gọn, mã thoát 0');
   const kept = w.files(name, 'tieng-42').map(f => basename(f));
   check(kept.every(f => ['xray.db', 'xray.db-journal', 'known_hosts', 'known_hosts2'].includes(f)), `chỉ ${kept.join(', ') || 'không file nào'} nhắc tới server; app có ${w.files().length} file, trước đó ${before}`);
-} catch (e) { check(false, String(e.stack)); await w.shot('desktop-err').catch(() => {}); }
+});
 await w.stop(); finish();

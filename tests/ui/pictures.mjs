@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { browser, page } from './lib.mjs';
 
-const { SERVER, IDENTITY, XRAY = 'target/release/xray', DOCS = 'docs' } = process.env, b = await browser(), look = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2, colorScheme: 'dark' };
+const { SERVER, IDENTITY, XRAY = 'target/release/xray', DOCS = 'docs' } = process.env, b = await browser(), look = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: 'dark' };
 const p = await page(b, look), wait = ms => p.waitForTimeout(ms), shot = (q, name) => q.screenshot({ path: join(DOCS, `${name}.png`) });
 const to = async t => { await p.fill('#q', t); await p.keyboard.press('Enter'); await p.fill('#q', ''); await wait(2500); };
 
@@ -29,7 +29,7 @@ if (SERVER) {
   await q.getByText('điểm sức khỏe').first().waitFor({ timeout: 90000 });
   await q.getByRole('button', { name: 'Terminal', exact: true }).click(); await q.getByRole('button', { name: 'Bật Thao tác' }).click();
   await q.waitForTimeout(6000);
-  for (const l of (process.env.LINES ?? 'clear;systemctl stop nginx;systemctl --failed --no-pager;ss -tlnp | head -8').split(';')) { await q.keyboard.type(`${l}\n`); await q.waitForTimeout(4000); }
+  for (const l of (process.env.LINES ?? 'clear;systemctl stop nginx;systemctl is-active nginx;df -h / /data').split(';')) { await q.keyboard.type(`${l}\n`); await q.waitForTimeout(4000); }
   await q.waitForTimeout(25000); await shot(q, 'terminal');
   await q.keyboard.type('systemctl start nginx\n'); await q.waitForTimeout(4000);
   x.kill();

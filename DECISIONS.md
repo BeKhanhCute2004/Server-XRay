@@ -65,13 +65,12 @@ lần quét không thấy gì mới thì thay cho lần trước nên lịch s�
 ## Terminal luôn nền tối, vẽ bằng DOM
 Phần lớn chương trình chọn màu cho nền tối. Không dùng bộ vẽ WebGL của xterm vì trình duyệt giới hạn số ngữ cảnh đồ họa và cảnh 3D cần nó hơn; bộ vẽ DOM vẫn chịu được 23 MB chữ trong 5 giây.
 
-
 ## Chỉ đóng gói cho Windows
 Người dùng chốt ngày 29/12/2026: app chỉ cần chạy trên Windows. Bỏ bản cài Linux và macOS cùng các đường vòng cho card đồ họa trên Linux. Vỏ app vẫn build được trên Linux vì đó là nơi kiểm thử với server thật nhanh nhất.
 Server được soi thì vẫn là Linux.
 
-## Vỏ app chỉ mở đúng sáu lệnh cho trang
-`call`, `wanted`, `save`, `hold`, `leave`, `zoom`. Trang không gọi được gì của Tauri, không đọc ghi file được, không mở port nào. Hộp thoại lưu file do phía Rust mở và ghi, trang chỉ đưa tên và nội dung.
+## Vỏ app chỉ mở đúng tám lệnh cho trang
+`call`, `wanted`, `keep`, `pick`, `save`, `hold`, `leave`, `zoom`. Trang không gọi được gì của Tauri, không đọc ghi file được, không mở port nào. Hộp thoại lưu file do phía Rust mở và ghi, trang chỉ đưa tên và nội dung.
 Trình hiển thị chạy ở chế độ ẩn danh nên không để lại bộ nhớ đệm hay dữ liệu form trên ổ đĩa.
 
 ## Câu hỏi trước khi đóng cửa sổ nằm trong trang
@@ -85,6 +84,20 @@ Dòng nhật ký được ghi trước khi gửi lệnh rồi cập nhật kết
 Trong WebView2, Ctrl+R và F5 tải lại trang, Ctrl+P mở hộp in. Trong terminal thì Ctrl+R là tìm lệnh cũ. App tắt hết phím của trình duyệt, tự làm lại phần cần: Ctrl +, Ctrl -, Ctrl 0 để đổi cỡ chữ, F5 để quét lại.
 Chuột phải trong terminal làm như Windows Terminal: đang bôi đen thì chép, không thì dán. Chương trình tự dùng chuột (htop, vim) thì nhận cú bấm đó, giữ Shift để dán.
 
+## Xuống dòng luôn là LF, kể cả khi lấy code về trên Windows
+Git trên Windows đổi LF thành CRLF, mà script gửi lên server nằm sẵn trong chương trình. Bản build như vậy không quét được gì. `.gitattributes` giữ LF, và chương trình không biên dịch được nếu script có ký tự CR.
+
+## Che bí mật: nghi ngờ thì che
+Che nhầm một chữ vô hại thì chỉ hơi khó đọc, để lọt một mật khẩu thì không lấy lại được. Đổi lại, có một nút để xem nguyên văn đúng file đó, chỉ hiện trên màn hình và không lưu. Danh sách những dòng phải giữ nguyên nằm trong test,
+vì che cả `NOPASSWD: ALL` hay `proxy_pass` thì người dùng sẽ mất tin vào phần che.
+
+## Liên kết do chương trình in ra terminal chỉ được chép, không mở
+Server lạ có thể in ra liên kết trỏ tới bất kỳ đâu với chữ hiển thị khác hẳn. Chữ dán vào terminal cũng bị bỏ ký tự điều khiển, để không đoạn dán nào tự thoát ra khỏi dấu bao của nó rồi chạy lệnh.
+
+## Ghi kết quả ra file bằng `-o`
+Dấu `>` của Windows PowerShell ghi UTF-16 và làm hỏng chữ tiếng Việt. Mọi lệnh in ra JSON đều nhận `-o`, và file UTF-16 vẫn đọc vào được.
+
 ## Kiểm bản Windows bằng ba cách
 Bản biên dịch chéo chạy qua Wine ngay trên máy Linux có 13 container (đăng nhập, quét, thao tác). App có cửa sổ thì cần WebView2 nên chạy trên máy Windows của GitHub Actions, nối tới một Linux trong WSL, bấm bằng phím và chuột thật.
-Máy Windows của GitHub tính gấp đôi số phút, nên trong lúc làm chỉ commit nào có chữ [windows] mới chạy.
+Trang của app được điều khiển thẳng qua cổng gỡ lỗi của WebView2, không qua EdgeDriver: driver phải đúng phiên bản với WebView2, và nó truyền cấu hình bằng biến môi trường, thứ WebView2 bỏ qua khi app chạy bằng quyền administrator như trên máy của GitHub.
+Máy Windows của GitHub tính gấp đôi số phút, nên bản Windows chỉ dựng khi gắn tag hoặc bấm chạy tay; phần kiểm tra thường ngày chạy trên Linux.

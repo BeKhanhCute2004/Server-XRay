@@ -1,6 +1,7 @@
 //! What is different between two scans of one server, in the order a person would want to know it.
 //! Things one of the scans could not see are never reported as changes.
 
+use crate::health::looping;
 use crate::model::*;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -339,10 +340,10 @@ fn containers(a: &Snapshot, b: &Snapshot, o: &mut Out) {
     use Severity::*;
     let (x, y) = (of(a, Kind::Container), of(b, Kind::Container));
     let state = |n: &Node| match d(n, "state") {
+        _ if looping(n) => "khởi động lại liên tục".to_string(),
         "running" if d(n, "status").contains("(unhealthy)") => "đang chạy, báo không khỏe".to_string(),
         "running" => "đang chạy".into(),
         "exited" => "đã dừng".into(),
-        "restarting" => "khởi động lại liên tục".into(),
         "paused" => "đang tạm dừng".into(),
         s => s.to_string(),
     };
@@ -359,7 +360,7 @@ fn containers(a: &Snapshot, b: &Snapshot, o: &mut Out) {
             o.add(Changed, g, Info, Some(id), format!("{} được tạo lại", n.label), d(m, "id"), d(n, "id"));
         }
         if state(m) != state(n) {
-            let s = if d(n, "state") == "running" && !d(n, "status").contains("(unhealthy)") { Info } else { Warn };
+            let s = if state(n) == "đang chạy" { Info } else { Warn };
             o.add(Changed, g, s, Some(id), n.label.clone(), state(m), state(n));
         } else if times(n) > times(m) && d(m, "id") == d(n, "id") {
             o.add(
@@ -568,6 +569,26 @@ fn marks(a: &Snapshot, b: &Snapshot, o: &mut Out) {
     }
 }
 
+/// Whether a scan could have found this problem of another one: it saw the thing itself, or could read its kind at least as well.
+fn seen(s: &Snapshot, other: &Snapshot, f: &Finding) -> bool {
+    let id = f.node.as_deref().unwrap_or_default();
+    let group = match id.split(':').next().unwrap_or_default() {
+        "ctr" => "containers",
+        "svc" => "services",
+        "port" => "network",
+        "mnt" => "storage",
+        _ if f.title.contains("trong 24 giờ") => "logs",
+        _ => "host",
+    };
+    let well = |s: &Snapshot| match s.groups.get(group) {
+        Some(GroupStatus::Ok) => 2,
+        Some(GroupStatus::Missing) if group == "containers" => 2,
+        Some(GroupStatus::Partial) => 1,
+        _ => 0,
+    };
+    well(s) >= well(other) || s.nodes.iter().any(|n| n.id == id)
+}
+
 /// Problems found by the health check that nothing above has explained already.
 fn problems(a: &Snapshot, b: &Snapshot, o: &mut Out) {
     let key = |f: &Finding| (f.node.clone(), f.title.chars().filter(|c| !c.is_ascii_digit()).collect::<String>());
@@ -584,7 +605,8 @@ fn problems(a: &Snapshot, b: &Snapshot, o: &mut Out) {
     };
     for (k, f) in &y {
         let was = x.get(k).map(|w| w.severity);
-        if was.is_some_and(|w| w >= f.severity) || told(o, f, true) {
+        // One that could not be seen the time before may well be old.
+        if was.is_some_and(|w| w >= f.severity) || told(o, f, true) || !seen(a, b, f) {
             continue;
         }
         let how = if was.is_some() { How::Changed } else { How::Added };
@@ -598,14 +620,11 @@ fn problems(a: &Snapshot, b: &Snapshot, o: &mut Out) {
             if was.is_some() { "nặng hơn trước" } else { "vấn đề mới" },
         );
     }
-    // A problem that could not be looked for any more is not a problem solved.
-    let blind: Vec<&String> = b.health.not_assessed.iter().filter(|g| !a.health.not_assessed.contains(g)).collect();
-    if blind.is_empty() {
-        for (_, f) in x.iter().filter(|(k, f)| !y.contains_key(*k) && f.severity > Severity::Info) {
-            let gone = o.list.iter().any(|c| c.id.is_some() && c.id == f.node);
-            if !gone {
-                o.add(How::Removed, Group::Problem, Severity::Ok, f.node.as_deref(), f.title.clone(), "", "đã hết");
-            }
+    // Nor is a problem solved because it could not be looked for any more.
+    for (_, f) in x.iter().filter(|(k, f)| !y.contains_key(*k) && f.severity > Severity::Info && seen(b, a, f)) {
+        let gone = o.list.iter().any(|c| c.id.is_some() && c.id == f.node);
+        if !gone {
+            o.add(How::Removed, Group::Problem, Severity::Ok, f.node.as_deref(), f.title.clone(), "", "đã hết");
         }
     }
 }
@@ -747,6 +766,42 @@ mod tests {
         });
         assert!(!r.changes.iter().any(|c| matches!(c.group, Group::Container | Group::Service)), "{:?}", said(&r));
         assert!(r.notes.iter().any(|n| n.contains("container") && n.contains("lần sau thiếu quyền đọc")), "{:?}", r.notes);
+    }
+
+    #[test]
+    fn a_container_caught_between_two_restarts_is_not_well() {
+        let state = |b: &mut Snapshot, state: &str, status: &str, restarts: &str| {
+            let i = node(b, "ctr:image-resizer");
+            for (k, v) in [("state", state), ("status", status), ("restarts", restarts)] {
+                b.nodes[i].detail.insert(k.into(), v.into());
+            }
+        };
+        let (_, r) = later(|b| state(b, "running", "Up 9 seconds", "59"));
+        let c = r.changes.iter().find(|c| c.id.as_deref() == Some("ctr:image-resizer")).unwrap();
+        assert!(c.title == "image-resizer khởi động lại thêm 17 lần" && c.severity == Severity::Warn, "{:?}", said(&r));
+        let (_, r) = later(|b| state(b, "running", "Up 3 hours", "43"));
+        let c = r.changes.iter().find(|c| c.id.as_deref() == Some("ctr:image-resizer")).unwrap();
+        assert!(c.after == "đang chạy" && c.severity == Severity::Info, "{:?}", said(&r));
+    }
+
+    #[test]
+    fn problems_nobody_could_see_are_neither_new_nor_solved() {
+        let mut full = base();
+        full.health.findings = [
+            ("Ổ đĩa / đã dùng 95%", "mnt:/"),
+            ("Container x đã dừng vì lỗi", "ctr:x"),
+            ("Có tiến trình bị kill vì hết RAM (OOM) trong 24 giờ qua", ""),
+        ]
+        .map(|(t, id)| Finding { severity: Severity::Crit, penalty: 20, title: t.into(), node: (!id.is_empty()).then(|| id.into()) })
+        .into();
+        let mut less = full.clone();
+        less.health.findings.clear();
+        less.nodes.retain(|n| n.kind != Kind::Container);
+        less.groups.insert("containers".into(), GroupStatus::Timeout);
+        less.groups.insert("logs".into(), GroupStatus::Denied);
+        let told = |a, b| diff(a, b).changes.into_iter().filter(|c| c.group == Group::Problem).map(|c| (c.title, c.after)).collect::<Vec<_>>();
+        assert_eq!(told(&less, &full), [("Ổ đĩa / đã dùng 95%".to_string(), "vấn đề mới".to_string())]);
+        assert_eq!(told(&full, &less), [("Ổ đĩa / đã dùng 95%".to_string(), "đã hết".to_string())]);
     }
 
     #[test]

@@ -2,6 +2,8 @@
 use std::{env, fs, path::Path};
 
 fn main() {
+    // One file that runs on a fresh Windows, which has no Visual C++ runtime. Tauri does the same for the app.
+    static_vcruntime::metabuild();
     let page = Path::new(&env::var("CARGO_MANIFEST_DIR").unwrap()).join("../../ui/dist/index.html");
     println!("cargo:rerun-if-changed={}", page.display());
     let html = fs::read_to_string(&page).unwrap_or_else(|_| {

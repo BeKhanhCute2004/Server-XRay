@@ -10,6 +10,8 @@ import { OUT, sleep } from '../e2e/lib.mjs';
 export const WINDOWS = process.platform === 'win32', APP = resolve(process.env.APP ?? `target/release/server-xray${WINDOWS ? '.exe' : ''}`);
 const SHOTS = process.env.SHOTS ?? '/tmp/ui-shots', PORT = 4477, KEY = 'element-6066-11e4-a52e-4f735466cecf';
 const button = name => { const x = JSON.stringify(name); return `(//button[normalize-space()=${x} or @aria-label=${x}])[last()]`; };
+/** Nothing may keep a test waiting for ever: after 20 seconds it fails and says at what. */
+const soon = (work, what) => { let t; return Promise.race([work, new Promise((_, no) => { t = setTimeout(() => no(new Error(`${what} (đã chờ 20 giây)`)), 20000); })]).finally(() => clearTimeout(t)); };
 export const until = async (f, t = 8000) => { for (const end = Date.now() + t; Date.now() < end; await sleep(80)) if (await f()) return true; return false; };
 
 /** Talks to a page through the debugging port of its browser. */
@@ -24,7 +26,8 @@ export async function inside(port, t = 40000) {
   ws.onclose = () => { for (const [, no] of wait.values()) no(new Error('trang đã đóng')); wait.clear(); };
   const run = async (code, ...a) => {
     if (ws.readyState !== 1) throw new Error('trang đã đóng');
-    const r = await new Promise((ok, no) => { wait.set(++n, [ok, no]); ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression: `(${code})(...${JSON.stringify(a)})`, returnByValue: true, awaitPromise: true, userGesture: true } })); });
+    const answer = new Promise((ok, no) => { wait.set(++n, [ok, no]); ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression: `(${code})(...${JSON.stringify(a)})`, returnByValue: true, awaitPromise: true, userGesture: true } })); });
+    const r = await soon(answer, `trang không trả lời: ${code.slice(0, 80)}`);
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
     return r.result.value ?? null;
   };
@@ -45,8 +48,8 @@ export async function inside(port, t = 40000) {
 async function onWindows() {
   const p = spawn('powershell', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', join(import.meta.dirname, 'windows.ps1')], { stdio: ['pipe', 'pipe', 'inherit'] }), wait = [];
   createInterface({ input: p.stdout }).on('line', l => { const x = JSON.parse(l), [ok, no] = wait.shift(); if (x.ok) ok(x.value); else no(new Error(x.value)); });
-  const ask = (op, a = {}) => Promise.race([new Promise((ok, no) => { wait.push([ok, no]); p.stdin.write(`${JSON.stringify({ op, ...a })}\n`); }), sleep(20000).then(() => { throw new Error(`${op}: Windows không làm được trong 20 giây`); })]);
-  const codes = { ctrl: 0x11, shift: 0x10, alt: 0x12, Return: 0x0d, Escape: 0x1b, Insert: 0x2d, F4: 0x73, F5: 0x74, equal: 0xbb };
+  const ask = (op, a = {}) => soon(new Promise((ok, no) => { wait.push([ok, no]); p.stdin.write(`${JSON.stringify({ op, ...a })}\n`); }), `Windows không làm được ${op}`);
+  const codes = { ctrl: 0x11, shift: 0x10, alt: 0x12, BackSpace: 0x08, Return: 0x0d, Escape: 0x1b, Insert: 0x2d, F4: 0x73, F5: 0x74, equal: 0xbb };
   const home = homedir(), local = process.env.LOCALAPPDATA, FLAGS = 'HKLM\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments';
   let app = null;
   return {
@@ -118,9 +121,13 @@ export async function desktop(ssh) {
   writeFileSync(join(h.home, '.ssh/config'), ssh);
   let page = null;
   const w = {
-    ...h, opened: 0,
-    /** Opens the app, also once more after it was closed. */
-    async open(...args) { await page?.close(); const t = Date.now(); page = await h.page(args, tested); w.opened = Date.now() - t; },
+    ...h, framed: 0, opened: 0,
+    /** Opens the app, also once more after it was closed. Keeps how long it took until there was a window, and until the page was in it. */
+    async open(...args) {
+      await page?.close(); const t = Date.now(); w.framed = 0;
+      const seen = until(async () => (await h.titles()).length > 0, 40000).then(ok => { w.framed = ok ? Date.now() - t : -1; }, () => {});
+      page = await h.page(args, tested); w.opened = Date.now() - t; await seen;
+    },
     run: (code, ...a) => page.run(code, ...a), click: name => page.click(name),
     /** Waits until the code gives something true. */
     async until(code, t = 15000, ...a) { let v = null; await until(async () => (v = await w.run(code, ...a)), t); return v; },

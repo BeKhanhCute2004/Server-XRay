@@ -1,7 +1,7 @@
 # SPEC: server-xray v1.0
 
-Tài liệu này mô tả đúng sản phẩm v1.0: đang có gì, sẽ có gì, và những luật không được phá.
-Việc còn lại nằm ở `TASKS.md`, tiến độ ở `PROGRESS.md`, lý do chọn ở `DECISIONS.md`.
+Tài liệu này mô tả đúng sản phẩm v1.0: làm được gì, và những luật không được phá.
+Việc còn lại nằm ở `TASKS.md`, kết quả đo ở `PROGRESS.md`, lý do chọn ở `DECISIONS.md`.
 
 ## 1. Sản phẩm là gì
 
@@ -16,60 +16,63 @@ Không phải hệ thống giám sát như Zabbix hay Prometheus: không chạy 
 3. Quét một lần, dưới 5 giây trong mạng nội bộ, ra cảnh 3D và điểm sức khỏe.
 4. Bấm vào từng phần để đi sâu: ổ đĩa, thư mục, nội dung file, service, container, tiến trình, port, mạng, log.
 5. Mỗi lần quét được lưu vào máy mình. Chọn hai lần để thấy cái gì mới, cái gì mất, cái gì đổi.
-6. Xuất Blueprint (PNG, SVG) hoặc JSON, có tùy chọn che IP, hostname, tên miền, user.
+6. Xuất ảnh, bản vẽ (PNG, SVG) hoặc JSON, có tùy chọn đổi tên server, người dùng, IP, tên miền thành tên giả.
 7. Cần sửa thì tự bật chế độ Thao tác: terminal, sửa file, điều khiển service, container, tiến trình.
 
 ## 3. Luật không được phá
 
 | Luật | Con số hoặc cách kiểm |
 | --- | --- |
-| Không để lại gì trên server | Script đi qua stdin của SSH, không ghi file, không chạy nền. Kiểm bằng so sánh file và tiến trình trước, sau |
-| Mặc định chỉ đọc | Engine từ chối mọi lệnh ghi và terminal khi phiên chưa bật Thao tác. Kiểm ở engine, không chỉ ở giao diện |
-| Không làm nặng server | `nice -n 19`, mỗi lệnh có giới hạn thời gian, tối đa 4 kênh SSH cùng lúc kể cả terminal, một lần quét dưới 0,5 giây CPU trên máy cỡ vừa |
-| Luôn có trần | Một lệnh 2 giây (chờ lâu: 10), một lần quét 20 giây, một lần đọc sâu 40 giây, kết quả tối đa 16 MB |
-| Dữ liệu ở máy mình | Không gửi đi đâu, không telemetry, không tự cập nhật ngầm |
-| Không lưu mật khẩu | Mật khẩu SSH, sudo, passphrase, OTP chỉ nằm trong RAM. Hồ sơ không có trường mật khẩu |
-| Che bí mật trước khi lưu | Mọi thứ vào SQLite, file phiên hay file xuất đều đã đi qua bộ che |
-| Thiếu quyền vẫn chạy | Phần đọc được vẫn vẽ đủ, phần thiếu có nhãn "Thiếu quyền đọc chi tiết" |
+| Không để lại gì trên server | Script đi qua stdin của SSH, không ghi file, không chạy nền. `matrix.mjs` so file và tiến trình trước, sau, kể cả khi ngắt giữa chừng |
+| Mặc định chỉ đọc | Engine từ chối mọi lệnh ghi và terminal khi phiên chưa bật Thao tác. Kiểm ở engine, không chỉ ở giao diện. Có test đọc từng script để chắc không có lệnh ghi nào |
+| Không làm nặng server | `nice -n 19`, tối đa 4 kênh SSH cùng lúc kể cả terminal, một lần quét dưới 0,5 giây CPU trên máy cỡ vừa. Phép đo đi qua nhiều file chỉ chạy khi người dùng bấm |
+| Luôn có trần | Một lệnh 2 giây (chờ lâu: 10), một lần quét 20 giây (chờ lâu: 60), một lần đọc sâu 40 giây, kết quả tối đa 16 MB, file sửa được tới 1 MB |
+| Dữ liệu ở máy mình | Không gửi đi đâu, không telemetry, không tự cập nhật ngầm. App desktop không mở port nào |
+| Không lưu mật khẩu | Mật khẩu SSH, sudo, passphrase, OTP chỉ nằm trong RAM. Hồ sơ không có trường mật khẩu, và gõ `user:mật_khẩu@host` thì bị từ chối |
+| Che bí mật trước khi lưu | Mọi thứ vào SQLite, file phiên hay file xuất đều đã đi qua bộ che. Nội dung terminal và nội dung file đang sửa không được lưu ở đâu cả |
+| Thiếu quyền vẫn chạy | Phần đọc được vẫn vẽ đủ, phần thiếu có nhãn nói rõ thiếu gì và làm sao để đọc được |
 
 ## 4. Kiến trúc
 
 ```
 crates/core      thuần tính toán, không I/O: script gửi lên server, parse, che bí mật, chấm điểm,
-                 so sánh hai lần quét, ẩn danh khi xuất
-crates/engine    SSH (đăng nhập, bastion, kênh, terminal), phiên, SQLite, thao tác ghi, một bộ API duy nhất
-crates/cli       lệnh `xray`: quét, so sánh, ghi phiên trong terminal; `xray open` mở giao diện trong trình duyệt
-desktop          vỏ Tauri 2, gọi thẳng engine, không mở port nào
-ui               React + three.js, một file HTML, dùng chung cho desktop và trình duyệt
-tests/e2e        ma trận container thật và kịch bản trình duyệt
+                 so sánh hai lần quét, kiểm tra và sinh lệnh thao tác
+crates/engine    SSH (đăng nhập, bastion, kênh, terminal), phiên, SQLite, cổng thao tác, một bộ API duy nhất
+crates/desktop   app Windows: cửa sổ Tauri 2, gọi thẳng engine
+crates/cli       lệnh `xray`: quét, so sánh, ghi phiên; `xray open` mở giao diện trong trình duyệt
+ui               React + three.js, một file HTML, dùng chung cho app và trình duyệt
+tests/e2e        13 server Linux trong container, kịch bản đăng nhập, quét, so sánh, thao tác
+tests/ui         bấm giao diện thật, trong trình duyệt và trong cửa sổ app
 samples          phiên mẫu và cách dựng lại máy ảo mẫu
 ```
 
-Một API cho mọi vỏ: giao diện gọi `call(phương thức, tham số)`. Trên desktop nó đi qua IPC của Tauri,
-trên trình duyệt nó đi qua HTTP ở 127.0.0.1 kèm khóa phiên ngẫu nhiên. Terminal là một luồng byte hai chiều riêng.
+Một API cho mọi vỏ: giao diện gọi `call(phương thức, tham số)`. Trong app nó đi qua IPC của Tauri,
+trong trình duyệt nó đi qua HTTP ở 127.0.0.1 kèm khóa phiên ngẫu nhiên. Chữ của terminal cũng đi đường này:
+engine giữ 1 MB gần nhất, trang hỏi phần nó chưa có.
 
 ### Dữ liệu
-- `Snapshot` (schema 3): host, nhóm đọc được, node, edge, sức khỏe. Khoảng 45 KB cho máy cỡ vừa.
+- `Snapshot` (schema 3): host, nhóm đọc được, node, edge, dấu vân tay cấu hình, sức khỏe. 11 tới 50 KB cho máy cỡ vừa.
 - `Detail`: kết quả đọc sâu một chỗ: facts, notes, parts (bảng hoặc văn bản).
-- SQLite ở thư mục dữ liệu của user, quyền 0600: hồ sơ, các lần quét (nén), nhật ký thao tác.
+- `Diff`: thay đổi giữa hai `Snapshot`, xếp theo mức nghiêm trọng. Thứ gì một trong hai lần không đọc được thì ghi chú, không báo là thay đổi.
+- `%APPDATA%\server-xray`: `xray.db` (hồ sơ, các lần quét đã nén, nhật ký thao tác) và `choices.json` (cỡ chữ, chiều cao terminal...).
 
 ### Kết nối
 - Một kết nối SSH cho mỗi server, dùng chung cho quét, đọc sâu và terminal.
-- Host key đối chiếu với `known_hosts`. Lạ thì hỏi, đã đổi thì từ chối.
+- Host key đối chiếu với `known_hosts` và `known_hosts2` của OpenSSH. Lạ thì hỏi, đã đổi thì từ chối.
 - Rớt mạng thì tự nối lại với cách đăng nhập đang giữ trong RAM.
+- Khóa: OpenSSH, PEM, PuTTY `.ppk` 2 và 3, ssh-agent của Windows, Pageant.
 
-## 5. Phạm vi
+### Thao tác
+- Cổng đóng khi mở server. Server production phải gõ lại tên. Để yên 30 phút không có terminal nào thì tự đóng.
+- Nút bấm chỉ chạy được lệnh do engine sinh ra, và lệnh luôn hiện ra trước khi chạy.
+- Sửa file: xem khác biệt, từ chối nếu file vừa bị người khác sửa, kiểm tra cú pháp sau khi ghi và tự trả lại nếu sai, hoàn tác từ RAM.
+- Sau mỗi lệnh thì cảnh tự quét lại và đánh dấu chỗ thay đổi.
 
-**Đang có (bản 0.1, nhánh `main`)**: quét chỉ đọc, cảnh 3D, đi sâu 17 loại chỗ, bảy bài điều tra, che bí mật khi đọc,
-phiên ghi lại để xem lúc không có mạng, lệnh `xray` cho terminal, `xray open` trong trình duyệt.
+## 5. Không nằm trong v1.0
 
-**Thêm trong v1.0**: màn hình kết nối và hồ sơ, `~/.ssh/config`, bastion, OTP, lịch sử SQLite, so sánh hai lần quét,
-bản vẽ 2D và xuất PNG/SVG/JSON ẩn danh, terminal cập nhật cảnh sau mỗi lệnh, chế độ Thao tác có rào chắn,
-app desktop Tauri, kiểm thử trên nhiều distro thật.
-
-**Không nằm trong v1.0**: giám sát liên tục và cảnh báo, server Windows hoặc macOS làm đích, Kubernetes ở mức cụm,
-chạy một lệnh trên nhiều server cùng lúc, tự cập nhật app, ký số bản cài.
+Giám sát liên tục và cảnh báo, server Windows hoặc macOS làm đích, Kubernetes ở mức cụm, chạy một lệnh trên nhiều server cùng lúc,
+truyền file, chuyển tiếp port, tự cập nhật app, ký số bản cài, bản cài cho Linux và macOS.
 
 ## 6. Hỗ trợ
-- Server đích: Linux có `sh`, `awk`, `sed`. Mục tiêu kiểm thật: Ubuntu, Debian, Rocky/Alma, CentOS 7, Alpine.
-- Máy chạy app: Linux, Windows, macOS.
+- Server đích: Linux có `sh`, `awk`, `sed`. Đã kiểm thật: Ubuntu 16.04 tới 24.04, Debian 10 tới 12, Rocky 8 và 9, CentOS 7, Alpine 3.20 và 3.25.
+- Máy chạy app: Windows 10 và 11, 64-bit. Code vẫn build được trên Linux vì các bộ kiểm thử chạy ở đó.

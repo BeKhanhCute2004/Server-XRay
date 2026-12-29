@@ -36,6 +36,18 @@ pub async fn scan_raw(c: &Conn, wait: u64) -> Result<String> {
     Ok(String::from_utf8_lossy(&out).into_owned())
 }
 
+/// Scans, and once more with patience when something did not answer in time. Gives what the server said and what it means.
+pub async fn scan(c: &Conn, say: impl Fn(String)) -> Result<(String, Snapshot)> {
+    let mut raw = scan_raw(c, WAIT).await?;
+    let mut s = parse(&raw)?;
+    if s.groups.values().any(|g| *g == GroupStatus::Timeout) {
+        say("Server đang chậm, quét lại và chờ lâu hơn".into());
+        raw = scan_raw(c, PATIENT).await?;
+        s = parse(&raw)?;
+    }
+    Ok((raw, s))
+}
+
 /// Short container id to name, taken from the last scan.
 pub type Names = HashMap<String, String>;
 
@@ -139,11 +151,7 @@ fn shorten(d: &mut Detail) {
 /// Scans, then follows links outwards from every part until the limits are reached.
 /// `only`: read just the places in `extra`, instead of everything the scan names and what it leads to.
 pub async fn record(c: Arc<Conn>, extra: Vec<String>, only: bool, minutes: u64, say: impl Fn(String)) -> Result<Session> {
-    let mut snapshot = parse(&scan_raw(&c, WAIT).await?)?;
-    if snapshot.groups.values().any(|g| *g == GroupStatus::Timeout) {
-        say("Server đang chậm, quét lại và chờ lâu hơn".into());
-        snapshot = parse(&scan_raw(&c, PATIENT).await?)?;
-    }
+    let snapshot = scan(&c, &say).await?.1;
     let names = Arc::new(names(&snapshot));
     let mut heap = BinaryHeap::new();
     let mut seen = HashSet::new();

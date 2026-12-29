@@ -82,7 +82,7 @@ fn show(url: &str) {
         c.arg("url.dll,FileProtocolHandler");
         c
     } else {
-        std::process::Command::new(if cfg!(target_os = "macos") { "open" } else { "xdg-open" })
+        std::process::Command::new("xdg-open")
     };
     if c.arg(url).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().is_err() {
         eprintln!("Không tự mở được trình duyệt, bạn dán đường dẫn trên vào nha.");

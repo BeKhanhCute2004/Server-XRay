@@ -100,3 +100,11 @@ Không máy nào còn file hay tiến trình sau khi quét, kể cả khi ngắt
   đóng khi còn terminal, file chưa ghi hoặc lệnh đang chạy thì hỏi lại. `tests/ui/desktop.mjs`: 26 kiểm tra trên cửa sổ thật với bàn phím, chuột và clipboard thật (bản build trên Linux).
   Mở cửa sổ trong 0,2 tới 0,7 giây, từ lúc đồng ý vân tay tới khi thấy cảnh 3D khoảng 0,9 giây.
   Lỗi thật đã sửa: server trả lời nhanh hơn trang kịp vẽ thì câu hỏi vân tay bị bỏ qua lặng lẽ; rời màn hình khi đang có câu hỏi thì lần đăng nhập đó treo mãi; app tắt giữa lúc chạy lệnh thì nhật ký không có dấu vết.
+- **G3** xong. Khóa `.ppk` đời 2 và 3 của PuTTY, ssh-agent của Windows và Pageant, `~/.ssh/config` do Notepad lưu (BOM, UTF-16, CRLF), đường dẫn có dấu và khoảng trắng, chuột phải để chép và dán,
+  Ctrl+R và F5 không tải lại trang, không nháy cửa sổ console, báo bằng hộp thoại khi máy thiếu WebView2. Server chậm thì `xray scan` và `xray diff` tự quét lại và chờ lâu hơn.
+- **Tự soi lại trước khi đóng gói**, đóng vai người trực lúc 3 giờ sáng. Lỗi thật đã sửa:
+  - Lần quét trước Docker trả lời chậm, lần sau trả lời kịp: container hỏng từ lâu bị báo là "vấn đề mới". Giờ chỉ so những gì cả hai lần đều nhìn thấy, và một nhóm không đọc được không còn làm mất dòng "đã hết" của các nhóm khác.
+  - Container cứ chạy lên rồi chết, quét trúng vài giây nó đang sống thì được khen là "đang chạy". Giờ vẫn báo khởi động lại liên tục, và so sánh ghi "khởi động lại thêm 12 lần".
+  - SQLite đi kèm có lỗ hổng CVE-2026-119375, đã nâng lên bản đã vá; `cargo audit` và `npm audit` sạch.
+  - `xray.exe` cần Visual C++ Redistributable mới chạy, giờ không cần.
+  - Che bí mật viết lại: thử trên 4.290 file cấu hình thật (306.922 dòng), chỉ khoảng 200 dòng bị đổi và đều là chỗ đáng che.

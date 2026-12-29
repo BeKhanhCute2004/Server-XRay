@@ -1,61 +1,117 @@
 # server-xray
 
-Bộ đồ nghề mang theo để điều tra một server Linux. Trỏ vào là thấy toàn cảnh bằng 3D, rồi bấm vào từng phần để đi sâu dần: phân vùng, thư mục, file, nội dung file. Service, container, tiến trình, port, card mạng, máy bên ngoài, CPU, RAM và ổ đĩa cũng vậy.
+Bộ đồ nghề mang theo để điều tra và thao tác trên server Linux, chạy trên Windows. Nối SSH vào là thấy cả máy bằng một cảnh 3D. Bấm vào từng phần để đi sâu dần: phân vùng, thư mục, file, nội dung file. Service, container, tiến trình, port, card mạng, máy bên ngoài, CPU, RAM và ổ đĩa cũng vậy. Cần sửa thì bật chế độ Thao tác: terminal, sửa file cấu hình, khởi động lại service.
 
-- **Không cài gì lên server.** Mọi thứ đi qua một kết nối SSH, script được gửi thẳng vào `sh`, không ghi file nào.
-- **Chỉ đọc.** Bản này chưa có lệnh nào làm thay đổi server.
-- **Dữ liệu ở lại máy bạn.** Giao diện chạy ở `127.0.0.1`, không gọi ra ngoài.
-- **Không phải hệ thống giám sát.** Nó không chạy nền và không lưu biểu đồ. Nó dành cho lúc bạn cần tìm ra chuyện gì đang xảy ra.
+- **Không cài gì lên server.** Mọi thứ đi qua một kết nối SSH. Script được gửi thẳng vào `sh`, không ghi file, không chạy nền.
+- **Mặc định chỉ xem.** Muốn thay đổi gì thì phải tự bật Thao tác, và lệnh nào cũng hiện ra trước khi chạy.
+- **Dữ liệu ở lại máy bạn.** Không gửi đi đâu, không cần tài khoản, không tự cập nhật ngầm.
+- **Không phải hệ thống giám sát.** Nó không chạy nền và không vẽ biểu đồ theo thời gian. Nó dành cho lúc bạn cần tìm ra chuyện gì đang xảy ra.
 
 ![Toàn cảnh máy ảo mẫu: máy bên ngoài, port, service, container, CPU, RAM, ổ đĩa](docs/toan-canh.png)
 
-| Vào một thư mục | Vào một container | Đọc một file |
-| --- | --- | --- |
-| ![Thư mục /etc vẽ thành các khối, rộng theo dung lượng](docs/thu-muc.png) | ![Container với tiến trình, log, volume và các lớp image](docs/container.png) | ![Nội dung file cấu hình nginx cùng metadata](docs/file.png) |
+| Vào một thư mục | Vào một container |
+| --- | --- |
+| ![Thư mục /etc vẽ thành các khối, rộng theo dung lượng](docs/thu-muc.png) | ![Container với tiến trình, log, volume và các lớp image](docs/container.png) |
+| **Khác gì so với hôm trước** | **Terminal, cảnh tự cập nhật sau mỗi lệnh** |
+| ![Danh sách thay đổi giữa hai lần quét, đánh dấu luôn trên cảnh 3D](docs/so-sanh.png) | ![Terminal nằm dưới cảnh 3D](docs/terminal.png) |
 
-## Xem thử không cần server
+## Cài đặt
 
-Mở `ui/dist/index.html` sau khi build. Trang này chạy offline và có sẵn một phiên ghi lại từ [máy ảo mẫu](samples/vm/README.md), trong đó có nhiều lỗi cố ý để tập điều tra.
+Cần Windows 10 hoặc 11, bản 64-bit.
 
-## Dùng với server thật
+| File | Dùng khi |
+| --- | --- |
+| `server-xray_1.0.0_x64-setup.exe` | Cài app có cửa sổ riêng. Cài cho tài khoản đang dùng nên không cần quyền admin |
+| `xray.exe` | Lệnh chạy trong PowerShell, một file duy nhất, không cần cài. `xray open` mở cùng giao diện đó trong trình duyệt |
 
-Cần [Rust](https://rustup.rs) 1.89 và [Node.js](https://nodejs.org) 22.12 trở lên để build. Hãy thử trên máy ảo của bạn trước, và chỉ soi server bạn được phép.
+Bản cài chưa được ký số nên lần đầu Windows sẽ hiện "Windows protected your PC". Bấm **More info** rồi **Run anyway**. App vẽ giao diện bằng WebView2, có sẵn trong Windows 11 và hầu hết Windows 10; máy nào thiếu thì bản cài tự tải về từ Microsoft.
 
-    cd ui && npm ci && npm run build && cd ..
-    cargo build --release -p xray
+## Dùng lần đầu
 
-    ./target/release/xray open user@10.0.0.5 --accept-new
+1. Mở app, gõ `user@10.0.0.5` hoặc chọn một tên có sẵn trong `~/.ssh/config`. Khóa SSH, bastion, sudo nằm trong phần mở rộng ngay bên dưới. Đặt tên thì lần sau có sẵn để bấm.
+2. Lần đầu nối tới một server, app hiện vân tay của nó để bạn đối chiếu. Đồng ý thì vân tay được lưu vào `~/.ssh/known_hosts`, dùng chung với lệnh `ssh`. Lần sau vân tay khác đi thì app từ chối nối.
+3. App hỏi mật khẩu, passphrase hoặc mã OTP nếu server cần. Khoảng một giây sau là thấy cảnh 3D.
+
+Chưa có server để thử thì bấm **Xem máy mẫu** ở màn hình đầu: một phiên ghi sẵn từ [máy ảo có nhiều lỗi cố ý](samples/vm/README.md) để tập điều tra.
+
+## Làm được gì
+
+**Nhìn toàn cảnh.** Ai đang nối vào, qua port nào, tới phần mềm nào, phần mềm đó dùng ổ đĩa nào. Chỗ có vấn đề được tô màu kèm lý do, cộng lại thành điểm sức khỏe. Lọc theo vấn đề, port mở ra ngoài, container; tìm theo tên, port, đường dẫn, PID, IP. Máy yếu hoặc cần in thì chuyển sang bản vẽ 2D.
+
+**Đi sâu từng chỗ.** Thư mục nào chiếm chỗ, file nào nặng nhất, nội dung file kèm metadata, log của một service, tiến trình và port bên trong container, luật firewall, chứng chỉ sắp hết hạn, file đã xóa mà chưa nhả chỗ.
+
+**Bảy bài điều tra có hướng dẫn.** Ổ đĩa đầy, máy chạy chậm, không vào được web, service chết, hết RAM, vừa thay đổi gì, nghi có người lạ.
+
+**So sánh.** Mỗi lần quét được lưu trên máy bạn. Chọn hai lần để thấy cái gì mới, mất, đổi: port, service, container, dung lượng (kèm dự đoán bao lâu nữa thì đầy), user, khóa SSH, sudoers, cron, gói phần mềm.
+
+**Thao tác.** Terminal dùng chung kết nối, cảnh 3D tự quét lại sau mỗi lệnh và đánh dấu chỗ vừa đổi. Sửa file có tô màu, xem khác biệt trước khi ghi, kiểm tra cú pháp (`nginx -t`, `sshd -t`...) và hoàn tác. Nút khởi động lại, dừng cho service, container và tiến trình.
+
+**Xuất ra file.** Ảnh cảnh 3D, bản vẽ PNG hoặc SVG, dữ liệu JSON mở lại được. Có chế độ ẩn danh, đổi tên server, người dùng, IP và tên miền thành tên giả.
+
+## Lệnh `xray`
 
 | Lệnh | Để làm gì |
 | --- | --- |
-| `xray open user@host` | Mở giao diện 3D, bấm tới đâu đọc tới đó |
-| `xray scan user@host` | Quét một lần, in ra JSON |
-| `xray look user@host CHỖ` | Đọc kỹ một chỗ, in ra JSON |
-| `xray record user@host -o FILE` | Ghi lại cả phiên để xem lúc không có mạng |
+| `xray open [SERVER]` | Mở giao diện trong trình duyệt |
+| `xray scan SERVER -o FILE` | Quét một lần, ghi kết quả ra JSON |
+| `xray look SERVER CHỖ` | Đọc kỹ một chỗ, ví dụ `svc:nginx.service` hoặc `dir:/etc` |
+| `xray diff SERVER` | Quét rồi so với lần quét đã lưu gần nhất |
+| `xray diff FILE FILE` | So hai kết quả quét |
+| `xray record SERVER -o FILE` | Ghi lại cả phiên để xem lúc không có mạng |
 | `xray script [CHỖ]` | In ra đúng đoạn script sẽ gửi lên server, để bạn đọc trước |
 
-`CHỖ` là một trong: `os`, `net`, `cpu`, `mem`, `disk:sda`, `nic:eth0`, `mnt:/data`, `dir:/etc`, `file:/etc/hosts`, `size:/var`, `big:/`, `grep:/etc:6379`, `pid:1`, `svc:nginx.service`, `ctr:TÊN`, `port:tcp:public:443`, `peer:10.0.0.5`.
+`xray help` liệt kê đủ tùy chọn. Trong Windows PowerShell hãy ghi ra file bằng `-o` thay cho `>`, vì `>` làm hỏng chữ tiếng Việt.
 
-**Đăng nhập** bằng ssh-agent, khóa trong `~/.ssh`, `-i KHÓA`, hoặc `--password` để gõ mật khẩu (chỉ giữ trong RAM). Chưa hỗ trợ máy trung gian (bastion).
+## An toàn
 
-**Quyền.** Tài khoản thường vẫn dùng được, chỗ nào không đọc được thì ghi rõ là thiếu quyền. `--sudo` đọc bằng quyền root qua sudo, và server sẽ ghi việc đó vào log sudo như bình thường.
+**Trên server còn lại gì.** Không file, không tiến trình nào của app. Ngoài app thì server vẫn tự ghi những gì nó luôn ghi: lần đăng nhập trong log của sshd, lệnh `sudo` trong log của sudo, giờ "đọc gần nhất" của file (khi đọc bằng root thì app tránh được). Nếu bạn dùng terminal thì shell của bạn ghi `.bash_history` như thường.
 
-## Những điều nên biết
+**Không làm nặng server.** Mọi lệnh chạy ở mức ưu tiên thấp nhất và có giới hạn thời gian. Một lần quét tốn khoảng 0,2 giây CPU, tối đa 4 kênh SSH cùng lúc. Những phép đo phải đi qua nhiều file (dung lượng thư mục, file nặng nhất) chỉ chạy khi bạn bấm.
 
-- Mật khẩu, khóa và token bị che trước khi lên màn hình. Không chắc bắt được hết, nên xem lại file phiên trước khi gửi cho ai. `--raw` tắt việc che.
-- Mỗi lệnh có giới hạn thời gian và chạy ở mức ưu tiên thấp nhất. Những phép đo phải đi qua nhiều file (dung lượng thư mục, file nặng nhất) chỉ chạy khi bạn bấm.
-- Tốc độ CPU, mạng và ổ đĩa được đo trong khoảng nửa giây tới một giây, nên chỉ là một khoảnh khắc.
-- Đọc file có thể làm server cập nhật giờ "đọc gần nhất" của file đó. Với quyền root, xray đọc theo cách không chạm vào giờ này.
+**Mật khẩu.** Mật khẩu SSH, sudo, passphrase và OTP chỉ nằm trong RAM, đóng app là mất.
+
+**Che bí mật.** Mật khẩu, token, khóa riêng trong dòng lệnh, file cấu hình và log bị che trước khi lên màn hình và trước khi lưu. Không cách che nào bắt được hết, nên xem lại file xuất trước khi gửi cho ai. Terminal và trình sửa file thì hiện nguyên văn, và không được lưu lại.
+
+**Chế độ Thao tác.** Bị khóa ngay trong phần lõi chứ không chỉ ẩn nút đi. Server đánh dấu production phải gõ lại tên mới bật được. Để yên 30 phút không có terminal nào mở thì tự về Chỉ xem. Lệnh nào đã chạy cũng có một dòng trong nhật ký trên máy bạn; nội dung file và chữ gõ trong terminal không vào nhật ký.
+
+**Dữ liệu trên máy bạn** nằm ở `%APPDATA%\server-xray`: danh sách server, các lần quét, nhật ký. File này không mã hóa, ai đọc được tài khoản Windows của bạn thì đọc được nó. Gỡ cài đặt sẽ hỏi có xóa luôn không.
+
+## Giới hạn đã biết
+
+- Server phải là Linux có `sh`, `awk`, `sed`. Đã thử trên Ubuntu 16.04 tới 24.04, Debian 10 tới 12, Rocky 8 và 9, CentOS 7, Alpine 3.20 và 3.25.
+- Tài khoản thường vẫn dùng được, nhưng thiếu log, chủ của port và container. Chỗ nào không đọc được đều ghi rõ.
+- Tốc độ CPU, mạng và ổ đĩa được đo trong khoảng nửa giây, nên chỉ là một khoảnh khắc.
+- Cảnh chỉ tự cập nhật ngay sau mỗi lệnh khi shell là bash. Shell khác thì cập nhật chậm hơn một chút.
+- Trong terminal, `tmux` và `vim` chạy được, nhưng chưa có truyền file, chuyển tiếp port hay X11.
+- Sửa được file chữ tới 1 MB, mỗi lần một file. Mỗi lúc xem một server, các server khác vẫn mở ở phía sau.
+- Chưa ký số, chưa tự cập nhật, chưa có bản cho Windows trên chip ARM.
+
+## Build từ mã nguồn
+
+Cần [Rust](https://rustup.rs) 1.97, [Node.js](https://nodejs.org) 22.12 trở lên và Build Tools của Visual Studio (phần C++).
+
+    cd ui
+    npm ci
+    npm run build
+    cd ..\crates\desktop
+    node ..\..\ui\node_modules\@tauri-apps\cli\tauri.js build
+    cd ..\..
+    cargo build --release -p xray
+
+Bản cài nằm ở `target\release\bundle\nsis`, lệnh dòng lệnh ở `target\release\xray.exe`.
 
 ## Cấu trúc
 
-- `crates/core`: các script chỉ đọc, bộ phân tích, luật chấm điểm, phần che mật khẩu
-- `crates/cli`: kết nối SSH, lệnh `xray`, máy chủ nhỏ trên `127.0.0.1` cho giao diện
-- `ui`: cảnh 3D, trình đọc file và log, bảng, các bài điều tra (React, Three.js)
-- `samples`: phiên ghi sẵn và cách dựng máy ảo mẫu
+| Thư mục | Bên trong |
+| --- | --- |
+| `crates/core` | Script chỉ đọc gửi lên server, bộ phân tích, chấm điểm, so sánh, che bí mật. Không có I/O |
+| `crates/engine` | SSH, đăng nhập, phiên, terminal, thao tác, SQLite, và một bộ API duy nhất cho mọi giao diện |
+| `crates/desktop` | App Windows (Tauri 2), gọi thẳng engine, không mở port nào |
+| `crates/cli` | Lệnh `xray`, và máy chủ nhỏ trên `127.0.0.1` cho `xray open` |
+| `ui` | Giao diện: React, three.js, xterm.js, CodeMirror, đóng thành một file HTML |
+| `tests` | Kiểm thử với 13 server Linux trong container và bằng cách bấm giao diện thật |
+| `samples` | Phiên mẫu và cách dựng lại máy ảo mẫu |
 
-`cargo test` chạy các kiểm tra, dùng câu trả lời thật của máy ảo mẫu. Một kiểm tra đi qua mọi script để chắc rằng chúng không ghi gì lên server.
+Kiểm tra trước khi sửa gì: `cargo test`, `cargo clippy --all-targets -- -D warnings`, và `npm run check` trong `ui`. Cách chạy phần kiểm thử với server thật nằm ở [tests/e2e/README.md](tests/e2e/README.md).
 
-## Chưa có
-
-Terminal, các thao tác thay đổi server (khởi động lại service, sửa file cấu hình), so sánh hai lần quét, xuất Blueprint PNG/SVG, bản cài đặt cho máy tính.
+Tài liệu khác: [SPEC](SPEC.md) mô tả sản phẩm và những luật không được phá, [DECISIONS](DECISIONS.md) ghi lý do của từng lựa chọn, [PROGRESS](PROGRESS.md) ghi kết quả đo.

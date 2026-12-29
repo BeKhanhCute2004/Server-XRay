@@ -67,13 +67,7 @@ pub fn data_dir() -> Option<PathBuf> {
     if let Some(p) = var("XRAY_DATA") {
         return Some(p);
     }
-    let base = if cfg!(windows) {
-        var("APPDATA")
-    } else if cfg!(target_os = "macos") {
-        home().map(|h| h.join("Library/Application Support"))
-    } else {
-        var("XDG_DATA_HOME").or_else(|| home().map(|h| h.join(".local/share")))
-    };
+    let base = if cfg!(windows) { var("APPDATA") } else { var("XDG_DATA_HOME").or_else(|| home().map(|h| h.join(".local/share"))) };
     base.map(|b| b.join("server-xray"))
 }
 

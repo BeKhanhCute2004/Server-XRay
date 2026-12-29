@@ -1,6 +1,9 @@
 [workspace]
-members = ["crates/core", "crates/cli"]
+members = ["crates/core", "crates/engine", "crates/cli"]
 resolver = "2"
+
+[workspace.package]
+version = "1.0.0"
 
 [profile.release]
 strip = true

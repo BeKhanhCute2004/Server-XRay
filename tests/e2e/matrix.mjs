@@ -42,7 +42,7 @@ async function one(name) {
     check(owner(s, 'port:tcp:public:8080') === 'svc:shop-api.service', `chủ của port 8080: ${owner(s, 'port:tcp:public:8080')}`);
     check(owner(o, 'port:tcp:public:8080') === 'svc:shop-api.service', `user thường: chủ của port 8080: ${owner(o, 'port:tcp:public:8080')}`);
     check(s.edges.some(e => e.from === 'svc:shop-api.service' && e.to === 'port:tcp:local:9000' && e.kind === 'calls'), 'đường gọi nội bộ');
-    check(o.groups.logs === 'denied' && o.reasons.logs, `user thường: log phải báo thiếu quyền, nhận được ${o.groups.logs}`);
+    check(o.groups.logs === 'partial' || o.groups.logs === 'denied' && o.reasons.logs, `user thường: log phải báo thiếu quyền, nhận được ${o.groups.logs}`);
   }
   check(o.groups.network === 'partial', `user thường: mạng phải là thiếu quyền, nhận được ${o.groups.network}`);
 

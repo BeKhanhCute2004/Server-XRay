@@ -1,100 +1,112 @@
+mod ask;
 mod serve;
-mod ssh;
-mod work;
 
 use anyhow::{anyhow, bail, Context, Result};
-use ssh::{Conn, Target};
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Instant;
 use xray_core::look::Ask;
+use xray_engine::conn::Conn;
+use xray_engine::sshconf::{Config, Spec};
+use xray_engine::store::{data_dir, Store};
+use xray_engine::{work, Engine};
 
-const USAGE: &str = "xray: soi một server Linux qua SSH, chỉ đọc
+const USAGE: &str = "xray: soi một server Linux qua SSH
 
-  xray open   [user@]host[:port]            mở giao diện 3D, bấm tới đâu đọc tới đó
-  xray scan   [user@]host[:port]            quét một lần, in ra JSON
-  xray look   [user@]host[:port] CHỖ        đọc kỹ một chỗ, in ra JSON
-  xray record [user@]host[:port] -o FILE    ghi lại cả phiên để xem lúc không có mạng
+  xray open   [SERVER]                      mở giao diện, kết nối ngay nếu có SERVER
+  xray scan   SERVER                        quét một lần, in ra JSON
+  xray look   SERVER CHỖ                    đọc kỹ một chỗ, in ra JSON
+  xray record SERVER -o FILE                ghi lại cả phiên để xem lúc không có mạng
   xray script [CHỖ]                         in ra đúng đoạn script sẽ gửi lên server
   xray parse  FILE                          phân tích kết quả thô đã lưu
 
+SERVER là [user@]host[:port] hoặc một tên trong ~/.ssh/config
 CHỖ là một trong: os net cpu mem disk:sda nic:eth0 mnt:/data dir:/etc file:/etc/hosts
   size:/var big:/ grep:/etc:6379 pid:1 svc:nginx.service ctr:TÊN port:tcp:public:443 peer:10.0.0.5
 
   -i KHÓA       dùng khóa SSH này
-  --password    hỏi mật khẩu SSH, chỉ giữ trong RAM
+  -J MÁY        đi qua máy trung gian (user@host:port, nhiều máy cách nhau bằng dấu phẩy)
   --sudo        đọc bằng quyền root qua sudo (server sẽ ghi lại trong log sudo)
   --accept-new  tin host key ở lần kết nối đầu tiên và lưu vào known_hosts
   --raw         không che các giá trị giống mật khẩu
   --port SỐ     port trên máy này cho lệnh open
   --no-browser  chỉ in đường dẫn, không tự mở trình duyệt
+  --no-store    không lưu gì xuống ổ đĩa
   --also CHỖ    thêm vào phiên ghi (lặp lại được)
   --only        chỉ ghi toàn cảnh và những chỗ nêu bằng --also
   --minutes SỐ  thời gian ghi tối đa, mặc định 5";
 
-fn target(dest: String, user: Option<String>) -> Result<(String, String, u16)> {
-    let (user, rest) = match dest.rsplit_once('@') {
-        Some((u, r)) => (u.to_string(), r.to_string()),
-        None => (user.context("cần user@host")?, dest),
-    };
-    // Only host:port; a bare IPv6 address has several colons.
-    let (host, port) = match rest.split_once(':') {
-        Some((h, p)) if !p.contains(':') => (h.to_string(), p.parse().context("port không hợp lệ")?),
-        _ => (rest, 22),
-    };
-    if host.is_empty() || user.is_empty() {
-        bail!("cần user@host")
+#[tokio::main]
+async fn main() {
+    if let Err(e) = run().await {
+        eprintln!("Lỗi: {}", xray_engine::explain(&e).text);
+        std::process::exit(1);
     }
-    Ok((user, host, port))
 }
 
-#[tokio::main]
-async fn main() -> Result<()> {
+async fn run() -> Result<()> {
     let mut a = std::env::args().skip(1);
     let cmd = a.next().unwrap_or_default();
     let (mut free, mut also) = (Vec::new(), Vec::new());
-    let (mut key, mut out, mut port, mut minutes) = (None, None, 0, 5);
-    let (mut password, mut sudo, mut accept_new, mut raw, mut browser, mut only) = (false, false, false, false, true, false);
+    let (mut key, mut jump, mut out, mut port, mut minutes) = (None, None, None, 0, 5);
+    let (mut sudo, mut accept_new, mut raw, mut browser, mut only, mut keep) = (false, false, false, true, false, true);
     while let Some(x) = a.next() {
         let mut value = || a.next().ok_or_else(|| anyhow!("{x} cần một giá trị"));
         match x.as_str() {
             "-i" => key = Some(PathBuf::from(value()?)),
+            "-J" => jump = Some(value()?),
             "-o" => out = Some(PathBuf::from(value()?)),
             "--port" => port = value()?.parse().context("port không hợp lệ")?,
             "--minutes" => minutes = value()?.parse().context("số phút không hợp lệ")?,
             "--also" => also.push(value()?),
-            "--password" => password = true,
             "--sudo" => sudo = true,
             "--accept-new" => accept_new = true,
             "--raw" => raw = true,
             "--only" => only = true,
             "--no-browser" => browser = false,
+            "--no-store" => keep = false,
             _ if x.starts_with('-') => bail!("không hiểu {x}\n\n{USAGE}"),
             _ => free.push(x),
         }
     }
     let mut free = free.into_iter();
+    let mut need = || free.next().ok_or_else(|| anyhow!("thiếu tham số\n\n{USAGE}"));
     match cmd.as_str() {
         "script" => match free.next() {
             Some(id) => {
-                print!("{}", String::from_utf8_lossy(&xray_core::look::plan(&Ask { raw, ..Ask::new(&id) }, "NGẪU_NHIÊN").map_err(|e| anyhow!(e))?))
+                let s = xray_core::look::plan(&Ask { raw, ..Ask::new(&id) }, "NGẪU_NHIÊN").map_err(|e| anyhow!(e))?;
+                print!("{}", String::from_utf8_lossy(&s))
             }
             None => print!("{}", xray_core::SCAN_SCRIPT),
         },
-        "parse" => {
-            println!("{}", serde_json::to_string_pretty(&work::parse(&std::fs::read_to_string(free.next().ok_or_else(|| anyhow!(USAGE))?)?)?)?)
+        "parse" => println!("{}", serde_json::to_string_pretty(&work::parse(&std::fs::read_to_string(need()?)?)?)?),
+        "open" => {
+            let to = free.next();
+            if let Some(t) = &to {
+                Spec::parse(t)?;
+            }
+            let store = Store::open(if keep { data_dir() } else { None });
+            if let Some(t) = store.trouble.as_ref().filter(|_| keep) {
+                eprintln!("Không lưu được lịch sử xuống ổ đĩa ({t}), nên chỉ giữ trong RAM lần này.");
+            }
+            serve::open(Engine::new(store), to.as_deref(), port, browser).await?;
         }
-        "open" | "scan" | "look" | "record" => {
-            let me = std::env::var("USER").or_else(|_| std::env::var("USERNAME")).ok();
-            let (user, host, ssh_port) = target(free.next().ok_or_else(|| anyhow!(USAGE))?, me)?;
-            let place = if cmd == "look" { Some(free.next().ok_or_else(|| anyhow!(USAGE))?) } else { None };
+        "scan" | "look" | "record" => {
+            let spec = Spec { key, jump, ..Spec::parse(&need()?)? };
+            let place = if cmd == "look" { Some(need()?) } else { None };
             if cmd == "record" && out.is_none() {
                 bail!("record cần -o FILE")
             }
-            let c = Conn::open(Target { user, host, port: ssh_port, key, password, accept_new, sudo }).await?;
+            let ask = ask::Terminal { accept_new };
+            let c = Conn::open(Config::load().route(&spec)?, &ask).await?;
+            if sudo {
+                c.elevate(&ask).await?;
+            }
             match cmd.as_str() {
-                "open" => return serve::open(c, port, browser).await,
                 "scan" => {
+                    let t = Instant::now();
                     let r = work::scan_raw(&c, work::WAIT).await?;
+                    eprintln!("Quét xong trong {} ms, nhận {} KB", t.elapsed().as_millis(), r.len() / 1024);
                     if raw {
                         print!("{r}")
                     } else {
@@ -109,7 +121,7 @@ async fn main() -> Result<()> {
                 }
                 _ => {
                     let c = Arc::new(c);
-                    let s = work::record(c.clone(), also, only, minutes).await?;
+                    let s = work::record(c.clone(), also, only, minutes, |t| eprintln!("{t}")).await?;
                     c.close().await;
                     let p = out.unwrap();
                     std::fs::write(&p, serde_json::to_vec(&s)?)?;
@@ -117,7 +129,9 @@ async fn main() -> Result<()> {
                 }
             }
         }
-        _ => println!("{USAGE}"),
+        "" | "help" | "--help" | "-h" => println!("{USAGE}"),
+        "version" | "--version" | "-V" => println!("xray {}", xray_engine::VERSION),
+        _ => bail!("không có lệnh {cmd}\n\n{USAGE}"),
     }
     Ok(())
 }

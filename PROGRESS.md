@@ -61,3 +61,9 @@ Không máy nào còn file hay tiến trình sau khi quét, kể cả khi ngắt
 | Không có quyền dùng Docker | nhóm container ghi "thiếu quyền" kèm câu báo của Docker |
 | `hidepid=2` | nhóm tiến trình ghi "thiếu quyền", port và service vẫn thấy |
 | 1.500 tiến trình, 6.000 đầu kết nối | 1,0 giây, nhận 824 KB |
+
+- **A2, C1, C2, C3, D1** xong phần engine. `crates/engine` giữ kết nối, đăng nhập, lịch sử; dòng lệnh và trang web gọi chung một hàm `Engine::call`.
+  60 unit test qua, trong đó 12 bài đăng nhập chạy với server SSH dựng ngay trong test: host key mới và host key bị đổi, passphrase chỉ hỏi khi server muốn khóa đó,
+  khóa rồi OTP, mật khẩu rồi OTP, bastion, server chỉ cho 2 phiên, lệnh treo, đứt mạng, gõ chậm quá hạn, thuật toán cũ.
+  `tests/e2e/connect.mjs` chạy 34 kiểm tra với sshd thật: mật khẩu, khóa kèm mật khẩu, `MaxSessions 1`, sudo, ssh-agent, ProxyJump, ProxyCommand, sshd giết phiên rồi tự nối lại,
+  hồ sơ, lịch sử, không có mật khẩu nào trên ổ đĩa. Lỗi thật đã sửa: làn SSH được trả lại trước khi kênh cũ đóng hẳn nên server `MaxSessions` thấp từ chối nhầm.

@@ -1,40 +1,40 @@
-//! `xray open`: the page and a small read-only API, for this computer only.
+//! `xray open`: the page and its API, for this computer only.
 
-use crate::{ssh::Conn, work};
 use anyhow::Result;
-use axum::extract::{Query, Request, State};
-use axum::http::{header, HeaderValue, StatusCode};
+use axum::body::Bytes;
+use axum::extract::{DefaultBodyLimit, Path, Request, State};
+use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{Html, IntoResponse, Response};
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Json, Router};
-use serde::Deserialize;
-use serde_json::json;
+use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
-use xray_core::look::Ask;
+use xray_engine::{explain, work::nonce, Engine, Fail};
 
 const PAGE: &str = include_str!(concat!(env!("OUT_DIR"), "/index.html"));
 
 struct App {
-    conn: Conn,
+    engine: Arc<Engine>,
+    /// Stands in the address that opens the page, and works once: other people on this computer may see that address.
+    ticket: Mutex<Option<String>>,
     key: String,
     hosts: [String; 2],
-    names: Mutex<work::Names>,
 }
 
-fn head(r: &Request, k: &str) -> String {
-    r.headers().get(k).and_then(|v| v.to_str().ok()).unwrap_or("").to_string()
+fn head<'a>(h: &'a HeaderMap, k: &str) -> &'a str {
+    h.get(k).and_then(|v| v.to_str().ok()).unwrap_or("")
 }
 
 /// Only this page may talk to the API. A website open in the same browser can neither send the
-/// key header nor pass the Host check, so it cannot read the server through this port.
+/// key header nor pass the Host check, so it cannot reach a server through this port.
 async fn guard(State(a): State<Arc<App>>, req: Request, next: Next) -> Response {
-    let (host, key) = (head(&req, "host"), head(&req, "x-xray-key"));
-    if !a.hosts.contains(&host) {
+    if !a.hosts.iter().any(|h| h == head(req.headers(), "host")) {
         return (StatusCode::FORBIDDEN, "sai địa chỉ").into_response();
     }
-    if req.uri().path().starts_with("/api/") && key != a.key {
-        return fail(StatusCode::UNAUTHORIZED, "Phiên này đã hết hạn. Mở lại bằng đường dẫn mà lệnh xray open in ra.");
+    let path = req.uri().path();
+    if path.starts_with("/api/") && path != "/api/enter" && head(req.headers(), "x-xray-key") != a.key {
+        return refuse(StatusCode::UNAUTHORIZED, Fail { code: "key", text: "Trang này đã hết hạn. Chạy lại xray open để có đường dẫn mới.".into() });
     }
     let mut r = next.run(req).await;
     let set = [
@@ -50,81 +50,84 @@ async fn guard(State(a): State<Arc<App>>, req: Request, next: Next) -> Response 
     r
 }
 
-fn fail(code: StatusCode, text: impl std::fmt::Display) -> Response {
-    (code, Json(json!({ "error": text.to_string() }))).into_response()
+fn refuse(code: StatusCode, f: Fail) -> Response {
+    (code, Json(json!({ "error": f.text, "code": f.code }))).into_response()
 }
 
-#[derive(Deserialize)]
-struct How {
-    #[serde(default)]
-    patient: bool,
-}
-
-async fn scan(State(a): State<Arc<App>>, Query(how): Query<How>) -> Response {
-    match work::scan_raw(&a.conn, if how.patient { work::PATIENT } else { work::WAIT }).await.and_then(|r| work::parse(&r)) {
-        Ok(s) => {
-            *a.names.lock().unwrap() = work::names(&s);
-            Json(json!({ "schema": 3, "target": a.conn.name(), "snapshot": s })).into_response()
-        }
-        Err(e) => fail(StatusCode::BAD_GATEWAY, format!("{e:#}")),
+/// Trades the one-time ticket for the key of this run.
+async fn enter(State(a): State<Arc<App>>, h: HeaderMap) -> Response {
+    let mut t = a.ticket.lock().unwrap();
+    if t.is_some() && t.as_deref() == Some(head(&h, "x-xray-ticket")) {
+        *t = None;
+        return Json(json!({ "key": a.key })).into_response();
     }
+    refuse(StatusCode::UNAUTHORIZED, Fail { code: "key", text: "Đường dẫn này đã được dùng rồi. Chạy lại xray open để có đường dẫn mới.".into() })
 }
 
-#[derive(Deserialize)]
-struct Place {
-    id: String,
-    at: Option<String>,
-    #[serde(default)]
-    raw: bool,
-}
-
-async fn look(State(a): State<Arc<App>>, Query(p): Query<Place>) -> Response {
-    let ask = Ask { at: p.at, raw: p.raw, ..Ask::new(&p.id) };
-    if let Err(e) = xray_core::look::plan(&ask, "") {
-        return fail(StatusCode::BAD_REQUEST, e);
-    }
-    let names = a.names.lock().unwrap().clone();
-    match work::look(&a.conn, &ask, &names).await {
-        Ok(d) => Json(d).into_response(),
-        Err(e) => fail(StatusCode::BAD_GATEWAY, format!("{e:#}")),
+async fn call(State(a): State<Arc<App>>, Path(method): Path<String>, body: Bytes) -> Response {
+    let args = if body.is_empty() { Ok(Value::Object(Default::default())) } else { serde_json::from_slice(&body) };
+    let r = match args {
+        Ok(v) => a.engine.call(&method, v).await,
+        Err(e) => Err(xray_engine::fail("bad_request", e.to_string())),
+    };
+    match r {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => refuse(StatusCode::BAD_GATEWAY, explain(&e)),
     }
 }
 
 fn show(url: &str) {
-    let r = if cfg!(target_os = "windows") {
-        std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", url]).spawn()
-    } else if cfg!(target_os = "macos") {
-        std::process::Command::new("open").arg(url).spawn()
+    let mut c = if cfg!(target_os = "windows") {
+        let mut c = std::process::Command::new("rundll32");
+        c.arg("url.dll,FileProtocolHandler");
+        c
     } else {
-        std::process::Command::new("xdg-open").arg(url).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn()
+        std::process::Command::new(if cfg!(target_os = "macos") { "open" } else { "xdg-open" })
     };
-    if r.is_err() {
+    if c.arg(url).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().is_err() {
         eprintln!("Không tự mở được trình duyệt, bạn dán đường dẫn trên vào nha.");
     }
 }
 
-pub async fn open(conn: Conn, port: u16, browser: bool) -> Result<()> {
+/// `to`: a server to connect to as soon as the page is open.
+pub async fn open(engine: Arc<Engine>, to: Option<&str>, port: u16, browser: bool) -> Result<()> {
     let l = tokio::net::TcpListener::bind(("127.0.0.1", port)).await?;
     let port = l.local_addr()?.port();
-    let key = work::nonce();
-    // After # the browser keeps the key to itself: it is never sent in a request line.
-    let url = format!("http://127.0.0.1:{port}/#k={key}");
-    println!("Đang xem {}\n{url}\nBấm Ctrl+C để đóng.", conn.name());
+    let ticket = nonce();
+    // After # the browser keeps the ticket to itself: it is never sent in a request line.
+    let mut url = format!("http://127.0.0.1:{port}/#t={ticket}");
+    if let Some(to) = to {
+        url += "&to=";
+        for b in to.bytes() {
+            if b.is_ascii_alphanumeric() || b"-_.~@:".contains(&b) {
+                url.push(b as char)
+            } else {
+                url += &format!("%{b:02X}")
+            }
+        }
+    }
+    println!("{url}\nĐường dẫn dùng được một lần. Bấm Ctrl+C để đóng.");
     if browser {
         show(&url)
     }
-    let app = Arc::new(App { conn, key, hosts: [format!("127.0.0.1:{port}"), format!("localhost:{port}")], names: Mutex::default() });
+    let app = Arc::new(App {
+        engine: engine.clone(),
+        ticket: Mutex::new(Some(ticket)),
+        key: nonce(),
+        hosts: [format!("127.0.0.1:{port}"), format!("localhost:{port}")],
+    });
     let r = Router::new()
         .route("/", get(|| async { Html(PAGE) }))
-        .route("/api/scan", get(scan))
-        .route("/api/look", get(look))
+        .route("/api/enter", post(enter))
+        .route("/api/{method}", post(call))
+        .layer(DefaultBodyLimit::max(24 * 1024 * 1024))
         .layer(middleware::from_fn_with_state(app.clone(), guard))
-        .with_state(app.clone());
+        .with_state(app);
     axum::serve(l, r)
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;
         })
         .await?;
-    app.conn.close().await;
+    engine.close().await;
     Ok(())
 }

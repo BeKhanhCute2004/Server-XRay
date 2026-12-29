@@ -1,11 +1,12 @@
-//! What the commands do with a connection: scan, look closer, and record a whole session.
+//! What is done with a connection: scan, look closer, and record a whole session.
 
-use crate::ssh::Conn;
-use anyhow::{anyhow, bail, Result};
+use crate::conn::Conn;
+use crate::{fail, now};
+use anyhow::Result;
 use serde::Serialize;
 use std::collections::{BTreeMap, BinaryHeap, HashMap, HashSet};
 use std::sync::Arc;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 use xray_core::look::{self, Ask, Detail};
 use xray_core::{GroupStatus, Kind, Snapshot};
 
@@ -17,12 +18,12 @@ pub fn nonce() -> String {
 
 pub fn parse(raw: &str) -> Result<Snapshot> {
     if !raw.contains("@@XRAY host") {
-        bail!("server không trả về dữ liệu quét. Tài khoản này có thể không được phép chạy lệnh");
+        return Err(fail("refused", "Server không trả về dữ liệu quét. Tài khoản này có thể không được phép chạy lệnh."));
     }
     if let Some(x) = xray_core::other_system(raw) {
-        bail!("server này chạy {x}. Bản này chỉ soi được server Linux");
+        return Err(fail("refused", format!("Server này chạy {x}. Bản này chỉ soi được server Linux.")));
     }
-    Ok(xray_core::parse(raw, SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs()))
+    Ok(xray_core::parse(raw, now()))
 }
 
 /// `wait` is how many seconds one command on the server may take before it is given up.
@@ -30,10 +31,8 @@ pub const WAIT: u64 = 2;
 pub const PATIENT: u64 = 10;
 
 pub async fn scan_raw(c: &Conn, wait: u64) -> Result<String> {
-    let t = Instant::now();
     let script = format!("W={wait}\n{}", xray_core::SCAN_SCRIPT);
     let out = c.run(script.as_bytes(), Duration::from_secs(10 + wait * 5)).await?;
-    eprintln!("Quét xong trong {} ms, nhận {} KB", t.elapsed().as_millis(), out.len() / 1024);
     Ok(String::from_utf8_lossy(&out).into_owned())
 }
 
@@ -46,7 +45,7 @@ pub fn names(s: &Snapshot) -> Names {
 
 pub async fn look(c: &Conn, ask: &Ask, names: &Names) -> Result<Detail> {
     let n = nonce();
-    let script = look::plan(ask, &n).map_err(|e| anyhow!(e))?;
+    let script = look::plan(ask, &n).map_err(|e| fail("bad_request", e))?;
     let t = Instant::now();
     let out = c.run(&script, Duration::from_secs(40)).await?;
     let mut d = look::read(ask, &n, &out, t.elapsed().as_millis() as u64);
@@ -139,10 +138,10 @@ fn shorten(d: &mut Detail) {
 
 /// Scans, then follows links outwards from every part until the limits are reached.
 /// `only`: read just the places in `extra`, instead of everything the scan names and what it leads to.
-pub async fn record(c: Arc<Conn>, extra: Vec<String>, only: bool, minutes: u64) -> Result<Session> {
+pub async fn record(c: Arc<Conn>, extra: Vec<String>, only: bool, minutes: u64, say: impl Fn(String)) -> Result<Session> {
     let mut snapshot = parse(&scan_raw(&c, WAIT).await?)?;
     if snapshot.groups.values().any(|g| *g == GroupStatus::Timeout) {
-        eprintln!("Server đang chậm, quét lại và chờ lâu hơn");
+        say("Server đang chậm, quét lại và chờ lâu hơn".into());
         snapshot = parse(&scan_raw(&c, PATIENT).await?)?;
     }
     let names = Arc::new(names(&snapshot));
@@ -224,10 +223,10 @@ pub async fn record(c: Arc<Conn>, extra: Vec<String>, only: bool, minutes: u64) 
                 shorten(&mut d);
                 details.insert(id, d);
                 if details.len() % 25 == 0 {
-                    eprintln!("Đã đọc {} chỗ", details.len())
+                    say(format!("Đã đọc {} chỗ", details.len()))
                 }
             }
-            Err(e) => eprintln!("Bỏ qua {id}: {e:#}"),
+            Err(e) => say(format!("Bỏ qua {id}: {e:#}")),
         }
     }
     Ok(Session { schema: 3, target: c.name(), snapshot, details })

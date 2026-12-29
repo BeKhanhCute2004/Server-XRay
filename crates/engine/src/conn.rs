@@ -1,0 +1,313 @@
+//! One login, shared by everything that talks to the server. Nothing is installed or left there.
+
+use crate::login::{self, Asker, Line, Memory, Nobody, Question};
+use crate::sshconf::Hop;
+use crate::{fail, Fail};
+use anyhow::{Context, Result};
+use russh::client::Msg;
+use russh::{Channel, ChannelMsg, ChannelReadHalf, ChannelWriteHalf, Pty, Sig};
+use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
+use zeroize::Zeroizing;
+
+const MAX_OUTPUT: usize = 16 * 1024 * 1024;
+/// Things open on the server at the same time, the terminal included. sshd allows ten unless told otherwise.
+const LANES: usize = 4;
+
+enum Sudo {
+    /// NOPASSWD in sudoers
+    Free,
+    Password(Zeroizing<String>),
+}
+
+pub struct Conn {
+    pub route: Vec<Hop>,
+    pub banner: String,
+    memory: tokio::sync::Mutex<Memory>,
+    lines: tokio::sync::Mutex<Arc<Vec<Line>>>,
+    gate: Arc<Semaphore>,
+    /// Shrinks when the server turns out to allow fewer.
+    lanes: AtomicUsize,
+    /// Held for long by terminals
+    held: Arc<AtomicUsize>,
+    sudo: Mutex<Option<Sudo>>,
+    used: Mutex<Instant>,
+}
+
+#[derive(Default, Debug)]
+pub struct Output {
+    pub out: Vec<u8>,
+    pub err: String,
+    pub code: Option<u32>,
+}
+
+/// Closes the channel when the work is dropped half way, so the server ends the command too.
+pub struct Writer {
+    half: Option<ChannelWriteHalf<Msg>>,
+    held: Option<Arc<AtomicUsize>>,
+    lane: Option<OwnedSemaphorePermit>,
+}
+impl Writer {
+    fn half(&self) -> &ChannelWriteHalf<Msg> {
+        self.half.as_ref().unwrap()
+    }
+    pub async fn send(&self, data: Vec<u8>) -> Result<()> {
+        Ok(self.half().data_bytes(data).await?)
+    }
+    pub async fn resize(&self, cols: u32, rows: u32) -> Result<()> {
+        Ok(self.half().window_change(cols, rows, 0, 0).await?)
+    }
+}
+impl Drop for Writer {
+    fn drop(&mut self) {
+        if let Some(h) = &self.held {
+            h.fetch_sub(1, SeqCst);
+        }
+        if let (Some(h), lane, Ok(rt)) = (self.half.take(), self.lane.take(), tokio::runtime::Handle::try_current()) {
+            rt.spawn(async move {
+                let _ = h.signal(Sig::TERM).await;
+                let _ = h.close().await;
+                // Only now may the next one open, or the server would still count this one.
+                drop(lane);
+            });
+        }
+    }
+}
+
+fn lost() -> anyhow::Error {
+    fail("network", "Mất kết nối giữa chừng.")
+}
+
+impl Conn {
+    pub async fn open(route: Vec<Hop>, ask: &dyn Asker) -> Result<Conn> {
+        let mut memory = Memory::default();
+        let lines = login::open(&route, &mut memory, ask).await?;
+        Ok(Conn {
+            banner: lines.last().map(|l| l.banner.clone()).unwrap_or_default(),
+            route,
+            memory: tokio::sync::Mutex::new(memory),
+            lines: tokio::sync::Mutex::new(Arc::new(lines)),
+            gate: Arc::new(Semaphore::new(LANES)),
+            lanes: AtomicUsize::new(LANES),
+            held: Default::default(),
+            sudo: Mutex::new(None),
+            used: Mutex::new(Instant::now()),
+        })
+    }
+
+    pub fn server(&self) -> &Hop {
+        self.route.last().expect("a route ends at the server")
+    }
+    pub fn user(&self) -> &str {
+        &self.server().user
+    }
+    pub fn name(&self) -> String {
+        let h = self.server();
+        format!("{}@{}{}", h.user, h.alias, if h.port == 22 { String::new() } else { format!(":{}", h.port) })
+    }
+    pub fn is_root(&self) -> bool {
+        self.user() == "root" || self.sudo.lock().unwrap().is_some()
+    }
+
+    /// Replaces a dead line. Several callers may notice at once; only the first one dials.
+    async fn reopen(&self, dead: &Arc<Vec<Line>>, ask: &dyn Asker) -> Result<Arc<Vec<Line>>> {
+        let mut now = self.lines.lock().await;
+        if Arc::ptr_eq(&now, dead) {
+            let mut m = self.memory.lock().await;
+            *now = Arc::new(login::open(&self.route, &mut m, ask).await?);
+            *self.used.lock().unwrap() = Instant::now();
+        }
+        Ok(now.clone())
+    }
+
+    /// Logs in again with a person at hand, after the server asked for something only they know.
+    pub async fn relogin(&self, ask: &dyn Asker) -> Result<()> {
+        self.memory.lock().await.fresh();
+        let now = self.lines.lock().await.clone();
+        self.reopen(&now, ask).await.map(|_| ())
+    }
+
+    async fn live(&self) -> Result<Arc<Vec<Line>>> {
+        let now = self.lines.lock().await.clone();
+        let last = &now.last().context("no line")?.handle;
+        // A laptop that slept, or a VPN that changed, leaves a line that looks open but leads nowhere.
+        let idle = self.used.lock().unwrap().elapsed() > Duration::from_secs(15);
+        if last.is_closed() || idle && tokio::time::timeout(Duration::from_secs(4), last.send_ping()).await.is_err() {
+            return self.reopen(&now, &Nobody).await;
+        }
+        *self.used.lock().unwrap() = Instant::now();
+        Ok(now)
+    }
+
+    async fn channel(&self, wait: Duration) -> Result<(Channel<Msg>, OwnedSemaphorePermit)> {
+        let taken = || fail("busy", "Server chỉ cho rất ít phiên cùng lúc (MaxSessions) và terminal đang giữ hết. Đóng terminal rồi thử lại.");
+        for _ in 0..LANES + 2 {
+            if self.held.load(SeqCst) >= self.lanes.load(SeqCst) {
+                return Err(taken());
+            }
+            let lane = tokio::time::timeout(wait, self.gate.clone().acquire_owned())
+                .await
+                .map_err(|_| fail("busy", "Server đang bận trả lời các câu hỏi trước, thử lại sau một chút."))??;
+            let line = self.live().await?;
+            match tokio::time::timeout(Duration::from_secs(10), line.last().unwrap().handle.channel_open_session()).await {
+                Ok(Ok(ch)) => return Ok((ch, lane)),
+                Ok(Err(russh::Error::ChannelOpenFailure(_))) => {
+                    // The server allows fewer sessions than hoped for: carry on with one lane less.
+                    if self.lanes.try_update(SeqCst, SeqCst, |n| (n > 1).then(|| n - 1)).is_ok() {
+                        lane.forget();
+                    } else {
+                        tokio::time::sleep(Duration::from_millis(300)).await;
+                    }
+                }
+                _ => {
+                    self.reopen(&line, &Nobody).await?;
+                }
+            }
+        }
+        Err(fail("refused", "Server cho đăng nhập nhưng không cho mở phiên chạy lệnh."))
+    }
+
+    /// Runs one command and collects what it says. Never tried twice: the command may change something.
+    pub async fn exec(&self, command: &str, stdin: &[u8], limit: Duration) -> Result<Output> {
+        let (ch, lane) = self.channel(limit).await?;
+        self.collect(ch, lane, command, stdin, limit).await
+    }
+
+    async fn collect(&self, ch: Channel<Msg>, lane: OwnedSemaphorePermit, command: &str, stdin: &[u8], limit: Duration) -> Result<Output> {
+        let (mut read, write) = ch.split();
+        let w = Writer { half: Some(write), held: None, lane: Some(lane) };
+        let mut o = Output::default();
+        let work = async {
+            w.half().exec(true, command).await?;
+            // Both ways at once: a command may start to answer before it has read everything.
+            let feed = async {
+                for part in stdin.chunks(32 * 1024) {
+                    if w.half().data_bytes(part.to_vec()).await.is_err() {
+                        break;
+                    }
+                }
+                let _ = w.half().eof().await;
+                std::future::pending::<()>().await
+            };
+            let drain = async {
+                while let Some(m) = read.wait().await {
+                    match m {
+                        ChannelMsg::Data { data } => {
+                            o.out.extend_from_slice(&data);
+                            if o.out.len() > MAX_OUTPUT {
+                                return Err(fail("too_big", format!("Kết quả vượt quá {} MB nên đã dừng.", MAX_OUTPUT / 1024 / 1024)));
+                            }
+                        }
+                        ChannelMsg::ExtendedData { data, .. } if o.err.len() < 4096 => o.err.push_str(&String::from_utf8_lossy(&data)),
+                        ChannelMsg::ExitStatus { exit_status } => o.code = Some(exit_status),
+                        ChannelMsg::ExitSignal { .. } => o.code = o.code.or(Some(255)),
+                        ChannelMsg::Failure => return Err(fail("refused", "Server không cho tài khoản này chạy lệnh.")),
+                        _ => {}
+                    }
+                }
+                Ok(())
+            };
+            tokio::select! { r = drain => r, _ = feed => Ok(()) }
+        };
+        match tokio::time::timeout(limit, work).await {
+            Ok(r) => r?,
+            Err(_) => return Err(fail("timeout", format!("Server chưa trả lời xong sau {} giây nên đã dừng.", limit.as_secs()))),
+        }
+        *self.used.lock().unwrap() = Instant::now();
+        Ok(o)
+    }
+
+    /// `command` as root when this session has been given sudo, with what has to be typed before its own input.
+    pub fn as_root(&self, command: &str, stdin: &[u8]) -> (String, Zeroizing<Vec<u8>>) {
+        match &*self.sudo.lock().unwrap() {
+            // -k: neither uses nor leaves a remembered login on the server.
+            Some(Sudo::Password(p)) => (format!("sudo -k -S -p '' {command}"), Zeroizing::new([p.as_bytes(), b"\n", stdin].concat())),
+            Some(Sudo::Free) => (format!("sudo -n {command}"), Zeroizing::new(stdin.to_vec())),
+            None => (command.to_string(), Zeroizing::new(stdin.to_vec())),
+        }
+    }
+
+    /// Runs one read-only script at the lowest priority. The script travels over stdin.
+    pub async fn run(&self, script: &[u8], limit: Duration) -> Result<Vec<u8>> {
+        let (command, stdin) = self.as_root("nice -n 19 sh -s", script);
+        let mut o = self.exec(&command, &stdin, limit).await;
+        // Reading twice does no harm, so a line that broke half way is simply tried again.
+        if matches!(&o, Err(e) if e.downcast_ref::<Fail>().is_none()) || matches!(&o, Ok(o) if o.code.is_none() && o.out.is_empty()) {
+            o = self.exec(&command, &stdin, limit).await;
+        }
+        let o = o.map_err(|e| if e.downcast_ref::<Fail>().is_some() { e } else { lost() })?;
+        if o.out.is_empty() {
+            let why = o.err.trim();
+            return Err(fail(
+                "refused",
+                format!(
+                    "Server không trả về gì. Tài khoản này có thể không được phép chạy lệnh{}",
+                    if why.is_empty() { ".".into() } else { format!(": {why}") }
+                ),
+            ));
+        }
+        Ok(o.out)
+    }
+
+    /// Lets this session read and act as root through sudo.
+    pub async fn elevate(&self, ask: &dyn Asker) -> Result<()> {
+        if self.is_root() {
+            return Ok(());
+        }
+        let limit = Duration::from_secs(20);
+        let r = self.exec("sudo -n true", b"", limit).await?;
+        if r.code == Some(0) {
+            *self.sudo.lock().unwrap() = Some(Sudo::Free);
+            return Ok(());
+        }
+        if r.code == Some(127) || r.err.contains("not found") {
+            return Err(fail("refused", "Server này không có lệnh sudo."));
+        }
+        let user = self.user().to_string();
+        for n in 0..3 {
+            let q = Question::Sudo { host: self.server().host.clone(), user: user.clone(), again: n > 0 };
+            let p = Zeroizing::new(ask.ask(q).await?.into_iter().next().unwrap_or_default());
+            if p.is_empty() {
+                return Err(fail("cancelled", "Đã bỏ qua sudo."));
+            }
+            let r = self.exec("sudo -k -S -p '' true", format!("{}\n", *p).as_bytes(), limit).await?;
+            if r.code == Some(0) {
+                *self.sudo.lock().unwrap() = Some(Sudo::Password(p));
+                return Ok(());
+            }
+            let e = r.err.trim();
+            if ["sudoers", "not allowed", "may not run"].iter().any(|w| e.contains(w)) {
+                return Err(fail("refused", format!("User {user} không được dùng sudo trên server này.")));
+            }
+            if e.contains("tty") {
+                return Err(fail(
+                    "refused",
+                    "Server bắt sudo phải chạy từ terminal (requiretty). Đăng nhập thẳng bằng user có quyền, hoặc xem với quyền thường.",
+                ));
+            }
+        }
+        Err(fail("refused", "Mật khẩu sudo không đúng."))
+    }
+    pub fn drop_root(&self) {
+        *self.sudo.lock().unwrap() = None;
+    }
+
+    /// A terminal. It keeps one lane until it is closed.
+    pub async fn shell(&self, command: &str, cols: u32, rows: u32) -> Result<(ChannelReadHalf, Writer)> {
+        let (ch, lane) = self.channel(Duration::from_secs(20)).await?;
+        ch.request_pty(true, "xterm-256color", cols, rows, 0, 0, &[(Pty::IUTF8, 1)]).await?;
+        ch.exec(true, command).await?;
+        let (read, write) = ch.split();
+        self.held.fetch_add(1, SeqCst);
+        Ok((read, Writer { half: Some(write), held: Some(self.held.clone()), lane: Some(lane) }))
+    }
+
+    pub async fn close(&self) {
+        let lines = self.lines.lock().await.clone();
+        for l in lines.iter().rev() {
+            let _ = l.handle.disconnect(russh::Disconnect::ByApplication, "", "").await;
+        }
+    }
+}

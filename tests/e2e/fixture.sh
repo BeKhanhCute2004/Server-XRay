@@ -60,5 +60,8 @@ MaxSessions 4
 Subsystem sftp internal-sftp
 PidFile /run/xsshd.pid
 C
+# A second door that wants a key and then a password, and lets in one session at a time
+sed -e 's/^Port .*/Port 2222/' -e 's/^MaxSessions .*/MaxSessions 1/' -e 's#xsshd.pid#xsshd2.pid#' -e '$aAuthenticationMethods publickey,password' /etc/xsshd/config > /etc/xsshd/config2
 /xsshd/sshd -r -f /etc/xsshd/config -E /run/xsshd.log
+/xsshd/sshd -r -f /etc/xsshd/config2 -E /run/xsshd.log
 sleep 1; cat /run/xsshd.log

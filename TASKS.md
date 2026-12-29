@@ -4,7 +4,7 @@ Làm từ trên xuống. Một task chỉ được đánh dấu xong khi test, c
 
 ## A. Nền
 - [x] A1. Clippy sạch với `-D warnings`, một kiểu định dạng cho Rust (`rustfmt.toml`)
-- [ ] A2. Tách `crates/engine` khỏi CLI: SSH, phiên, một bộ API dùng chung cho trình duyệt và desktop
+- [x] A2. Tách `crates/engine` khỏi CLI: SSH, phiên, một bộ API dùng chung cho trình duyệt và desktop
 - [ ] A3. Giao diện: tách `main.tsx`, một lớp gọi API duy nhất, thêm lint và unit test cho phần thuần tính toán
 - [ ] A4. CI: test, clippy, typecheck, build cho pull request; build bản cài khi gắn tag
 
@@ -15,13 +15,13 @@ Làm từ trên xuống. Một task chỉ được đánh dấu xong khi test, c
 - [x] B4. Đo tốc độ, dung lượng, timeout và dấu vết để lại trên từng distro, ghi vào `PROGRESS.md`
 
 ## C. Kết nối
-- [ ] C1. Đăng nhập từng bước có hỏi đáp: host key, passphrase, mật khẩu, OTP, sudo
-- [ ] C2. Đọc `~/.ssh/config`: Host, HostName, User, Port, IdentityFile, ProxyJump, ProxyCommand, Include
-- [ ] C3. Tối đa 4 kênh, tự giảm khi server siết `MaxSessions`, tự nối lại, hủy được giữa chừng
+- [x] C1. Đăng nhập từng bước có hỏi đáp: host key, passphrase, mật khẩu, OTP, sudo
+- [x] C2. Đọc `~/.ssh/config`: Host, HostName, User, Port, IdentityFile, ProxyJump, ProxyCommand, Include
+- [x] C3. Tối đa 4 kênh, tự giảm khi server siết `MaxSessions`, tự nối lại, hủy được giữa chừng
 - [ ] C4. Màn hình kết nối: hồ sơ đã lưu, nhãn production, danh sách từ ssh config, phiên mẫu
 
 ## D. Lịch sử và so sánh
-- [ ] D1. SQLite: lưu mỗi lần quét đã che bí mật, tự tỉa bớt bản cũ, ghim, đặt tên, xóa
+- [x] D1. SQLite: lưu mỗi lần quét đã che bí mật, tự tỉa bớt bản cũ, ghim, đặt tên, xóa
 - [ ] D2. Bộ so sánh trong core và lệnh `xray diff`; thêm nhóm "dấu vân tay" vào lần quét (user, nhóm, khóa SSH, cron, sudoers, sshd, gói cài đặt)
 - [ ] D3. Giao diện: dòng thời gian, chọn hai lần quét, làm nổi trên cảnh 3D và trong danh sách
 

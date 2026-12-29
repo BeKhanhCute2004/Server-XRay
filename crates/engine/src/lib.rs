@@ -1,0 +1,408 @@
+//! Everything behind the screen: connections, scans, history. The web page of `xray open` and the
+//! desktop app both talk to it through one function, `Engine::call`.
+
+pub mod conn;
+pub mod login;
+pub mod sshconf;
+pub mod store;
+pub mod work;
+
+use anyhow::Result;
+use conn::Conn;
+use login::{Answer, Asker, Question};
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use sshconf::{Config, Spec};
+use std::collections::HashMap;
+use std::future::Future;
+use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use store::{Profile, Store};
+use tokio::sync::mpsc;
+use xray_core::{look::Ask, Snapshot};
+
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// An error a person can act on. `code` tells the page what to offer next.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Fail {
+    pub code: &'static str,
+    pub text: String,
+}
+impl std::fmt::Display for Fail {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str(&self.text)
+    }
+}
+impl std::error::Error for Fail {}
+pub fn fail(code: &'static str, text: impl Into<String>) -> anyhow::Error {
+    anyhow::Error::new(Fail { code, text: text.into() })
+}
+/// What to show for any error, also one that nobody foresaw.
+pub fn explain(e: &anyhow::Error) -> Fail {
+    e.chain().find_map(|e| e.downcast_ref::<Fail>()).cloned().unwrap_or_else(|| Fail { code: "error", text: format!("{e:#}") })
+}
+
+pub fn now() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+/// One server a person is working on.
+pub struct Session {
+    pub id: String,
+    pub conn: Conn,
+    /// What past scans are filed under: the machine and the way to it, whoever logs in.
+    pub target: String,
+    pub name: String,
+    pub production: bool,
+    /// False: this engine refuses everything that could change the server.
+    operate: AtomicBool,
+    names: Mutex<work::Names>,
+    last: Mutex<Option<(i64, Arc<Snapshot>)>>,
+    /// One scan at a time, however many ask for one.
+    scanning: tokio::sync::Mutex<()>,
+}
+
+impl Session {
+    fn info(&self) -> Value {
+        json!({
+            "id": self.id, "name": self.name, "address": self.conn.name(), "target": self.target, "user": self.conn.user(),
+            "root": self.conn.is_root(), "production": self.production, "operate": self.operate.load(SeqCst), "banner": self.conn.banner,
+            "via": self.conn.route.iter().rev().skip(1).rev().map(|h| h.alias.clone()).collect::<Vec<_>>(),
+        })
+    }
+}
+
+/// A conversation that is waiting for a person.
+struct Talk {
+    answers: mpsc::UnboundedSender<Vec<String>>,
+    steps: tokio::sync::Mutex<mpsc::UnboundedReceiver<Step>>,
+}
+enum Step {
+    Ask(Question),
+    Done(Result<Value>),
+}
+struct Remote {
+    steps: mpsc::UnboundedSender<Step>,
+    answers: Arc<tokio::sync::Mutex<mpsc::UnboundedReceiver<Vec<String>>>>,
+}
+impl Asker for Remote {
+    fn ask(&self, q: Question) -> Answer {
+        let sent = self.steps.send(Step::Ask(q)).is_ok();
+        let answers = self.answers.clone();
+        Box::pin(async move {
+            let gone = || fail("cancelled", "Đã hủy.");
+            if !sent {
+                return Err(gone());
+            }
+            // Nobody comes back after a quarter of an hour, and the server has long hung up.
+            let wait = async { answers.lock().await.recv().await };
+            tokio::time::timeout(Duration::from_secs(900), wait).await.ok().flatten().ok_or_else(gone)
+        })
+    }
+}
+
+pub struct Engine {
+    pub store: Store,
+    talks: Mutex<HashMap<String, Arc<Talk>>>,
+    sessions: Mutex<HashMap<String, Arc<Session>>>,
+}
+
+fn args<T: DeserializeOwned>(v: Value) -> Result<T> {
+    serde_json::from_value(v).map_err(|e| fail("bad_request", format!("yêu cầu không hợp lệ: {e}")))
+}
+
+#[derive(Deserialize)]
+struct One {
+    session: String,
+}
+#[derive(Deserialize)]
+#[serde(default, deny_unknown_fields)]
+#[derive(Default)]
+struct Connect {
+    /// "user@host:port" as typed, instead of the fields below
+    to: Option<String>,
+    profile: Option<i64>,
+    #[serde(flatten)]
+    spec: Spec,
+    sudo: bool,
+    production: bool,
+}
+
+impl Engine {
+    pub fn new(store: Store) -> Arc<Engine> {
+        Arc::new(Engine { store, talks: Default::default(), sessions: Default::default() })
+    }
+
+    pub fn session(&self, id: &str) -> Result<Arc<Session>> {
+        self.sessions.lock().unwrap().get(id).cloned().ok_or_else(|| fail("gone", "Phiên này đã đóng. Kết nối lại nha."))
+    }
+
+    /// The one door to everything. Arguments and results are JSON.
+    pub async fn call(self: &Arc<Self>, method: &str, v: Value) -> Result<Value> {
+        #[derive(Deserialize)]
+        struct Id {
+            id: i64,
+        }
+        Ok(match method {
+            "hello" => self.hello()?,
+            "profile_save" => {
+                let mut p: Profile = args(v)?;
+                p.name = p.name.trim().into();
+                p.spec.host = p.spec.host.trim().into();
+                // Checks the address as well.
+                Config::load().route(&p.spec)?;
+                Spec::parse(&if p.spec.host.contains(':') { format!("[{}]", p.spec.host) } else { p.spec.host.clone() })?;
+                if p.name.is_empty() {
+                    p.name = p.spec.host.clone();
+                }
+                json!({ "id": self.store.save_profile(&p)? })
+            }
+            "profile_delete" => {
+                self.store.delete_profile(args::<Id>(v)?.id)?;
+                json!({})
+            }
+            "connect" => self.connect(args(v)?).await?,
+            "answer" => {
+                #[derive(Deserialize)]
+                struct A {
+                    ticket: String,
+                    values: Vec<String>,
+                }
+                let a: A = args(v)?;
+                let talk = self.talks.lock().unwrap().get(&a.ticket).cloned().ok_or_else(|| fail("gone", "Lần đăng nhập này đã hết hạn."))?;
+                let _ = talk.answers.send(a.values);
+                self.step(&a.ticket, talk).await?
+            }
+            "cancel" => {
+                #[derive(Deserialize)]
+                struct A {
+                    ticket: String,
+                }
+                self.talks.lock().unwrap().remove(&args::<A>(v)?.ticket);
+                json!({})
+            }
+            "relogin" => {
+                let s = self.session(&args::<One>(v)?.session)?;
+                self.talk(move |ask| async move {
+                    s.conn.relogin(&ask).await?;
+                    Ok(json!({ "session": s.info() }))
+                })
+                .await?
+            }
+            "elevate" => {
+                let s = self.session(&args::<One>(v)?.session)?;
+                self.talk(move |ask| async move {
+                    s.conn.elevate(&ask).await?;
+                    Ok(json!({ "session": s.info() }))
+                })
+                .await?
+            }
+            "lower" => {
+                let s = self.session(&args::<One>(v)?.session)?;
+                s.conn.drop_root();
+                json!({ "session": s.info() })
+            }
+            "disconnect" => {
+                let s = self.sessions.lock().unwrap().remove(&args::<One>(v)?.session);
+                if let Some(s) = s {
+                    s.conn.close().await;
+                }
+                json!({})
+            }
+            "scan" => {
+                #[derive(Deserialize)]
+                struct A {
+                    session: String,
+                    #[serde(default)]
+                    patient: bool,
+                }
+                let a: A = args(v)?;
+                self.scan(&*self.session(&a.session)?, a.patient).await?
+            }
+            "look" => {
+                #[derive(Deserialize)]
+                struct A {
+                    session: String,
+                    id: String,
+                    at: Option<String>,
+                    #[serde(default)]
+                    raw: bool,
+                }
+                let a: A = args(v)?;
+                let s = self.session(&a.session)?;
+                let names = s.names.lock().unwrap().clone();
+                serde_json::to_value(work::look(&s.conn, &Ask { at: a.at, raw: a.raw, ..Ask::new(&a.id) }, &names).await?)?
+            }
+            "targets" => json!(self
+                .store
+                .targets()?
+                .into_iter()
+                .map(|(target, count, last)| json!({ "target": target, "count": count, "last": last }))
+                .collect::<Vec<_>>()),
+            "history" => {
+                #[derive(Deserialize)]
+                struct A {
+                    target: String,
+                }
+                json!(self.store.scans(&args::<A>(v)?.target)?)
+            }
+            "snapshot" => {
+                let (entry, target, snapshot) = self.store.scan(args::<Id>(v)?.id)?;
+                json!({ "entry": entry, "target": target, "snapshot": snapshot })
+            }
+            "snapshot_label" => {
+                #[derive(Deserialize)]
+                struct A {
+                    id: i64,
+                    label: Option<String>,
+                    pinned: Option<bool>,
+                }
+                let a: A = args(v)?;
+                self.store.label_scan(a.id, a.label.as_deref().map(str::trim), a.pinned)?;
+                json!({})
+            }
+            "snapshot_delete" => {
+                self.store.delete_scan(args::<Id>(v)?.id)?;
+                json!({})
+            }
+            "forget" => {
+                #[derive(Deserialize)]
+                struct A {
+                    target: String,
+                }
+                self.store.forget(&args::<A>(v)?.target)?;
+                json!({})
+            }
+            "journal" => {
+                #[derive(Deserialize)]
+                struct A {
+                    target: Option<String>,
+                }
+                json!(self.store.actions(args::<A>(v)?.target.as_deref())?)
+            }
+            _ => return Err(fail("bad_request", format!("không có lệnh {method}"))),
+        })
+    }
+
+    fn hello(&self) -> Result<Value> {
+        let conf = Config::load();
+        let hosts: Vec<Value> = conf
+            .names
+            .iter()
+            .take(500)
+            .map(|n| {
+                let h = conf.summary(n);
+                json!({ "name": n, "host": h.host, "user": h.user, "port": h.port })
+            })
+            .collect();
+        Ok(json!({
+            "version": VERSION,
+            "user": sshconf::local_user(),
+            "profiles": self.store.profiles()?,
+            "hosts": hosts,
+            "sessions": self.sessions.lock().unwrap().values().map(|s| s.info()).collect::<Vec<_>>(),
+            "store": self.store.path,
+            "store_trouble": self.store.trouble,
+        }))
+    }
+
+    async fn connect(self: &Arc<Self>, mut c: Connect) -> Result<Value> {
+        if let Some(to) = &c.to {
+            c.spec = Spec { key: c.spec.key, jump: c.spec.jump, ..Spec::parse(to)? };
+        }
+        let mut name = None;
+        if let Some(id) = c.profile {
+            let p = self.store.profile(id)?;
+            name = Some(p.name);
+            c = Connect { spec: p.spec, sudo: p.sudo, production: p.production, ..c };
+        }
+        let route = Config::load().route(&c.spec)?;
+        let me = self.clone();
+        self.talk(move |ask| async move {
+            let conn = Conn::open(route, &ask).await?;
+            // Without sudo the visit goes on, with less to see.
+            let sudo = if c.sudo { conn.elevate(&ask).await.err().map(|e| explain(&e).text) } else { None };
+            let target = conn
+                .route
+                .iter()
+                .rev()
+                .map(|h| if h.port == 22 { h.host.to_lowercase() } else { format!("{}:{}", h.host.to_lowercase(), h.port) })
+                .collect::<Vec<_>>()
+                .join(" qua ");
+            let s = Arc::new(Session {
+                id: work::nonce(),
+                name: name.unwrap_or_else(|| conn.server().alias.clone()),
+                conn,
+                target,
+                production: c.production,
+                operate: AtomicBool::new(false),
+                names: Default::default(),
+                last: Default::default(),
+                scanning: Default::default(),
+            });
+            if let Some(id) = c.profile {
+                let _ = me.store.touch_profile(id);
+            }
+            let info = s.info();
+            me.sessions.lock().unwrap().insert(s.id.clone(), s);
+            Ok(json!({ "session": info, "sudo_trouble": sudo }))
+        })
+        .await
+    }
+
+    /// Runs work that may have questions, up to its first question or its end.
+    async fn talk<F, W>(self: &Arc<Self>, work: F) -> Result<Value>
+    where
+        F: FnOnce(Remote) -> W,
+        W: Future<Output = Result<Value>> + Send + 'static,
+    {
+        let (steps, got) = mpsc::unbounded_channel();
+        let (answers, asked) = mpsc::unbounded_channel();
+        let ask = Remote { steps: steps.clone(), answers: Arc::new(tokio::sync::Mutex::new(asked)) };
+        let job = work(ask);
+        tokio::spawn(async move {
+            // Nobody listens any more once the person has cancelled.
+            tokio::select! {
+                r = job => { let _ = steps.send(Step::Done(r)); }
+                _ = steps.closed() => {}
+            }
+        });
+        let ticket = work::nonce();
+        let talk = Arc::new(Talk { answers, steps: tokio::sync::Mutex::new(got) });
+        self.talks.lock().unwrap().insert(ticket.clone(), talk.clone());
+        self.step(&ticket, talk).await
+    }
+
+    async fn step(&self, ticket: &str, talk: Arc<Talk>) -> Result<Value> {
+        let next = talk.steps.lock().await.recv().await;
+        if let Some(Step::Ask(q)) = next {
+            return Ok(json!({ "ticket": ticket, "ask": q }));
+        }
+        self.talks.lock().unwrap().remove(ticket);
+        match next {
+            Some(Step::Done(r)) => r,
+            _ => Err(fail("cancelled", "Đã hủy.")),
+        }
+    }
+
+    async fn scan(&self, s: &Session, patient: bool) -> Result<Value> {
+        let _one = s.scanning.lock().await;
+        let raw = work::scan_raw(&s.conn, if patient { work::PATIENT } else { work::WAIT }).await?;
+        let snap = Arc::new(work::parse(&raw)?);
+        *s.names.lock().unwrap() = work::names(&snap);
+        let id = self.store.add_scan(&s.target, s.conn.user(), s.conn.is_root(), &snap)?;
+        *s.last.lock().unwrap() = Some((id, snap.clone()));
+        Ok(json!({ "id": id, "target": s.target, "snapshot": *snap }))
+    }
+
+    /// Closes every connection properly, at the end of the program.
+    pub async fn close(&self) {
+        let all: Vec<_> = self.sessions.lock().unwrap().drain().map(|x| x.1).collect();
+        for s in all {
+            let _ = tokio::time::timeout(Duration::from_secs(2), s.conn.close()).await;
+        }
+    }
+}

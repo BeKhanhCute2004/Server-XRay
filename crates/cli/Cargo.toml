@@ -1,19 +1,13 @@
 [package]
 name = "xray"
-version = "0.1.0"
+version.workspace = true
 edition = "2021"
 
 [dependencies]
 xray-core = { path = "../core" }
-# Every default except aws-lc-rs: "ring" builds on Windows without extra tools.
-russh = { version = "0.66", default-features = false, features = [
-  "ring", "flate2", "cipher-aes-cbc", "cipher-aes-ctr", "cipher-aes-gcm", "kex-dh", "kex-ecdh", "kex-mlkem",
-  "kex-mlkem-nistp", "key-ecdsa", "key-mldsa", "key-rsa", "key-encryption", "hash-sha1",
-] }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "net", "signal"] }
-axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }
-getrandom = "0.3"
-serde = { version = "1", features = ["derive"] }
+xray-engine = { path = "../engine" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "ws"] }
 serde_json = "1"
 anyhow = "1"
 rpassword = "7"

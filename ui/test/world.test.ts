@@ -47,3 +47,11 @@ test('investigations ask for real places and read them without falling over', ()
     expect([...v.notes, ...v.clues].every(k => k.text.length > 0)).toBe(true);
   }
 });
+test('a file system that can only be read is full by nature, not by accident', () => {
+  const x = structuredClone(s), cd = x.nodes.find(n => n.id === 'mnt:/')!;
+  Object.assign(cd, { load: 100 }); Object.assign(cd.detail, { used: '100%', read_only: 'yes' });
+  const w = build(x), tank = w.boxes.find(b => b.id === cd.id && !b.glass)!;
+  expect([tank.tone, w.pins.find(p => p.id === cd.id)?.text]).toEqual(['store', 'chỉ đọc']);
+  expect(w.boxes.find(b => b.id === 'mnt:/data' && !b.glass)!.tone).toBe('crit');
+  expect(CASES.flatMap(c => c.steps).filter(t => /đầy/.test(t.ask)).map(t => t.at(x).includes(cd.id))).toEqual([false, false]);
+});

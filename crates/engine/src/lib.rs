@@ -170,7 +170,7 @@ impl Engine {
                 let to = v.get("to").and_then(Value::as_str).map(str::to_string);
                 let mut p: Profile = args(v)?;
                 if let Some(to) = to {
-                    p.spec = Spec { key: p.spec.key, jump: p.spec.jump, ..Spec::parse(&to)? };
+                    p.spec = Spec::parse(&to)?.with(p.spec.key, p.spec.jump);
                 }
                 p.name = p.name.trim().into();
                 p.spec.host = p.spec.host.trim().into();
@@ -464,7 +464,7 @@ impl Engine {
 
     async fn connect(self: &Arc<Self>, mut c: Connect) -> Result<Value> {
         if let Some(to) = &c.to {
-            c.spec = Spec { key: c.spec.key, jump: c.spec.jump, ..Spec::parse(to)? };
+            c.spec = Spec::parse(to)?.with(c.spec.key, c.spec.jump);
         }
         let mut name = None;
         if let Some(id) = c.profile {

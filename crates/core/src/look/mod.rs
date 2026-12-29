@@ -320,6 +320,14 @@ pub fn read(ask: &Ask, nonce: &str, out: &[u8], took_ms: u64) -> Detail {
         "os" => host::os(&s, &mut d),
         _ => d.found = false,
     }
+    // These three walk through many files, and say themselves where they stopped.
+    if s.late() && !matches!(kind, "size" | "big" | "grep") {
+        d.note(
+            Severity::Warn,
+            "",
+            "Server trả lời quá chậm nên có phần chưa đọc hết. Chỗ nào ghi là không có thì chưa chắc đã đúng, hãy bấm Đọc lại.",
+        );
+    }
     d.notes.sort_by_key(|n| std::cmp::Reverse(n.severity));
     d
 }
@@ -340,6 +348,7 @@ pub(crate) struct Secs {
 impl Secs {
     pub fn new(raw: &str, nonce: &str) -> Self {
         let mark = format!("\n@@{nonce} ");
+        let slow = format!("\n@@{nonce} slow\n");
         let mut map: HashMap<String, (String, Option<i32>)> = HashMap::new();
         let mut open: Option<(String, usize)> = None;
         let mut at = 0;
@@ -350,17 +359,20 @@ impl Secs {
             if let ["end", name, code] = words[..] {
                 if let Some((n, start)) = open.take() {
                     if n == name {
-                        map.insert(n, (raw[start.min(i)..i].to_string(), code.parse().ok()));
+                        let body = &raw[start.min(i)..i];
+                        // Something ran out of time behind a pipe, where the exit code does not show it.
+                        let late = |c| if c == 0 && body.contains(&slow) { 124 } else { c };
+                        map.insert(n, (body.replace(&slow, ""), code.parse().ok().map(late)));
                     }
                 }
-            } else {
+            } else if words != ["slow"] {
                 open = Some((words[0].into(), (to + 1).min(raw.len())));
             }
             at = to;
         }
         // Cut off half way: keep what arrived, without an exit code.
         if let Some((n, start)) = open {
-            map.insert(n, (raw[start..].to_string(), None));
+            map.insert(n, (raw[start..].replace(&slow, ""), None));
         }
         // ss prints a heading that only newer versions can leave out.
         for (body, _) in map.values_mut() {
@@ -401,6 +413,10 @@ impl Secs {
     pub fn code(&self, n: &str) -> Option<i32> {
         self.map.get(n).and_then(|x| x.1)
     }
+    /// Whether anything ran out of time.
+    fn late(&self) -> bool {
+        self.map.values().any(|x| matches!(x.1, Some(124 | 137 | 143)))
+    }
     pub fn st(&self, n: &str) -> GroupStatus {
         let Some((body, code)) = self.map.get(n) else { return GroupStatus::Failed };
         if self.short.iter().any(|x| x == n) {
@@ -432,9 +448,9 @@ impl Secs {
     pub fn ps(&self) -> impl Iterator<Item = &str> {
         self.get("ps").lines().filter_map(|l| l.trim_start().split_once(' ')).filter(|(sid, _)| self.me.is_empty() || *sid != self.me).map(|x| x.1)
     }
-    /// The body, but only when the command worked, so error messages are never read as data.
+    /// The body, but only when the command worked, so error messages are never read as data. What it said before its time was up is no error.
     pub fn good(&self, n: &str) -> &str {
-        if self.st(n) == GroupStatus::Ok {
+        if matches!(self.st(n), GroupStatus::Ok | Timeout) {
             self.get(n)
         } else {
             ""
@@ -760,5 +776,14 @@ mod tests {
         let s = Secs::new(raw, "k");
         assert!(s.root && s.get("who").contains("still inside"));
         assert_eq!((s.get("b"), s.code("b")), ("cut", None));
+    }
+
+    #[test]
+    fn a_command_behind_a_pipe_can_say_that_its_time_was_up() {
+        let raw = "\n@@k who\n0\n1000 +0000\n\n@@k end who 0\n\n@@k a\none\n\n@@k slow\ntwo\n\n@@k end a 0\n\n@@k slow\n\n@@k b\nx\n@@other slow\n\n@@k end b 0\n\n@@k c\n\n@@k slow\n\n@@k end c 1\n";
+        let s = Secs::new(raw, "k");
+        assert_eq!((s.get("a").trim_end(), s.st("a"), s.good("a").is_empty()), ("one\ntwo", GroupStatus::Timeout, false));
+        assert_eq!((s.st("b"), s.code("c")), (GroupStatus::Ok, Some(1)), "only the section it happened in, and a failure stays a failure");
+        assert!(s.late() && !Secs::new("\n@@k b\nx\n\n@@k end b 0\n", "k").late());
     }
 }

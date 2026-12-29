@@ -65,15 +65,16 @@ export function ChapterPanel({ id, s, jump }: { id: Chapter; s: Snapshot; jump: 
       </>
     );
   }
+  const vols = of('volume');
   return (
     <>
-      <h3>Ổ đĩa</h3>
+      {h.disks.length > 0 && <><h3>Ổ đĩa</h3>
       <ul className="rows">{h.disks.map(d => <Row key={d.name} name={d.name} note={`đọc ${rate(d.read_bps)}, ghi ${rate(d.write_bps)}`} onClick={() => jump(`disk:${d.name}`)}><Bar v={d.busy_pct} tone={level(d.busy_pct, 70, 90)} /></Row>)}</ul>
-      <p className="hint">Thanh ở đây là độ bận của ổ, không phải mức đầy.</p>
+      <p className="hint">Thanh ở đây là độ bận của ổ, không phải mức đầy.</p></>}
       <h3>Phân vùng</h3>
-      <ul className="rows">{of('mount').map(m => <Row key={m.id} name={m.label} note={`${m.detail.used} của ${m.detail.size}`} onClick={() => jump(m.id)}><Bar v={m.load ?? 0} tone={level(m.load ?? 0, 80, 90)} /></Row>)}</ul>
-      <h3>Volume</h3>
-      <ul className="rows">{of('volume').map(v => <Row key={v.id} name={v.label} note={s.edges.filter(e => e.to === v.id).map(e => name(e.from)).join(', ')} onClick={() => jump(v.id)} />)}</ul>
+      <ul className="rows">{of('mount').map(m => <Row key={m.id} name={m.label} note={`${m.detail.used} của ${m.detail.size}${m.detail.read_only === 'yes' ? ', chỉ đọc' : ''}`} onClick={() => jump(m.id)}><Bar v={m.load ?? 0} tone={m.severity === 'crit' || m.severity === 'warn' ? m.severity : ''} /></Row>)}</ul>
+      {vols.length > 0 && <><h3>Volume</h3>
+      <ul className="rows">{vols.map(v => <Row key={v.id} name={v.label} note={s.edges.filter(e => e.to === v.id).map(e => name(e.from)).join(', ')} onClick={() => jump(v.id)} />)}</ul></>}
     </>
   );
 }

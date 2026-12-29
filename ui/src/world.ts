@@ -299,13 +299,13 @@ export function build(s: Snapshot): World {
     }
     let x = x0 + 3;
     p.tanks.slice(0, 5).forEach(m => {
-      const w = pitch(m), pct = m.load ?? 0, H = 2.6, mx = x + w / 2 - 0.1;
-      boxes.push({ x: mx, y: y + 0.02, z: z - 0.4, w: 1.62, h: Math.max(0.05, (H * pct) / 100), d: 1.62, tone: pct >= 90 ? 'crit' : pct >= 80 ? 'warn' : 'store', id: m.id });
+      const w = pitch(m), pct = m.load ?? 0, H = 2.6, mx = x + w / 2 - 0.1, tone = m.severity === 'crit' || m.severity === 'warn' ? m.severity : 'store';
+      boxes.push({ x: mx, y: y + 0.02, z: z - 0.4, w: 1.62, h: Math.max(0.05, (H * pct) / 100), d: 1.62, tone, id: m.id });
       boxes.push({ x: mx, y, z: z - 0.4, w: 1.75, h: H, d: 1.75, tone: 'metal', id: m.id, glass: true });
       decals.push({ text: m.label, x: mx - 0.85, y, z: z + 1.05, size: 0.42, face: 'top', max: w - 0.2, id: m.id });
       at.set(m.id, [mx, y + H, z - 0.4]);
       if (m.severity === 'crit' || m.severity === 'warn') alert(m, mx, y + H, z - 0.4);
-      else pins.push({ text: `${pct}%`, x: mx, y: y + H, z: z - 0.4, tone: 'plain', rank: 30, id: m.id });
+      else pins.push({ text: m.detail.read_only ? 'chỉ đọc' : `${pct}%`, x: mx, y: y + H, z: z - 0.4, tone: 'plain', rank: 30, id: m.id });
       x += w;
     });
     if (!p.tanks.length && p.shared.length) decals.push({ text: `Cùng giữ ${p.shared.map(m => m.label).join(', ')}`, x: x0 + 3, y, z: z - 0.4, size: 0.42, face: 'top', max: plateW - 3.4, id });

@@ -12,6 +12,7 @@ io() { grep -w "$A" /proc/diskstats; cat /proc/uptime; grep -H _bytes /proc/[0-9
 b io1; io; e io1 0; sleep 1; b io2; io; e io2 0
 b names; grep -H . /proc/[0-9]*/comm 2>/dev/null; e names 0
 r df df -PTk
+b ro; awk '$4 ~ /(^|,)ro(,|$)/ { print $2 }' /proc/mounts; e ro 0
 r pvs pvs --noheadings --separator '|' -o pv_name,vg_name,pv_size,pv_free --units g
 r lvs lvs --noheadings --separator '|' -o lv_name,vg_name,lv_size,lv_attr --units g
 b raid; cat /proc/mdstat 2>/dev/null; e raid 0

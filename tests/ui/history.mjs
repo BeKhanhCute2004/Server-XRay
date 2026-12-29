@@ -1,12 +1,10 @@
 // Scan, change the server, scan again: what changed shows in the picture and in words.
-import { writeFileSync } from 'node:fs';
 import { check, finish, IPS, OUT, put, sh, sleep, start } from '../e2e/lib.mjs';
 import { browser, layout, page } from './lib.mjs';
 
 const box = 'ubuntu2404', undo = () => sh(box, `systemctl stop nghe-len 2>/dev/null; rm -f /etc/systemd/system/nghe-len.service /etc/cron.d/la; systemctl daemon-reload; systemctl start shop-api docs 2>/dev/null; true`);
 undo(); await sleep(1200);
-const run = await start({}, `root@${IPS[box]}`);
-writeFileSync(`${run.home}/.ssh/config`, `Host *\n  IdentityFile ${OUT}/key\n`);
+const run = await start({}, `root@${IPS[box]}`, '-i', `${OUT}/key`);
 const b = await browser(), p = await page(b);
 const click = name => p.getByRole('button', { name, exact: true }).first().click();
 const see = async (text, what, t = 15000) => check(await p.getByText(text).first().waitFor({ timeout: t }).then(() => true, () => false), what);
@@ -14,7 +12,7 @@ const pins = () => p.locator('.labels span').evaluateAll(l => l.filter(e => e.st
 
 await p.goto(run.url);
 await click('Đúng máy này, nhớ lại');
-await see('điểm sức khỏe', 'xray open SERVER vào thẳng server');
+await see('điểm sức khỏe', 'xray open SERVER -i KHÓA vào thẳng server');
 await click('Lịch sử');
 await see('Đây là lần quét đầu tiên', 'lần đầu thì nói rõ là chưa có gì để so');
 await p.keyboard.press('Escape');

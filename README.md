@@ -28,7 +28,7 @@ Bản cài chưa được ký số nên lần đầu Windows sẽ hiện "Window
 
 ## Dùng lần đầu
 
-1. Mở app, gõ `user@10.0.0.5` hoặc chọn một tên có sẵn trong `~/.ssh/config`. Khóa SSH, bastion, sudo nằm trong phần mở rộng ngay bên dưới. Đặt tên thì lần sau có sẵn để bấm.
+1. Mở app, gõ `user@10.0.0.5`, dán nguyên lệnh `ssh -p 2222 user@10.0.0.5`, hoặc chọn một tên có sẵn trong `~/.ssh/config`. Khóa SSH, bastion, sudo nằm trong phần mở rộng ngay bên dưới. Đặt tên thì lần sau có sẵn để bấm.
 2. Lần đầu nối tới một server, app hiện vân tay của nó để bạn đối chiếu. Đồng ý thì vân tay được lưu vào `~/.ssh/known_hosts`, dùng chung với lệnh `ssh`. Lần sau vân tay khác đi thì app từ chối nối.
 3. App hỏi mật khẩu, passphrase hoặc mã OTP nếu server cần. Khoảng một giây sau là thấy cảnh 3D.
 
@@ -84,6 +84,7 @@ Chưa có server để thử thì bấm **Xem máy mẫu** ở màn hình đầu
 - Cảnh chỉ tự cập nhật ngay sau mỗi lệnh khi shell là bash. Shell khác thì cập nhật chậm hơn một chút.
 - Trong terminal, `tmux` và `vim` chạy được, nhưng chưa có truyền file, chuyển tiếp port hay X11.
 - Sửa được file chữ tới 1 MB, mỗi lần một file. Mỗi lúc xem một server, các server khác vẫn mở ở phía sau.
+- Bản cài được thử tự động trên Windows Server 2025, cùng nền với Windows 11. Windows 10 thì chưa thử.
 - Chưa ký số, chưa tự cập nhật, chưa có bản cho Windows trên chip ARM.
 
 ## Build từ mã nguồn
@@ -114,4 +115,4 @@ Bản cài nằm ở `target\release\bundle\nsis`, lệnh dòng lệnh ở `targ
 
 Kiểm tra trước khi sửa gì: `cargo test`, `cargo clippy --all-targets -- -D warnings`, và `npm run check` trong `ui`. Cách chạy phần kiểm thử với server thật nằm ở [tests/e2e/README.md](tests/e2e/README.md).
 
-Tài liệu khác: [SPEC](SPEC.md) mô tả sản phẩm và những luật không được phá, [DECISIONS](DECISIONS.md) ghi lý do của từng lựa chọn, [PROGRESS](PROGRESS.md) ghi kết quả đo.
+Tài liệu khác: [SPEC](SPEC.md) mô tả sản phẩm và những luật không được phá, [DECISIONS](DECISIONS.md) ghi lý do của từng lựa chọn, [PROGRESS](PROGRESS.md) ghi kết quả đo, [BLOCKED](BLOCKED.md) ghi những gì chưa kiểm được và vì sao.

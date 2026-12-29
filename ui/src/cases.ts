@@ -23,7 +23,8 @@ const rows = (d: Detail, part: string): Row[] => d.parts.find(p => p.id === part
 const top = (d: Detail, part: string, n: number, f: (r: Row) => Partial<Clue>, keep: (r: Row) => boolean = () => true): Clue[] =>
   rows(d, part).filter(keep).slice(0, n).map(r => ({ text: clean(r.cells[0]).trim(), link: r.link, at: r.at, part, ...f(r) }));
 const facts = (d: Detail, ...labels: string[]): Clue[] => labels.flatMap(l => { const f = d.facts.find(x => x.label === l); return f?.value ? [{ text: l, note: f.value, link: f.link, severity: f.severity }] : []; });
-const mounts = (s: Snapshot) => of(s, 'mount').sort((a, b) => (b.load ?? 0) - (a.load ?? 0)).map(n => n.id);
+/** The fullest first. What can only be read is always full, and that is fine. */
+const mounts = (s: Snapshot) => of(s, 'mount').filter(m => m.detail.read_only !== 'yes').sort((a, b) => (b.load ?? 0) - (a.load ?? 0)).map(n => n.id);
 const fullest = (s: Snapshot) => (mounts(s)[0] ?? 'mnt:/').slice(4);
 const disks = (s: Snapshot) => s.host.disks.map(d => `disk:${d.name}`);
 const open = (s: Snapshot) => of(s, 'port').filter(p => p.id.split(':')[2] !== 'local').map(p => p.id);

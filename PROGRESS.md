@@ -57,6 +57,8 @@ Không máy nào còn file hay tiến trình sau khi quét, kể cả khi ngắt
 
 | Tình huống | Kết quả |
 | --- | --- |
+| Đường truyền chậm, mỗi vòng đi về 300 ms (như VPN ra nước ngoài) | đăng nhập và quét xong sau 3,6 giây; 200 ms thì 2,6 giây, 50 ms thì 1,1 giây |
+| `ss` và `journalctl` in được vài dòng rồi treo | nhóm mạng, kết nối, log ghi "quá giờ"; bấm vào port, RAM, hệ điều hành, máy bên ngoài đều được báo là chưa đọc hết |
 | Docker không trả lời | quét 2,7 giây, nhóm container ghi "quá thời gian", các nhóm khác đủ |
 | Không có quyền dùng Docker | nhóm container ghi "thiếu quyền" kèm câu báo của Docker |
 | `hidepid=2` | nhóm tiến trình ghi "thiếu quyền", port và service vẫn thấy |
@@ -111,6 +113,12 @@ Không máy nào còn file hay tiến trình sau khi quét, kể cả khi ngắt
   - Trên Windows, đang gõ trong terminal thì Alt+F4 không đóng app, vì terminal nuốt mất phím đó.
   - Phân vùng chỉ đọc có chủ ý (đĩa CD, snap, thư mục gắn vào container) bị báo là "đầy". Ngược lại, phân vùng bị kernel khóa ghi vì lỗi ổ đĩa thì không được nhắc tới, giờ là lỗi nặng đứng đầu danh sách.
     Đã thử bằng cách bắt kernel khóa một phân vùng ext4 thật; kernel mới chỉ ghi `emergency_ro` chứ không đổi `rw` thành `ro`.
+    Ảnh chụp app trên Windows cho thấy cảnh 3D vẫn tô đỏ phân vùng chỉ đọc. Giờ màu trong cảnh lấy từ cùng kết luận với danh sách bên phải, và mục "Ổ đĩa đầy" không dẫn tới chúng nữa.
+  - Server quá tải làm `ss`, `journalctl` hay `ps` hết giờ giữa chừng thì app tưởng là đã đọc hết, rồi ghi "không có gì" hoặc báo nhầm là thay đổi. Kết quả đi qua `head`, `grep` nên mã thoát thật bị che mất.
+    Giờ mọi lệnh hết giờ đều tự báo, nhóm đó ghi "quá giờ", chỗ đang xem nói rõ là chưa đọc hết, so sánh thì bỏ qua phần đó. Thử bằng cách cho `ss` và `journalctl` treo thật.
+  - Server có trên 5.000 kết nối thì app chỉ đếm phần đọc được, rồi khi so sánh lại gọi những máy ngoài phần đó là "lần trước không thấy". Giờ server tự đếm hết, cảnh nói rõ là chỉ vẽ một phần; bấm vào port, máy bên ngoài hay tiến trình đang mở hàng chục nghìn file cũng vậy.
+  - Dán nguyên lệnh `ssh -p 2222 user@host` vào ô địa chỉ thì app đăng nhập bằng user tên là "ssh -p 2222 user". Giờ hiểu cả lệnh, gồm `-p`, `-i`, `-l`, `-J`; thứ gì không làm được (`-L`, `-D`, lệnh kèm theo) thì nói rõ.
+    `xray open SERVER -i KHÓA` trước đây lặng lẽ bỏ qua khóa, giờ dùng đúng.
   - Che bí mật viết lại: thử trên 4.290 file cấu hình thật (306.922 dòng), khoảng 200 dòng bị đổi.
 
 ### Kiểm toán bảo mật (G5)

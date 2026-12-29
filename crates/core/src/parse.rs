@@ -4,6 +4,8 @@ use crate::redact;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 const MAX_PEERS: usize = 12;
+/// How many connections a scan takes along one by one; the rest are only counted.
+pub(crate) const MAX_CONNECTIONS: usize = 5000;
 const MAX_LOOSE_PROCESSES: usize = 8;
 const MAX_MEMBERS: usize = 16;
 
@@ -15,11 +17,17 @@ struct Section {
 fn sections(raw: &str) -> HashMap<String, Section> {
     let mut out: HashMap<String, Section> = HashMap::new();
     let mut cur: Option<(String, String)> = None;
+    let mut slow = false;
     for line in raw.lines() {
         if let Some((name, mut body)) = cur.take() {
             let end = line.strip_prefix("@@END ").and_then(|r| r.split_once(' ')).filter(|(n, _)| *n == name);
             if let Some((_, code)) = end {
-                out.insert(name, Section { body, code: code.trim().parse().ok() });
+                // Something ran out of time behind a pipe, where the exit code does not show it.
+                let code = code.trim().parse().ok().map(|c| if c == 0 && slow { 124 } else { c });
+                out.insert(name, Section { body, code });
+            } else if line == "@@SLOW" {
+                slow = true;
+                cur = Some((name, body));
             } else {
                 if !line.is_empty() {
                     body.push_str(line);
@@ -29,6 +37,7 @@ fn sections(raw: &str) -> HashMap<String, Section> {
             }
         } else if let Some(name) = line.strip_prefix("@@XRAY ") {
             cur = Some((name.trim().into(), String::new()));
+            slow = false;
         }
     }
     // The connection dropped half way: keep what arrived, without an exit code.
@@ -105,22 +114,35 @@ fn from_kernel(sock: &str) -> (String, String) {
         }
     }
     let (mut proto, mut listen, mut conn) = ("", String::new(), String::new());
+    // Connections in this table so far, those of the tables before, and whether one of them was cut
+    let (mut here, mut before, mut cut) = (0, 0, false);
     for l in tables.lines() {
         if let Some(p) = l.strip_prefix('@') {
             proto = p.trim_end_matches('6');
+            before += std::mem::take(&mut here);
+            continue;
+        }
+        if let Some(n) = l.strip_prefix("total ").filter(|_| proto == "tcp").and_then(|n| n.parse::<usize>().ok()) {
+            (here, cut) = (n, true);
             continue;
         }
         let f: Vec<&str> = l.split_whitespace().collect();
-        let (Some(here), Some(there)) = (f.get(1).and_then(|x| kernel_addr(x)), f.get(2).and_then(|x| kernel_addr(x))) else { continue };
+        let (Some(at), Some(there)) = (f.get(1).and_then(|x| kernel_addr(x)), f.get(2).and_then(|x| kernel_addr(x))) else { continue };
         let show = |(ip, port): &(String, u16)| if ip.contains(':') { format!("[{ip}]:{port}") } else { format!("{ip}:{port}") };
         let who: Vec<String> = f.get(9).and_then(|i| owner.get(i)).into_iter().flatten().map(|p| format!("(\"\",pid={p},fd=0)")).collect();
         let who = if who.is_empty() { String::new() } else { format!("users:({})", who.join(",")) };
         match (proto, f[3]) {
-            ("tcp", "0A") => listen.push_str(&format!("tcp LISTEN 0 0 {} *:* {who}\n", show(&here))),
-            ("udp", "07") if there.1 == 0 => listen.push_str(&format!("udp UNCONN 0 0 {} *:* {who}\n", show(&here))),
-            ("tcp", "01") => conn.push_str(&format!("0 0 {} {} {who}\n", show(&here), show(&there))),
+            ("tcp", "0A") => listen.push_str(&format!("tcp LISTEN 0 0 {} *:* {who}\n", show(&at))),
+            ("udp", "07") if there.1 == 0 => listen.push_str(&format!("udp UNCONN 0 0 {} *:* {who}\n", show(&at))),
+            ("tcp", "01") => {
+                here += 1;
+                conn.push_str(&format!("0 0 {} {} {who}\n", show(&at), show(&there)));
+            }
             _ => {}
         }
+    }
+    if cut {
+        conn.push_str(&format!("total {}\n", before + here));
     }
     (listen, conn)
 }
@@ -653,8 +675,12 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
     let mut remote: BTreeMap<String, Vec<(String, bool, String)>> = BTreeMap::new();
     let mut calls: Vec<(String, String)> = Vec::new();
     let mut per_port: BTreeMap<String, usize> = BTreeMap::new();
+    let mut crowd = None;
     for l in body("conn").lines() {
         let f: Vec<&str> = l.split_whitespace().collect();
+        if let ["total", n] = f[..] {
+            crowd = n.parse().ok();
+        }
         if f.len() < 4 || f[0] == "Recv-Q" {
             continue;
         }
@@ -680,6 +706,12 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
         } else {
             remote.entry(pa).or_default().push((owner, false, pp));
         }
+    }
+    if let Some(n) = crowd {
+        let title =
+            format!("Đang có {n} kết nối cùng lúc. Cảnh chỉ vẽ theo {} cái đầu, nên số của từng máy và từng port còn thiếu", host.connection_count);
+        findings.push(Finding { severity: Severity::Info, penalty: 0, title, node: None });
+        host.connection_count = n;
     }
     for (o, p) in calls {
         used.insert(o.clone());
@@ -845,7 +877,8 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
         host,
         groups,
         reasons,
-        marks: marks(body("marks")),
+        // Half a list would look as if the rest had been deleted.
+        marks: if status(secs.get("marks")) == GroupStatus::Ok { marks(body("marks")) } else { Marks::default() },
         nodes: g.nodes.into_values().collect(),
         edges: g.edges.into_iter().map(|((from, to, kind), count)| Edge { from, to, kind, count }).collect(),
         health,
@@ -865,6 +898,10 @@ mod tests {
         );
         assert_eq!(listen, "tcp LISTEN 0 0 0.0.0.0:80 *:* users:((\"\",pid=12,fd=0))\nudp UNCONN 0 0 0.0.0.0:53 *:* \n");
         assert_eq!(conn, "0 0 127.0.0.1:80 127.0.0.1:49152 users:((\"\",pid=12,fd=0))\n");
+        // A table that was cut says how many connections it holds; the others are counted here.
+        let one = " 1: 0100007F:0050 0100007F:C000 01 0:0 0:0 0 0 0 78 1\n";
+        let (_, conn) = from_kernel(&format!("@tcp\n{one}{one}total 9000\n@tcp6\n{one}@udp\n{one}total 0\n@fd\n"));
+        assert_eq!((conn.lines().count(), conn.lines().last()), (4, Some("total 9001")));
         assert_eq!((pids("users:((\"a\",pid=5,fd=1),(\"b\",pid=6,fd=1))"), pids("users:((\"a\",5,1),(\"b\",6,1))")), (vec![5, 6], vec![5, 6]));
     }
     #[test]

@@ -93,6 +93,16 @@ await p.locator('section', { hasText: 'Lần quét cũ' }).locator('.go').first(
 await see('lưu lúc', 'xem lại lần quét cũ không cần server');
 await click('Đổi server');
 
+// What people have in their notes is a whole command.
+await p.fill('#to', `ssh -L 80:a:80 root@${ip}`);
+await click('Kết nối');
+await see('Không dùng được -L', 'dán lệnh ssh có thứ app không làm được thì nói rõ là thứ gì');
+await p.fill('#to', `ssh -i "${OUT}/key" -p 22 root@${IPS.debian11}`);
+await click('Kết nối');
+await click('Đúng máy này, nhớ lại');
+await see('điểm sức khỏe', 'dán nguyên lệnh ssh thì vào được bằng đúng khóa trong lệnh');
+await click('Đổi server');
+
 // Phone
 await p.setViewportSize({ width: 390, height: 844 });
 await p.waitForTimeout(300);

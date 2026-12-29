@@ -111,7 +111,9 @@ pub fn disk(s: &Secs, name: &str, d: &mut Detail) {
         deep.insert(v("NAME"), level);
         let at = v("MOUNTPOINT");
         let used = df.get(at).filter(|_| !at.is_empty());
-        let full = used.map(|f| num(f[5].trim_end_matches('%'))).unwrap_or(0.0);
+        // Nothing can be written to it, so it cannot fill up either.
+        let still = s.get("ro").lines().any(|l| l == at);
+        let full = used.filter(|_| !still).map(|f| num(f[5].trim_end_matches('%'))).unwrap_or(0.0);
         rows.push(
             Row::new([
                 format!("{}{}", "  ".repeat(level), v("NAME")),

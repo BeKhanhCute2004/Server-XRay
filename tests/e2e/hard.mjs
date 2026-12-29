@@ -1,20 +1,40 @@
 // Situations that break naive scanners, each made for real inside a test container: a docker daemon that never answers,
-// no right to use docker, hidden processes, a crowded server.
+// no right to use docker, commands that never finish, hidden processes, a crowded server, a line to the other side of the world.
 //   node hard.mjs      XRAY=path to the binary, OUT=folder used by up.sh, DOCKER_CLI=path to a docker client
 import { execFile, execFileSync } from 'node:child_process';
+import { mkdirSync, rmSync } from 'node:fs';
+import { connect, createServer } from 'node:net';
 const XRAY = process.env.XRAY ?? 'target/release/xray', OUT = process.env.OUT ?? '/tmp/e2e', BOX = 'xe-ubuntu2404', IP = '10.77.0.11';
 const CLI = process.env.DOCKER_CLI ?? execFileSync('sh', ['-c', 'readlink -f "$(command -v docker)"'], { encoding: 'utf8' }).trim();
 const sh = cmd => execFileSync('docker', ['exec', BOX, 'sh', '-c', cmd], { encoding: 'utf8' });
 const later = cmd => execFileSync('docker', ['exec', '-d', BOX, 'sh', '-c', cmd]);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// What gets trusted here is of no use to the person who runs this.
+const HOME = `${OUT}/hard`, env = { ...process.env, HOME, XDG_DATA_HOME: `${HOME}/data` };
+rmSync(HOME, { recursive: true, force: true }); mkdirSync(`${HOME}/.ssh`, { recursive: true });
 const run = (...args) => new Promise(done => {
   const t = Date.now();
-  execFile(XRAY, [args[0], args[1], ...args.slice(2), '-i', `${OUT}/key`, '--accept-new'], { maxBuffer: 256e6, timeout: 60000 }, (e, out, err) =>
+  execFile(XRAY, [args[0], args[1], ...args.slice(2), '-i', `${OUT}/key`, '--accept-new'], { env, maxBuffer: 256e6, timeout: 60000 }, (e, out, err) =>
     done({ ok: !e, err, ms: Date.now() - t, kb: Math.round(out.length / 1024), v: e ? null : JSON.parse(out) }));
 });
 let bad = 0;
 const check = (ok, what) => { console.log(`  ${ok ? 'đạt' : 'SAI'}  ${what}`); if (!ok) bad++; };
 const quiet = () => sh("for p in /proc/[0-9]*; do tr '\\0' ' ' < $p/cmdline 2>/dev/null; echo; done").split('\n').filter(l => /sh -s|nice -n 19|docker (ps|inspect)/.test(l));
+
+console.log('Đường truyền chậm: 300 ms cho mỗi vòng đi về');
+{
+  const half = 150, line = createServer(a => {
+    const b = connect(22, IP), t = Date.now();
+    // The handshake of TCP takes a round trip of its own.
+    const pass = (from, to) => { const after = f => setTimeout(f, half + Math.max(0, 2 * half - (Date.now() - t))); from.setNoDelay(true).on('data', d => after(() => to.destroyed || to.write(d))).on('close', () => after(() => to.destroy())).on('error', () => {}); };
+    pass(a, b); pass(b, a);
+  });
+  await new Promise(ok => line.listen(0, '127.0.0.1', ok));
+  const at = ['root@127.0.0.1', '-p', String(line.address().port)]; await run('scan', ...at);
+  const { ok, ms, err } = await run('scan', ...at);
+  check(ok && ms < 5000, `đăng nhập và quét xong sau ${ms} ms ${ok ? '' : err.slice(-200)}`);
+  line.close();
+}
 
 console.log('Docker không trả lời, và user không có quyền dùng Docker');
 execFileSync('docker', ['cp', CLI, `${BOX}:/usr/local/bin/docker`]);
@@ -24,7 +44,7 @@ try {
   const root = await run('scan', `root@${IP}`), ops = await run('scan', `ops@${IP}`);
   check(root.ok && root.v.groups.containers === 'timeout', `Docker treo thì nhóm container là "timeout": ${root.v?.groups.containers}, ${root.ms} ms`);
   check(root.ms < 20000 && /chờ lâu hơn/.test(root.err), 'dòng lệnh báo là server chậm, thử thêm một lần và chờ lâu hơn');
-  const t = Date.now(), once = execFileSync(XRAY, ['scan', `root@${IP}`, '-i', `${OUT}/key`, '--accept-new', '--raw'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  const t = Date.now(), once = execFileSync(XRAY, ['scan', `root@${IP}`, '-i', `${OUT}/key`, '--accept-new', '--raw'], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   check(Date.now() - t < 6000 && once.length > 5000, `một lần quét như app làm vẫn xong sau ${Date.now() - t} ms`);
   check(root.v?.nodes.some(n => n.id === 'svc:shop-api.service'), 'các nhóm khác vẫn đủ');
   check(ops.ok && ops.v.groups.containers === 'denied' && /permission denied/.test(ops.v.reasons.containers), `không có quyền Docker: ${ops.v?.groups.containers}, "${ops.v?.reasons.containers?.slice(0, 90)}"`);
@@ -35,6 +55,20 @@ try {
   await sleep(1500);
   check(!quiet().length, `không còn tiến trình: ${quiet().join(' | ')}`);
 } finally { sh('rm -f /usr/local/bin/docker /run/docker.sock'); }
+
+console.log('ss và journalctl nói được vài dòng rồi treo');
+for (const x of ['ss', 'journalctl']) sh(`printf '#!/bin/sh\\n/usr/bin/${x} "$@" | head -n 3; exec sleep 77\\n' > /usr/local/bin/${x}; chmod 755 /usr/local/bin/${x}`);
+try {
+  const raw = `${HOME}/raw`; execFileSync(XRAY, ['scan', `root@${IP}`, '-i', `${OUT}/key`, '--accept-new', '--raw', '-o', raw], { env, stdio: 'ignore' });
+  const { groups } = JSON.parse(execFileSync(XRAY, ['parse', raw], { env, encoding: 'utf8' }));
+  check(['network', 'connections', 'logs'].every(g => groups[g] === 'timeout') && groups.services === 'ok', `nhóm nào không đọc hết đều ghi là quá giờ: ${Object.entries(groups).filter(x => x[1] === 'timeout').map(x => x[0])}`);
+  for (const at of ['port:tcp:public:22', 'mem', 'os', 'peer:10.77.0.1']) {
+    const { ok, v, ms } = await run('look', `root@${IP}`, at);
+    check(ok && v.notes.some(n => n.text.includes('chưa đọc hết')), `bấm vào ${at} thì được báo là chưa đọc hết, ${ms} ms`);
+  }
+  await sleep(1500);
+  check(!quiet().length && !sh('pgrep -fx "sleep 77" || true').trim(), 'không còn tiến trình');
+} finally { sh('rm -f /usr/local/bin/ss /usr/local/bin/journalctl'); }
 
 console.log('hidepid=2: user thường không thấy tiến trình của người khác');
 sh('mount -o remount,hidepid=2 /proc');
@@ -54,7 +88,12 @@ await sleep(5000);
 {
   const { ok, v, ms, kb, err } = await run('scan', `root@${IP}`);
   check(ok && v.groups.processes === 'ok' && v.groups.network === 'ok', `quét được ${err.slice(-100)}`);
-  check(ms < 5000, `${ms} ms, ${kb} KB, ${v?.nodes.length} node, ${v?.host.processes} tiến trình`);
+  check(ms < 5000, `${ms} ms, ${kb} KB, ${v?.nodes.length} node`);
+  check(v?.host.connection_count >= 6000 && v.health.findings.some(f => f.title.includes(`${v.host.connection_count} kết nối`)), `đếm đủ ${v?.host.connection_count} đầu kết nối, và nói rõ là cảnh chỉ vẽ một phần`);
+  const port = await run('look', `root@${IP}`, 'port:tcp:public:7000'), pid = sh('pgrep -f "^python3 .*listen.4000."').trim(), proc = await run('look', `root@${IP}`, `pid:${pid}`);
+  const fact = (x, label) => x.v?.facts.find(f => f.label === label)?.value;
+  check(fact(port, 'Đang nối') === '3000 kết nối' && port.v.notes.some(n => n.text.includes('kết nối. Đã đếm đủ')), `bấm vào port đó: ${fact(port, 'Đang nối')}, ${port.ms} ms`);
+  check(/^600\d trên/.test(fact(proc, 'File đang mở')), `bấm vào tiến trình đó: mở ${fact(proc, 'File đang mở')} file, ${proc.ms} ms`);
 }
 console.log(bad ? `\n${bad} chỗ sai` : '\nTất cả đều đạt');
 process.exit(bad ? 1 : 0);

@@ -111,6 +111,12 @@ fn a_full_partition_finds_the_removed_file() {
 }
 
 #[test]
+fn a_partition_that_can_only_be_read_is_never_too_full() {
+    let d = read(&Ask::new("mnt:/data"), "xyz", include_str!("look/mnt.txt").replace(" /data rw,", " /data ro,").as_bytes(), 5);
+    assert!(says(&d, "chế độ chỉ đọc") && d.notes.iter().all(|n| n.severity != Crit), "{:?}", d.notes);
+}
+
+#[test]
 fn a_port_knows_its_program_callers_and_firewall_rules() {
     let d = answer!("port", "port:tcp:public:443");
     assert_eq!((link(&d, "Chương trình đang nghe"), link(&d, "Thuộc về")), (Some("pid:503"), Some("svc:nginx.service")));
@@ -200,6 +206,34 @@ fn file_contents_cannot_pretend_to_be_a_section() {
 }
 
 /// What a line of shell would change on the server, if anything.
+/// The recorded answer with more lines at the end of one section.
+fn with(raw: &str, section: &str, more: &str) -> Vec<u8> {
+    let end = format!("\n@@xyz end {section} 0");
+    assert_eq!(raw.matches(&end).count(), 1);
+    raw.replace(&end, &format!("\n{more}\n{end}")).into_bytes()
+}
+
+#[test]
+fn a_crowd_is_counted_by_the_server() {
+    let few = answer!("port", "port:tcp:public:443");
+    let sums = "total ESTAB 30000\ntotal SYN-RECV 900\ntotal LISTEN 1";
+    let d = read(&Ask::new("port:tcp:public:443"), "xyz", &with(include_str!("look/port.txt"), "conns", sums), 5);
+    assert_eq!(fact(&d, "Đang nối"), "30000 kết nối");
+    assert!(says(&d, "Có tới 30901 kết nối") && says(&d, "900 kết nối bắt tay dở dang"), "{:?}", d.notes);
+    assert_eq!(rows(&d, "states")[0].cells[1], "30000");
+    assert_eq!(rows(&d, "peers").len(), rows(&few, "peers").len());
+    // Everything has arrived: counted here, where it is known which address each of them uses.
+    let d = read(&Ask::new("port:tcp:public:443"), "xyz", &with(include_str!("look/port.txt"), "conns", "total ESTAB 2"), 5);
+    assert_eq!((fact(&d, "Đang nối"), d.notes.len()), (fact(&few, "Đang nối"), few.notes.len()));
+
+    let d = read(&Ask::new("peer:10.20.0.99"), "xyz", &with(include_str!("look/peer.txt"), "conns", "total SYN-SENT 7000"), 5);
+    assert!(says(&d, "đang gọi sang máy này 7000 lần"), "{:?}", d.notes);
+
+    let raw = include_str!("look/pid.txt").replace("\n@@xyz threads\n", "\n@@xyz fds\n1000\n\n@@xyz end fds 0\n\n@@xyz threads\n");
+    let d = read(&Ask::new("pid:503"), "xyz", raw.as_bytes(), 5);
+    assert!(says(&d, "Chạm trần") && says(&d, "Có tới 1000 file đang mở"), "{:?} {:?}", d.notes, d.facts);
+}
+
 fn harm(l: &str) -> Option<&'static str> {
     const WORDS: [&str; 15] =
         ["rm", "mv", "cp", "tee", "kill", "chmod", "chown", "touch", "mkdir", "mktemp", "ln", "truncate", "reboot", "mount", "umount"];

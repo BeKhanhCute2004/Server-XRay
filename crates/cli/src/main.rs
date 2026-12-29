@@ -24,18 +24,19 @@ const USAGE: &str = "xray: soi một server Linux qua SSH
   xray script [CHỖ]                         in ra đúng đoạn script sẽ gửi lên server
   xray parse  FILE                          phân tích kết quả thô đã lưu
 
-SERVER là [user@]host[:port] hoặc một tên trong ~/.ssh/config
+SERVER là [user@]host[:port], một tên trong ~/.ssh/config, hoặc nguyên lệnh \"ssh -p 2222 user@host\"
 CHỖ là một trong: os net cpu mem disk:sda nic:eth0 mnt:/data dir:/etc file:/etc/hosts
   size:/var big:/ grep:/etc:6379 pid:1 svc:nginx.service ctr:TÊN port:tcp:public:443 peer:10.0.0.5
 
   -o FILE       ghi kết quả ra file thay vì in ra
   -i KHÓA       dùng khóa SSH này
   -J MÁY        đi qua máy trung gian (user@host:port, nhiều máy cách nhau bằng dấu phẩy)
+  -p SỐ         port SSH của server
   --sudo        đọc bằng quyền root qua sudo (server sẽ ghi lại trong log sudo)
   --accept-new  tin host key ở lần kết nối đầu tiên và lưu vào known_hosts
   --raw         không che các giá trị giống mật khẩu
   --json        in kết quả so sánh ra JSON
-  --port SỐ     port trên máy này cho lệnh open
+  --port SỐ     lệnh open dùng port này trên máy bạn
   --no-browser  chỉ in đường dẫn, không tự mở trình duyệt
   --no-store    không lưu gì xuống ổ đĩa
   --also CHỖ    thêm vào phiên ghi (lặp lại được)
@@ -54,7 +55,7 @@ async fn run() -> Result<()> {
     let mut a = std::env::args().skip(1);
     let cmd = a.next().unwrap_or_default();
     let (mut free, mut also) = (Vec::new(), Vec::new());
-    let (mut key, mut jump, mut out, mut port, mut minutes) = (None, None, None, 0, 5);
+    let (mut key, mut jump, mut out, mut at, mut port, mut minutes) = (None, None, None, None, 0, 5);
     let (mut sudo, mut accept_new, mut raw, mut browser, mut only, mut keep, mut json) = (false, false, false, true, false, true, false);
     while let Some(x) = a.next() {
         let mut value = || a.next().ok_or_else(|| anyhow!("{x} cần một giá trị"));
@@ -62,6 +63,7 @@ async fn run() -> Result<()> {
             "-i" => key = Some(PathBuf::from(value()?)),
             "-J" => jump = Some(value()?),
             "-o" => out = Some(PathBuf::from(value()?)),
+            "-p" => at = Some(value()?.parse::<u16>().ok().filter(|p| *p > 0).context("port không hợp lệ")?),
             "--port" => port = value()?.parse().context("port không hợp lệ")?,
             "--minutes" => minutes = value()?.parse().context("số phút không hợp lệ")?,
             "--also" => also.push(value()?),
@@ -103,8 +105,18 @@ async fn run() -> Result<()> {
         },
         "parse" => give(serde_json::to_string_pretty(&work::parse(&std::fs::read_to_string(need()?)?)?)? + "\n")?,
         "open" => {
-            let to = free.next();
-            if let Some(t) = &to {
+            if sudo || accept_new || raw {
+                bail!("--sudo, --accept-new và --raw không dùng với open. Trên màn hình kết nối có chỗ chọn sudo, và app sẽ hỏi bạn về vân tay của server.");
+            }
+            let mut to = free.next();
+            if to.is_none() && (key.is_some() || jump.is_some() || at.is_some()) {
+                bail!("-i, -J và -p phải đi kèm SERVER");
+            }
+            // The page gets one line, so the options travel in it, as ssh takes them.
+            if let Some(t) = &mut to {
+                *t += &key.map(|k| format!(" -i \"{}\"", k.display())).unwrap_or_default();
+                *t += &jump.map(|j| format!(" -J {j}")).unwrap_or_default();
+                *t += &at.map(|p| format!(" -p {p}")).unwrap_or_default();
                 Spec::parse(t)?;
             }
             let store = Store::open(if keep { data_dir() } else { None });
@@ -128,7 +140,8 @@ async fn run() -> Result<()> {
                 None => (None, a),
             };
             let ask = ask::Terminal { accept_new };
-            let c = Conn::open(Config::load().route(&Spec { key, jump, ..Spec::parse(&server)? })?, &ask).await?;
+            let s = Spec::parse(&server)?.with(key, jump);
+            let c = Conn::open(Config::load().route(&Spec { port: at.or(s.port), ..s })?, &ask).await?;
             if sudo {
                 c.elevate(&ask).await?;
             }
@@ -144,7 +157,8 @@ async fn run() -> Result<()> {
             }
         }
         "scan" | "look" | "record" => {
-            let spec = Spec { key, jump, ..Spec::parse(&need()?)? };
+            let s = Spec::parse(&need()?)?.with(key, jump);
+            let spec = Spec { port: at.or(s.port), ..s };
             let place = if cmd == "look" { Some(need()?) } else { None };
             if cmd == "record" && out.is_none() {
                 bail!("record cần -o FILE")

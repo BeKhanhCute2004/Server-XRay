@@ -79,6 +79,33 @@ fn a_read_only_file_system_is_full_on_purpose_unless_it_was_locked() {
 }
 
 #[test]
+fn time_that_ran_out_behind_a_pipe_is_not_taken_for_nothing_there() {
+    let s = parse(&RAW.replace("\n@@END conn 0", "\n@@SLOW\n\n@@END conn 0").replace("\n@@END marks 0", "\n@@SLOW\n\n@@END marks 0"), 0);
+    assert_eq!(s.groups["connections"], GroupStatus::Timeout);
+    assert!(s.nodes.iter().any(|n| n.kind == Kind::Peer), "what had arrived by then is still there");
+    assert!(s.marks.files.is_empty(), "half a list would look as if the rest had been deleted");
+    assert_eq!(parse(RAW, 0).groups["connections"], GroupStatus::Ok);
+}
+
+#[test]
+fn a_crowd_is_counted_in_full() {
+    let few = parse(RAW, 0);
+    let mut many = parse(&RAW.replace("\n@@END conn 0", "\ntotal 23456\n\n@@END conn 0"), 1);
+    assert_eq!(many.host.connection_count, 23456);
+    assert!(many.health.findings.iter().any(|f| f.title.contains("23456") && f.title.contains(&few.host.connection_count.to_string())));
+    assert_eq!(few.health.score, many.health.score, "being busy is no fault");
+    // Nobody can tell who was in the part that was only counted.
+    let x = many.nodes.iter().position(|n| n.kind == Kind::Peer).unwrap();
+    let gone = many.nodes.remove(x);
+    let said = |a: &Snapshot| {
+        xray_core::diff::diff(a, &Snapshot { taken_at: 2, ..few.clone() }).changes.into_iter().find(|c| c.title == gone.label).unwrap().after
+    };
+    assert!(said(&many).contains("nhóm kết nối nhiều nhất"));
+    many.host.connection_count = 9;
+    assert!(said(&many).contains("lần trước không thấy"));
+}
+
+#[test]
 fn survives_cut_input() {
     for i in (0..RAW.len()).step_by(97) {
         parse(&RAW[..i], 0);

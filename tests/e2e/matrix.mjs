@@ -1,15 +1,19 @@
 // Runs the real program over real SSH against every container from up.sh, and checks what must hold everywhere.
 //   node matrix.mjs [name...]      XRAY=path to the binary, OUT=folder used by up.sh
 import { execFile, execFileSync, spawn } from 'node:child_process';
+import { mkdirSync, rmSync } from 'node:fs';
 const XRAY = process.env.XRAY ?? 'target/release/xray', OUT = process.env.OUT ?? '/tmp/e2e';
 const NAMES = ['ubuntu2404', 'ubuntu2204', 'ubuntu2004', 'ubuntu1804', 'ubuntu1604', 'debian12', 'debian11', 'debian10', 'rockylinux9', 'rockylinux8', 'centos7', 'alpine', 'openrc'];
 const pick = process.argv.slice(2), secrets = /Bi-mat|Mat-khau/;
 const PLACES = ['os', 'net', 'cpu', 'mem', 'disk:vda', 'nic:eth0', 'mnt:/', 'dir:/etc', 'dir:/', 'file:/etc/passwd', 'file:/srv/app/.env', 'file:/etc/app.conf', 'file:/srv/app/wp-config.php', 'file:/etc/wireguard/wg0.conf', 'file:/etc/cron.daily/backup-db', 'file:/srv/app/deploy.yaml', 'file:/srv/app/secrets/db', 'file:/srv/app/.pgpass',
   'size:/etc', 'big:/', 'grep:/etc:root', 'grep:/srv/app:define', 'grep:/srv/app:db', 'grep:/etc:mysqldump', 'grep:/srv/app/deploy.yaml:value', 'pid:1', 'svc:shop-api.service', 'svc:backup.service', 'port:tcp:public:8080', 'peer:10.77.0.1'];
 
+// What gets trusted here is of no use to the person who runs this.
+const HOME = `${OUT}/matrix`, env = { ...process.env, HOME, XDG_DATA_HOME: `${HOME}/data` };
+rmSync(HOME, { recursive: true, force: true }); mkdirSync(`${HOME}/.ssh`, { recursive: true });
 const run = (args, ms = 60000) => new Promise(done => {
   const t = Date.now();
-  execFile(XRAY, args, { maxBuffer: 64e6, timeout: ms }, (e, out, err) => done({ ok: !e, out, err, ms: Date.now() - t }));
+  execFile(XRAY, args, { env, maxBuffer: 64e6, timeout: ms }, (e, out, err) => done({ ok: !e, out, err, ms: Date.now() - t }));
 });
 const sh = (name, cmd) => execFileSync('docker', ['exec', `xe-${name}`, 'sh', '-c', cmd], { encoding: 'utf8' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -63,7 +67,7 @@ async function one(name) {
   row.failed = places.join('; ') || 'không';
 
   // Cut off half way: the server must fall quiet by itself.
-  const cut = spawn(XRAY, ['scan', ...on('root')], { stdio: 'ignore' });
+  const cut = spawn(XRAY, ['scan', ...on('root')], { env, stdio: 'ignore' });
   await sleep(450); cut.kill('SIGKILL'); await sleep(4000);
   const left = sh(name, "for p in /proc/[0-9]*; do tr '\\0' ' ' < $p/cmdline 2>/dev/null; echo; done").split('\n').filter(l => /sh -s|nice -n 19/.test(l));
   check(!left.length, `còn tiến trình sau khi ngắt giữa chừng: ${left.join(' | ')}`);

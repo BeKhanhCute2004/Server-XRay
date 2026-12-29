@@ -3,8 +3,16 @@
 LC_ALL=C; export LC_ALL
 PATH="$PATH:/usr/sbin:/sbin"; export PATH
 # Old BusyBox wants "timeout -t 2". Tried once here, so a wrong form cannot break every command below.
-if timeout -k 1 1 true >/dev/null 2>&1; then T="timeout -k 1 ${W:-2}"; elif timeout 1 true >/dev/null 2>&1; then T="timeout ${W:-2}"
-elif timeout -t 1 true >/dev/null 2>&1; then T="timeout -t ${W:-2}"; else T=""; fi
+if timeout -k 1 1 true >/dev/null 2>&1; then LIM="timeout -k 1 ${W:-2}"; elif timeout 1 true >/dev/null 2>&1; then LIM="timeout ${W:-2}"
+elif timeout -t 1 true >/dev/null 2>&1; then LIM="timeout -t ${W:-2}"; else LIM=""; fi
+# Behind a pipe nobody sees how a command ended, so the end of its time is said in a line of its own, past the pipe.
+exec 3>&1
+limit() {
+  $LIM "$@" 3>&-; LS=$?
+  case $LS in 124|137|143) printf '\n@@SLOW\n' >&3;; esac
+  return $LS
+}
+T=limit
 b() { printf '\n@@XRAY %s\n' "$1"; }
 e() { printf '\n@@END %s %s\n' "$1" "$2"; }
 has() { command -v "$1" >/dev/null 2>&1; }
@@ -36,10 +44,11 @@ b addr; if has ip; then $T ip -o addr show; e addr $?
 else awk '/32 host/ && ip !~ /^127/ { print "0: ? inet " ip } { ip = $2 }' /proc/net/fib_trie 2>/dev/null | sort -u; e addr 0; fi
 # No -H here: ss learned to leave out its heading only in 2016.
 b listen; if has ss; then $T ss -tunlp 2>&1; e listen $?; else e listen 127; fi
-b conn; if has ss; then $T ss -tnp state established 2>&1 | head -n 5001; e conn 0; else e conn 127; fi
+# A crowd is cut to 5000 lines, with the full count below them.
+b conn; if has ss; then $T ss -tnp state established 2>&1 | awk 'NR < 5002; END { if (NR > 5001) print "total", NR - 1 }'; e conn 0; else e conn 127; fi
 # Without ss (Alpine, small images) the kernel's own tables say the same, and /proc/PID/fd says whose socket it is.
 b sock; if ! has ss; then
-  for f in tcp tcp6 udp udp6; do echo "@$f"; head -n 8000 /proc/net/$f 2>/dev/null; done
+  for f in tcp tcp6 udp udp6; do echo "@$f"; awk 'NR < 8001; $4 == "01" { n++ } END { if (NR > 8000) print "total", n + 0 }' /proc/net/$f 2>/dev/null; done
   echo @fd; ls -l /proc/[0-9]*/fd 2>/dev/null | sed -n -e 's#^/proc/\([0-9]*\)/fd:$#p \1#p' -e 's/.*socket:\[\([0-9]*\)\]$/s \1/p'
 fi; e sock 0
 b proc; pl sid pid ppid user stat pcpu rss nlwp cgroup args | cut -c 1-800; e proc $?

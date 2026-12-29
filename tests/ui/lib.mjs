@@ -6,7 +6,7 @@ export const SHOTS = process.env.SHOTS ?? '/tmp/ui-shots';
 mkdirSync(SHOTS, { recursive: true });
 
 export async function browser(args = []) {
-  return chromium.launch({ executablePath: process.env.CHROMIUM ?? '/opt/pw-browsers/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', ...args] });
+  return chromium.launch({ executablePath: process.env.CHROMIUM, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', ...args] });
 }
 /** A page that remembers every complaint. */
 export async function page(b, options = {}) {

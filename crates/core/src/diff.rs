@@ -3,6 +3,7 @@
 
 use crate::health::looping;
 use crate::model::*;
+use crate::parse::MAX_CONNECTIONS;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -446,28 +447,15 @@ fn loose(a: &Snapshot, b: &Snapshot, o: &mut Out) {
 fn peers(a: &Snapshot, b: &Snapshot, o: &mut Out) {
     let (x, y) = (of(a, Kind::Peer), of(b, Kind::Peer));
     let new: Vec<_> = y.iter().filter(|(id, _)| **id != "peer:others" && !x.contains_key(*id)).collect();
+    // Of a crowd only the busiest are known by name, so one without a name may still have been there.
+    let crowd = x.contains_key("peer:others") || a.host.connection_count > MAX_CONNECTIONS;
+    let since = if crowd { "mới vào nhóm kết nối nhiều nhất" } else { "lần trước không thấy" };
     if new.len() > 8 {
         let some: Vec<&str> = new.iter().take(5).map(|(_, n)| n.label.as_str()).collect();
-        return o.add(
-            How::Added,
-            Group::Peer,
-            Severity::Info,
-            None,
-            format!("{} máy lần trước không thấy", new.len()),
-            "",
-            format!("{}...", some.join(", ")),
-        );
+        return o.add(How::Added, Group::Peer, Severity::Info, None, format!("{} máy {since}", new.len()), "", format!("{}...", some.join(", ")));
     }
     for (id, n) in new {
-        o.add(
-            How::Added,
-            Group::Peer,
-            Severity::Info,
-            Some(id),
-            n.label.clone(),
-            "",
-            format!("lần trước không thấy, {} kết nối", d(n, "connections")),
-        );
+        o.add(How::Added, Group::Peer, Severity::Info, Some(id), n.label.clone(), "", format!("{since}, {} kết nối", d(n, "connections")));
     }
 }
 

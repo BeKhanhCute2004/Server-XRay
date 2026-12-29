@@ -273,8 +273,9 @@ pub fn plan(id: &str, verb: &str, command: &str, guard: &str, nonce: &str) -> Re
         .map(|c| format!("  if {}; then b check; $L {} </dev/null 2>&1; C=$?; e check $C; [ $C = 0 ] || return 0; fi\n", c.possible(), c.command))
         .unwrap_or_default();
     // Nothing runs before the last line has arrived: a line cut short could mean something else.
+    // What gets started may stay for years, and must not hold on to the third way out, or this visit would wait for it to end.
     let work = format!(
-        "main() {{\n  if [ \"$K\" = pid ] && [ -z \"$(now)\" ]; then b gone; e gone 0; return 0; fi\n{check}  b run; {command} </dev/null 2>&1; e run $?\n  after\n}}\nmain\n"
+        "main() {{\n  if [ \"$K\" = pid ] && [ -z \"$(now)\" ]; then b gone; e gone 0; return 0; fi\n{check}  b run; {command} </dev/null 2>&1 3>&-; e run $?\n  after\n}}\nmain\n"
     );
     Ok(script(&[("N", nonce), ("K", kind), ("A", name), ("M", &manager), ("G", guard)], &[include_str!("act.sh"), &work]))
 }

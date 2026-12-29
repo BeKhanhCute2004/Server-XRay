@@ -639,14 +639,17 @@ pub fn mnt(s: &Secs, path: &str, d: &mut Detail) {
     if kept > size * 0.005 {
         d.fact("Để dành cho root", format!("{} (user thường không dùng được phần này)", bytes(kept)));
     }
+    let on = mount_of(s.get("mounts"), path);
+    // An image that can only be read is made to measure: full is how it should be.
+    let still = on.as_ref().is_some_and(|m| m.1.split(',').any(|o| o == "ro"));
     let i: Vec<&str> = s.get("inode").lines().nth(1).unwrap_or("").split_whitespace().collect();
     if i.len() >= 5 && num(i[1]) > 0.0 {
         d.fact("Số file (inode)", format!("{} trên {} ({})", i[2], i[1], i[4]));
-        if num(i[4].trim_end_matches('%')) >= 90.0 {
+        if num(i[4].trim_end_matches('%')) >= 90.0 && !still {
             d.note(Crit, "", format!("Inode đã dùng {}: còn dung lượng nhưng sắp không tạo được file mới.", i[4]));
         }
     }
-    if let Some((_, opt, t, src)) = mount_of(s.get("mounts"), path) {
+    if let Some((_, opt, t, src)) = on {
         let dev = src.strip_prefix("/dev/").filter(|x| !x.contains('/')).map(|x| format!("disk:{}", whole_disk(x)));
         // LVM, RAID and encryption sit between a partition and the drive.
         let under: Vec<&str> = s.get("under").lines().filter(|x| !x.is_empty() && !src.ends_with(&format!("/{x}"))).collect();
@@ -657,7 +660,7 @@ pub fn mnt(s: &Secs, path: &str, d: &mut Detail) {
         d.fact("Kiểu", t);
         if locked(&opt) {
             d.note(Crit, "", "Kernel gặp lỗi ổ đĩa nên đã khóa ghi phân vùng này. Log của kernel nói rõ lỗi gì; thường phải umount rồi chạy fsck.");
-        } else if opt.split(',').any(|o| o == "ro") {
+        } else if still {
             d.note(Warn, "", "Phân vùng đang ở chế độ chỉ đọc. Nếu không cố ý, thường là kernel gặp lỗi ổ đĩa rồi tự khóa ghi.");
         }
         d.fact("Tùy chọn gắn", opt);
@@ -704,7 +707,7 @@ pub fn mnt(s: &Secs, path: &str, d: &mut Detail) {
         }
     }
     let load = used / (used + avail).max(1.0) * 100.0;
-    if load >= 90.0 {
+    if load >= 90.0 && !still {
         d.note(Crit, "", format!("Chỉ còn {} trống.", bytes(avail)));
     }
 }

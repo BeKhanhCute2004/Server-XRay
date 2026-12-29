@@ -56,6 +56,27 @@ fn conns(raw: &str) -> Vec<Conn> {
     out
 }
 
+/// How many connections there are in each state. When there were too many to send, the server has counted them all, whatever address they use.
+fn states(raw: &str, all: &[Conn], live: &[&Conn], d: &mut Detail) -> BTreeMap<String, usize> {
+    let mut sum: BTreeMap<String, usize> =
+        raw.lines().filter_map(|l| l.strip_prefix("total ")?.split_once(' ')).filter_map(|(k, n)| Some((k.to_string(), n.parse().ok()?))).collect();
+    let n: usize = sum.values().sum();
+    if n > all.len() {
+        d.note(
+            Info,
+            "conns",
+            format!("Có tới {n} kết nối. Đã đếm đủ theo trạng thái, còn từng máy và từng kết nối thì chỉ hiện {} cái đầu.", all.len()),
+        );
+    } else {
+        sum.clear();
+        for c in live {
+            *sum.entry(c.state.clone()).or_default() += 1;
+        }
+    }
+    sum.remove("LISTEN");
+    sum
+}
+
 fn ms(x: f64) -> String {
     if x <= 0.0 {
         String::new()
@@ -197,21 +218,23 @@ pub fn port(s: &Secs, arg: &str, d: &mut Detail) {
         d.note(Warn, "fw", format!("{} đang nghe ở mọi địa chỉ. Nên giới hạn về 127.0.0.1 hoặc chặn bằng firewall.", n.1));
     }
 
-    let all = conns(s.get("conns"));
+    let raw = s.get("conns");
+    let all = conns(raw);
     let live: Vec<&Conn> = all.iter().filter(|c| c.state != "LISTEN" && (scope(&c.here.0) == want || want == "public" || public)).collect();
+    let states = states(raw, &all, &live, d);
     if proto == "tcp" {
         let (q, max) = mine.iter().fold((0.0f64, 0.0f64), |m, x| (m.0.max(num(x.1[1])), m.1.max(num(x.1[2]))));
         d.fact("Hàng chờ kết nối mới", format!("{q} đang chờ, tối đa {max}")).severity = if max > 0.0 && q >= max * 0.8 { Crit } else { FINE };
         if max > 0.0 && q >= max * 0.8 {
             d.note(Crit, "", format!("Hàng chờ gần đầy ({q}/{max}): chương trình nhận kết nối không kịp, khách mới sẽ bị rớt."));
         }
-        let open = live.iter().filter(|c| c.state == "ESTAB").count();
-        d.fact("Đang nối", format!("{open} kết nối"));
-        let stuck = live.iter().filter(|c| c.state == "CLOSE-WAIT").count();
+        let count = |state: &str| states.get(state).copied().unwrap_or(0);
+        d.fact("Đang nối", format!("{} kết nối", count("ESTAB")));
+        let stuck = count("CLOSE-WAIT");
         if stuck >= 20 {
             d.note(Warn, "conns", format!("{stuck} kết nối ở CLOSE-WAIT: khách đã đóng nhưng chương trình quên đóng, để lâu sẽ hết file mở."));
         }
-        let half = live.iter().filter(|c| c.state == "SYN-RECV").count();
+        let half = count("SYN-RECV");
         if half >= 50 {
             d.note(Warn, "states", format!("{half} kết nối bắt tay dở dang. Có thể đang bị SYN flood hoặc mạng rớt gói chiều về."));
         }
@@ -250,11 +273,7 @@ pub fn port(s: &Secs, arg: &str, d: &mut Detail) {
             &["Máy", "Kết nối", "Đang mở", "Trễ cao nhất", "Nhận", "Gửi", "Gửi lại"],
             peers,
         );
-        let mut count = BTreeMap::new();
-        for c in &live {
-            *count.entry(c.state.clone()).or_default() += 1;
-        }
-        states_table(d, &format!("ss -tan sport = :{port}"), count);
+        states_table(d, &format!("ss -tan sport = :{port}"), states);
         d.table(
             "conns",
             "Từng kết nối",
@@ -655,9 +674,12 @@ pub fn peer(s: &Secs, ip: &str, d: &mut Detail) {
             d.note(Warn, "", "Máy này cùng mạng nhưng không trả lời khi được hỏi địa chỉ MAC: có thể đã tắt.");
         }
     }
-    let all = conns(s.get("conns"));
+    let raw = s.get("conns");
+    let all = conns(raw);
     let open: Vec<&Conn> = all.iter().filter(|c| c.state == "ESTAB").collect();
-    d.fact("Đang nối", format!("{} kết nối", open.len()));
+    let states = states(raw, &all, &all.iter().collect::<Vec<_>>(), d);
+    let count = |state: &str| states.get(state).copied().unwrap_or(0);
+    d.fact("Đang nối", format!("{} kết nối", count("ESTAB")));
     let rtt: Vec<f64> = open.iter().map(|c| c.rtt).filter(|r| *r > 0.0).collect();
     if !rtt.is_empty() {
         let (min, max) = rtt.iter().fold((f64::MAX, 0.0f64), |m, r| (m.0.min(*r), m.1.max(*r)));
@@ -669,7 +691,7 @@ pub fn peer(s: &Secs, ip: &str, d: &mut Detail) {
             format!("nhận {}, gửi {}", bytes(open.iter().map(|c| c.got).sum()), bytes(open.iter().map(|c| c.sent).sum())),
         );
     }
-    let wait = all.iter().filter(|c| c.state == "SYN-SENT").count();
+    let wait = count("SYN-SENT");
     if wait > 0 {
         d.note(Crit, "conns", format!("Server đang gọi sang máy này {wait} lần mà chưa được trả lời: máy kia tắt, sai port, hoặc firewall chặn."));
     }

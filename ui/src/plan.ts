@@ -120,7 +120,7 @@ export function plan(s: Snapshot, title = false): Plan {
     const own = mounts.filter(m => (m.detail.disk ?? '') === name), disk = h.disks.find(d => d.name === name), hh = 34 + own.length * (MOUNT + 8);
     put({ id: name ? `disk:${name}` : undefined, x: DISK.x, y: dy, w: DISK.w, h: hh, label: name ? `Ổ ${name}${disk ? `, bận ${Math.round(disk.busy_pct)}%` : ''}` : 'Ổ khác', ink: 'none', severity: 'ok', small: true });
     own.forEach((m, i) => {
-      put({ id: m.id, x: DISK.x + 10, y: dy + 32 + i * (MOUNT + 8), w: DISK.w - 20, h: MOUNT, label: cut(m.label, 15, DISK.w - 44), sub: `${m.detail.used} của ${m.detail.size}`, ink: 'metal', severity: m.severity, fill: (m.load ?? 0) / 100 });
+      put({ id: m.id, x: DISK.x + 10, y: dy + 32 + i * (MOUNT + 8), w: DISK.w - 20, h: MOUNT, label: cut(m.label, 15, DISK.w - 44), sub: `${m.detail.used} của ${m.detail.size}${m.detail.read_only === 'yes' ? ', chỉ đọc' : ''}`, ink: 'metal', severity: m.severity, fill: (m.load ?? 0) / 100 });
     });
     dy += hh + 14;
   }

@@ -28,10 +28,66 @@ pub struct Spec {
     pub jump: Option<String>,
 }
 
+const NO_PASSWORD: &str = "Đừng gõ mật khẩu vào địa chỉ. Chỉ cần user@host, server hỏi mật khẩu thì app sẽ hỏi bạn.";
+const AN_ADDRESS: &str = "cần địa chỉ dạng user@host hoặc user@host:port";
+fn number(p: &str) -> Result<u16> {
+    p.parse().ok().filter(|p| *p > 0).ok_or_else(|| fail("bad_request", format!("port không hợp lệ: {p}")))
+}
+
 impl Spec {
-    /// `[user@]host[:port]`. A bare IPv6 address has several colons and therefore no port.
+    /// `[user@]host[:port]`, or the whole ssh command people have in their notes.
     pub fn parse(s: &str) -> Result<Spec> {
-        let s = s.trim();
+        let mut said = words(s);
+        let first = said.first().map(|w| w.to_ascii_lowercase()).unwrap_or_default();
+        if first == "sshpass" {
+            return Err(fail("bad_request", NO_PASSWORD));
+        }
+        if said.len() > 1 && (first == "ssh" || first == "ssh.exe") {
+            said.remove(0);
+        }
+        match &said[..] {
+            [one] => Spec::address(one),
+            _ => Spec::command(said),
+        }
+    }
+
+    /// What was chosen on its own comes before what the command says.
+    pub fn with(self, key: Option<PathBuf>, jump: Option<String>) -> Spec {
+        Spec { key: key.or(self.key), jump: jump.or(self.jump), ..self }
+    }
+
+    /// The arguments of ssh. What only shapes its terminal is skipped, what this app cannot do gets an answer.
+    fn command(said: Vec<String>) -> Result<Spec> {
+        let (mut to, mut user, mut port, mut key, mut jump) = (None, None, None, None, None);
+        let mut said = said.into_iter();
+        while let Some(w) = said.next() {
+            let Some(flags) = w.strip_prefix('-') else {
+                if to.replace(Spec::address(&w)?).is_some() {
+                    return Err(fail("bad_request", "Ở đây chỉ nhận địa chỉ, không chạy lệnh kèm theo. Nối vào rồi dùng terminal."));
+                }
+                continue;
+            };
+            let Some((i, c)) = flags.char_indices().find(|(_, c)| !"46AaCfGgKkMNnqsTtVvXxYy".contains(*c)) else { continue };
+            if !"pilJ".contains(c) {
+                return Err(fail("bad_request", format!("Không dùng được -{c} ở đây. Chỉ cần user@host, kèm -p, -i, -l hoặc -J nếu có.")));
+            }
+            let rest = &flags[i + c.len_utf8()..];
+            let value = if rest.is_empty() { said.next() } else { Some(rest.to_string()) };
+            let v = value.ok_or_else(|| fail("bad_request", format!("thiếu giá trị sau -{c}")))?.trim_matches('\'').to_string();
+            match c {
+                'p' => port = Some(number(&v)?),
+                'i' => key = Some(v.into()),
+                'J' => jump = Some(v),
+                _ if v.contains(':') => return Err(fail("bad_request", NO_PASSWORD)),
+                _ => user = Some(v),
+            }
+        }
+        let to: Spec = to.ok_or_else(|| fail("bad_request", AN_ADDRESS))?;
+        Ok(Spec { user: to.user.or(user), port: to.port.or(port), key, jump, ..to })
+    }
+
+    /// `[user@]host[:port]`. A bare IPv6 address has several colons and therefore no port.
+    fn address(s: &str) -> Result<Spec> {
         let s = s.strip_prefix("ssh://").unwrap_or(s).trim_end_matches('/');
         let (user, rest) = match s.rsplit_once('@') {
             Some((u, r)) => (Some(u.to_string()).filter(|u| !u.is_empty()), r),
@@ -39,9 +95,8 @@ impl Spec {
         };
         // user:password@host, as in a web address: this would end up in the list of servers.
         if user.as_ref().is_some_and(|u| u.contains(':')) {
-            return Err(fail("bad_request", "Đừng gõ mật khẩu vào địa chỉ. Chỉ cần user@host, server hỏi mật khẩu thì app sẽ hỏi bạn."));
+            return Err(fail("bad_request", NO_PASSWORD));
         }
-        let number = |p: &str| p.parse::<u16>().ok().filter(|p| *p > 0).ok_or_else(|| fail("bad_request", format!("port không hợp lệ: {p}")));
         let (host, port) = if let Some(r) = rest.strip_prefix('[') {
             let (h, tail) = r.split_once(']').ok_or_else(|| fail("bad_request", "thiếu dấu ] ở địa chỉ IPv6"))?;
             (h, tail.strip_prefix(':').map(number).transpose()?)
@@ -51,8 +106,8 @@ impl Spec {
                 _ => (rest, None),
             }
         };
-        if host.is_empty() || host.starts_with('-') || host.chars().any(|c| c.is_whitespace() || c.is_control()) {
-            return Err(fail("bad_request", "cần địa chỉ dạng user@host hoặc user@host:port"));
+        if host.is_empty() || host.starts_with('-') || s.chars().any(|c| c.is_whitespace() || c.is_control()) {
+            return Err(fail("bad_request", AN_ADDRESS));
         }
         Ok(Spec { host: host.into(), user, port, ..Default::default() })
     }
@@ -393,6 +448,39 @@ mod tests {
         for bad in ["", "an@", "an:x@host", "host:0", "host:x", "-oProxyCommand=x", "a b", "[::1"] {
             assert!(Spec::parse(bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn a_whole_ssh_command() {
+        let full = Spec {
+            host: "web1".into(),
+            user: Some("an".into()),
+            port: Some(2222),
+            key: Some("~/khóa của tôi/web".into()),
+            jump: Some("b@bastion:22".into()),
+        };
+        assert_eq!(spec("ssh -p 2222 -i \"~/khóa của tôi/web\" -J b@bastion:22 an@web1"), full);
+        assert_eq!(spec("  ssh.exe an@web1 -tAp2222 -Jb@bastion:22 -i \"~/khóa của tôi/web\" "), full);
+        assert_eq!(spec("ssh -l an web1"), spec("an@web1"));
+        assert_eq!(spec("ssh -vvv ssh://an@web1:22/"), spec("an@web1:22"));
+        assert_eq!(spec("an@web1 -p 23").port, Some(23));
+        assert_eq!(spec("ssh"), Spec { host: "ssh".into(), ..Default::default() });
+        assert_eq!(full.clone().with(Some("k".into()), None), Spec { key: Some("k".into()), ..full.clone() }, "the field beside the address wins");
+        for bad in [
+            "ssh -p an@web1",
+            "ssh -p x an@web1",
+            "ssh an@web1 uptime",
+            "ssh -L 80:a:80 an@web1",
+            "ssh -o ProxyCommand=x an@web1",
+            "ssh -p 22",
+            "ssh -i",
+            "sshpass -p x ssh an@web1",
+            "ssh -l an:Bi-mat web1",
+        ] {
+            let e = Spec::parse(bad).unwrap_err().to_string();
+            assert!(!e.contains("Bi-mat"), "{bad}: {e}");
+        }
+        assert!(Spec::parse("ssh -N -D 1080 an@web1").unwrap_err().to_string().contains("-D"), "says which one");
     }
 
     #[test]

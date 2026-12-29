@@ -212,8 +212,12 @@ pub fn pid(s: &Secs, arg: &str, d: &mut Detail) {
     let limit =
         s.get("limits").lines().find_map(|l| l.strip_prefix("Max open files")).and_then(|l| l.split_whitespace().next()).map(num).unwrap_or(0.0);
     if s.st("fd") == GOT && limit > 0.0 {
-        let n = fds.len() as f64;
+        // Beyond some ten thousand only the count travels.
+        let n = num(s.line("fds")).max(fds.len() as f64);
         d.fact("File đang mở", format!("{n} trên giới hạn {limit}"));
+        if n > fds.len() as f64 * 1.1 + 10.0 {
+            d.note(Info, "fds", format!("Có tới {n} file đang mở, bảng chỉ liệt kê {} cái đầu.", fds.len()));
+        }
         if n > limit * 0.8 {
             d.note(Crit, "fds", format!("Đang mở {n} trên {limit} file cho phép. Chạm trần là lỗi 'Too many open files'."));
         }

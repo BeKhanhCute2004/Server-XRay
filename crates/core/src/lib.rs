@@ -1,5 +1,6 @@
 //! Turns the raw output of one read-only scan into a normalised snapshot.
 
+pub mod diff;
 mod health;
 pub mod look;
 pub mod model;

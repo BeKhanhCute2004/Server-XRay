@@ -579,7 +579,7 @@ fn iso(l: &str) -> Option<i64> {
 }
 
 /// The same moment written the way the system log writes it, `zone` seconds east of UTC.
-fn stamp(at: i64, zone: i64) -> String {
+pub fn stamp(at: i64, zone: i64) -> String {
     let (z, s) = ((at + zone).div_euclid(86400) + 719468, (at + zone).rem_euclid(86400));
     let era = z.div_euclid(146097);
     let doe = z - era * 146097;

@@ -4,6 +4,7 @@ import { mkdirSync, rmSync } from 'node:fs';
 export const XRAY = process.env.XRAY ?? 'target/release/xray', OUT = process.env.OUT ?? '/tmp/e2e';
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 export const sh = (box, cmd) => execFileSync('docker', ['exec', `xe-${box}`, 'sh', '-c', cmd], { encoding: 'utf8' });
+export const put = (box, path, text) => execFileSync('docker', ['exec', '-i', `xe-${box}`, 'sh', '-c', `cat > '${path}'`], { input: text });
 export const IPS = Object.fromEntries(['ubuntu2404', 'ubuntu2204', 'ubuntu2004', 'ubuntu1804', 'ubuntu1604', 'debian12', 'debian11', 'debian10', 'rockylinux9', 'rockylinux8', 'centos7', 'alpine', 'openrc'].map((n, i) => [n, `10.77.0.${11 + i}`]));
 
 let bad = 0;

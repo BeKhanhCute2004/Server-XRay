@@ -53,7 +53,7 @@ pub fn now() -> u64 {
 pub struct Session {
     pub id: String,
     pub conn: Conn,
-    /// What past scans are filed under: the machine and the way to it, whoever logs in.
+    /// What past scans are filed under
     pub target: String,
     pub name: String,
     pub production: bool,
@@ -258,6 +258,26 @@ impl Engine {
                 let (entry, target, snapshot) = self.store.scan(args::<Id>(v)?.id)?;
                 json!({ "entry": entry, "target": target, "snapshot": snapshot })
             }
+            "diff" => {
+                /// A scan in the history, or one that was opened from a file.
+                #[derive(Deserialize)]
+                #[serde(untagged)]
+                enum Side {
+                    Kept(i64),
+                    Given(Box<Snapshot>),
+                }
+                #[derive(Deserialize)]
+                struct A {
+                    a: Side,
+                    b: Side,
+                }
+                let a: A = args(v)?;
+                let load = |s: Side| match s {
+                    Side::Kept(id) => self.store.scan(id).map(|x| x.2),
+                    Side::Given(s) => Ok(*s),
+                };
+                serde_json::to_value(xray_core::diff::diff(&load(a.a)?, &load(a.b)?))?
+            }
             "snapshot_label" => {
                 #[derive(Deserialize)]
                 struct A {
@@ -330,18 +350,11 @@ impl Engine {
             let conn = Conn::open(route, &ask).await?;
             // Without sudo the visit goes on, with less to see.
             let sudo = if c.sudo { conn.elevate(&ask).await.err().map(|e| explain(&e).text) } else { None };
-            let target = conn
-                .route
-                .iter()
-                .rev()
-                .map(|h| if h.port == 22 { h.host.to_lowercase() } else { format!("{}:{}", h.host.to_lowercase(), h.port) })
-                .collect::<Vec<_>>()
-                .join(" qua ");
             let s = Arc::new(Session {
                 id: work::nonce(),
                 name: name.unwrap_or_else(|| conn.server().alias.clone()),
+                target: conn.target(),
                 conn,
-                target,
                 production: c.production,
                 operate: AtomicBool::new(false),
                 names: Default::default(),

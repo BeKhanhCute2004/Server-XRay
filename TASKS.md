@@ -22,7 +22,7 @@ Làm từ trên xuống. Một task chỉ được đánh dấu xong khi test, c
 
 ## D. Lịch sử và so sánh
 - [x] D1. SQLite: lưu mỗi lần quét đã che bí mật, tự tỉa bớt bản cũ, ghim, đặt tên, xóa
-- [ ] D2. Bộ so sánh trong core và lệnh `xray diff`; thêm nhóm "dấu vân tay" vào lần quét (user, nhóm, khóa SSH, cron, sudoers, sshd, gói cài đặt)
+- [x] D2. Bộ so sánh trong core và lệnh `xray diff`; thêm nhóm "dấu vân tay" vào lần quét (user, nhóm, khóa SSH, cron, sudoers, sshd, gói cài đặt)
 - [ ] D3. Giao diện: dòng thời gian, chọn hai lần quét, làm nổi trên cảnh 3D và trong danh sách
 
 ## E. Đọc nhanh và xuất

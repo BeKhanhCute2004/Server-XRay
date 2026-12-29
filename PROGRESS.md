@@ -70,3 +70,6 @@ Không máy nào còn file hay tiến trình sau khi quét, kể cả khi ngắt
 - **A3, C4** xong. `main.tsx` 395 dòng tách thành các file theo việc (`Start`, `App`, `Overview`, `Search`, `PartView`, `Modal`, `api`, `names`...), mọi lời gọi tới engine đi qua `ui/src/api.ts`.
   Màn hình kết nối: gõ địa chỉ hoặc chọn từ hồ sơ và ssh config, hỏi vân tay, mật khẩu, OTP, passphrase, sudo; nhãn production; phiên đang mở; xem lại lần quét cũ khi không có mạng.
   `npm run check` chạy typecheck, oxlint, 11 unit test. `tests/ui/connect.mjs` (30 kiểm tra với server thật) và `tests/ui/page.mjs` (11 kiểm tra với trang mở từ file) đều đạt, trình duyệt không báo lỗi nào.
+- **D2** xong. `crates/core/src/diff.rs` so hai lần quét: máy khởi động lại, port, service, container, phân vùng (kèm dự đoán bao lâu nữa thì đầy), user, nhóm quyền cao, khóa SSH, sudoers, cron, file cấu hình, gói phần mềm.
+  Thứ gì một trong hai lần không đọc được thì ghi chú chứ không báo là thay đổi. Lệnh `xray diff SERVER` quét rồi so với lần đã lưu gần nhất; so được cả file với file, file với server, có `--json`.
+  `tests/e2e/diff.mjs` đổi thật trên server test rồi so: 15 kiểm tra đều đạt, và khi không đổi gì thì không báo gì. 67 unit test qua.

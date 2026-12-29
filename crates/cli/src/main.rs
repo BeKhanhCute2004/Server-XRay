@@ -1,8 +1,9 @@
 mod ask;
+mod compare;
 mod serve;
 
 use anyhow::{anyhow, bail, Context, Result};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 use xray_core::look::Ask;
@@ -17,6 +18,8 @@ const USAGE: &str = "xray: soi một server Linux qua SSH
   xray scan   SERVER                        quét một lần, in ra JSON
   xray look   SERVER CHỖ                    đọc kỹ một chỗ, in ra JSON
   xray record SERVER -o FILE                ghi lại cả phiên để xem lúc không có mạng
+  xray diff   SERVER                        quét rồi so với lần quét đã lưu gần nhất
+  xray diff   FILE FILE|SERVER              so hai kết quả quét
   xray script [CHỖ]                         in ra đúng đoạn script sẽ gửi lên server
   xray parse  FILE                          phân tích kết quả thô đã lưu
 
@@ -29,6 +32,7 @@ CHỖ là một trong: os net cpu mem disk:sda nic:eth0 mnt:/data dir:/etc file:
   --sudo        đọc bằng quyền root qua sudo (server sẽ ghi lại trong log sudo)
   --accept-new  tin host key ở lần kết nối đầu tiên và lưu vào known_hosts
   --raw         không che các giá trị giống mật khẩu
+  --json        in kết quả so sánh ra JSON
   --port SỐ     port trên máy này cho lệnh open
   --no-browser  chỉ in đường dẫn, không tự mở trình duyệt
   --no-store    không lưu gì xuống ổ đĩa
@@ -49,7 +53,7 @@ async fn run() -> Result<()> {
     let cmd = a.next().unwrap_or_default();
     let (mut free, mut also) = (Vec::new(), Vec::new());
     let (mut key, mut jump, mut out, mut port, mut minutes) = (None, None, None, 0, 5);
-    let (mut sudo, mut accept_new, mut raw, mut browser, mut only, mut keep) = (false, false, false, true, false, true);
+    let (mut sudo, mut accept_new, mut raw, mut browser, mut only, mut keep, mut json) = (false, false, false, true, false, true, false);
     while let Some(x) = a.next() {
         let mut value = || a.next().ok_or_else(|| anyhow!("{x} cần một giá trị"));
         match x.as_str() {
@@ -63,6 +67,7 @@ async fn run() -> Result<()> {
             "--accept-new" => accept_new = true,
             "--raw" => raw = true,
             "--only" => only = true,
+            "--json" => json = true,
             "--no-browser" => browser = false,
             "--no-store" => keep = false,
             _ if x.starts_with('-') => bail!("không hiểu {x}\n\n{USAGE}"),
@@ -90,6 +95,36 @@ async fn run() -> Result<()> {
                 eprintln!("Không lưu được lịch sử xuống ổ đĩa ({t}), nên chỉ giữ trong RAM lần này.");
             }
             serve::open(Engine::new(store), to.as_deref(), port, browser).await?;
+        }
+        "diff" => {
+            let (a, b) = (need()?, free.next());
+            let file = |x: &str| Path::new(x).is_file();
+            let (old, server) = match b {
+                Some(b) if file(&a) && file(&b) => {
+                    let (a, b) = (compare::read(a.as_ref())?, compare::read(b.as_ref())?);
+                    return show(&a, &b, json);
+                }
+                Some(b) if file(&a) => (Some(compare::read(a.as_ref())?), b),
+                Some(b) if file(&b) => (Some(compare::read(b.as_ref())?), a),
+                Some(_) => bail!("so hai server với nhau thì quét từng máy ra file trước: xray scan SERVER > a.json"),
+                None if file(&a) => bail!("cần thêm một file hoặc một server để so với {a}"),
+                None => (None, a),
+            };
+            let ask = ask::Terminal { accept_new };
+            let c = Conn::open(Config::load().route(&Spec { key, jump, ..Spec::parse(&server)? })?, &ask).await?;
+            if sudo {
+                c.elevate(&ask).await?;
+            }
+            let new = work::parse(&work::scan_raw(&c, work::WAIT).await?)?;
+            let store = Store::open(if keep { data_dir() } else { None });
+            let last = store.scans(&c.target())?.first().map(|e| e.id);
+            store.add_scan(&c.target(), c.user(), c.is_root(), &new)?;
+            c.close().await;
+            match (old, last) {
+                (Some(old), _) => show(&old, &new, json)?,
+                (None, Some(id)) => show(&store.scan(id)?.2, &new, json)?,
+                (None, None) => eprintln!("Chưa có lần quét nào của {server} để so. Đã lưu lần này, lần sau chạy lại là so được."),
+            }
         }
         "scan" | "look" | "record" => {
             let spec = Spec { key, jump, ..Spec::parse(&need()?)? };
@@ -132,6 +167,17 @@ async fn run() -> Result<()> {
         "" | "help" | "--help" | "-h" => println!("{USAGE}"),
         "version" | "--version" | "-V" => println!("xray {}", xray_engine::VERSION),
         _ => bail!("không có lệnh {cmd}\n\n{USAGE}"),
+    }
+    Ok(())
+}
+
+fn show(a: &xray_core::Snapshot, b: &xray_core::Snapshot, json: bool) -> Result<()> {
+    let d = xray_core::diff::diff(a, b);
+    let new = if a.taken_at <= b.taken_at { b } else { a };
+    if json {
+        println!("{}", serde_json::to_string_pretty(&d)?)
+    } else {
+        print!("{}", compare::text(&d, new))
     }
     Ok(())
 }

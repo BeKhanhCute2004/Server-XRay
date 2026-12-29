@@ -2415,6 +2415,7 @@ version = "1.0.0"
 dependencies = [
  "anyhow",
  "axum",
+ "flate2",
  "rpassword",
  "serde_json",
  "tokio",

@@ -97,6 +97,11 @@ impl Conn {
         })
     }
 
+    /// What past scans are filed under: the machine and the way to it, whoever logs in.
+    pub fn target(&self) -> String {
+        let at = |h: &Hop| if h.port == 22 { h.host.to_lowercase() } else { format!("{}:{}", h.host.to_lowercase(), h.port) };
+        self.route.iter().rev().map(at).collect::<Vec<_>>().join(" qua ")
+    }
     pub fn server(&self) -> &Hop {
         self.route.last().expect("a route ends at the server")
     }

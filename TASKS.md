@@ -22,17 +22,18 @@ Làm từ trên xuống. Một task chỉ được đánh dấu xong khi test, c
 
 ## D. Lịch sử và so sánh
 - [ ] D1. SQLite: lưu mỗi lần quét đã che bí mật, tự tỉa bớt bản cũ, ghim, đặt tên, xóa
-- [ ] D2. Bộ so sánh trong core và lệnh `xray diff`
+- [ ] D2. Bộ so sánh trong core và lệnh `xray diff`; thêm nhóm "dấu vân tay" vào lần quét (user, nhóm, khóa SSH, cron, sudoers, sshd, gói cài đặt)
 - [ ] D3. Giao diện: dòng thời gian, chọn hai lần quét, làm nổi trên cảnh 3D và trong danh sách
 
 ## E. Đọc nhanh và xuất
 - [ ] E1. Bản vẽ 2D của cùng dữ liệu, tự dùng khi máy không có WebGL
 - [ ] E2. Xuất PNG của cảnh 3D, Blueprint SVG và PNG, JSON ẩn danh nhất quán
-- [ ] E3. Lọc, làm mờ, góc nhìn sẵn, nhãn không chồng nhau với 300 tới 500 khối
+- [ ] E3. Lọc, làm mờ, góc nhìn sẵn, nhãn không chồng nhau với 300 tới 500 khối; gom phần không có vấn đề khi quá đông
+- [ ] E4. Đo tốc độ vẽ thật và mời chuyển sang 2D khi chậm; kiểm tra không rò rỉ bộ nhớ khi đổi cảnh nhiều lần
 
 ## F. Thao tác
 - [ ] F1. Cổng Chỉ xem / Thao tác ở engine, nhật ký thao tác trong máy
-- [ ] F2. Terminal xterm.js trên cùng kết nối, cảnh tự cập nhật sau mỗi lệnh, không đụng `.bashrc`
+- [ ] F2. Terminal xterm.js trên cùng kết nối, cảnh tự cập nhật sau mỗi lệnh, không đụng `.bashrc`, có điều tiết khi output quá nhanh
 - [ ] F3. Sửa file: xem trước khác biệt, chống ghi đè người khác, kiểm tra cú pháp, hoàn tác
 - [ ] F4. Điều khiển service, container, tiến trình có xác nhận và hiện đúng lệnh sẽ chạy
 

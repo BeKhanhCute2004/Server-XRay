@@ -23,3 +23,4 @@ host key dạng certificate bị từ chối; `ui/src/main.tsx` ôm quá nhiều
 ## Nhật ký
 
 - **A1** xong. Clippy 0 lỗi, định dạng một kiểu, 36 test vẫn qua.
+- **Pha 2** xong. Kết quả nghiên cứu ở `RESEARCH.md`, thêm vào TASKS: dấu vân tay cấu hình, đo tốc độ vẽ, gom khối, điều tiết terminal.

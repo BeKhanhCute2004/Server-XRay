@@ -1,0 +1,43 @@
+# RESEARCH: những gì tìm được và áp dụng vào đâu
+
+Chỉ ghi thứ dùng được ngay. Cột cuối trỏ tới task trong `TASKS.md`. Phần đo trên container thật nằm ở cuối file.
+
+## 1. Linux đa distro
+
+| Phát hiện | Áp dụng | Task |
+| --- | --- | --- |
+| Cờ `ss -H` chỉ có từ bản vá 7/2016 ([lore.kernel.org](https://lore.kernel.org/all/1468622739-26410-1-git-send-email-dsa@cumulusnetworks.com/T/)), nên Ubuntu 16.04 trở về trước báo lỗi cờ lạ | Không dùng `-H`, tự bỏ dòng tiêu đề khi parse | B2 |
+| Alpine và container tối giản không có `ss` | Đọc thẳng `/proc/net/{tcp,tcp6,udp,udp6}` và ghép inode với `/proc/PID/fd` | B2 |
+| `timeout` của BusyBox cũ dùng cú pháp `-t SECS` ([busybox](https://www.bkhome.org/news/202012/busybox-timeout-commandline-change-breaks-scripts.html)), chạy kiểu mới thì hỏng cả lệnh bên trong | Thử `timeout 1 true` trước, không chạy được thì dùng cú pháp cũ | B2 |
+| `hidepid=2` làm user thường chỉ thấy tiến trình của mình; Red Hat khuyên không dùng nhưng vẫn gặp trên máy "hardening" ([Red Hat](https://access.redhat.com/solutions/6704531)) | Không thấy PID 1 thì ghi nhãn thiếu quyền, không coi là máy trống | B3 |
+| Output đổi theo ngôn ngữ máy làm hỏng parse ([bình luận về Sib](https://dev.to/abuzhuma/sib-agentless-linux-server-monitoring-over-ssh-7fg)) | Đã có `LC_ALL=C` ở mọi script, thêm test chặn lùi | B1 |
+| Podman dùng cùng mẫu `--format` với Docker cho các cột đang cần ([podman ps](https://docs.podman.io/en/v6.2.1/markdown/podman-ps.1.html)) | Giữ một đường code cho cả hai | B1 |
+
+## 2. SSH, terminal, đồ họa, đóng gói
+
+| Phát hiện | Áp dụng | Task |
+| --- | --- | --- |
+| CIS yêu cầu `MaxSessions` từ 4 trở xuống ([Tenable](https://www.tenable.com/audits/items/CIS_Ubuntu_18.04_LTS_Server_v2.0.1_L1.audit:aee84009064cb0f6e68acfceff111c28)) | Tổng số kênh mở cùng lúc tối đa 4, tính cả terminal; bị từ chối thì tự giảm | C3 |
+| Dấu OSC 133: `A` trước prompt, `C` trước khi chạy lệnh, `D;mã` khi xong ([kitty](https://github.com/kovidgoyal/kitty/blob/master/docs/shell-integration.rst)). kitty chép file lên server, bản này thì không được phép | Truyền `PROMPT_COMMAND` và `PS0` qua môi trường của đúng phiên bash đó. Shell khác thì đoán theo lúc output ngừng | F2 |
+| xterm.js bỏ dữ liệu khi hàng đợi quá 50 MB, xử lý 5 tới 35 MB/s; nên báo nhận theo ngưỡng 100 KB ([flow control](https://xtermjs.org/docs/guides/flowcontrol/)) | Giao diện báo đã vẽ tới đâu, engine ngừng đọc kênh SSH khi nợ quá ngưỡng, server tự chậm lại | F2 |
+| WebKitGTK trên NVIDIA: cửa sổ trắng, `Error 71`. Chữa bằng `__NV_DISABLE_EXPLICIT_SYNC=1` rồi `WEBKIT_DISABLE_DMABUF_RENDERER=1`, không bật đại trà ([Tauri](https://v2.tauri.app/develop/debug/linux-graphics/)) | Chỉ đặt khi thấy driver NVIDIA và người dùng chưa tự đặt | G1 |
+| Trong WebKitGTK, WebGL có thể chạy chậm mà không báo, tên card luôn là "Apple GPU" nên không đoán được | Đo tốc độ vẽ thật, chậm thì mời chuyển sang bản vẽ 2D, và luôn có nút chọn | E1, E3 |
+| Ít hơn 500 lệnh vẽ, dưới 2 triệu tam giác; theo dõi `renderer.info.memory` khi đổi cảnh ([three.js forum](https://discourse.threejs.org/t/cutting-webgl-draw-calls-with-instancedmesh-and-explicit-geometry-disposal/97954)) | Đang ở khoảng 12 lệnh vẽ. Thêm kiểm tra tự động: đổi cảnh 40 lần, số geometry và texture không tăng | E3 |
+| AppImage phải build trên nền cũ nhất còn WebKitGTK 4.1, tức Ubuntu 22.04 ([Tauri](https://v2.tauri.app/distribute/appimage/)) | Build bản Linux trong container Ubuntu 22.04 | G2 |
+| Bản cài Windows chỉ được hỗ trợ chính thức với MSVC; build chéo từ Linux là đường cuối ([Tauri](https://v2.tauri.app/distribute/windows-installer/)) | Build chéo bằng MinGW để có bản dùng ngay, kèm workflow GitHub Actions build bằng MSVC | G2, A4 |
+
+## 3. Trải nghiệm cho người trực hệ thống
+
+| Phát hiện | Áp dụng | Task |
+| --- | --- | --- |
+| Sib: mọi thao tác đều hỏi lại và ghi nhật ký; phân tích 77 mục bảo mật ([dev.to](https://dev.to/abuzhuma/sib-agentless-linux-server-monitoring-over-ssh-7fg)) | Nhật ký thao tác trong máy, xác nhận kèm đúng lệnh sẽ chạy | F1, F4 |
+| Gợi ý từ người dùng Sib: băm port đang nghe và `authorized_keys` để có nguồn "vừa đổi gì" rất rẻ | Thêm nhóm "dấu vân tay": user, nhóm, khóa SSH, cron, sudoers, cấu hình SSH, gói cài đặt; so sánh hai lần quét sẽ thấy | D2 |
+| Cockpit được tin vì dùng đúng công cụ có sẵn và quyền của chính user, không có kho cấu hình riêng ([LWN](https://lwn.net/Articles/965434/)) | Luôn hiện lệnh tương đương để tự gõ lại; không tự đặt quyền riêng | đã có, giữ |
+| Cockpit bị chê vì mỗi máy một giao diện, phải mở port web, và đăng nhập sudo qua web ([HN](https://hn.nuxtjs.org/item/39861398)) | Một app cho mọi server, đi qua SSH sẵn có, không mở port trên server | C4 |
+| Nhiều người phản đối bấm chuột trên máy production | Mặc định chỉ xem; server gắn nhãn production phải gõ tên máy mới bật được Thao tác | F1 |
+| Đồ thị lớn đọc được nhờ gom nhóm và thu gọn, mở ra khi cần ([yWorks](https://www.yworks.com/blog/case-study-jdisc)) | Khi quá nhiều khối: gom phần không có vấn đề, luôn vẽ phần có vấn đề và phần có mạng | E3 |
+| NetVisor không có so sánh và không có xuất, phải tự tay gom nhóm ([GitHub](https://github.com/secureonelabs/netvisor)) | So sánh và Blueprint là điểm khác biệt, làm cho kỹ | D3, E2 |
+
+## 4. Đo trên container thật
+
+Xem bảng trong `PROGRESS.md`, mục B4.

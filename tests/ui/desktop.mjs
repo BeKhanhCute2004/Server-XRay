@@ -36,7 +36,7 @@ await part('Mở cửa sổ', async () => {
   check(await window(main), 'tên server nằm trên thanh tiêu đề');
   await sleep(1500);
   const gl = await w.run(`() => { const g = document.createElement('canvas').getContext('webgl2'), d = g?.getExtension('WEBGL_debug_renderer_info'); return g ? g.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : g.RENDERER) : ''; }`);
-  check(await w.run(`() => !!document.querySelector('canvas') && document.querySelectorAll('.labels span').length > 2`), `cảnh 3D chạy được, vẽ bằng ${gl}`);
+  check(await w.run(`() => !!document.querySelector('canvas') && document.querySelectorAll('.labels .call').length > 2`), `cảnh 3D chạy được, vẽ bằng ${gl}`);
   await w.front('*server-xray'); await w.shot('desktop-1');
 });
 
@@ -47,7 +47,7 @@ await part('Phóng to, thu nhỏ, quét lại', async () => {
   await w.keys('ctrl+0');
   check(await until(async () => await wide() === was), 'Ctrl 0 trả về cỡ cũ');
   await w.keys('F5');
-  check(await w.sees('So với lần quét trước'), 'F5 quét lại chứ không tải lại trang');
+  check(await w.sees('thay đổi từ lần quét'), 'F5 quét lại chứ không tải lại trang');
   // The next part closes the window, which must not ask about something that went away with the old page.
   await w.run(`() => { __TAURI_INTERNALS__.invoke('hold', { why: 'Còn dở.' }); }`);
   check(await reload(), 'tải lại giao diện thì về đúng server đang xem');
@@ -56,7 +56,7 @@ await part('Phóng to, thu nhỏ, quét lại', async () => {
 await part('Lưu ra file bằng hộp thoại của máy', async () => {
   const file = join(tmpdir(), 'thu xuat.svg'); rmSync(file, { force: true });
   const save = () => w.run(`() => { [...document.querySelectorAll('dialog button')].find(b => /in khổ lớn/.test(b.textContent)).click(); }`);
-  await w.click('Xuất file'); await sleep(300); await save();
+  await w.click('Việc khác'); await sleep(200); await w.click('Xuất file'); await sleep(300); await save();
   check(await window('Lưu ra file'), 'hỏi chỗ lưu');
   await sleep(700); await w.keys('Escape'); await until(async () => !(await w.titles()).includes('Lưu ra file')); await sleep(300);
   check(!/Đã lưu|error|Lỗi/.test(await dialog()), 'bấm Cancel thì thôi, không báo lỗi');

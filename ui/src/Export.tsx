@@ -25,10 +25,10 @@ function caption(pic: HTMLCanvasElement, s: Snapshot) {
   g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
   g.drawImage(pic, 0, 0);
   g.fillStyle = '#10131a'; g.textBaseline = 'middle';
-  g.font = `600 ${20 * k}px Inter, "Segoe UI", system-ui, sans-serif`;
+  g.font = `600 ${20 * k}px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif`;
   g.fillText(s.host.hostname, x, pic.height + H / 2);
   const w = g.measureText(s.host.hostname).width;
-  g.font = `${14 * k}px Inter, "Segoe UI", system-ui, sans-serif`; g.fillStyle = '#4c5463';
+  g.font = `${14 * k}px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif`; g.fillStyle = '#4c5463';
   g.fillText(`${s.host.os}, quét lúc ${moment(s.host.now || s.taken_at).slice(0, 16)}, điểm sức khỏe ${s.health.score} trên 100`, x + w + 16 * k, pic.height + H / 2);
   return cv;
 }

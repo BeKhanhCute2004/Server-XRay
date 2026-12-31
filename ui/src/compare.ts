@@ -48,11 +48,11 @@ export function merge(now: Snapshot, old: Snapshot, d: Diff): Snapshot {
 }
 
 const word = (c: Change) => {
-  if (c.how === 'added') return '+ mới';
-  if (c.how === 'removed') return '− không còn';
-  if (/khởi động lại/.test(c.title)) return '~ khởi động lại';
-  if (/^Mức đầy/.test(c.title)) return `~ ${c.before} → ${c.after.split(' ')[0]}`;
-  return `~ ${c.after.length < 22 ? c.after : 'đã đổi'}`;
+  if (c.how === 'added') return 'mới có';
+  if (c.how === 'removed') return 'không còn';
+  if (/khởi động lại/.test(c.title)) return 'đã khởi động lại';
+  if (/^Mức đầy/.test(c.title)) return `đầy ${c.before} → ${c.after.split(' ')[0]}`;
+  return c.after.length < 22 ? c.after : 'đã đổi';
 };
 const NONE = new Set<string>();
 /** The same marks for the flat drawing. */
@@ -69,10 +69,10 @@ export function mark(w: World, d: Diff | undefined): { world: World; ids: Set<st
     if (ids.has(c.id!)) continue;
     ids.add(c.id!);
     if (c.how === 'removed') gone.add(c.id!);
-    pins.push({ text: word(c), x: at[0], y: at[1], z: at[2], id: c.id!, tone: c.severity === 'crit' || c.severity === 'warn' ? c.severity : 'mark', rank: 100 + (c.severity === 'crit' ? 9 : c.severity === 'warn' ? 5 : 0) });
+    pins.push({ text: w.tips.get(c.id!)?.split('\n')[0] ?? c.title, sub: word(c), x: at[0], y: at[1], z: at[2], id: c.id!, tone: c.severity === 'crit' || c.severity === 'warn' ? c.severity : 'mark', rank: 100 + (c.severity === 'crit' ? 9 : c.severity === 'warn' ? 5 : 0) });
   }
   const floor = w.at.get('os');
-  if (rest && floor) { pins.push({ text: `~ ${rest} thay đổi về máy, user, file cấu hình`, x: floor[0], y: floor[1], z: floor[2], id: 'os', tone: 'mark', rank: 99 }); ids.add('os'); }
+  if (rest && floor) { pins.push({ text: `${rest} thay đổi khác`, sub: 'về máy, user, file cấu hình', x: floor[0], y: floor[1], z: floor[2], id: 'os', tone: 'mark', rank: 99 }); ids.add('os'); }
   return {
     // The usual alert of the same item would say it twice.
     world: { ...w, pins: [...w.pins.filter(p => !p.id || !ids.has(p.id)), ...pins], boxes: gone.size ? w.boxes.map(b => (b.id && gone.has(b.id) ? { ...b, glass: true, heat: undefined } : b)) : w.boxes },

@@ -1,11 +1,13 @@
 // The whole server at a glance: flat drawing, filters, chains, saving files, and what stays behind.
 import { readFileSync, statSync } from 'node:fs';
 import { check, finish } from '../e2e/lib.mjs';
-import { SHOTS, browser, layout, page } from './lib.mjs';
+import { SHOTS, browser, layout, page, pick, pins, visible } from './lib.mjs';
 
 const HOME = `file://${process.cwd()}/ui/dist/index.html`, REAL = ['shop-prod-01', '10.20.0', '192.168.50'];
 const button = (p, name, exact = false) => p.getByRole('button', { name, exact }).first();
-const see = async (p, text, what, t = 8000) => check(await p.getByText(text).first().waitFor({ timeout: t }).then(() => true, () => false), what);
+/** What a switch inside the menu of the view says. */
+const isOn = async (p, name) => { const at = p.getByRole('button', { name: 'Hiển thị', exact: true }); if (await at.getAttribute('aria-expanded') !== 'true') await at.click(); const v = await p.locator('.pop').getByRole('button', { name }).getAttribute('aria-pressed'); await at.click(); return v === 'true'; };
+const see = async (p, text, what, t = 8000) => check(await visible(p.getByText(text)).waitFor({ timeout: t }).then(() => true, () => false), what);
 const size = path => { const b = readFileSync(path); return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) }; };
 
 // ---- With a graphics card
@@ -14,12 +16,14 @@ const size = path => { const b = readFileSync(path); return { w: b.readUInt32BE(
   await p.goto(HOME);
   await see(p, 'máy ảo mẫu', 'mở máy mẫu');
   await p.waitForTimeout(800);
-  await button(p, /^Có vấn đề/).click();
-  await see(p, /image-resizer khởi động lại/, 'lọc phần có vấn đề, nhãn gọi đúng tên');
-  await p.keyboard.press('Escape');
-  check(await button(p, /^Có vấn đề/).getAttribute('aria-pressed') === 'false', 'Esc bỏ bộ lọc');
+  await pick(p, 'Hiển thị', /^Có vấn đề/);
+  await see(p, 'Chỉ hiện: Có vấn đề', 'lọc phần có vấn đề, trên màn hình có ghi đang lọc gì');
+  await p.waitForTimeout(400);
+  check((await pins(p)).some(t => /^image-resizer/.test(t)), `chỗ có vấn đề có tên trên cảnh: ${(await pins(p)).join(' | ')}`);
+  await p.keyboard.press('Escape'); await p.keyboard.press('Escape');
+  check(!await isOn(p, /^Có vấn đề/), 'Esc bỏ bộ lọc');
   await p.keyboard.press('t');
-  check(await button(p, 'Nhìn từ trên').getAttribute('aria-pressed') === 'true', 'phím T nhìn từ trên');
+  check(await isOn(p, 'Nhìn từ trên'), 'phím T nhìn từ trên');
   await p.waitForTimeout(300);
   await p.shot('view-top');
   await p.keyboard.press('2');
@@ -34,7 +38,7 @@ const size = path => { const b = readFileSync(path); return { w: b.readUInt32BE(
 
   // Every kind of file, plain and with invented names.
   const save = async (name, to) => { const [d] = await Promise.all([p.waitForEvent('download'), p.getByRole('dialog').getByRole('button', { name }).click()]); await d.saveAs(`${SHOTS}/${to}`); return d.suggestedFilename(); };
-  await button(p, 'Xuất file').click();
+  await pick(p, 'Việc khác', 'Xuất file');
   await p.shot('view-export');
   const name = await save(/Ảnh cảnh 3D/, 'out-3d.png');
   check(/^shop-prod-01-\d{8}-\d{4}-3d\.png$/.test(name), `tên file dễ nhận ra: ${name}`);
@@ -80,7 +84,7 @@ const size = path => { const b = readFileSync(path); return { w: b.readUInt32BE(
   await p.shot('view-flat');
   check((await layout(p)).length === 0, `bố cục bản vẽ: ${await layout(p)}`);
   const cells = () => p.locator('.sheet g[role=button]').count(), all = await cells();
-  await button(p, /^Có vấn đề/).click();
+  await pick(p, 'Hiển thị', /^Có vấn đề/); await p.keyboard.press('Escape');
   const some = await cells();
   check(some < all / 2 && some >= 5, `lọc trên bản vẽ thì chỉ vẽ phần được chọn: ${all} rồi ${some}`);
   await p.keyboard.press('Escape');
@@ -114,11 +118,13 @@ const size = path => { const b = readFileSync(path); return { w: b.readUInt32BE(
   const b = await browser(['--disable-3d-apis']), p = await page(b);
   await p.goto(HOME);
   await see(p, 'Phân vùng, ổ đĩa', 'máy không có WebGL thì tự vẽ 2D');
+  await button(p, 'Hiển thị', true).click();
   check(await button(p, '3D', true).isDisabled(), 'nút 3D tắt và nói lý do');
+  await button(p, 'Hiển thị', true).click();
   await p.fill('#q', '/etc'); await p.keyboard.press('Enter');
   await see(p, 'Số mục', 'không có WebGL vẫn vào được thư mục');
   check(await p.locator('table').count() > 0, 'và đọc bằng bảng');
-  await button(p, 'Xuất file').click();
+  await pick(p, 'Việc khác', 'Xuất file');
   check(await p.getByRole('dialog').getByRole('button', { name: /Ảnh cảnh 3D/ }).count() === 0, 'không mời chụp cảnh 3D khi không có nó');
   check(p.trouble.length === 0, `trình duyệt không báo lỗi: ${p.trouble.slice(0, 5).join(' | ')}`);
   await b.close();

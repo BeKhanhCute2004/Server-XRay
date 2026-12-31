@@ -32,6 +32,8 @@ pub struct Profile {
     pub sudo: bool,
     /// Actions on this one ask for its name to be typed.
     pub production: bool,
+    /// Which part of the list it stands in; empty for none.
+    pub group: String,
     pub note: String,
     pub used: u64,
 }
@@ -78,15 +80,23 @@ CREATE TABLE scan(id INTEGER PRIMARY KEY, target TEXT NOT NULL, taken INTEGER NO
 CREATE INDEX scan_target ON scan(target, taken);
 CREATE TABLE action(id INTEGER PRIMARY KEY, at INTEGER NOT NULL, target TEXT NOT NULL, user TEXT NOT NULL, what TEXT NOT NULL, command TEXT NOT NULL, ok INTEGER NOT NULL, result TEXT NOT NULL);
 PRAGMA user_version = 1;";
+/// What newer versions added, one step per version, so that data of any age ends up the same.
+const STEPS: [&str; 1] = ["ALTER TABLE profile ADD COLUMN team TEXT NOT NULL DEFAULT ''; PRAGMA user_version = 2;"];
 
 fn prepare(db: &Connection) -> Result<()> {
     db.busy_timeout(std::time::Duration::from_secs(4))?;
     // What is deleted is overwritten, not just unlinked.
     db.pragma_update(None, "secure_delete", true)?;
-    match db.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))? {
-        0 => db.execute_batch(&format!("BEGIN; {TABLES} COMMIT;"))?,
-        1 => {}
-        v => return Err(fail("store", format!("Dữ liệu trên máy này do bản mới hơn tạo ra (bản {v})."))),
+    let at = |db: &Connection| db.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0));
+    if at(db)? == 0 {
+        db.execute_batch(&format!("BEGIN; {TABLES} COMMIT;"))?;
+    }
+    let was = at(db)?;
+    if was > STEPS.len() as i64 + 1 {
+        return Err(fail("store", format!("Dữ liệu trên máy này do bản mới hơn tạo ra (bản {was}).")));
+    }
+    for step in &STEPS[was as usize - 1..] {
+        db.execute_batch(&format!("BEGIN; {step} COMMIT;"))?;
     }
     Ok(())
 }
@@ -154,7 +164,7 @@ impl Store {
 
     pub fn profiles(&self) -> Result<Vec<Profile>> {
         let db = self.db.lock().unwrap();
-        let mut q = db.prepare("SELECT id, name, spec, sudo, production, note, used FROM profile ORDER BY used DESC, name")?;
+        let mut q = db.prepare("SELECT id, name, spec, sudo, production, note, used, team FROM profile ORDER BY used DESC, name")?;
         let rows = q.query_map([], |r| {
             Ok(Profile {
                 id: r.get(0)?,
@@ -164,6 +174,7 @@ impl Store {
                 production: r.get(4)?,
                 note: r.get(5)?,
                 used: r.get(6)?,
+                group: r.get(7)?,
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -175,9 +186,9 @@ impl Store {
         let db = self.db.lock().unwrap();
         let id = if p.id > 0 { Some(p.id) } else { None };
         db.execute(
-            "INSERT INTO profile(id, name, spec, sudo, production, note, used) VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7)
-             ON CONFLICT(id) DO UPDATE SET name = ?2, spec = ?3, sudo = ?4, production = ?5, note = ?6",
-            params![id, p.name, serde_json::to_string(&p.spec)?, p.sudo, p.production, hide(&p.note), p.used],
+            "INSERT INTO profile(id, name, spec, sudo, production, note, used, team) VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+             ON CONFLICT(id) DO UPDATE SET name = ?2, spec = ?3, sudo = ?4, production = ?5, note = ?6, team = ?8",
+            params![id, p.name, serde_json::to_string(&p.spec)?, p.sudo, p.production, hide(&p.note), p.used, p.group.trim()],
         )?;
         Ok(id.unwrap_or_else(|| db.last_insert_rowid()))
     }
@@ -341,7 +352,13 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("xray-store-{}", std::process::id()));
         let s = Store::open(Some(dir.clone()));
         assert_eq!(s.trouble, None);
-        let mut p = Profile { name: "Web".into(), spec: Spec::parse("an@web1:2200").unwrap(), production: true, ..Default::default() };
+        let mut p = Profile {
+            name: "Web".into(),
+            spec: Spec::parse("an@web1:2200").unwrap(),
+            production: true,
+            group: "Khách A".into(),
+            ..Default::default()
+        };
         p.id = s.save_profile(&p).unwrap();
         p.note = "máy chính, password: hunter2".into();
         assert_eq!(s.save_profile(&p).unwrap(), p.id);
@@ -363,5 +380,23 @@ mod tests {
         assert!(s.profiles().unwrap().is_empty() && s.profile(p.id).is_err());
         drop(s); // Windows does not remove a file that is in use.
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn data_of_the_first_version_keeps_working() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(TABLES).unwrap();
+        db.execute("INSERT INTO profile VALUES(7, 'Web', '{\"host\":\"web1\"}', 1, 0, 'ghi chú', 5)", []).unwrap();
+        for _ in 0..2 {
+            prepare(&db).unwrap();
+        }
+        let s = Store { db: Mutex::new(db), path: None, trouble: None };
+        let mut p = s.profile(7).unwrap();
+        assert!(p.group.is_empty() && p.name == "Web" && p.spec.host == "web1" && p.sudo, "{p:?}");
+        p.group = " Kho ".into();
+        s.save_profile(&p).unwrap();
+        assert_eq!(s.profile(7).unwrap().group, "Kho");
+        s.db.lock().unwrap().pragma_update(None, "user_version", 99).unwrap();
+        assert!(prepare(&s.db.lock().unwrap()).is_err());
     }
 }

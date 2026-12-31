@@ -11,14 +11,14 @@ Làm từ trên xuống. Một task chỉ được đánh dấu xong khi test, c
 - [ ] I4. CI Windows mở mọi chỗ và kiểm trạng thái từng phần, không chỉ mở vài màn
 
 ## J. Giao diện
-- [ ] J1. Nghiên cứu cách trình bày, ghi vào `RESEARCH.md`
-- [ ] J2. Khung mới: cột server bên trái, chỗ làm việc ở giữa, bảng đọc bên phải, bớt chữ và nút
-- [ ] J3. Cảnh 3D mới: ít thứ hơn ở mỗi mức nhìn, tới gần mới hiện thêm
-- [ ] J4. Ô lệnh: gõ là tới mọi chỗ (RAM, CPU, ổ đĩa, service, port, file, server khác)
+- [x] J1. Nghiên cứu cách trình bày, ghi vào `RESEARCH.md`
+- [x] J2. Khung mới: cột server bên trái, chỗ làm việc ở giữa, bảng đọc bên phải, bớt chữ và nút
+- [x] J3. Cảnh 3D mới: ít thứ hơn ở mỗi mức nhìn, tới gần mới hiện thêm
+- [x] J4. Ô tìm: gõ là tới mọi chỗ, theo tên, port, đường dẫn và theo chủ đề (RAM, cron, tường lửa...), không cần gõ dấu. Tìm server khác thì ở danh sách bên cạnh
 
 ## K. Nhiều server
-- [ ] K1. Mở nhiều server cùng lúc, đổi qua lại không mất chỗ đang xem
-- [ ] K2. Danh sách bên cạnh: chia nhóm, tìm, trạng thái
+- [x] K1. Mở nhiều server cùng lúc, đổi qua lại không mất chỗ đang xem
+- [x] K2. Danh sách bên cạnh: chia nhóm, tìm, trạng thái
 - [ ] K3. Bản đồ nhiều server: máy nào gọi máy nào, qua port nào
 - [ ] K4. So hai máy: mẫu so sánh theo chủ đề, hai cột, mở tới đâu đọc tới đó, so được cả thư mục và file
 

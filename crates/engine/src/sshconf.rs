@@ -374,6 +374,17 @@ impl Config {
 
     /// Every machine from the first one reached directly to the server itself.
     pub fn route(&self, s: &Spec) -> Result<Vec<Hop>> {
+        // A key that somebody names is meant. ssh would pass over a slip in its path and ask for a password instead, which explains nothing.
+        if let Some(p) = s.key.as_ref().map(|k| untilde(&k.to_string_lossy())) {
+            if let Err(e) = std::fs::read(&p) {
+                let why = match e.kind() {
+                    std::io::ErrorKind::NotFound => "không có file này".into(),
+                    std::io::ErrorKind::PermissionDenied => "không có quyền đọc file này".into(),
+                    _ => e.to_string(),
+                };
+                return Err(fail("key", format!("Không mở được khóa {}: {why}.", p.display())));
+            }
+        }
         self.walk(s, 0)
     }
 
@@ -537,6 +548,8 @@ mod tests {
         let odd = c.route(&spec("odd")).unwrap();
         assert_eq!((odd.len(), odd[0].proxy.as_deref()), (1, Some("nc -X 5 odd 22")), "the first of the two settings counts");
         assert!(c.route(&spec("loop")).is_err());
+        let slip = c.route(&Spec { key: Some("~/.ssh/khong-co-that".into()), ..spec("db") }).unwrap_err().to_string();
+        assert!(slip.contains("khong-co-that") && slip.contains("không có file này"), "{slip}");
     }
 
     #[test]

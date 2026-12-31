@@ -191,3 +191,11 @@ Không máy nào còn file hay tiến trình sau khi quét, kể cả khi ngắt
 | Thư viện có lỗ hổng đã biết? | `cargo audit` và `npm audit` không còn mục nào, ngày 29/12/2026 | chạy tay |
 
 Những gì server tự ghi, ngoài tầm của app: dòng đăng nhập trong log của sshd, dòng `sudo` trong log và một file 112 byte ở `/run/sudo/ts` (RAM), `.bash_history` khi dùng terminal.
+
+## v2.0
+
+- **I1, I2, I3** xong. Hai script `cpu.sh`, `mem.sh` lấy từ thư mục nguồn trên Windows bị xuống dòng kiểu CRLF nên màn CPU và RAM báo "Không đọc được" dù gõ tay vẫn chạy. Giờ bộ gửi tự bỏ ký tự đó, đứt giữa chừng thì đọc lại, hỏng thì hiện đúng câu server báo.
+  Đo trên server kịch CPU: màn RAM từ 19 giây còn 1,4 giây.
+- **J1 tới J4** xong. Khung mới, cảnh 3D mới, bản vẽ 2D cùng kiểu, nền sáng và tối, tìm theo chủ đề. Nguồn tham khảo ở mục 5 của `RESEARCH.md`, lý do ở `DECISIONS.md`.
+  Viết lại test trên trình duyệt cho khớp giao diện mới thì lộ ra ba lỗi thật và đã sửa: bấm một mục trong menu không có gì xảy ra, file khóa gõ sai đường dẫn thì app đi hỏi mật khẩu, icon của nút thu danh sách bị vẽ lệch.
+- **K1, K2** xong. `tests/ui/desk.mjs`: ba server cùng mở, chia nhóm, đổi tên nhóm, mở cả nhóm, tìm không dấu, đổi bằng phím, terminal vẫn chạy khi xem server khác, tải lại trang vẫn còn đủ, ngắt kết nối thì server không còn shell nào của app.

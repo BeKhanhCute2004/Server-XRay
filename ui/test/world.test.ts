@@ -26,8 +26,8 @@ test('the same scan always gives the same scene', () => {
 test('a big server stays drawable', () => {
   const w = build(stress(s, 500));
   expect(w.boxes.length).toBeLessThan(2500);
-  expect(w.hiddenLinks).toBeGreaterThan(0);
-  expect(MAX_LINKS).toBeLessThanOrEqual(120);
+  expect(w.links.filter(l => l.flow && !l.flat).length).toBeGreaterThan(MAX_LINKS);
+  expect(MAX_LINKS).toBeLessThanOrEqual(12);
 });
 test('an almost empty server is no problem', () => {
   const bare = { ...s, nodes: [], edges: [], host: { ...s.host, nics: [], disks: [], core_pct: [], mem_total_kb: 0 } };
@@ -40,6 +40,12 @@ test('every recorded place can be drawn', () => {
     if (!w) continue;
     drawn++;
     expect(numbers(w).every(Number.isFinite), d.id).toBe(true);
+    // One base under everything, areas that never overlap, and rows whose ends line up.
+    const [base, ...rest] = w.boxes, areas = rest.filter(b => b.y === 0 && !b.glass), side = (b: Box, k: 1 | -1) => b.x + (k * b.w) / 2;
+    expect(base.tone, d.id).toBe('board');
+    areas.forEach((a, i) => areas.slice(i + 1).forEach(b => { if (cross(a, b)) throw new Error(`${d.id}: ${a.id} đè lên ${b.id}`); }));
+    expect(areas.some(a => side(a, -1) < side(base, -1) + 0.7 || side(a, 1) > side(base, 1) - 0.7), d.id).toBe(false);
+    expect([-1, 1].map(k => areas.filter(a => Math.abs(side(a, k as 1) - side(base, k as 1)) < 0.76).length > 0), d.id).toEqual([true, true]);
   }
   expect(drawn).toBeGreaterThan(40);
 });
@@ -104,15 +110,15 @@ test('a file system that can only be read is full by nature, not by accident', (
   const x = structuredClone(s), cd = x.nodes.find(n => n.id === 'mnt:/')!;
   Object.assign(cd, { load: 100 }); Object.assign(cd.detail, { used: '100%', read_only: 'yes' });
   const w = build(x), tank = w.boxes.find(b => b.id === cd.id && !b.glass)!;
-  expect([tank.tone, w.pins.find(p => p.id === cd.id)?.text]).toEqual(['store', 'chỉ đọc']);
+  expect([tank.tone, w.pins.find(p => p.id === cd.id)?.text]).toEqual(['store', '/ chỉ đọc']);
   expect(w.boxes.find(b => b.id === 'mnt:/data' && !b.glass)!.tone).toBe('crit');
   expect(CASES.flatMap(c => c.steps).filter(t => /đầy/.test(t.ask)).map(t => t.at(x).includes(cd.id))).toEqual([false, false]);
 });
 test('a share that gives no answer is told apart from a full one', () => {
-  const w = build(shares), said = w.pins.map(p => p.text), glass = (id: string) => w.boxes.find(b => b.id === id && b.glass)?.tone;
-  expect(said).toEqual(expect.arrayContaining(['/mnt/chet không trả lời', '/mnt/loi báo lỗi', '41%', 'không rõ']));
+  const w = build(shares), said = w.pins.map(p => `${p.text}: ${p.sub}`), glass = (id: string) => w.boxes.find(b => b.id === id && b.glass)?.tone;
+  expect(said).toEqual(expect.arrayContaining(['/mnt/chet: không trả lời', '/mnt/loi: báo lỗi', '/mnt/song đầy 41%: trên 2.0 TB', '/mnt/kin: không rõ dung lượng']));
   expect(w.decals.filter(d => d.text === 'Ổ mạng')).toHaveLength(1);
-  expect([glass('mnt:/mnt/chet'), glass('mnt:/mnt/song')]).toEqual(['crit', 'metal']);
+  expect([glass('mnt:/mnt/chet'), glass('mnt:/mnt/song')]).toEqual(['crit', 'store']);
   const row = { cells: ['tar cf /tmp/a.tar /mnt/chet', '501', 'an', 'rpc_wait_bit_killable'], link: 'pid:501' };
   const dead: Detail = { id: 'dir:/mnt/chet/anh', kind: 'dir', title: '/mnt/chet/anh', found: true, taken_at: 1, took_ms: 1, facts: [], notes: [], parts: [{ id: 'stuck', title: '', status: 'ok', command: '', table: { columns: [], rows: [row] } }] };
   expect(buildPlace(dead, {}, shares)!.boxes.some(b => b.id === 'pid:501')).toBe(true);

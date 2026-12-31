@@ -11,30 +11,35 @@ import type { Chapter, Snapshot, XNode } from './types';
  */
 export type Tone =
   | 'ground' | 'slab' | 'kernel' | 'deck' | 'board' | 'chip' | 'metal' | 'gold' | 'service' | 'container' | 'process'
-  | 'net' | 'local' | 'store' | 'crate' | 'cache' | 'dir' | 'log' | 'conf' | 'data' | 'ink' | 'crit' | 'warn' | 'ram0' | 'ram1' | 'ram2' | 'ram3' | 'ram4' | 'ram5';
+  | 'net' | 'local' | 'store' | 'crate' | 'cache' | 'dir' | 'log' | 'conf' | 'data' | 'ink' | 'crit' | 'warn' | 'ram0' | 'ram1' | 'ram2' | 'ram3' | 'ram4' | 'ram5' | 'bg';
 /** y is the bottom of the box; x and z are its centre. heat 0..1 overrides the tone. */
 export type Box = { x: number; y: number; z: number; w: number; h: number; d: number; tone: Tone; id?: string; heat?: number; glass?: boolean; line?: Tone | false };
 export type Cyl = { x: number; y: number; z: number; r: number; h: number; tone: Tone; id?: string };
 /** "on" is the surface the text is printed on, so that the text gets a colour that can be read there. */
 export type Decal = { text: string; x: number; y: number; z: number; size: number; face: 'top' | 'front'; max: number; on?: Tone; ink?: Tone; px?: number; id?: string };
-export type Pin = { text: string; x: number; y: number; z: number; tone: 'plain' | 'warn' | 'crit' | 'name' | 'mark'; id?: string; rank: number; chapter?: Chapter };
+export type Pin = { text: string; /** A second, quieter line. */ sub?: string; x: number; y: number; z: number; tone: 'plain' | 'warn' | 'crit' | 'name' | 'mark'; id?: string; rank: number; chapter?: Chapter };
 export type V3 = [number, number, number];
-export type Link = { a: V3; b: V3; from: string; to: string; flow: number; tone: Tone; flat?: boolean };
-export type Zone = { x: number; y: number; z: number; w: number; d: number };
+/** `fade`: that end comes out of nowhere. */
+export type Link = { a: V3; b: V3; from: string; to: string; flow: number; tone: Tone; flat?: boolean; fade?: 'a' | 'b' };
+/** `from`: the side it is best seen from. */
+export type Zone = { x: number; y: number; z: number; w: number; d: number; from?: V3 };
 export type World = {
-  boxes: Box[]; cyls: Cyl[]; decals: Decal[]; pins: Pin[]; links: Link[]; hiddenLinks: number;
+  boxes: Box[]; cyls: Cyl[]; decals: Decal[]; pins: Pin[]; links: Link[];
   at: Map<string, V3>; members: Map<string, Pin[]>; zones: Partial<Record<Chapter, Zone>> & { all: Zone };
   /** What to say when the mouse rests on something. */
   tips: Map<string, string>;
 };
 
-export const MAX_LINKS = 120;
+/** How many live connections are drawn when nothing is chosen. The rest come with what they belong to. */
+export const MAX_LINKS = 10;
 /** Fixed parts of the machine stay visible; things that do not relate to the selection fade. */
 const fixed = (id?: string) => !id || /^(#|part:|nic:|disk:|os$|net$|cpu$|mem$)/.test(id);
 export const faded = (lit: Set<string> | null | undefined, id?: string) => !!lit && !fixed(id) && !lit.has(id!);
 /** From this many programs on, the quiet ones move together. */
-const MANY = 40;
+const MANY = 12;
 const CELL = 1.15;
+/** Between areas, the thickness of what tells them apart, the base under all of them and how far it reaches beyond. */
+export const GAP = 0.55, MAT = 0.09, SOLE = 0.5, EDGE_ = 0.75;
 const textWidth = (s: string, size: number) => s.length * size * 0.62;
 export const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
 
@@ -69,57 +74,70 @@ export const shortAlert = (n: XNode): string => {
   return Number(d.restarts) > 0 ? `khởi động lại ${d.restarts} lần` : 'cần xem';
 };
 
+/** What the scene says about the machine as a whole: read by the callouts beside it. */
+const share = (kb: number, total: number) => `${Math.round((kb / Math.max(1, total)) * 100)}%`;
+
 export function build(s: Snapshot): World {
   const boxes: Box[] = [], cyls: Cyl[] = [], decals: Decal[] = [], pins: Pin[] = [], links: Link[] = [];
   const at = new Map<string, V3>(), members = new Map<string, Pin[]>(), tips = new Map(s.nodes.map(n => [n.id, tip(n)]));
   const h = s.host, cost = new Map((s.health.findings ?? []).map(f => [f.node, f.penalty]));
   const kind = (...k: string[]) => s.nodes.filter(n => k.includes(n.kind)).sort((a, b) => a.id.localeCompare(b.id));
+  const cut = (t: string, n = 30) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
   const alert = (n: XNode, x: number, y: number, z: number) => {
-    if (n.severity === 'crit' || n.severity === 'warn') pins.push({ text: `${n.label.length > 24 ? `${n.label.slice(0, 23)}…` : n.label} ${shortAlert(n)}`, x, y, z, tone: n.severity, id: n.id, rank: (n.severity === 'crit' ? 90 : 80) + Math.min(9, (cost.get(n.id) ?? 0) / 3) });
+    if (n.severity === 'crit' || n.severity === 'warn') pins.push({ text: cut(n.label), sub: shortAlert(n), x, y, z, tone: n.severity, id: n.id, rank: (n.severity === 'crit' ? 90 : 80) + Math.min(9, (cost.get(n.id) ?? 0) / 3) });
   };
+  /** A thin sheet let into the base: it tells areas apart without another wall. */
+  const mat = (x: number, z: number, w: number, d: number, tone: Tone, id: string, y = 0) => boxes.push({ x, y, z, w, h: MAT, d, tone, id });
 
-  // ---- Applications, on one shared kernel
+  // ---- Programs, on one shared kernel
   type Tray = { item: XNode | XNode[]; w: number; d: number };
   const tray = (n: XNode): Tray => {
     const count = Math.max(1, n.members.length), cols = Math.ceil(Math.sqrt(count)), rows = Math.ceil(count / cols);
-    return { item: n, w: Math.max(cols * CELL + 0.5, Math.min(textWidth(n.label, 0.46) + 0.5, 4.8), 2.2), d: rows * CELL + 1.25 };
+    return { item: n, w: Math.max(cols * CELL + 0.5, Math.min(textWidth(n.label, 0.5) + 0.5, 4.8), 2.2), d: rows * CELL + 1.3 };
   };
-  // A big server has many programs that nobody talks to and that do nothing wrong. They share one tray, a tile each.
+  // Many programs do nothing wrong and nobody talks to them. They share one tray, a tile each, so that the others stand out.
   const linked = new Set(s.edges.flatMap(e => [e.from, e.to])), apps = kind('process', 'service', 'container'), heavy = h.mem_total_kb * 0.02;
   const still = (n: XNode) => apps.length > MANY && !linked.has(n.id) && (n.severity === 'ok' || n.severity === 'info') && sum(n.members.map(m => m.rss_kb)) < heavy && sum(n.members.map(m => m.cpu)) < 10;
   const row = (k: XNode['kind'], name: string) => {
     const all = kind(k), quiet = all.filter(still), loud = all.filter(n => !quiet.includes(n));
     // A tray for two or three of them would save nothing.
     if (quiet.length < 6) return { k, name, count: all.length, trays: all.map(tray) as Tray[] };
-    const cols = Math.ceil(Math.sqrt(quiet.length * 2.2));
-    return { k, name, count: all.length, trays: [...loud.map(tray), { item: quiet, w: Math.max(cols * CELL + 0.5, 6), d: Math.ceil(quiet.length / cols) * CELL + 1.25 }] as Tray[] };
+    const cols = Math.ceil(Math.sqrt(quiet.length * 2.6));
+    return { k, name, count: all.length, trays: [{ item: quiet, w: Math.max(cols * CELL + 0.5, 6), d: Math.ceil(quiet.length / cols) * CELL + 1.3 }, ...loud.map(tray)] as Tray[] };
   };
-  const groups = [row('process', 'Tiến trình lẻ'), row('service', 'Service hệ thống'), row('container', 'Container')].filter(g => g.count > 0);
+  const groups = [row('process', 'Tiến trình lẻ'), row('service', 'Service'), row('container', 'Container')].filter(g => g.count > 0);
   const area = sum(groups.flatMap(g => g.trays.map(t => (t.w + 0.6) * (t.d + 0.6))));
-  const target = Math.max(17, Math.sqrt(area * 2));
+  const target = Math.max(17, Math.sqrt(area * 2.7));
   const decks = groups.map(g => ({ ...g, ...shelf(g.trays, target, 0.6) }));
   // A big server is seen from further away, so the names of its areas grow with it, as far as they fit.
-  const big = Math.min(3, Math.max(1, target / 26)), title = (text: string, room: number, size = 0.72) => Math.max(size, Math.min(size * big, room / (text.length * 0.62)));
-  const deckW = Math.max(14, ...decks.map(d => d.w)) + 1.2;
-  const deckD = decks.map(d => d.d + 1.38 + 0.72 * big);
-  const W = deckW + 1.2, D = sum(deckD) + 0.6 * (decks.length + 1) + 0.9;
-  const KY = Math.max(1, 0.8 * big), DY = KY + 0.35;
+  const big = Math.min(3, Math.max(1, target / 26)), title = (text: string, room: number, size = 0.84) => Math.max(size, Math.min(size * big, room / (text.length * 0.56)));
+  const head = 0.62 + 0.84 * big, need = decks.map(d => d.d + 0.5 + head), deckW = Math.max(14, ...decks.map(d => d.w)) + 1.2;
+
+  // ---- Storage: one plate per drive, one tank per mounted file system
+  const mounts = kind('mount'), vols = kind('volume');
+  // LVM and RAID may spread one file system over several drives. It stands on the first, with a line to the others.
+  const plates = [...new Set(mounts.flatMap(drives))].sort(byDrive)
+    .map(name => ({ name, disk: h.disks.find(d => d.name === name), tanks: mounts.filter(m => drives(m)[0] === name), shared: mounts.filter(m => drives(m).indexOf(name) > 0) }));
+  const pitch = (m: XNode) => Math.max(2.5, Math.min(4, textWidth(m.label, 0.46) + 0.5)), PLATE = 4.6;
+  const plateW = Math.max(7, ...plates.map(p => sum(p.tanks.slice(0, 5).map(pitch)) + 3.4)), storeD = plates.length * PLATE + 0.6 + head;
+
+  const D = Math.max(sum(need) + GAP * (decks.length + 1), storeD, 11), W = deckW + GAP * 2, slack = (D - sum(need) - GAP * (decks.length + 1)) / Math.max(1, decks.length), KY = 0.75, DY = KY + MAT;
   boxes.push({ x: 0, y: 0, z: 0, w: W, h: KY, d: D, tone: 'kernel', id: 'os' });
   tips.set('os', `Nhân Linux ${h.kernel}\nbấm để xem hệ điều hành, đăng nhập, những gì vừa thay đổi`);
-  decals.push({ text: `Nhân Linux ${h.kernel}`, x: -W / 2 + 0.7, y: KY / 2, z: D / 2, size: 0.66 * big, face: 'front', max: W - 1.5, on: 'kernel', id: 'os' });
-  let z0 = -D / 2 + 0.6;
+  decals.push({ text: `Linux ${h.kernel}`, x: -W / 2 + 0.6, y: KY / 2 - 0.02, z: D / 2, size: 0.52, face: 'front', max: W - 1.5, on: 'kernel', id: 'os' });
+  let z0 = -D / 2 + GAP;
   decks.forEach((deck, i) => {
-    const dz = z0 + deckD[i] / 2;
-    z0 += deckD[i] + 0.6;
-    boxes.push({ x: 0, y: KY, z: dz, w: deckW, h: 0.35, d: deckD[i], tone: 'deck', id: '#app' });
-    decals.push({ text: `${deck.name} (${deck.count})`, x: -deckW / 2 + 0.6, y: DY, z: dz + deckD[i] / 2 - 0.34 - 0.36 * big, size: 0.72 * big, face: 'top', max: deckW - 1 });
+    const deep = need[i] + slack, dz = z0 + deep / 2;
+    z0 += deep + GAP;
+    mat(0, dz, deckW, deep, 'deck', '#app', KY);
+    decals.push({ text: `${deck.name} ${deck.count}`, x: -deckW / 2 + 0.6, y: DY, z: dz + deep / 2 - head / 2 + 0.04, size: 0.84 * big, face: 'top', max: deckW - 1, on: 'deck' });
     for (const c of deck.cells) {
-      const x = c.x, z = dz + c.z - 0.29 - 0.36 * big, base = 0.32;
+      const x = c.x, z = dz + c.z - head / 2 + 0.22, base = 0.24;
       if (Array.isArray(c.item)) {
-        const tiles = c.item, cols = Math.floor((c.w - 0.5) / CELL + 1e-6);
-        tips.set(`quiet:${deck.k}`, `${tiles.length} thứ yên ắng\nkhông ai nối tới, ít tốn CPU và RAM, không có vấn đề`);
-        boxes.push({ x, y: DY, z, w: c.w, h: base, d: c.d, tone: deck.k as Tone, id: `quiet:${deck.k}` });
-        decals.push({ text: `${tiles.length} thứ yên ắng`, x: x - c.w / 2 + 0.25, y: DY + base, z: z + c.d / 2 - 0.42, size: 0.46, face: 'top', max: c.w - 0.4, on: deck.k as Tone, id: `quiet:${deck.k}` });
+        const tiles = c.item, cols = Math.floor((c.w - 0.5) / CELL + 1e-6), id = `quiet:${deck.k}`;
+        tips.set(id, `${tiles.length} thứ yên ắng\nkhông ai nối tới, ít tốn CPU và RAM, không có vấn đề`);
+        boxes.push({ x, y: DY, z, w: c.w, h: base, d: c.d, tone: 'slab', id });
+        decals.push({ text: `${tiles.length} thứ yên ắng`, x: x - c.w / 2 + 0.25, y: DY + base, z: z + c.d / 2 - 0.42, size: 0.5, face: 'top', max: c.w - 0.4, on: 'slab', id });
         tiles.forEach((n, j) => {
           const tx = x + ((j % cols) - (cols - 1) / 2) * CELL, tz = z - 0.35 + (Math.floor(j / cols) - (Math.ceil(tiles.length / cols) - 1) / 2) * CELL, kb = sum(n.members.map(m => m.rss_kb)), th = 0.2 + Math.min(1.2, Math.sqrt(kb / 1048576));
           boxes.push({ x: tx, y: DY + base, z: tz, w: 0.8, h: th, d: 0.8, tone: 'metal', heat: Math.min(1, sum(n.members.map(m => m.cpu)) / 60), id: n.id });
@@ -128,9 +146,9 @@ export function build(s: Snapshot): World {
         });
         continue;
       }
-      const n = c.item, dead = n.members.length === 0;
-      boxes.push({ x, y: DY, z, w: c.w, h: base, d: c.d, tone: n.kind as Tone, id: n.id, line: n.severity === 'crit' ? 'crit' : undefined });
-      decals.push({ text: n.label, x: x - c.w / 2 + 0.25, y: DY + base, z: z + c.d / 2 - 0.42, size: 0.46, face: 'top', max: c.w - 0.4, on: n.kind as Tone, id: n.id });
+      const n = c.item, dead = n.members.length === 0, kb = sum(n.members.map(m => m.rss_kb)), cpu = sum(n.members.map(m => m.cpu));
+      boxes.push({ x, y: DY, z, w: c.w, h: base, d: c.d, tone: n.kind as Tone, id: n.id, line: n.severity === 'crit' ? 'crit' : n.severity === 'warn' ? 'warn' : undefined });
+      decals.push({ text: n.label, x: x - c.w / 2 + 0.25, y: DY + base, z: z + c.d / 2 - 0.42, size: 0.5, face: 'top', max: c.w - 0.4, on: n.kind as Tone, id: n.id });
       const cols = Math.ceil(Math.sqrt(Math.max(1, n.members.length))), rows = Math.ceil(n.members.length / cols);
       let tall = 0.9;
       const pinsHere: Pin[] = [];
@@ -139,192 +157,183 @@ export function build(s: Snapshot): World {
         const mh = 0.3 + Math.min(2.6, Math.sqrt(m.rss_kb / 1048576) * 1.1);
         tall = Math.max(tall, mh + 0.45);
         boxes.push({ x: mx, y: DY + base, z: mz, w: 0.8, h: mh, d: 0.8, tone: m.state === 'Z' ? 'crit' : 'metal', heat: m.state === 'Z' ? undefined : Math.min(1, m.cpu / 60), id: n.id, line: m.state === 'D' ? 'warn' : undefined });
-        pinsHere.push({ text: `${m.name} ${gb(m.rss_kb)}`, x: mx, y: DY + base + mh, z: mz, tone: 'name', rank: 60 - j });
+        pinsHere.push({ text: m.name, sub: gb(m.rss_kb), x: mx, y: DY + base + mh, z: mz, tone: 'name', rank: 60 - j });
       });
       members.set(n.id, pinsHere);
       // Containers are glass: isolated from each other, yet standing on the same kernel.
-      if (n.kind === 'container') boxes.push({ x, y: DY + base, z: z - 0.35, w: c.w - 0.12, h: tall, d: c.d - 0.85, tone: 'container', id: n.id, glass: true });
+      if (n.kind === 'container') boxes.push({ x, y: DY + base, z: z - 0.35, w: c.w - 0.12, h: tall, d: c.d - 0.85, tone: 'store', id: n.id, glass: true });
       else if (dead) boxes.push({ x, y: DY + base, z: z - 0.35, w: c.w - 0.5, h: 0.7, d: c.d - 1.2, tone: 'crit', id: n.id, glass: true });
       at.set(n.id, [x, DY + base + tall, z - 0.35]);
       alert(n, x, DY + base + tall, z - 0.35);
+      // Who the machine is working for: the larger, the sooner it is named.
+      if (n.severity !== 'crit' && n.severity !== 'warn' && n.members.length) {
+        const weight = Math.max(kb / Math.max(1, h.mem_total_kb), cpu / 100 / Math.max(1, h.cores));
+        pins.push({ text: cut(n.label), sub: `${gb(kb)}${cpu >= 1 ? `, CPU ${Math.round(cpu)}%` : ''}`, x, y: DY + base + tall, z: z - 0.35, tone: 'plain', id: n.id, rank: 30 + Math.min(25, weight * 200) });
+      }
     }
   });
 
-  // ---- Ports: the outer column faces the network, the inner one only this machine
+  // ---- Ports: a strip of sockets on the left side. Dark ones face the world, light ones only this machine
   const ports = kind('port').sort((a, b) => parseInt(a.label) - parseInt(b.label));
   const isLocal = (n: XNode) => n.id.split(':')[2] === 'local';
   const outer = ports.filter(p => !isLocal(p)), inner = ports.filter(isLocal);
-  const perCol = Math.max(8, Math.floor((D - 2.2) / 1.35));
-  const oc = Math.max(1, Math.ceil(outer.length / perCol)), ic = Math.ceil(inner.length / perCol);
-  const PW = (oc + ic) * 1.9 + (ic ? 1.1 : 0.5), PX = -W / 2 - 2.6 - PW / 2;
-  const pt = title('Port', PW - 0.7), PD = Math.min(perCol, Math.max(outer.length, inner.length, 4)) * 1.35 + 0.98 + pt, PZ = D / 2 - PD / 2;
-  boxes.push({ x: PX, y: 0, z: PZ, w: PW, h: KY, d: PD, tone: 'slab', id: 'net' });
+  const perCol = Math.max(5, Math.floor((D - head - 0.6) / 1.3)), oc = Math.max(1, Math.ceil(outer.length / perCol)), ic = Math.ceil(inner.length / perCol);
+  const PW = Math.max(3.6, (oc + ic) * 1.9 + (ic ? 0.95 : 0.45)), PX = -W / 2 - GAP - PW / 2, pt = title('Port', PW - 0.7);
+  mat(PX, 0, PW, D, 'slab', 'net');
   tips.set('net', 'Mạng của server\nbấm để xem firewall, đường đi, DNS, mạng của container');
-  decals.push({ text: 'Port', x: PX - PW / 2 + 0.35, y: KY, z: PZ + PD / 2 - 0.19 - pt / 2, size: pt, face: 'top', max: PW - 0.4 });
+  decals.push({ text: 'Port', x: PX - PW / 2 + 0.35, y: MAT, z: D / 2 - head / 2, size: pt, face: 'top', max: PW - 0.4, on: 'slab' });
   const placePort = (n: XNode, i: number, x0: number, local: boolean) => {
-    const x = x0 + Math.floor(i / perCol) * 1.9, z = PZ - PD / 2 + 0.9 + (i % perCol) * 1.35;
-    boxes.push({ x, y: KY, z, w: 1.6, h: 0.55, d: 1.05, tone: local ? 'local' : 'net', id: n.id });
-    decals.push({ text: n.label.replace('/tcp', '').replace('/udp', ' udp'), x: x - 0.68, y: KY + 0.55, z, size: 0.46, face: 'top', max: 1.4, on: local ? 'local' : 'net', id: n.id });
-    at.set(n.id, [x, KY + 0.6, z]);
-    alert(n, x, KY + 0.6, z);
+    const x = x0 + Math.floor(i / perCol) * 1.9, z = D / 2 - head - 0.55 - (i % perCol) * 1.3, tone: Tone = local ? 'local' : 'chip';
+    boxes.push({ x, y: MAT, z, w: 1.6, h: 0.4, d: 1, tone, id: n.id, line: n.severity === 'crit' || n.severity === 'warn' ? n.severity : undefined });
+    decals.push({ text: n.label.replace('/tcp', '').replace('/udp', ' udp'), x: x - 0.68, y: MAT + 0.4, z, size: 0.5, face: 'top', max: 1.4, on: tone, id: n.id });
+    at.set(n.id, [x, MAT + 0.45, z]);
+    alert(n, x, MAT + 0.45, z);
   };
-  outer.forEach((n, i) => placePort(n, i, PX - PW / 2 + 1.15, false));
-  inner.forEach((n, i) => placePort(n, i, PX - PW / 2 + 1.15 + oc * 1.9 + 0.5, true));
+  outer.forEach((n, i) => placePort(n, i, PX - PW / 2 + 1.12, false));
+  inner.forEach((n, i) => placePort(n, i, PX - PW / 2 + 1.12 + oc * 1.9 + 0.4, true));
+  if (outer.length) pins.push({ text: `${outer.length} port mở ra ngoài`, sub: cut(outer.map(p => p.label.replace('/tcp', '').replace('/udp', ' udp')).join(', '), 34), x: PX - PW / 2 + 1.12, y: MAT + 0.45, z: D / 2 - head - 0.55, tone: 'plain', id: 'net', rank: 66 });
 
-  // ---- Machines outside
-  const peers = kind('peer'), perRow = Math.max(8, Math.floor((D - 1.6) / 2.15)), ec = Math.max(1, Math.ceil(peers.length / perRow)), EW = ec * 4.4 + 0.2;
-  const EX = PX - PW / 2 - 3.9 - EW / 2, et = title('Máy bên ngoài', EW - 0.4, 0.55), ED = Math.min(perRow, Math.max(1, peers.length)) * 2.15 + 1 + et, EZ = D / 2 - ED / 2;
-  boxes.push({ x: EX, y: 0, z: EZ, w: EW, h: 0.5, d: ED, tone: 'slab', id: 'net' });
-  decals.push({ text: 'Máy bên ngoài', x: EX - EW / 2 + 0.2, y: 0.5, z: EZ + ED / 2 - 0.25 - et / 2, size: et, face: 'top', max: EW - 0.2 });
+  // ---- Machines outside: they stand on the desk, not on the model
+  const peers = kind('peer'), perRow = Math.max(6, Math.floor((D - 1) / 2)), ec = Math.max(1, Math.ceil(peers.length / perRow)), EW = ec * 4.2, EX = PX - PW / 2 - EDGE_ - 3.4 - EW / 2;
   peers.forEach((n, i) => {
-    const x = EX - EW / 2 + 0.85 + Math.floor(i / perRow) * 4.4, z = EZ - ED / 2 + 1.05 + (i % perRow) * 2.15;
-    boxes.push({ x, y: 0.5, z: z - 0.1, w: 0.7, h: 1.45, d: 1.25, tone: 'metal', id: n.id });
-    boxes.push({ x: x + 0.36, y: 1.45, z: z - 0.1, w: 0.04, h: 0.12, d: 0.9, tone: 'net', id: n.id, line: false });
-    decals.push({ text: n.label, x: x + 0.5, y: 0.5, z: z + 0.1, size: 0.46, face: 'top', max: 3.1, id: n.id });
-    at.set(n.id, [x, 1.9, z - 0.1]);
+    const x = EX - EW / 2 + 0.7 + Math.floor(i / perRow) * 4.2, z = D / 2 - 1.2 - (i % perRow) * 2, y = -SOLE;
+    boxes.push({ x, y, z, w: 0.7, h: 1.3, d: 1.15, tone: 'metal', id: n.id });
+    decals.push({ text: n.label, x: x + 0.62, y, z: z + 0.28, size: 0.5, face: 'top', max: 3.2, on: 'bg', id: n.id });
+    at.set(n.id, [x, y + 1.35, z]);
   });
+  const busy = [...peers].sort((a, b) => Number(b.detail.connections ?? 0) - Number(a.detail.connections ?? 0))[0];
+  if (busy) { const [x, y, z] = at.get(busy.id)!; pins.push({ text: peers.length > 1 ? `${peers.length} máy đang nối vào` : busy.label, sub: peers.length > 1 ? `nhiều nhất là ${busy.label}` : `${busy.detail.connections ?? 1} kết nối`, x, y, z, tone: 'plain', id: busy.id, rank: 58 }); }
 
-  // ---- Hardware board
+  // ---- Storage strip on the right side
+  const vCols = Math.max(vols.length ? 1 : 0, Math.ceil(vols.length / Math.max(6, Math.floor((D - head) / 1.6)))), VW = vCols * 4, SW = VW + plateW + 1, SX = W / 2 + GAP + SW / 2, st = title('Lưu trữ', SW - 0.8);
+  mat(SX, 0, SW, D, 'slab', '#disk');
+  decals.push({ text: 'Lưu trữ', x: SX - SW / 2 + 0.5, y: MAT, z: D / 2 - head / 2, size: st, face: 'top', max: SW - 0.8, on: 'slab' });
+  vols.forEach((n, i) => {
+    const rows = Math.ceil(vols.length / vCols), x = SX - SW / 2 + 0.9 + Math.floor(i / rows) * 4, z = D / 2 - head - 0.7 - (i % rows) * 1.6;
+    boxes.push({ x: x + 0.1, y: MAT, z, w: 0.9, h: 0.7, d: 0.9, tone: 'crate', id: n.id });
+    const name = n.label.length > 16 ? `…${n.label.slice(-15)}` : n.label;
+    decals.push({ text: name, x: x + 0.75, y: MAT, z, size: 0.44, face: 'top', max: 2.8, on: 'slab', id: n.id });
+    at.set(n.id, [x + 0.1, MAT + 0.75, z]);
+  });
+  plates.forEach((p, i) => {
+    const x0 = SX - SW / 2 + VW + 0.5, z = D / 2 - head - PLATE / 2 - i * PLATE, y = MAT * 2, away = p.name === NET, id = p.name && !away ? `disk:${p.name}` : '#disk', name = away ? 'Ổ mạng' : p.name || 'Ổ khác';
+    if (p.disk) tips.set(id, `Ổ ${p.name}, bận ${Math.round(p.disk.busy_pct)}%\nđọc ${rate(p.disk.read_bps)}, ghi ${rate(p.disk.write_bps)}`);
+    at.set(id, [x0 + 1.5, y + 1.7, z - 0.4]);
+    mat(x0 + plateW / 2, z, plateW, PLATE - 0.5, 'deck', id, MAT);
+    for (let k = 0; k < 3; k++) cyls.push({ x: x0 + 1.5, y: y + k * 0.5, z: z - 0.35, r: 0.95, h: 0.42, tone: k === 1 ? (away ? 'net' : 'store') : 'metal', id });
+    decals.push({ text: name, x: x0 + 0.4, y, z: z + 1.45, size: 0.56, face: 'top', max: 3, on: 'deck', id });
+    if (p.disk) {
+      const d = p.disk;
+      if (d.busy_pct >= 5) pins.push({ text: `Ổ ${p.name} bận ${Math.round(d.busy_pct)}%`, sub: `đọc ${rate(d.read_bps)}, ghi ${rate(d.write_bps)}`, x: x0 + 1.5, y: y + 1.5, z: z - 0.35, id, tone: d.busy_pct > 90 ? 'crit' : d.busy_pct > 70 ? 'warn' : 'plain', rank: 40 + d.busy_pct / 5 });
+      const flow = (b: number) => (b > 1e3 ? Math.max(1, Math.log10(b) * 3 - 14) : 0), up = KY - 0.2;
+      links.push({ a: [x0, up, z - 0.7], b: [W / 2, up, z - 0.7], from: '#disk', to: '#app', flow: flow(d.read_bps), tone: 'store', flat: true });
+      links.push({ a: [W / 2, up, z], b: [x0, up, z], from: '#app', to: '#disk', flow: flow(d.write_bps), tone: 'store', flat: true });
+    }
+    let x = x0 + 3;
+    p.tanks.slice(0, 5).forEach(m => {
+      const w = pitch(m), pct = m.load ?? 0, H = 2.6, mx = x + w / 2 - 0.1, bad = m.severity === 'crit' || m.severity === 'warn', tone: Tone = bad ? m.severity as Tone : 'store';
+      boxes.push({ x: mx, y: y + 0.02, z: z - 0.35, w: 1.62, h: Math.max(0.05, (H * pct) / 100), d: 1.62, tone, id: m.id });
+      boxes.push({ x: mx, y, z: z - 0.35, w: 1.75, h: H, d: 1.75, tone: m.detail.problem ? 'crit' : 'store', id: m.id, glass: true });
+      decals.push({ text: m.label, x: mx - 0.85, y, z: z + 1.45, size: 0.46, face: 'top', max: w - 0.2, on: 'deck', id: m.id });
+      at.set(m.id, [mx, y + H, z - 0.35]);
+      if (bad) alert(m, mx, y + H, z - 0.35);
+      else pins.push({ text: m.detail.read_only ? `${m.label} chỉ đọc` : m.detail.size ? `${m.label} đầy ${pct}%` : m.label, sub: m.detail.size ? `trên ${m.detail.size}` : 'không rõ dung lượng', x: mx, y: y + H, z: z - 0.35, tone: 'plain', rank: 28 + (m.label === '/' ? 20 : pct / 10), id: m.id });
+      x += w;
+    });
+    if (!p.tanks.length && p.shared.length) decals.push({ text: `Cùng giữ ${p.shared.map(m => m.label).join(', ')}`, x: x0 + 3, y, z: z - 0.35, size: 0.46, face: 'top', max: plateW - 3.4, on: 'deck', id });
+  });
+  for (const p of plates) for (const m of p.shared.filter(m => at.has(m.id))) links.push({ a: at.get(m.id)!, b: at.get(`disk:${p.name}`)!, from: m.id, to: `disk:${p.name}`, flow: 0, tone: 'store' });
+
+  // ---- In front: network cards, CPU and RAM, the parts one could take in the hand
   const nCores = Math.max(1, h.core_pct.length || h.cores), cs = nCores > 32 ? 0.75 : 1.15;
-  const cc = Math.ceil(Math.sqrt(nCores * 1.5)), cr = Math.ceil(nCores / cc);
-  const CW = cc * cs + 0.9, CD = Math.max(cr * cs + 0.9, 3);
-  const BD = CD + 2.68 + 0.72 * big, BZ = D / 2 + 2.4 + BD / 2, BY = 0.5;
-  const RW = Math.max(16, W - CW - 5), BW = CW + RW + 4.6, BX = -W / 2 + BW / 2;
-  boxes.push({ x: BX, y: 0, z: BZ, w: BW, h: BY, d: BD, tone: 'board', id: '#hw' });
-  const cx = BX - BW / 2 + 1.4 + CW / 2, cz = BZ - 0.14 - 0.36 * big, bt = BZ + BD / 2 - 0.24 - 0.36 * big;
-  boxes.push({ x: cx, y: BY + 0.12, z: cz, w: CW, h: 0.5, d: CD, tone: 'chip', id: 'cpu' });
+  const cc = Math.ceil(Math.sqrt(nCores * 1.5)), cr = Math.ceil(nCores / cc), CW = cc * cs + 0.9, CD = Math.max(cr * cs + 0.9, 3);
+  const nics = h.nics.slice(0, 4), BD = Math.max(CD + 0.9 + head, nics.length * 2.3 + 0.7), BZ = D / 2 + GAP + BD / 2, x1 = SX + SW / 2, BW = x1 + W / 2, BX = (x1 - W / 2) / 2, bt = BZ + BD / 2 - head / 2;
+  mat(BX, BZ, BW, BD, 'slab', '#hw');
+  const cx = BX - BW / 2 + 0.9 + CW / 2, cz = BZ - BD / 2 + 0.55 + CD / 2;
+  boxes.push({ x: cx, y: MAT, z: cz, w: CW, h: 0.42, d: CD, tone: 'chip', id: 'cpu' });
   tips.set('cpu', `CPU ${nCores} nhân${h.cpu_pct === null ? '' : `, đang dùng ${Math.round(h.cpu_pct)}%`}\nbấm để xem ai đang dùng`);
-  for (let i = 0, n = Math.floor(CW / 0.55); i < n; i++) for (const side of [-1, 1])
-    boxes.push({ x: cx - CW / 2 + 0.3 + i * ((CW - 0.6) / Math.max(1, n - 1)), y: BY, z: cz + side * (CD / 2 + 0.14), w: 0.2, h: 0.3, d: 0.28, tone: 'metal', line: false, id: 'cpu' });
   for (let i = 0; i < nCores; i++) {
     const p = h.core_pct[i] ?? 0, x = cx + ((i % cc) - (cc - 1) / 2) * cs, z = cz + (Math.floor(i / cc) - (cr - 1) / 2) * cs;
-    boxes.push({ x, y: BY + 0.62, z, w: cs * 0.78, h: 0.12 + p * 0.026, d: cs * 0.78, tone: 'metal', heat: p / 100, id: 'cpu' });
-    if (nCores <= 32) pins.push({ text: `${Math.round(p)}%`, x, y: BY + 0.75 + p * 0.026, z, tone: 'name', rank: 20 + p / 10, chapter: 'hw' });
+    boxes.push({ x, y: MAT + 0.42, z, w: cs * 0.78, h: 0.14 + p * 0.022, d: cs * 0.78, tone: 'metal', heat: p / 100, id: 'cpu' });
   }
-  decals.push({ text: `CPU ${nCores} nhân`, x: cx - CW / 2, y: BY, z: bt, size: title(`CPU ${nCores} nhân`, CW + 1.4), face: 'top', max: CW + 2, on: 'board', id: 'cpu' });
-  if (h.cpu_pct !== null) pins.push({ text: `CPU ${Math.round(h.cpu_pct)}%`, id: 'cpu', x: cx, y: BY + 3.4, z: cz, tone: h.cpu_pct > 90 ? 'crit' : 'plain', rank: 70 });
+  decals.push({ text: 'CPU', x: cx - CW / 2, y: MAT, z: bt, size: title('CPU', CW + 0.6), face: 'top', max: CW + 1, on: 'slab', id: 'cpu' });
+  if (h.cpu_pct !== null) pins.push({ text: `CPU ${Math.round(h.cpu_pct)}%`, sub: `${nCores} nhân, tải ${h.load1}`, id: 'cpu', x: cx, y: MAT + 0.6 + h.cpu_pct * 0.022, z: cz, tone: h.cpu_pct > 90 ? 'crit' : 'plain', rank: h.cpu_pct > 90 ? 94 : 72 });
 
   // RAM as one long module, cut into who holds it
-  const rx0 = cx + CW / 2 + 1.7, rz = cz + 0.4, total = Math.max(1, h.mem_total_kb);
+  const rx0 = cx + CW / 2 + 1.3, RW = x1 - 0.9 - rx0, rz = cz, total = Math.max(1, h.mem_total_kb);
   const used = Math.max(0, total - h.mem_free_kb - h.mem_cache_kb);
   const owners = s.nodes.filter(n => n.members.length).map(n => ({ n, kb: sum(n.members.map(m => m.rss_kb)) })).sort((a, b) => b.kb - a.kb || a.n.id.localeCompare(b.n.id));
   // Processes share pages, so their sizes can add up to more than what is really in use.
   const fit = Math.min(1, used / Math.max(1, sum(owners.map(o => o.kb))));
   const top = owners.slice(0, 6).filter(o => o.kb * fit > total * 0.015);
   const rest = used - sum(top.map(o => o.kb * fit));
-  boxes.push({ x: rx0 + RW / 2, y: BY, z: rz, w: RW + 0.5, h: 0.4, d: 2.7, tone: 'chip', id: 'mem' });
+  boxes.push({ x: rx0 + RW / 2, y: MAT, z: rz, w: RW + 0.5, h: 0.3, d: 2.7, tone: 'local', id: 'mem' });
   tips.set('mem', `RAM ${gb(total)}, còn dùng được ${gb(h.mem_available_kb)}\nbấm để xem ai đang giữ`);
-  for (let i = 0, n = Math.floor(RW / 0.42); i < n; i++) boxes.push({ x: rx0 + 0.2 + i * 0.42, y: BY + 0.08, z: rz + 1.42, w: 0.24, h: 0.24, d: 0.14, tone: 'gold', line: false, id: 'mem' });
   let rx = rx0;
   const slice = (label: string, kb: number, tone: Tone, id: string, glass = false) => {
     const w = (kb / total) * RW;
     if (w < 0.06) return;
-    boxes.push({ x: rx + w / 2, y: BY + 0.4, z: rz, w: w - 0.05, h: 1, d: 2, tone, id, glass });
-    const wide = textWidth(label, 0.42) + 0.2 < w;
-    if (wide || w > 1.3) decals.push({ text: label, x: rx + 0.16, y: BY + (glass ? 0.42 : 1.4), z: rz - 0.3, size: 0.42, face: 'top', max: w - 0.25, on: glass ? 'chip' : tone, id });
-    if (w > 1.5) decals.push({ text: gb(kb), x: rx + 0.16, y: BY + (glass ? 0.42 : 1.4), z: rz + 0.4, size: 0.4, face: 'top', max: w - 0.25, on: glass ? 'chip' : tone, id });
+    boxes.push({ x: rx + w / 2, y: MAT + 0.3, z: rz, w: Math.max(0.05, w - 0.1), h: glass ? 0.16 : 0.95, d: 2, tone, id, glass });
+    const wide = textWidth(label, 0.48) + 0.2 < w, y = MAT + (glass ? 0.32 : 1.25);
+    if (wide || w > 1.5) decals.push({ text: label, x: rx + 0.22, y, z: rz - 0.32, size: 0.48, face: 'top', max: w - 0.35, on: glass ? 'local' : tone, id });
+    if (w > 1.7) decals.push({ text: gb(kb), x: rx + 0.22, y, z: rz + 0.42, size: 0.44, face: 'top', max: w - 0.35, on: glass ? 'local' : tone, id });
     rx += w;
   };
-  top.forEach((o, i) => slice(o.n.label, o.kb * fit, `ram${i}` as Tone, o.n.id));
-  slice('Còn lại', rest, 'metal', 'mem');
-  slice('Bộ nhớ đệm', h.mem_cache_kb, 'cache', 'mem');
+  top.forEach((o, i) => {
+    if (i < 4) pins.push({ text: cut(o.n.label), sub: `đang giữ ${gb(o.kb)}`, x: rx + (o.kb * fit * RW) / total / 2, y: MAT + 1.25, z: rz, tone: 'plain', id: o.n.id, rank: 60 - i, chapter: 'hw' });
+    slice(o.n.label, o.kb * fit, `ram${i}` as Tone, o.n.id);
+  });
+  slice('Còn lại', rest, 'ram5', 'mem');
+  slice('Bộ nhớ đệm', h.mem_cache_kb, 'metal', 'mem');
   slice('Trống', h.mem_free_kb, 'metal', 'mem', true);
-  decals.push({ text: `RAM ${gb(total)}`, x: rx0, y: BY, z: bt, size: 0.72 * big, face: 'top', max: RW, on: 'board', id: 'mem' });
+  decals.push({ text: 'RAM', x: rx0, y: MAT, z: bt, size: 0.84 * big, face: 'top', max: RW, on: 'slab', id: 'mem' });
   const free = (h.mem_available_kb / total) * 100;
-  at.set('mem', [rx0 + RW / 2, BY + 1.6, rz]);
-  at.set('cpu', [cx, BY + 3, cz]);
+  at.set('mem', [rx0 + RW / 2, MAT + 1.5, rz]);
+  at.set('cpu', [cx, MAT + 2.6, cz]);
   at.set('os', [0, KY, D / 2]);
-  at.set('net', [PX, KY, PZ + PD / 2 - 0.6]);
-  pins.push({ text: `RAM sẵn dùng ${Math.round(free)}%`, id: 'mem', x: rx0 + RW * 0.86, y: BY + 1.6, z: rz, tone: free < 5 ? 'crit' : free < 10 ? 'warn' : 'plain', rank: 72 });
+  at.set('net', [PX, MAT, D / 2 - head]);
+  pins.push({ text: `RAM còn ${share(h.mem_available_kb, total)}`, sub: `${gb(h.mem_available_kb)} trên ${gb(total)}`, id: 'mem', x: rx0 + Math.max(0.6, (used / total) * RW - 0.4), y: MAT + 1.3, z: rz, tone: free < 5 ? 'crit' : free < 10 ? 'warn' : 'plain', rank: free < 10 ? 93 : 71 });
   if (h.swap_total_kb > 0) {
-    const sw = Math.min(RW, (h.swap_total_kb / total) * RW), su = sw * (1 - h.swap_free_kb / h.swap_total_kb), sz = rz - 2.1;
-    boxes.push({ x: rx0 + sw / 2, y: BY, z: sz, w: sw, h: 0.55, d: 0.8, tone: 'metal', id: 'mem', glass: true });
-    if (su > 0.05) boxes.push({ x: rx0 + su / 2, y: BY + 0.02, z: sz, w: su, h: 0.5, d: 0.74, tone: 'warn', id: 'mem' });
-    decals.push({ text: `Swap ${gb(h.swap_total_kb - h.swap_free_kb)} trên ${gb(h.swap_total_kb)}`, x: rx0 + sw + 0.3, y: BY, z: sz, size: 0.46, face: 'top', max: RW - sw, on: 'board', id: 'mem' });
+    const sw = Math.min(RW * 0.5, (h.swap_total_kb / total) * RW), su = sw * (1 - h.swap_free_kb / h.swap_total_kb), sz = bt, sx = rx0 + RW - sw;
+    boxes.push({ x: sx + sw / 2, y: MAT, z: sz, w: sw, h: 0.14, d: 0.7, tone: 'local', id: 'mem' });
+    if (su > 0.05) boxes.push({ x: sx + su / 2, y: MAT + 0.02, z: sz, w: su, h: 0.42, d: 0.62, tone: 'warn', id: 'mem' });
+    decals.push({ text: `Swap ${gb(h.swap_total_kb - h.swap_free_kb)} trên ${gb(h.swap_total_kb)}`, x: sx - 5.6, y: MAT, z: sz, size: 0.46, face: 'top', max: 5.3, on: 'slab', id: 'mem' });
   }
 
-  // Network cards sit where the board meets the outside
-  h.nics.slice(0, 4).forEach((n, i) => {
-    const x = PX, z = D / 2 + 3.4 + i * 2.7, id = `nic:${n.name}`;
+  // Network cards: below the ports, on the edge that faces the world
+  const l0 = PX - PW / 2 - EDGE_;
+  mat(PX, BZ, PW, BD, 'slab', 'net');
+  nics.forEach((n, i) => {
+    const z = BZ - BD / 2 + 1.25 + i * 2.3, id = `nic:${n.name}`, NW = PW - 0.7;
     tips.set(id, `Card mạng ${n.name}\n${n.addresses.join(', ')}`);
-    boxes.push({ x, y: 0, z, w: 4.4, h: 0.4, d: 2.1, tone: 'board', id });
-    boxes.push({ x: x - 1.55, y: 0.4, z, w: 1.1, h: 0.85, d: 1.1, tone: 'metal', id });
-    boxes.push({ x: x - 2.12, y: 0.55, z, w: 0.06, h: 0.5, d: 0.7, tone: 'chip', line: false, id });
-    decals.push({ text: n.name, x: x - 0.75, y: 0.4, z: z - 0.3, size: 0.56, face: 'top', max: 2.8, on: 'board', id });
-    decals.push({ text: n.addresses[0] ?? '', x: x - 0.75, y: 0.4, z: z + 0.45, size: 0.36, face: 'top', max: 2.8, on: 'board', id });
-    at.set(id, [x, 1.4, z]);
-    pins.push({ text: `Vào ${rate(n.rx_bps)}, ra ${rate(n.tx_bps)}`, x, y: 1.4, z, tone: 'plain', id, rank: 50 + Math.min(9, Math.log10(1 + n.rx_bps + n.tx_bps)) });
-    const flow = (b: number) => (b > 0 ? Math.max(1, Math.log10(b) * 3 - 8) : 0);
-    links.push({ a: [EX, 0.5, z], b: [x - 2.1, 0.7, z - 0.22], from: '#net', to: '#net', flow: flow(n.rx_bps), tone: 'net', flat: true });
-    links.push({ a: [x - 2.1, 0.7, z + 0.22], b: [EX, 0.5, z + 0.44], from: '#net', to: '#net', flow: flow(n.tx_bps), tone: 'net', flat: true });
-    links.push({ a: [x + 2.2, 0.3, z], b: [BX - BW / 2, 0.3, Math.min(z, BZ + BD / 2 - 0.5)], from: '#net', to: '#hw', flow: flow(n.rx_bps + n.tx_bps), tone: 'net', flat: true });
+    boxes.push({ x: PX, y: MAT, z, w: NW, h: 0.34, d: 1.9, tone: 'chip', id });
+    decals.push({ text: n.name, x: PX - NW / 2 + 0.3, y: MAT + 0.34, z: z - 0.32, size: 0.56, face: 'top', max: NW - 0.4, on: 'chip', id });
+    decals.push({ text: n.addresses[0]?.replace(/\/\d+$/, '') ?? '', x: PX - NW / 2 + 0.3, y: MAT + 0.34, z: z + 0.42, size: 0.42, face: 'top', max: NW - 0.4, on: 'chip', id });
+    at.set(id, [PX, MAT + 0.5, z]);
+    pins.push({ text: n.name, sub: `vào ${rate(n.rx_bps)}, ra ${rate(n.tx_bps)}`, x: PX - NW / 2 + 0.4, y: MAT + 0.4, z, tone: 'plain', id, rank: 44 + Math.min(9, Math.log10(1 + n.rx_bps + n.tx_bps)) });
+    const flow = (b: number) => (b > 0 ? Math.max(1, Math.log10(b) * 3 - 8) : 0), far = (peers.length ? EX - EW / 2 : l0 - 7) + 0.3;
+    links.push({ a: [far, 0.3, z - 0.3], b: [PX - NW / 2, 0.3, z - 0.3], from: '#net', to: '#net', flow: flow(n.rx_bps), tone: 'net', flat: true, fade: 'a' });
+    links.push({ a: [PX - NW / 2, 0.3, z + 0.3], b: [far, 0.3, z + 0.3], from: '#net', to: '#net', flow: flow(n.tx_bps), tone: 'net', flat: true, fade: 'b' });
   });
-  const nicEnd = D / 2 + 3.4 + Math.min(4, h.nics.length) * 2.7;
-  boxes.push({ x: EX, y: 0, z: (D / 2 + 1 + nicEnd) / 2, w: 0.5, h: 0.5, d: nicEnd - D / 2 - 1, tone: 'metal', id: 'net' });
 
-  // ---- Storage: one plate per drive, one tank per mounted file system
-  const mounts = kind('mount'), vols = kind('volume');
-  // LVM and RAID may spread one file system over several drives. It stands on the first, with a line to the others.
-  const plates = [...new Set(mounts.flatMap(drives))].sort(byDrive)
-    .map(name => ({ name, disk: h.disks.find(d => d.name === name), tanks: mounts.filter(m => drives(m)[0] === name), shared: mounts.filter(m => drives(m).indexOf(name) > 0) }));
-  const pitch = (m: XNode) => Math.max(2.5, Math.min(4, textWidth(m.label, 0.42) + 0.5));
-  const plateW = Math.max(7, ...plates.map(p => sum(p.tanks.slice(0, 5).map(pitch)) + 3.4));
-  const vCols = Math.max(vols.length ? 1 : 0, Math.ceil(vols.length / Math.max(6, Math.floor((D - 2) / 1.7))));
-  const VW = vCols * 4.2, SW = VW + plateW + 1.8, st = title('Lưu trữ', SW - 0.8), SD = Math.max(plates.length * 5 + 0.68 + st, Math.ceil(vols.length / Math.max(1, vCols)) * 1.7 + 1.08 + st);
-  const SX = W / 2 + 3.4 + SW / 2, SZ = D / 2 - SD / 2;
-  boxes.push({ x: SX, y: 0, z: SZ, w: SW, h: 0.6, d: SD, tone: 'slab', id: '#disk' });
-  decals.push({ text: 'Lưu trữ', x: SX - SW / 2 + 0.4, y: 0.6, z: SZ + SD / 2 - 0.24 - st / 2, size: st, face: 'top', max: SW - 0.8 });
-  vols.forEach((n, i) => {
-    const rows = Math.ceil(vols.length / vCols), x = SX - SW / 2 + 0.9 + Math.floor(i / rows) * 4.2, z = SZ - SD / 2 + 1 + (i % rows) * 1.7;
-    boxes.push({ x: x + 0.15, y: 0.6, z, w: 0.95, h: 0.75, d: 0.95, tone: 'crate', id: n.id });
-    const name = n.label.length > 16 ? `…${n.label.slice(-15)}` : n.label;
-    decals.push({ text: name, x: x + 0.8, y: 0.6, z, size: 0.4, face: 'top', max: 2.9, id: n.id });
-    at.set(n.id, [x + 0.15, 1.4, z]);
-  });
-  plates.forEach((p, i) => {
-    const x0 = SX - SW / 2 + VW + 0.9, z = SZ - SD / 2 + 3 + i * 5, y = 0.95, away = p.name === NET, id = p.name && !away ? `disk:${p.name}` : '#disk';
-    if (p.disk) tips.set(id, `Ổ ${p.name}, bận ${Math.round(p.disk.busy_pct)}%\nđọc ${rate(p.disk.read_bps)}, ghi ${rate(p.disk.write_bps)}`);
-    at.set(id, [x0 + 1.5, y + 1.7, z - 0.4]);
-    boxes.push({ x: x0 + plateW / 2, y: 0.6, z, w: plateW, h: 0.35, d: 4.4, tone: 'deck', id });
-    for (let k = 0; k < 3; k++) cyls.push({ x: x0 + 1.5, y: y + k * 0.52, z: z - 0.4, r: 1, h: 0.44, tone: k === 1 ? (away ? 'net' : 'store') : 'metal', id });
-    decals.push({ text: away ? 'Ổ mạng' : p.name || 'Ổ khác', x: x0 + 0.35, y, z: z + 1.6, size: 0.52, face: 'top', max: 3, id });
-    if (p.disk) {
-      const d = p.disk;
-      pins.push({ text: `Bận ${Math.round(d.busy_pct)}%`, x: x0 + 1.5, y: y + 1.7, z: z - 0.4, id, tone: d.busy_pct > 90 ? 'crit' : d.busy_pct > 70 ? 'warn' : 'plain', rank: 40 + d.busy_pct / 5 });
-      const flow = (b: number) => (b > 1e3 ? Math.max(1, Math.log10(b) * 3 - 14) : 0);
-      const lane = Math.min(D / 2 - 1.2, Math.max(-D / 2 + 1, z));
-      links.push({ a: [x0 + 0.5, 1, z - 0.8], b: [W / 2, 0.6, lane - 0.4], from: '#disk', to: '#app', flow: flow(d.read_bps), tone: 'store', flat: true });
-      links.push({ a: [W / 2, 0.6, lane + 0.4], b: [x0 + 0.5, 1, z], from: '#app', to: '#disk', flow: flow(d.write_bps), tone: 'store', flat: true });
-    }
-    let x = x0 + 3;
-    p.tanks.slice(0, 5).forEach(m => {
-      const w = pitch(m), pct = m.load ?? 0, H = 2.6, mx = x + w / 2 - 0.1, tone = m.severity === 'crit' || m.severity === 'warn' ? m.severity : 'store';
-      boxes.push({ x: mx, y: y + 0.02, z: z - 0.4, w: 1.62, h: Math.max(0.05, (H * pct) / 100), d: 1.62, tone, id: m.id });
-      boxes.push({ x: mx, y, z: z - 0.4, w: 1.75, h: H, d: 1.75, tone: m.detail.problem ? 'crit' : 'metal', id: m.id, glass: true });
-      decals.push({ text: m.label, x: mx - 0.85, y, z: z + 1.05, size: 0.42, face: 'top', max: w - 0.2, id: m.id });
-      at.set(m.id, [mx, y + H, z - 0.4]);
-      if (m.severity === 'crit' || m.severity === 'warn') alert(m, mx, y + H, z - 0.4);
-      else pins.push({ text: m.detail.read_only ? 'chỉ đọc' : m.detail.size ? `${pct}%` : 'không rõ', x: mx, y: y + H, z: z - 0.4, tone: 'plain', rank: 30, id: m.id });
-      x += w;
-    });
-    if (!p.tanks.length && p.shared.length) decals.push({ text: `Cùng giữ ${p.shared.map(m => m.label).join(', ')}`, x: x0 + 3, y, z: z - 0.4, size: 0.42, face: 'top', max: plateW - 3.4, id });
-  });
-  for (const p of plates) for (const m of p.shared.filter(m => at.has(m.id))) links.push({ a: at.get(m.id)!, b: at.get(`disk:${p.name}`)!, from: m.id, to: `disk:${p.name}`, flow: 0, tone: 'store' });
+  // ---- The base: all that belongs to this machine lies on it
+  const l = l0, r = x1 + EDGE_, back = -D / 2 - EDGE_, front = BZ + BD / 2 + EDGE_;
+  boxes.unshift({ x: (l + r) / 2, y: -SOLE, z: (back + front) / 2, w: r - l, h: SOLE, d: front - back, tone: 'board', id: 'os' });
 
   // ---- Who talks to whom
   const all = s.edges.filter(e => at.has(e.from) && at.has(e.to)).sort((a, b) => b.count - a.count || (a.from + a.to).localeCompare(b.from + b.to));
-  for (const e of all) links.push({ a: at.get(e.from)!, b: at.get(e.to)!, from: e.from, to: e.to, flow: e.count ? Math.log2(e.count + 1) : 0, tone: e.count ? 'net' : e.kind === 'listens' ? 'local' : 'crate' });
+  for (const e of all) links.push({ a: at.get(e.from)!, b: at.get(e.to)!, from: e.from, to: e.to, flow: e.count ? Math.log2(e.count + 1) : 0, tone: e.count ? 'net' : e.kind === 'listens' ? 'store' : 'crate' });
 
-  const left = EX - EW / 2, right = SX + SW / 2, back = Math.min(-D / 2, EZ - ED / 2, SZ - SD / 2, PZ - PD / 2), frontZ = Math.max(BZ + BD / 2, nicEnd);
-  const box = (x0: number, x1: number, z0_: number, z1: number, y = 1): Zone => ({ x: (x0 + x1) / 2, y, z: (z0_ + z1) / 2, w: x1 - x0, d: z1 - z0_ });
+  const left = peers.length ? EX - EW / 2 : l;
+  const box = (x0: number, x1_: number, z0_: number, z1: number, y = 0.6): Zone => ({ x: (x0 + x1_) / 2, y, z: (z0_ + z1) / 2, w: x1_ - x0, d: z1 - z0_ });
   return {
-    boxes, cyls, decals, pins, links, hiddenLinks: Math.max(0, all.length - MAX_LINKS), at, members, tips,
+    boxes, cyls, decals, pins, links, at, members, tips,
     zones: {
-      all: box(left, Math.max(right, BX + BW / 2), back, frontZ),
-      net: box(left, PX + PW / 2 + 2, Math.min(EZ - ED / 2, PZ - PD / 2), nicEnd),
-      app: box(-W / 2, W / 2, -D / 2, D / 2, 2),
-      hw: box(BX - BW / 2, BX + BW / 2, BZ - BD / 2, BZ + BD / 2),
-      disk: box(SX - SW / 2, right, SZ - SD / 2, SZ + SD / 2),
+      all: box(left, r, back, front),
+      net: box(left, PX + PW / 2 + 1, back, front),
+      app: box(-W / 2, W / 2, -D / 2, D / 2, 1.4),
+      hw: { ...box(BX - BW / 2, BX + BW / 2, BZ - BD / 2, BZ + BD / 2), from: [0.2, 0.82, 1] },
+      disk: box(SX - SW / 2, x1, -D / 2, D / 2),
     },
   };
 }

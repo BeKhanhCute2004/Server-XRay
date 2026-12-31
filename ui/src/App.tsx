@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { call, ipc, talk, why } from './api';
+import { MODE, call, ipc, talk, why } from './api';
 import { Tags } from './bits';
 import Blueprint from './Blueprint';
 import { Editor } from './Editor';
@@ -18,7 +18,10 @@ import { CHAPTERS } from './Panels';
 import { PartView, filled, worst } from './PartView';
 import { plan } from './plan';
 import { type Extra, LEGEND, READ, buildPlace } from './place';
-import { Results, useFind } from './Search';
+import { Seek, useFind } from './Search';
+import { Icon } from './icons';
+import { Keys } from './Keys';
+import { Menu } from './Menu';
 import Scene, { type Api, type Entry, type Pose } from './Scene';
 import { CaseSide, type Go, PlaceSide } from './Side';
 import { PLACE, clean, nameOf, placeOf, split, dead } from './names';
@@ -29,29 +32,45 @@ import { WEBGL, recall, remember, useView } from './view';
 import { build, stress } from './world';
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const touch = () => matchMedia('(hover: none)').matches;
 /** Parts of a scene that open the tab holding the same data. */
 const ALIAS: Record<string, string> = { core: 'cores', use: 'uses', gate: 'conns', tower: 'conns', card: 'raw', platter: 'parts' };
 
 /** What each chapter is about, for the drawing, where everything is on one sheet. */
 const ZONE: Record<Chapter, string[]> = { all: [], net: ['peer', 'port'], app: ['service', 'container', 'process'], hw: [], disk: ['volume', 'mount'] };
 
-type Props = { first: Source; onChange: (s: Source) => void; onOpen: (s: Source) => void; onLeave?: () => void };
+type Props = {
+  /** The name this view goes by in the history of the page, and whether it is the one on screen. The others stay as they are, terminals included. */
+  own: string; active: boolean;
+  first: Source; onChange: (s: Source) => void; onInfo: (i: Info) => void; onOpen: (s: Source) => void;
+};
 
 /** Everything about one server: the whole of it in 3D, and every place inside it. */
-export default function App({ first, onChange, onOpen, onLeave }: Props) {
+export default function App({ own, active, first, onChange, onInfo, onOpen }: Props) {
   const [src, setSrc] = useState(first), [heavy, setHeavy] = useState(false), [bench, setBench] = useState<string | null>(null), [error, setError] = useState('');
   const [trail, setTrail] = useState<string[]>([]), [entry, setEntry] = useState<Entry>({ from: null }), [tabs, setTabs] = useState<Record<string, string>>({});
   const [rounds, setRounds] = useState<Record<string, number>>({}), [asked, setAsked] = useState<string[]>([]), [only, setOnly] = useState<string | null>(null);
-  const [query, setQuery] = useState(''), [chapter, setChapter] = useState<Chapter>('all'), [hovered, setHovered] = useState<string | null>(null), [near, setNear] = useState<string | null>(null);
-  const [caseLit, setCaseLit] = useState<Set<string>>(new Set()), [toast, setToast] = useState(''), [scanning, setScanning] = useState(false);
+  const [query, setQuery] = useState(''), [chapter, setChapter] = useState<Chapter>('all'), [hovered, setHovered] = useState<string | null>(null), [near, setNear] = useState<string | null>(null), [told, setTold] = useState(false);
+  const [caseLit, setCaseLit] = useState<Set<string>>(new Set()), [toast, setToast] = useState(''), [scanning, setScanning] = useState(false), [help, setHelp] = useState(false);
   const [playing, setPlaying] = useState(() => !calm()), [paper, setPaper] = useView(), [top, setTop] = useState(false), [focus, setFocus] = useState<string | null>(null), [slow, setSlow] = useState<number | null>(null), [out, setOut] = useState(false), [mask, setMask] = useState<Snapshot | null>(null), palette = usePalette(), [labels, setLabels] = useState<HTMLDivElement | null>(null);
-  const api = useRef<Api>(null), poses = useRef(new Map<string, Pose>()), tipBox = useRef<HTMLDivElement>(null), side = useRef<HTMLElement>(null), search = useRef<HTMLInputElement>(null);
+  const api = useRef<Api>(null), poses = useRef(new Map<string, Pose>()), tipBox = useRef<HTMLDivElement>(null), side = useRef<HTMLElement>(null), search = useRef<HTMLInputElement>(null), file = useRef<HTMLInputElement>(null);
 
   const [info, setInfo] = useState(first.info), [term, setTerm] = useState(false), [terms, setTerms] = useState(0), [wish, setWish] = useState<Wish & { n: number }>({ n: 0 }), [editing, setEditing] = useState<string | null>(null), [did, setDid] = useState(false);
+  // Only the scene on screen holds the graphics card. Coming back, it is seen from where it was left.
+  const seat = useRef<{ on: boolean; entry?: Entry; pose?: Pose }>({ on: active });
+  if (seat.current.on !== active) seat.current = active ? { ...seat.current, on: true } : { on: false, entry, pose: api.current?.pose() };
+  const coming = seat.current.entry === entry && seat.current.pose ? { from: null, pose: seat.current.pose } : entry;
+
+  // Coming back, the keys go where they went before: into a terminal, for example.
+  const frame = useRef<HTMLDivElement>(null), held = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const e = frame.current!, took = (x: FocusEvent) => { held.current = x.target as HTMLElement; }, left = (x: FocusEvent) => { if (!x.relatedTarget && e.offsetParent) held.current = null; };
+    e.addEventListener('focusin', took); e.addEventListener('focusout', left);
+    return () => { e.removeEventListener('focusin', took); e.removeEventListener('focusout', left); };
+  }, []);
+  useEffect(() => { if (active && !document.querySelector('dialog')) held.current?.focus({ preventScroll: true }); }, [active]);
 
   const s = src.snapshot, h = s.host, now = h.now || s.taken_at;
-  setZone(h.tz || '');
+  if (active) setZone(h.tz || '');
   const here = trail.at(-1) ?? null, theCase = here?.startsWith('case:') ? CASES.find(c => c.id === here.slice(5)) : undefined, versus = here?.startsWith('diff:') ? Number(here.slice(5)) : null, place = here && !theCase && versus === null ? here : null;
   const [kind, arg] = split(place ?? '');
 
@@ -71,7 +90,8 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
     if (x.said) say(x.said);
   };
 
-  useEffect(() => { document.title = `${h.hostname}${info?.production ? ' [production]' : ''} - server-xray`; return () => { document.title = 'server-xray'; }; }, [h.hostname, info?.production]);
+  useEffect(() => { if (!active) return; document.title = `${h.hostname}${info?.production ? ' [production]' : ''} - server-xray`; return () => { document.title = 'server-xray'; }; }, [active, h.hostname, info?.production]);
+  useEffect(() => { if (info) onInfo({ ...info, shells: terms }); }, [info, terms]); // eslint-disable-line
 
   // ---- What is known about the place on screen
   const { d, error: failed, busy } = useLook(src, place, place ? rounds[place] : 0);
@@ -89,7 +109,7 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
     return own;
   }, [d, dir.d, size.d, big.d, kind, folder, arg]);
   // What was listed or measured afterwards may have found something wrong too.
-  const told = useMemo(() => {
+  const whole = useMemo(() => {
     const more = [dir.d, size.d, big.d].flatMap(x => x?.notes.filter(n => n.severity === 'crit' || n.severity === 'warn') ?? []);
     return d && more.length && !dead(d) ? { ...d, notes: [...new Map([...d.notes, ...more].map(n => [n.text, n])).values()] } : d;
   }, [d, dir.d, size.d, big.d]);
@@ -110,9 +130,8 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
     if (api.current && !flat) poses.current.set(here ?? '', api.current.pose());
     setEntry({ from, pose: from === 'out' ? poses.current.get(t.at(-1) ?? '') : undefined });
     setTrail(t); setHovered(null); setNear(null); setOnly(null); setQuery(''); setFocus(null); setTop(false);
-    if (src.live) history[t.length > trail.length ? 'pushState' : 'replaceState'](t, '');
+    if (src.live) history[t.length > trail.length ? 'pushState' : 'replaceState']({ key: own, at: t }, '');
     side.current?.scrollTo(0, 0);
-    if (innerWidth <= 820) scrollTo(0, 0);
   };
   const up = (n: number) => travel(trail.slice(0, n), 'out');
   const go: Go = (raw, tabId) => {
@@ -129,19 +148,20 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
   const again = () => setRounds(r => ({ ...r, [place!]: (r[place!] ?? 0) + 1 }));
   useEffect(() => {
     if (!src.live) return;
-    const f = (e: PopStateEvent) => { setEntry({ from: 'out', pose: poses.current.get(e.state?.at?.(-1) ?? '') }); setTrail(Array.isArray(e.state) ? e.state : []); };
+    const f = (e: PopStateEvent) => { const at = e.state?.key === own && Array.isArray(e.state.at) ? (e.state.at as string[]) : null; if (at) { setEntry({ from: 'out', pose: poses.current.get(at.at(-1) ?? '') }); setTrail(at); } };
     addEventListener('popstate', f);
     return () => removeEventListener('popstate', f);
-  }, [src.live]);
+  }, [src.live, own]);
   // Asked for a file but it is a folder: go on to the folder instead.
   useEffect(() => { if (d?.moved && d.moved !== here) setTrail(t => [...t.slice(0, -1), d.moved!]); }, [d, here]);
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = e => {
     // What is typed into a terminal belongs to the server.
-    if ((e.target as Element).closest?.('.term')) return;
+    if (!active || (e.target as Element).closest?.('.term')) return;
     const typing = /INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName);
-    if (e.key === 'Escape') { if (typing) (e.target as HTMLElement).blur(); else if (focus || only || query) { setFocus(null); setOnly(null); setQuery(''); } else if (trail.length) up(trail.length - 1); }
+    if (e.key === 'Escape') { if (typing) (e.target as HTMLElement).blur(); else if (focus || only || query) { setFocus(null); setOnly(null); setQuery(''); } else if (trail.length) up(trail.length - 1); else if (chapter !== 'all') turn('all'); else setTold(false); }
     if (e.ctrlKey && e.key === '`') { e.preventDefault(); document.getElementById('term')?.click(); }
+    if (e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); search.current?.focus(); search.current?.select(); }
     if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
     // In a browser F5 loads the page again, and the page finds its way back by itself.
     if (e.key === 'F5' && ipc && src.live && !scanning) void rescan();
@@ -266,70 +286,88 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
   const tip = hovered && (world.tips.get(hovered) ?? (hovered[0] === '#' ? CHAPTERS.find(c => c.id === hovered.slice(1))?.name : undefined));
   const present = folder && d ? LEGEND.map(l => ({ ...l, n: entries?.filter(r => l.tags.includes(r.tag ?? '')).length ?? 0 })).filter(l => l.n) : [];
   const measure = part?.id === 'sizes' ? { look: size, id: sizeId, text: 'Đo dung lượng từng thư mục phải đi qua mọi file bên dưới.' } : { look: big, id: bigId, text: 'Tìm file nặng phải đi qua mọi file bên dưới.' };
+  const count = (v: string) => shown.health.findings.filter(f => f.severity === v).length, crit = count('crit'), warn = count('warn'), lacking = Object.values(shown.groups).filter(v => v !== 'ok').length;
+  const verdict = crit || warn ? [crit && `${crit} chỗ cần xử lý ngay`, warn && `${warn} chỗ nên xem`].filter(Boolean).join(', ') : lacking ? 'Chưa thấy gì bất thường' : 'Không thấy gì bất thường';
+  const panel = !heavy && (here !== null || chapter !== 'all' || told);
 
   const page = (ops: Ops | null) => (
-    <div className={`app${place ? ' deep' : ''}${info?.operate ? ` operating${info.production ? ' prod' : ''}` : ''}`}>
-      <header>
+    <div ref={frame} className={`app${panel ? ' sided' : ''}${info?.operate ? ` operating${info.production ? ' prod' : ''}` : ''}`}>
+      <header className="head">
         {trail.length > 0 && !heavy ? (
           <div className="trail" aria-label="Đang ở đâu">
-            <button className="up" onClick={() => up(trail.length - 1)} aria-label="Quay lại một bước">←</button>
-            <button onClick={() => up(0)}>{h.hostname}</button>{info?.production && <Tags production />}
+            <button className="up" onClick={() => up(trail.length - 1)} aria-label="Quay lại một bước" title="Quay lại một bước (Esc)"><Icon is="back" /></button>
+            <button onClick={() => up(0)}>{h.hostname}</button>
             {trail.map((id, i) => <span key={id}><i aria-hidden>/</i>{i === trail.length - 1 ? <b>{crumb(id, i)}</b> : <button onClick={() => up(i + 1)}>{crumb(id, i)}</button>}</span>)}
           </div>
-        ) : (
-          <div className="title">
-            <h1>{heavy ? 'Cảnh thử tải' : h.hostname}</h1>
-            <p>{info && <Tags production={info.production} root={info.root} />}{!src.live && !heavy && <em className="tag">{src.sample ? 'máy ảo mẫu' : `lưu lúc ${moment(now)}`}</em>}{heavy ? `${shown.nodes.length} khối giả lập` : <>{h.os}, {h.cores} nhân, tải {h.load1}, RAM còn dùng được {gb(h.mem_available_kb)} trên {gb(h.mem_total_kb)}, chạy được {span(h.uptime_s)}{h.boxed && ', là container nên số liệu phần cứng có thể của máy chứa nó'}{info && <span className="by"> · {info.address}{info.via.length > 0 && ` qua ${info.via.join(', ')}`}</span>}</>}</p>
-          </div>
-        )}
-        <div className="bar3">
-          {src.now && <button className="main" onClick={() => onOpen(src.now!)}>Về lúc này</button>}
-          {ops && <Mode ops={ops} onInfo={know} terms={terms} />}
-          {src.live && <button className="main" disabled={scanning} onClick={() => void rescan()}>{scanning ? 'Đang quét...' : 'Quét lại'}</button>}
-          {ops && <button id="term" aria-pressed={term} onClick={() => { if (terms) setTerm(!term); else ops.shell(); }}>Terminal{terms > 0 && <small>{terms}</small>}</button>}
-          {(src.scan || src.before) && versus === null && <button onClick={() => go(`diff:${last?.entry.id ?? 0}`)}>Lịch sử</button>}
-          {!heavy && <button onClick={() => setOut(true)}>Xuất file</button>}
-          {onLeave && <button onClick={onLeave}>Đổi server</button>}
-        </div>
+        ) : <h1>{heavy ? 'Cảnh thử tải' : h.hostname}</h1>}
+        <span className="tags">{info && <Tags production={info.production} root={info.root} />}{!src.live && !heavy && <em className="tag">{src.sample ? 'máy ảo mẫu' : `lưu lúc ${moment(now)}`}</em>}</span>
+        <i className="gap" />
+        {!heavy && <Seek id={active ? 'q' : undefined} box={search} query={query} set={setQuery} found={found} src={src} go={go} />}
+        {src.now && <button className="main" onClick={() => onOpen(src.now!)}>Về lúc này</button>}
+        {ops && <Mode ops={ops} onInfo={know} terms={terms} />}
+        {src.live && <button disabled={scanning} onClick={() => void rescan()}>{scanning ? 'Đang quét...' : 'Quét lại'}</button>}
+        {ops && <button id={active ? 'term' : undefined} aria-pressed={term} title="Ctrl+`" onClick={() => { if (terms) setTerm(!term); else ops.shell(); }}>Terminal{terms > 0 && <small>{terms}</small>}</button>}
+        {!heavy && <Menu end label={<Icon is="dots" />} name="Việc khác">
+          {(src.scan || src.before) && versus === null && <button onClick={() => go(`diff:${last?.entry.id ?? 0}`)}>Lịch sử các lần quét</button>}
+          <button onClick={() => setOut(true)}>Xuất file</button>
+          {ops && <button onClick={() => setDid(true)}>Nhật ký thao tác</button>}
+          {src.live && info && (info.root && info.user !== 'root' ? <button disabled={scanning} onClick={() => void rights('lower')}>Thôi dùng sudo</button> : !info.root && <button disabled={scanning} onClick={() => void rights('elevate')}>Đọc bằng sudo</button>)}
+          <hr />
+          {MODE === 'page' && <button onClick={() => file.current?.click()}>Mở file đã lưu</button>}
+          {!paper && <button disabled={bench?.startsWith('Đang')} onClick={() => void run()}>Đo độ mượt trên máy này</button>}
+          <button onClick={() => setHelp(true)}>Phím tắt</button>
+        </Menu>}
+        {MODE === 'page' && <input id={active ? 'file' : undefined} ref={file} type="file" hidden accept=".json,.gz,application/json" onChange={e => { void pickFile(e.target.files?.[0]); e.target.value = ''; }} />}
       </header>
 
-      <nav>
-        {place ? d && (
-          <>
-            {scene3 && <button aria-pressed={!flat} onClick={() => setTabs(t => ({ ...t, [place]: '3d' }))}>Cảnh 3D</button>}
-            {parts.filter(p => (p.status === 'ask' ? src.live : filled(p) || p.status !== 'ok')).map(p => (
-              <button key={p.id} aria-pressed={tab === p.id} onClick={() => setTabs(t => ({ ...t, [place]: p.id }))}>
-                {worst(d, p.id) && <i className={worst(d, p.id)} />}{p.title}{p.table && <small>{filled(p) || p.status === 'ok' ? p.table.rows.length : '?'}</small>}
-              </button>
-            ))}
-          </>
-        ) : !theCase && CHAPTERS.map(c => <button key={c.id} aria-pressed={chapter === c.id} onClick={() => turn(c.id)}>{c.name}</button>)}
-        <div className="switch" role="group" aria-label="Cách vẽ">
-          <button aria-pressed={!paper} disabled={!WEBGL} title={WEBGL ? undefined : 'Máy này không bật WebGL 2 nên chỉ vẽ được 2D'} onClick={() => setPaper(false)}>3D</button>
-          <button aria-pressed={paper} onClick={() => setPaper(true)}>2D</button>
-        </div>
-      </nav>
+      {place && d && <nav aria-label="Các phần">
+        {scene3 && <button aria-pressed={!flat} onClick={() => setTabs(t => ({ ...t, [place]: '3d' }))}>Cảnh 3D</button>}
+        {parts.filter(p => (p.status === 'ask' ? src.live : filled(p) || p.status !== 'ok')).map(p => (
+          <button key={p.id} aria-pressed={tab === p.id} onClick={() => setTabs(t => ({ ...t, [place]: p.id }))}>
+            {worst(d, p.id) && <i className={worst(d, p.id)} />}{p.title}{p.table && <small>{filled(p) || p.status === 'ok' ? p.table.rows.length : '?'}</small>}
+          </button>
+        ))}
+      </nav>}
 
       <main>
-        <div className="stage" style={flat ? { visibility: 'hidden' } : undefined}>
+        <div className={`stage${sheet ? ' paper' : ''}`} style={flat ? { visibility: 'hidden' } : undefined}>
+          <div className="view">
+          {!here && !heavy && chapter === 'all' && <div className="plate" data-keep>
+            <p>{h.os}, {h.cores} nhân, {gb(h.mem_total_kb)} RAM, chạy được {span(h.uptime_s)}{h.boxed && '. Đây là container nên số liệu phần cứng có thể của máy chứa nó'}{info && <span className="by">{info.address}{info.via.length > 0 && ` qua ${info.via.join(', ')}`}</span>}</p>
+            <button className={`verdict ${crit ? 'crit' : warn ? 'warn' : ''}`} aria-expanded={told} onClick={() => setTold(!told)}><b>{verdict}</b><span>điểm sức khỏe {shown.health.score} trên 100{lacking > 0 && `, ${lacking} phần chưa đọc được hết`}</span></button>
+            {last && <button className="since" onClick={() => go(`diff:${last.entry.id}`)}>{last.diff.changes.length || 'Không có gì'} thay đổi từ lần quét {span(last.diff.to - last.entry.taken)} trước</button>}
+          </div>}
           <Guard on={sheet ?? world} more={!paper && <button onClick={() => setPaper(true)}>Dùng bản vẽ 2D</button>}>{sheet ? <Blueprint plan={sheet} paper={palette} lit={lit} near={theCase ? null : near} focus={focus} signs={marks} onPick={pick} onHover={hover} />
-            : <Scene world={world} palette={palette} lit={lit} selected={place || theCase ? null : near} hovered={hovered} chapter={place ? 'all' : chapter} playing={playing && !flat} focus={tied} entry={entry} tag={`${placeWorld ? place : ''}|${heavy}`} onPick={pick} onHover={hover} api={api} labels={labels} onLost={lost} onSlow={crawl} />}</Guard>
-          <div className="labels" ref={setLabels} aria-hidden />
+            : active && <Scene world={world} palette={palette} lit={lit} selected={place || theCase ? null : near} hovered={hovered} chapter={place ? 'all' : chapter} above={top} playing={playing && !flat} focus={tied} entry={coming} tag={`${placeWorld ? place : ''}|${heavy}`} onPick={pick} onHover={hover} api={api} labels={labels} onLost={lost} onSlow={crawl} />}</Guard>
+          <div className="labels" ref={setLabels} />
           <div className="tip" ref={tipBox} style={tip && !flat ? undefined : { visibility: 'hidden' }} aria-hidden>{tip && tip.split('\n').map((t, i) => (i ? <span key={i}>{t}</span> : <b key={i}>{t}</b>))}</div>
-          <div className="foot3">
-            {place ? <>
-              {present.map(l => <button key={l.tone} className="chip" aria-pressed={only === l.tone} onClick={() => setOnly(only === l.tone ? null : l.tone)}><i style={{ background: `var(--${l.tone})` }} />{l.name}<small>{l.n}</small></button>)}
-              {folder && !size.d && src.live && <button disabled={size.busy} onClick={() => setAsked(a => [...a, sizeId])}>{size.busy ? 'Đang đo...' : 'Đo dung lượng thư mục con'}</button>}
-              {placeWorld && <span className="say">{d && dead(d) ? READ.dead : folder && !size.d ? 'Thư mục chưa đo nên vẽ rộng bằng nhau. File càng rộng càng nặng, càng cao càng mới sửa.' : READ[kind]}</span>}
-            </> : <>
-              {around && <button aria-pressed onClick={() => setFocus(null)}>Quanh {nameOf(focus!, s)}: {around.needs.size} thứ nó cần, {around.users.size} thứ cần nó ✕</button>}
-              {!around && !theCase && versus === null && sieve.map(f => <button key={f.id} aria-pressed={only === f.id} onClick={() => setOnly(only === f.id ? null : f.id)}>{f.name}<small>{f.n}</small></button>)}
-              {recent !== null && moved.size > 0 && <button onClick={() => setBase(null)}>Bỏ dấu thay đổi từ {moment(cmp.v!.taken).slice(11, 16)}</button>}
-              {!paper && <button aria-pressed={top} onClick={() => above(!top)}>Nhìn từ trên</button>}
-              {!paper && <button aria-pressed={!playing} onClick={() => setPlaying(!playing)}>Đứng yên</button>}
-              {!paper && <span className="heat">CPU ít <i /> nhiều</span>}
-              {!paper && root.hiddenLinks > 0 && !lit && <span>Ẩn bớt {root.hiddenLinks} đường nối</span>}
-            </>}
+          </div>
+          <div className="under">
+            <div className="ways">
+              {!place && !theCase && versus === null && !heavy && <>
+                {CHAPTERS.map(c => <button key={c.id} aria-pressed={chapter === c.id} onClick={() => turn(c.id)}>{c.name}</button>)}
+                <Menu up label={<>Điều tra<Icon is="down" /></>} className="hunt"><h4>Đang gặp chuyện gì?</h4>{CASES.map(c => <button key={c.id} onClick={() => go(`case:${c.id}`)}>{c.name}</button>)}</Menu>
+              </>}
+              {place && present.map(l => <button key={l.tone} className="chip" aria-pressed={only === l.tone} onClick={() => setOnly(only === l.tone ? null : l.tone)}><i style={{ background: `var(--${l.tone})` }} />{l.name}<small>{l.n}</small></button>)}
+              {place && folder && !size.d && src.live && <button disabled={size.busy} onClick={() => setAsked(a => [...a, sizeId])}>{size.busy ? 'Đang đo...' : 'Đo dung lượng thư mục con'}</button>}
+            </div>
+            <div className="states">
+              {!here && around && <button aria-pressed onClick={() => setFocus(null)}>Quanh {nameOf(focus!, s)}: {around.needs.size} thứ nó cần, {around.users.size} thứ cần nó<Icon is="close" /></button>}
+              {!here && only && <button aria-pressed onClick={() => setOnly(null)}>Chỉ hiện: {FILTERS.find(f => f.id === only)?.name}<Icon is="close" /></button>}
+              {!here && recent !== null && moved.size > 0 && <button onClick={() => setBase(null)}>Bỏ dấu thay đổi từ {moment(cmp.v!.taken).slice(11, 16)}</button>}
+              <Menu up end label={<>Hiển thị<Icon is="down" /></>} className="looks">
+                <div className="switch" role="group" aria-label="Cách vẽ">
+                  <button aria-pressed={!paper} disabled={!WEBGL} title={WEBGL ? undefined : 'Máy này không bật WebGL 2 nên chỉ vẽ được 2D'} onClick={() => setPaper(false)}>3D</button>
+                  <button aria-pressed={paper} onClick={() => setPaper(true)}>2D</button>
+                </div>
+                {!paper && <button className="check" aria-pressed={top} onClick={() => above(!top)}>Nhìn từ trên</button>}
+                {!paper && <button className="check" aria-pressed={!playing} onClick={() => setPlaying(!playing)}>Đứng yên</button>}
+                {!here && sieve.length > 0 && <><h4>Chỉ hiện</h4>{sieve.map(f => <button key={f.id} className="check" aria-pressed={only === f.id} onClick={() => { setOnly(only === f.id ? null : f.id); setFocus(null); }}>{f.name}<small>{f.n}</small></button>)}</>}
+                {!paper && <><h4>Đọc cảnh này thế nào</h4>
+                  <p>{place ? (d && dead(d) ? READ.dead : folder && !size.d ? 'Thư mục chưa đo nên vẽ rộng bằng nhau. File càng rộng càng nặng, càng cao càng mới sửa.' : READ[kind]) : CHAPTERS.find(c => c.id === chapter)!.read}</p>
+                  {!place && <p className="heat">CPU ít<i />nhiều</p>}</>}
+              </Menu>
+            </div>
           </div>
         </div>
         {flat && d && part && (part.status === 'ask'
@@ -342,46 +380,27 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
         {d && !d.found && !parts.some(filled) && <div className="cover"><div className="note warn">Không thấy {nameOf(d.id, s)} trên server này.<div className="btns"><button onClick={() => up(trail.length - 1)}>Quay lại</button></div></div></div>}
         {place && d && failed && failed !== 'absent' && <p className="toast bad" role="alert">Chưa đọc lại được, đang xem bản cũ. {failed}</p>}
         {slow !== null && !paper && <p className="toast" role="status">Máy này chỉ vẽ được {slow} hình mỗi giây. <button className="mini" onClick={() => { setSlow(null); setPaper(true); }}>Dùng bản vẽ 2D</button><button className="mini" onClick={() => { setSlow(null); remember('slow-ok', '1'); }}>Cứ để 3D</button></p>}
-        {error ? <p className="toast bad" role="alert">{error} <button className="mini" onClick={() => setError('')}>Đóng</button></p> : toast && <p className="toast" role="status">{toast}</p>}
+        {error ? <p className="toast bad" role="alert">{error} <button className="mini" onClick={() => setError('')}>Đóng</button></p>
+          : bench ? <p className="toast bench" role="status">{bench} {!bench.startsWith('Đang') && <button className="mini" onClick={() => { setHeavy(false); setBench(null); }}>Về {h.hostname}</button>}</p>
+          : toast && <p className="toast" role="status">{toast}</p>}
       </main>
 
-      <aside ref={side}>
-        <label htmlFor="q">Tìm tên, port, đường dẫn, PID, IP</label>
-        <input id="q" ref={search} type="search" value={query} placeholder="nginx, 5432, /etc/nginx" onChange={e => setQuery(e.target.value)} onKeyDown={e => { const first = found.list[0]; if (e.key === 'Enter' && first) { e.currentTarget.blur(); go(first); } }} />
-        <Guard on={`${found.q}|${versus}|${theCase?.id}|${place}|${s.taken_at}`}>
-        {found.q ? <Results found={found} src={src} go={go} />
-          : versus !== null ? <CompareSide key={versus} src={src} v={cmp.v} error={cmp.error} list={since.list} go={go} can={can} reload={since.reload}
+      {panel && <aside ref={side}>
+        {!here && <button className="shut" aria-label="Đóng khung này" title="Đóng khung này (Esc)" onClick={() => { setTold(false); if (chapter !== 'all') turn('all'); }}><Icon is="close" /></button>}
+        <Guard on={`${versus}|${theCase?.id}|${place}|${s.taken_at}`}>
+        {versus !== null ? <CompareSide key={versus} src={src} v={cmp.v} error={cmp.error} list={since.list} go={go} can={can} reload={since.reload}
             onPick={id => (id ? travel([...trail.slice(0, -1), `diff:${id}`], null) : up(trail.length - 1))}
             onLook={e => void call('snapshot', { id: e.id }).then(x => onOpen({ ...past(x.entry, x.target, x.snapshot), now: src.now ?? src }), e => setError(why(e)))} />
           : theCase ? <CaseSide key={theCase.id} c={theCase} src={src} go={go} can={can} onLit={setCaseLit} />
-          : place ? d ? <PlaceSide key={place} d={told ?? d} src={src} go={go} can={can} follow={src.live && !/^(proc|grep|size|big):/.test(place)} again={src.live && !place.startsWith('proc:') ? again : undefined} onShow={spot ? () => show(spot) : undefined} /> : <section><p className="kind">{PLACE[kind]}</p><h2>{nameOf(place, s)}</h2></section>
-          : !heavy && <Overview src={src} shown={shown} chapter={chapter} go={go} scanning={scanning} onPatient={() => void rescan(true)} onElevate={() => void rights('elevate')} since={last && <Since diff={last.diff} taken={last.entry.taken} go={go} can={can} onAll={() => go(`diff:${last.entry.id}`)} />} />}
+          : place ? d ? <PlaceSide key={place} d={whole ?? d} src={src} go={go} can={can} follow={src.live && !/^(proc|grep|size|big):/.test(place)} again={src.live && !place.startsWith('proc:') ? again : undefined} onShow={spot ? () => show(spot) : undefined} /> : <section className="first"><p className="kind">{PLACE[kind]}</p><h2>{nameOf(place, s)}</h2></section>
+          : <Overview src={src} shown={shown} chapter={chapter} go={go} scanning={scanning} onPatient={() => void rescan(true)} onElevate={() => void rights('elevate')} since={last && <Since diff={last.diff} taken={last.entry.taken} go={go} can={can} onAll={() => go(`diff:${last.entry.id}`)} />} />}
         </Guard>
-
-        {!here && !found.q && <section className="foot">
-          {ops && <><h3>Đã làm gì ở đây</h3><div className="btns"><button onClick={() => setDid(true)}>Nhật ký thao tác</button></div></>}
-          {src.live && info && !(info.root && info.user === 'root') && <>
-            <h3>Quyền đọc</h3>
-            <div className="btns">{info && (info.root && info.user !== 'root' ? <button disabled={scanning} onClick={() => void rights('lower')}>Thôi dùng sudo</button> : !info.root && <button disabled={scanning} onClick={() => void rights('elevate')}>Đọc bằng sudo</button>)}</div>
-          </>}
-          {!onLeave && <>
-            <h3>Mở kết quả đã lưu</h3>
-            <label className="button">Chọn file<input id="file" type="file" accept=".json,.gz,application/json" onChange={e => { void pickFile(e.target.files?.[0]); e.target.value = ''; }} /></label>
-            <p className="hint">File chỉ được đọc trong trình duyệt này, không gửi đi đâu.</p>
-          </>}
-          {!touch() && <><h3>Phím tắt</h3><p className="hint"><kbd>/</kbd> tìm, <kbd>Esc</kbd> lùi một bước, <kbd>1</kbd> tới <kbd>5</kbd> chuyển phần, <kbd>T</kbd> nhìn từ trên, <kbd>V</kbd> đổi 3D và 2D{ops && <>, <kbd>Ctrl</kbd> <kbd>`</kbd> mở hoặc thu terminal</>}</p></>}
-          {!paper && <><h3>Đo độ mượt trên máy này</h3>
-          <div className="btns">
-            <button disabled={bench?.startsWith('Đang')} onClick={() => void run()}>Đo với server lớn</button>
-            {heavy && <button disabled={bench?.startsWith('Đang')} onClick={() => setHeavy(false)}>Về {h.hostname}</button>}
-          </div>
-          {bench && <p role="status" className="bench">{bench}</p>}</>}
-        </section>}
-      </aside>
+      </aside>}
       {ops && <Guard on={term}><Term info={ops.info} wish={wish} shown={term} onShow={setTerm} onEnd={() => soon(300)} go={go} say={say} count={setTerms} /></Guard>}
       {ops && editing && <Editor key={editing} path={editing} ops={ops} onInfo={know} onSaved={changed} say={say} onClose={() => setEditing(null)} />}
       {did && info && <Journal target={info.target} name={h.hostname} onClose={() => setDid(false)} />}
       {out && <Export shown={shown} session={session} signs={marks} shoot={paper || flat ? undefined : shoot} onClose={() => setOut(false)} />}
+      {help && <Keys ops={!!ops} onClose={() => setHelp(false)} />}
     </div>
   );
   return src.live && info ? <Operator info={info} onInfo={know} onDone={t => { if (t) say(t); changed(); }} shell={o => setWish(w => ({ ...o, n: w.n + 1 }))} edit={setEditing}>{page}</Operator> : page(null);

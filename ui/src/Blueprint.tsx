@@ -6,10 +6,10 @@ import { faded } from './world';
 /** Every colour is written into the drawing, so that a saved file looks the same without this page. */
 export type Paper = Record<Exclude<Ink, 'none'> | 'bg' | 'panel' | 'text' | 'dim' | 'rule' | 'crit' | 'warn', string>;
 /** What is printed or sent to others is always dark on white. */
-export const WHITE: Paper = { bg: '#ffffff', panel: '#ffffff', text: '#10131a', dim: '#4c5463', rule: '#c3cad8', crit: '#d92316', warn: '#b56a00', service: '#5a68b8', container: '#0f9fb0', process: '#8a63a8', net: '#1a66e0', local: '#75809a', crate: '#b98d57', store: '#6f7fa6', metal: '#8b95a8' };
+export const WHITE: Paper = { bg: '#ffffff', panel: '#ffffff', text: '#10131a', dim: '#4c5463', rule: '#c3cad8', crit: '#d92316', warn: '#b56a00', chip: '#333a44', service: '#8b95a3', container: '#6d7a8a', process: '#a9b1bb', net: '#1f5fe0', local: '#c9cfd7', crate: '#a7b0bb', store: '#8b95a3', metal: '#8b95a3' };
 export type Sign = { text: string; tone: 'mark' | 'warn' | 'crit' };
 
-const FONT = 'Inter, "Segoe UI", system-ui, sans-serif';
+const FONT = '"IBM Plex Sans", "Segoe UI", system-ui, sans-serif';
 const WIRE: Record<string, { ink: keyof Paper; w: number; dash?: string }> = { listens: { ink: 'dim', w: 1.4 }, calls: { ink: 'net', w: 1.6, dash: '6 4' }, connects: { ink: 'net', w: 1.8 }, uses: { ink: 'crate', w: 1.4 }, stored_on: { ink: 'store', w: 1.2, dash: '2 4' } };
 
 type Props = { plan: Plan; paper: Paper; lit?: Set<string> | null; signs?: Map<string, Sign>; onPick?: (id: string) => void; onHover?: (id: string | null, x: number, y: number) => void; near?: string | null; zoom?: number };
@@ -27,7 +27,7 @@ export function Drawing({ plan: p, paper: c, lit, signs, onPick, onHover, near =
   // Many calls between programs share one narrow lane; they only stand out when someone points at an end.
   const crowd = p.wires.filter(w => w.kind === 'calls').length > 14;
   const box = (k: Cell, i: number) => {
-    const tint = k.ink === 'none' ? c.panel : c[k.ink], edge = line(k.severity), solid = k.ink === 'net' || k.ink === 'local', sign = k.id ? signs?.get(k.id) : undefined;
+    const tint = k.ink === 'none' ? c.panel : c[k.ink], edge = line(k.severity), solid = k.ink === 'chip' || k.ink === 'local', sign = k.id ? signs?.get(k.id) : undefined;
     const text = solid ? over(tint) : c.text, size = k.small ? (k.h < 26 ? 12.5 : 14) : 15, two = !!k.sub, act = onPick && k.id;
     // One line stands in the middle, two lines around it; a drive carries its name at the top.
     const tall = k.fill !== undefined ? 40 : k.ink === 'none' ? (k.small ? 26 : 46) : k.h, left = k.x + (k.h < 26 ? 9 : 12), one = k.y + tall / 2 + (two ? -2 : size * 0.36);

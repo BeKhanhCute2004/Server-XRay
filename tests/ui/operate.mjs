@@ -1,7 +1,7 @@
 // Changing a server from the page: the gate, buttons, the editor, terminals, the journal (tests/e2e/up.sh first).
 import { writeFileSync } from 'node:fs';
 import { check, finish, IPS, OUT, put, sh, sleep, start } from '../e2e/lib.mjs';
-import { browser, layout, page } from './lib.mjs';
+import { browser, layout, page, pick, pins as shown, visible } from './lib.mjs';
 
 const box = 'debian12', file = '/etc/thu/app.conf', unit = 'shop-api', pid = () => sh(box, `systemctl show -p MainPID ${unit}`).trim();
 const tidy = () => sh(box, `rm -rf /etc/thu /etc/sudoers.d/thu /etc/sudoers.d/thu.bak-*; systemctl start ${unit}; true`);
@@ -10,11 +10,11 @@ put(box, file, '# cấu hình thử\nport = 8080\npassword = "Bi-mat-cau-hinh-88
 const run = await start({}, `root@${IPS[box]}`);
 writeFileSync(`${run.home}/.ssh/config`, `Host *\n  IdentityFile ${OUT}/key\n`);
 const b = await browser(), p = await page(b);
-const button = (name, root = p) => root.getByRole('button', { name, exact: true }).first(), click = (name, root) => button(name, root).click({ timeout: 8000 });
-const dialog = () => p.locator('dialog').last(), see = async (text, what, t = 15000) => check(await p.getByText(text).first().waitFor({ timeout: t }).then(() => true, () => false), what);
+const button = (name, root = p) => visible(root.getByRole('button', { name, exact: true })), click = (name, root) => button(name, root).click({ timeout: 8000 });
+const dialog = () => p.locator('dialog').last(), see = async (text, what, t = 15000) => check(await visible(p.getByText(text)).waitFor({ timeout: t }).then(() => true, () => false), what);
 const visit = async what => { await p.fill('#q', what); await p.waitForTimeout(150); await p.keyboard.press('Enter'); };
 const screen = () => p.locator('.screen:visible .xterm-rows').innerText(), says = async (text, what, t = 8000) => { for (const end = Date.now() + t; Date.now() < end; await sleep(80)) if (text.test(await screen())) return check(true, what); return check(false, `${what}: ${(await screen()).trim().slice(-300)}`); };
-const pins = () => p.locator('.labels span').evaluateAll(l => l.filter(e => e.style.display !== 'none').map(e => e.textContent));
+const pins = () => shown(p);
 const focused = () => p.evaluate(() => document.activeElement?.textContent), band = () => p.locator('.app.operating').count();
 
 try {
@@ -118,12 +118,12 @@ try {
   await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.keyboard.press('Escape');
   await p.keyboard.press('Control+`');
   await says(/e2e-debian12:~#/, 'Ctrl+` mở terminal');
-  const title = await p.locator('header h1').innerText();
+  const title = await visible(p.locator('header h1')).innerText();
   // Typed ahead of a program that has just started, Enter would still be the raw one, as in any terminal.
   await p.keyboard.type('echo v12t/ && cat -\n'); await sleep(500); await p.keyboard.type('một\n'); await sleep(200); await p.keyboard.press('Control+d');
   await says(/v12t\/[\s\S]*một\s*\n?một/, 'gõ được, có dấu tiếng Việt');
   await p.keyboard.press('Escape');
-  check(await p.locator('header h1').innerText() === title && await button('3D').getAttribute('aria-pressed') === 'true', 'phím gõ trong terminal không chạm tới phím tắt của app');
+  check(await visible(p.locator('header h1')).innerText() === title && await p.locator('main canvas').count() === 1, 'phím gõ trong terminal không chạm tới phím tắt của app');
   await p.keyboard.press('Control+c');
   let asked = 0;
   const rows = async () => {
@@ -138,8 +138,9 @@ try {
   const big = await rows(); check(big > small, `kéo cao lên thì shell biết: ${small} thành ${big} dòng`);
   await p.keyboard.type(`clear; ls -d /etc/thu; systemctl stop ${unit}\n`);
   await says(/\/etc\/thu/, 'chạy lệnh dừng service bằng tay');
-  await see('không còn chạy', 'cảnh và khung bên tự cập nhật sau lệnh', 12000);
-  check((await pins()).some(t => /không còn/.test(t)), 'service vừa dừng được đánh dấu');
+  let gone = false;
+  for (const end = Date.now() + 12000; !gone && Date.now() < end; await sleep(200)) gone = (await pins()).some(t => t === `${unit}: không còn`);
+  check(gone, 'cảnh tự cập nhật sau lệnh, service vừa dừng được đánh dấu');
   await p.shot('operate-6');
   await p.keyboard.type(`systemctl start ${unit}; cd /etc/thu\n`);
   await p.locator('button', { hasText: 'Xem /etc/thu' }).click({ timeout: 8000 });
@@ -177,23 +178,23 @@ try {
   check(await p.locator('dialog, .tabs > span').count() === 0, 'lệnh xong rồi thì đóng thẳng');
 
   console.log('Nhật ký');
-  await click('Nhật ký thao tác');
+  await pick(p, 'Việc khác', 'Nhật ký thao tác');
   await p.locator('.journal').waitFor();
   const log = await dialog().innerText();
   check(/Khởi động lại shop-api/.test(log) && /Sửa file/.test(log) && /Hoàn tác sửa file/.test(log) && /không thành/.test(log) && /Mở terminal/.test(log), 'nhật ký có đủ các việc vừa làm');
   check(!/Bi-mat|con-song|v12t/.test(log), 'không ghi lại chữ gõ hay nội dung file');
   await p.shot('operate-7');
   await click('Đóng', dialog());
-  await click('Lịch sử');
+  await pick(p, 'Việc khác', 'Lịch sử các lần quét');
   await see('Khởi động lại shop-api', 'thao tác nằm xen trong dòng thời gian');
   await click('Chỉ xem');
   await p.waitForTimeout(300);
   check(await band() === 0, 'tắt Thao tác thì dải màu mất');
   check((await layout(p)).length === 0, `bố cục: ${await layout(p)}`);
-  await click('Đổi server');
+  await click('Thêm server');
 
   console.log('Server production, tài khoản thường, màn hình nhỏ');
-  await p.fill('#to', `deploy@${IPS[box]}`); await click('▸ Khóa, bastion, sudo, lưu lại');
+  await p.fill('#to', `deploy@${IPS[box]}`);
   await p.getByLabel('Server production').check(); await click('Kết nối');
   await see('điểm sức khỏe', 'vào bằng deploy');
   await click('Thao tác');
@@ -205,7 +206,7 @@ try {
   check(await button('Dừng', dialog()).isDisabled(), 'dừng service trên production phải gõ tên nó');
   await p.keyboard.type(unit); await click('Dừng', dialog());
   await click('Dùng sudo', dialog());
-  await dialog().locator('input[type=password]').fill('Mat-khau-deploy-1'); await p.keyboard.press('Enter');
+  await p.locator('dialog input[type=password]').fill('Mat-khau-deploy-1', { timeout: 8000 }); await p.keyboard.press('Enter');
   await see(`sudo systemctl stop ${unit}`, 'thiếu quyền thì mời dùng sudo ngay tại chỗ');
   await p.shot('operate-8');
   await p.getByRole('button', { name: /^(Dừng|Thử lại)$/ }).last().click();

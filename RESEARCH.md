@@ -59,6 +59,19 @@ Chỉ ghi thứ dùng được ngay. Cột cuối trỏ tới task trong `TASKS.
 | Đồ thị lớn đọc được nhờ gom nhóm và thu gọn, mở ra khi cần ([yWorks](https://www.yworks.com/blog/case-study-jdisc)) | Khi quá nhiều khối: gom phần không có vấn đề, luôn vẽ phần có vấn đề và phần có mạng | E3 |
 | NetVisor không có so sánh và không có xuất, phải tự tay gom nhóm ([GitHub](https://github.com/secureonelabs/netvisor)) | So sánh và Blueprint là điểm khác biệt, làm cho kỹ | D3, E2 |
 
-## 5. Đo trên container thật
+## 5. Giao diện cho v2.0
+
+Câu hỏi: vì sao màn của v1.0 vẫn rối, và làm sao để nó trông như có người vẽ chứ không như máy sinh ra.
+
+| Phát hiện | Áp dụng | Task |
+| --- | --- | --- |
+| Linear làm lại giao diện bằng cách hạ độ nổi của phần khung (menu, viền, nền) để phần nội dung tự đứng lên, và bỏ bớt vạch chia ([Linear](https://linear.app/now/behind-the-latest-design-refresh.md)) | Cột server và thanh trên cùng chìm vào nền, chỉ khung đọc là trắng. Bỏ gần hết viền, nút thường chỉ là chữ | J2 |
+| Dấu hiệu của giao diện do AI sinh: chữ có nhãn nhỏ viết hoa phía trên, mọi thứ là thẻ bo góc có viền, huy hiệu màu khắp nơi, màu tím, mỗi mục một icon ([Supercharge](https://supercharge.design/blog/60-signs-of-ai-slop-in-ui-design), [Impeccable](https://www.mintlify.com/pbakaus/impeccable/concepts/anti-patterns)) | Một họ chữ, cỡ chữ ít bậc, không huy hiệu cho thứ bình thường. Màu chỉ dành cho chỗ cần nhìn: vàng, đỏ, và một màu xanh cho thứ đang chọn hoặc đang chạy | J2, J3 |
+| Bản đồ phần mềm 3D chỉ đọc được khi tới gần mới hiện chi tiết, xa thì hiện vài mốc ([arXiv 2510.00003](https://arxiv.org/pdf/2510.00003)) | Toàn cảnh chỉ có vài số đo treo ở hai bên, có đường dẫn tới đúng khối. Tên từng thứ in lên mặt khối, tới gần mới đọc | J3 |
+| Sơ đồ dịch vụ của SkyWalking xếp cột từ trái sang phải, chọn một cái thì phần còn lại mờ đi, phần lặt vặt gom vào "Others" ([SkyWalking](https://skywalking.apache.org/blog/2026-06-21-horizon-ui-topology-and-dependency/)) | Giữ hướng đọc từ trái sang phải cho cả toàn cảnh, bản vẽ 2D và bản đồ nhiều server | J3, K3 |
+| Bóng mềm chỗ khối chạm mặt bàn là thứ làm mô hình trông thật, không phải hiệu ứng ánh sáng ([softbox](https://cdn.jsdelivr.net/npm/softbox@4.25.0/README.md)) | Bóng vẽ sẵn thành một lớp phẳng dưới mỗi khối, không tốn thêm lượt vẽ nào của card đồ họa | J3 |
+| Trình quản lý SSH mà người ta quen dùng đều có: nhóm, tìm, trạng thái, mở cả nhóm, phím số để đổi ([Oryxis](https://raw.githubusercontent.com/wilsonglasser/oryxis/main/docs/FEATURES.md)) | Đủ những thứ đó, không có tab màu và cây lồng nhiều tầng | K1, K2 |
+
+## 6. Đo trên container thật
 
 Xem bảng trong `PROGRESS.md`, mục B4.

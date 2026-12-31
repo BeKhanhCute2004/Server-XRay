@@ -1,9 +1,11 @@
-import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, type Ref } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { Chapter } from './types';
-import { MAX_LINKS, type Box, type Decal, type Link, type Pin, type Tone, type World, type Zone, faded } from './world';
+import { Callouts, NARROW, stamp } from './Callouts';
+import { Boxes, Cylinders, Rim, Shade, type Tide, lifts } from './solids';
+import { MAX_LINKS, type Decal, type Link, type Tone, type World, type Zone, faded } from './world';
 
 export type Pose = { p: [number, number, number]; t: [number, number, number] };
 export type Api = {
@@ -14,11 +16,11 @@ export type Api = {
   shot: (labels: HTMLElement) => HTMLCanvasElement;
   bench: () => Promise<{ fps: number; worst: number; gpu: string; calls: number }>;
 };
-export type Palette = Record<Tone | 'bg' | 'panel' | 'text' | 'dim' | 'rule' | 'line' | 'hot' | 'hotter', string>;
+export type Palette = Record<Tone | 'panel' | 'text' | 'dim' | 'rule' | 'line' | 'hot' | 'hotter', string>;
 /** How this scene was reached: going deeper, coming back out (with the view that was left), or neither. */
 export type Entry = { pose?: Pose; from: 'in' | 'out' | null };
 type Props = {
-  world: World; palette: Palette; lit: Set<string> | null; selected: string | null; chapter: Chapter; playing: boolean; entry: Entry; tag: string;
+  world: World; palette: Palette; lit: Set<string> | null; selected: string | null; chapter: Chapter; /** Seen from straight above. */ above: boolean; playing: boolean; entry: Entry; tag: string;
   /** Moves the camera so that these items fill the view. */
   focus: Set<string> | null;
   onPick: (id: string | null) => void; onHover: (id: string | null, x: number, y: number) => void; hovered: string | null; api: Ref<Api>; labels: HTMLDivElement | null;
@@ -29,149 +31,22 @@ type Props = {
 };
 
 const UP = new THREE.Vector3(0, 1, 0);
-function painter(p: Palette) {
-  const c = new THREE.Color(), base = new THREE.Color(), bg = new THREE.Color(p.deck), hot = new THREE.Color(p.hot), hotter = new THREE.Color(p.hotter);
-  return (tone: Tone, heat: number | undefined, dim: boolean) => {
-    c.set(p[tone]);
-    if (heat !== undefined) { if (heat < 0.5) c.lerp(hot, heat * 2); else c.copy(hot).lerp(hotter, heat * 2 - 1); }
-    if (dim) c.lerp(bg, 0.85);
-    return base.copy(c);
-  };
-}
-
-type Touch = Pick<Props, 'onPick' | 'onHover'>;
-/** The same mouse rules for every solid: things without an id let the pointer through. */
-function hands(idOf: (i: number) => string | undefined, { onPick, onHover }: Touch) {
-  return {
-    onClick: (e: ThreeEvent<MouseEvent>) => {
-      const id = idOf(e.instanceId!);
-      if (!id || e.delta > 5) return;
-      e.stopPropagation();
-      onPick(id);
-    },
-    onPointerMove: (e: ThreeEvent<PointerEvent>) => {
-      const id = idOf(e.instanceId!);
-      if (!id || e.pointerType === 'touch' || e.buttons) return;
-      e.stopPropagation();
-      onHover(id, e.nativeEvent.offsetX, e.nativeEvent.offsetY);
-    },
-    onPointerOut: () => onHover(null, 0, 0),
-  };
-}
-
-function Boxes({ items, palette, lit, glass, ...touch }: { items: Box[]; palette: Palette; lit: Set<string> | null; glass: boolean } & Touch) {
-  const ref = useRef<THREE.InstancedMesh>(null!);
-  const { invalidate, gl } = useThree();
-  useLayoutEffect(() => {
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion();
-    items.forEach((b, i) => ref.current.setMatrixAt(i, m.compose(new THREE.Vector3(b.x, b.y + b.h / 2, b.z), q, new THREE.Vector3(b.w, b.h, b.d))));
-    ref.current.instanceMatrix.needsUpdate = true;
-    ref.current.computeBoundingSphere();
-    gl.shadowMap.needsUpdate = true;
-    invalidate();
-  }, [items, gl, invalidate]);
-  useLayoutEffect(() => {
-    const paint = painter(palette);
-    items.forEach((b, i) => ref.current.setColorAt(i, paint(b.tone, b.heat, faded(lit, b.id))));
-    if (ref.current.instanceColor) ref.current.instanceColor.needsUpdate = true;
-    invalidate();
-  }, [items, palette, lit, invalidate]);
-  return (
-    <instancedMesh ref={ref} args={[undefined, undefined, items.length]} castShadow={!glass} receiveShadow={!glass} renderOrder={glass ? 3 : 0} {...hands(i => items[i]?.id, touch)}>
-      <boxGeometry />
-      {glass ? <meshBasicMaterial transparent opacity={0.17} depthWrite={false} /> : <meshLambertMaterial polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1} />}
-    </instancedMesh>
-  );
-}
-
-function Cylinders({ world, palette, ...touch }: Pick<Props, 'world' | 'palette'> & Touch) {
-  const ref = useRef<THREE.InstancedMesh>(null);
-  useLayoutEffect(() => {
-    if (!ref.current) return;
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
-    world.cyls.forEach((k, i) => {
-      ref.current!.setMatrixAt(i, m.compose(new THREE.Vector3(k.x, k.y + k.h / 2, k.z), q, new THREE.Vector3(k.r, k.h, k.r)));
-      ref.current!.setColorAt(i, c.set(palette[k.tone]));
-    });
-    ref.current.instanceMatrix.needsUpdate = true;
-    if (ref.current.instanceColor) ref.current.instanceColor.needsUpdate = true;
-    ref.current.computeBoundingSphere();
-  }, [world, palette]);
-  if (!world.cyls.length) return null;
-  return (
-    <instancedMesh ref={ref} args={[undefined, undefined, world.cyls.length]} castShadow receiveShadow {...hands(i => world.cyls[i]?.id, touch)}>
-      <cylinderGeometry args={[1, 1, 1, 40]} /><meshLambertMaterial />
-    </instancedMesh>
-  );
-}
-
 const CORNERS = [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1], [0, 1, 0], [1, 1, 0], [1, 1, 1], [0, 1, 1]];
-const EDGES = [0, 1, 1, 2, 2, 3, 3, 0, 4, 5, 5, 6, 6, 7, 7, 4, 0, 4, 1, 5, 2, 6, 3, 7];
-
-const wire = (pos: number[], b: Box, grow = 0) => {
-  for (const i of EDGES) { const k = CORNERS[i]; pos.push(b.x + (k[0] - 0.5) * (b.w + grow), b.y + k[1] * (b.h + grow / 2), b.z + (k[2] - 0.5) * (b.d + grow)); }
-};
-
-/** Ink outlines, the thing that makes the shapes read as drawn objects. */
-function Outlines({ world, palette, lit }: Pick<Props, 'world' | 'palette' | 'lit'>) {
-  const { invalidate } = useThree();
-  const drawn = useMemo(() => world.boxes.filter(b => b.line !== false), [world]);
-  const geo = useMemo(() => {
-    const pos: number[] = [];
-    for (const b of drawn) wire(pos, b);
-    for (const k of world.cyls) for (const y of [k.y, k.y + k.h]) for (let i = 0; i < 40; i++)
-      for (const j of [i, i + 1]) pos.push(k.x + Math.cos((j / 20) * Math.PI) * k.r * 1.003, y, k.z + Math.sin((j / 20) * Math.PI) * k.r * 1.003);
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(pos.length), 3));
-    return g;
-  }, [world, drawn]);
-  useLayoutEffect(() => {
-    const at = geo.getAttribute('color') as THREE.BufferAttribute, col = at.array as Float32Array;
-    const c = new THREE.Color(), ink = new THREE.Color(palette.line), bg = new THREE.Color(palette.deck);
-    let n = 0;
-    for (const b of drawn) {
-      if (b.line) c.set(palette[b.line]); else if (b.glass) c.set(palette[b.tone]).lerp(ink, 0.25); else c.copy(ink);
-      if (faded(lit, b.id)) c.lerp(bg, 0.82);
-      for (let i = 0; i < EDGES.length; i++) { col[n++] = c.r; col[n++] = c.g; col[n++] = c.b; }
-    }
-    while (n < col.length) { col[n++] = ink.r; col[n++] = ink.g; col[n++] = ink.b; }
-    at.needsUpdate = true;
-    invalidate();
-  }, [geo, drawn, palette, lit, invalidate]);
-  useEffect(() => () => geo.dispose(), [geo]);
-  return <lineSegments geometry={geo} renderOrder={2} raycast={() => null}><lineBasicMaterial vertexColors /></lineSegments>;
-}
-
-/** A bright frame around whatever is under the mouse. */
-function Cursor({ world, palette, id }: Pick<Props, 'world' | 'palette'> & { id: string | null }) {
-  const { invalidate } = useThree();
-  const geo = useMemo(() => {
-    const pos: number[] = [];
-    // Drawn a few times, a little larger each time, because lines are always one pixel wide.
-    if (id) for (const b of world.boxes) if (b.id === id) for (const g of [0.03, 0.07, 0.11]) wire(pos, b, g);
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    return g;
-  }, [world, id]);
-  useEffect(() => { invalidate(); return () => geo.dispose(); }, [geo, invalidate]);
-  return <lineSegments geometry={geo} renderOrder={4} raycast={() => null} frustumCulled={false}><lineBasicMaterial color={palette.net} depthTest={false} transparent /></lineSegments>;
-}
 
 /** Text too small to read is only noise, so it fades out with distance and comes back when someone gets closer. */
-const legible = (tall: { value: number }) => (sh: { uniforms: Record<string, unknown>; vertexShader: string; fragmentShader: string }) => {
-  sh.uniforms.tall = tall;
-  sh.vertexShader = `attribute float em; uniform float tall; varying float seen;\n${sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nseen = smoothstep(4.0, 6.0, em * projectionMatrix[1][1] * tall * 0.5 / gl_Position.w);')}`;
+const legible = (tall: { value: number }, tide: Tide) => (sh: { uniforms: Record<string, unknown>; vertexShader: string; fragmentShader: string }) => {
+  sh.uniforms.tall = tall; sh.uniforms.tide = tide;
+  sh.vertexShader = `attribute float em; uniform float tall; uniform float tide; varying float seen;\n${sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nseen = smoothstep(6.5, 9.0, em * projectionMatrix[1][1] * tall * 0.5 / gl_Position.w) * smoothstep(0.72, 1.0, tide);')}`;
   sh.fragmentShader = `varying float seen;\n${sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= seen;')}`;
 };
 
 /** Every printed word shares one texture, so text costs a single draw call. */
-function Decals({ world, palette, lit }: Pick<Props, 'world' | 'palette' | 'lit'>) {
-  const { invalidate, size } = useThree(), tall = useMemo(() => ({ value: 1 }), []), fade = useMemo(() => legible(tall), [tall]);
+function Decals({ world, palette, lit, tide }: Pick<Props, 'world' | 'palette' | 'lit'> & { tide: Tide }) {
+  const { invalidate, size } = useThree(), tall = useMemo(() => ({ value: 1 }), []), fade = useMemo(() => legible(tall, tide), [tall, tide]);
   useLayoutEffect(() => { tall.value = size.height; invalidate(); }, [tall, size.height, invalidate]);
   const made = useMemo(() => {
     const cv = document.createElement('canvas'), g = cv.getContext('2d')!;
-    const font = (px: number) => { g.font = `600 ${px}px Inter, "Segoe UI", system-ui, sans-serif`; };
+    const font = (px: number) => { g.font = `500 ${px}px "IBM Plex Sans Condensed", "Segoe UI", system-ui, sans-serif`; };
     type Slot = { t: string; px: number; u: number; v: number; w: number };
     const slots = new Map<string, Slot>(), used: { d: Decal; s: Slot }[] = [];
     let S = 2048;
@@ -209,7 +84,7 @@ function Decals({ world, palette, lit }: Pick<Props, 'world' | 'palette' | 'lit'
     for (const { d, s } of used) {
       const h0 = Math.round(s.px * 1.26);
       if (s.v + h0 > H) continue; // full: the mouse and the side panel still name it
-      const unit = d.size / s.px, W = s.w * unit, T = h0 * unit, e = 0.012, n = pos.length / 3;
+      const unit = d.size / s.px, W = s.w * unit, T = h0 * unit, e = 0.024, n = pos.length / 3;
       const q = d.face === 'top' ? [[0, 0, T / 2], [W, 0, T / 2], [W, 0, -T / 2], [0, 0, -T / 2]] : [[0, -T / 2, 0], [W, -T / 2, 0], [W, T / 2, 0], [0, T / 2, 0]];
       for (const k of q) pos.push(d.x + k[0], d.y + k[1] + (d.face === 'top' ? e : 0), d.z + k[2] + (d.face === 'front' ? e : 0));
       const u0 = s.u / S, u1 = (s.u + s.w) / S, v0 = 1 - (s.v + h0) / H, v1 = 1 - s.v / H;
@@ -254,30 +129,30 @@ const curveOf = (l: Link) => {
 };
 
 /** Cables, and packets running along them. More open connections or bytes means more packets. */
-function Links({ world, palette, lit, selected, playing }: Pick<Props, 'world' | 'palette' | 'lit' | 'selected' | 'playing'>) {
+function Links({ world, palette, lit, selected, playing, tide }: Pick<Props, 'world' | 'palette' | 'lit' | 'selected' | 'playing'> & { tide: Tide }) {
   const tubes = useRef<THREE.InstancedMesh>(null!), dots = useRef<THREE.InstancedMesh>(null!);
   const { invalidate } = useThree();
   const { segs, runs } = useMemo(() => {
-    const segs: { p: THREE.Vector3; q: THREE.Vector3; l: Link; on: boolean }[] = [], runs: { curve: THREE.Curve<THREE.Vector3>; phase: number; speed: number; l: Link }[] = [];
+    const segs: { p: THREE.Vector3; q: THREE.Vector3; l: Link; on: boolean; thin: number }[] = [], runs: { curve: THREE.Curve<THREE.Vector3>; phase: number; speed: number; l: Link }[] = [];
     let free = 0;
     for (const l of world.links) {
       const on = selected !== null ? l.from === selected || l.to === selected : !!lit && lit.has(l.from) && lit.has(l.to);
-      if (!l.flat && !on && (lit || free++ >= MAX_LINKS)) continue;
-      const curve = curveOf(l), n = l.flat ? 1 : 16, pts = curve.getPoints(n);
-      for (let i = 0; i < n; i++) segs.push({ p: pts[i], q: pts[i + 1], l, on });
+      if (!l.flat && !on && (lit || !l.flow || free++ >= MAX_LINKS)) continue;
+      const curve = curveOf(l), n = l.flat ? (l.fade ? 8 : 1) : 16, pts = curve.getPoints(n);
+      for (let i = 0; i < n; i++) segs.push({ p: pts[i], q: pts[i + 1], l, on, thin: l.fade ? Math.max(0, 1 - (l.fade === 'a' ? i : n - 1 - i) / 5) : 0 });
       const k = Math.min(6, Math.ceil(l.flow)), len = curve.getLength();
       if (runs.length < 420) for (let i = 0; i < k; i++) runs.push({ curve, phase: i / k, speed: 4.2 / Math.max(3, len), l });
     }
     return { segs, runs };
   }, [world, lit, selected]);
   useLayoutEffect(() => {
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), dir = new THREE.Vector3(), c = new THREE.Color(), bg = new THREE.Color(palette.deck);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), dir = new THREE.Vector3(), c = new THREE.Color(), bg = new THREE.Color(palette.deck), paper = new THREE.Color(palette.bg);
     segs.forEach((s, i) => {
       dir.subVectors(s.q, s.p);
-      const len = dir.length(), r = s.on ? 0.13 : s.l.flow ? 0.075 : 0.045;
+      const len = dir.length(), r = s.on ? 0.1 : s.l.flow ? 0.05 : 0.035;
       q.setFromUnitVectors(UP, dir.normalize());
       tubes.current.setMatrixAt(i, m.compose(s.p.clone().add(s.q).multiplyScalar(0.5), q, new THREE.Vector3(r, len + 0.02, r)));
-      tubes.current.setColorAt(i, c.set(palette[s.l.tone]).lerp(bg, s.on ? 0 : s.l.flow ? 0.25 : 0.4));
+      tubes.current.setColorAt(i, c.set(palette[s.l.tone]).lerp(bg, s.on ? 0 : s.l.flow ? 0.25 : 0.4).lerp(paper, s.thin));
     });
     tubes.current.instanceMatrix.needsUpdate = true;
     if (tubes.current.instanceColor) tubes.current.instanceColor.needsUpdate = true;
@@ -288,6 +163,8 @@ function Links({ world, palette, lit, selected, playing }: Pick<Props, 'world' |
   const clock = useRef(0), last = useRef(0);
   const tmp = useMemo(() => ({ m: new THREE.Matrix4(), v: new THREE.Vector3() }), []);
   useFrame(() => {
+    // Nothing runs before both of its ends stand.
+    tubes.current.visible = dots.current.visible = tide.value >= 1;
     const now = performance.now();
     if (playing) clock.current += Math.min(0.1, (now - last.current) / 1000);
     last.current = now;
@@ -313,80 +190,16 @@ function Links({ world, palette, lit, selected, playing }: Pick<Props, 'world' |
         <boxGeometry /><meshLambertMaterial />
       </instancedMesh>
       <instancedMesh key={`d${runs.length}`} ref={dots} args={[undefined, undefined, Math.max(1, runs.length)]} count={runs.length} frustumCulled={false} raycast={() => null}>
-        <sphereGeometry args={[0.2, 10, 8]} /><meshBasicMaterial />
+        <sphereGeometry args={[0.15, 10, 8]} /><meshBasicMaterial />
       </instancedMesh>
     </>
   );
 }
 
-const MAX_PINS = 44;
 /** Below this many frames a second, turning the scene feels stuck. */
 const SLOW = 12;
 
-/** Readings float above the scene as sharp HTML. Overlapping ones give way to the more important. */
-function Pins({ world, lit, selected, chapter, host }: { world: World; lit: Set<string> | null; selected: string | null; chapter: Chapter; host: HTMLDivElement }) {
-  const order = useMemo(() => {
-    const inner: Pin[] = selected ? (world.members.get(selected) ?? []) : [];
-    const base = lit ? world.pins.filter(p => p.id && lit.has(p.id)) : world.pins.filter(p => !p.chapter || p.chapter === chapter), said = new Set([...base, ...inner].map(p => p.id ?? ''));
-    // What stands out is also called by its name, which the print on the floor may be too small for.
-    const names = [...(lit ?? [])].flatMap((id): Pin[] => { const p = world.at.get(id), t = world.tips.get(id); return p && t && !said.has(id) ? [{ text: t.split('\n')[0].slice(0, 32), x: p[0], y: p[1], z: p[2], tone: 'name', id, rank: id === selected ? 75 : 35 }] : []; });
-    return [...base, ...inner, ...names].sort((a, b) => b.rank - a.rank).slice(0, 120);
-  }, [world, lit, selected, chapter]);
-  const els = useRef<HTMLSpanElement[]>([]);
-  const { invalidate } = useThree();
-  useEffect(() => {
-    els.current = Array.from({ length: MAX_PINS }, () => host.appendChild(document.createElement('span')));
-    invalidate();
-    return () => els.current.forEach(e => e.remove());
-  }, [host, invalidate]);
-  useEffect(() => { invalidate(); }, [order, invalidate]);
-  const v = useMemo(() => new THREE.Vector3(), []);
-  // Names of whole areas are printed large; readings must not cover them.
-  const titles = useMemo(() => world.decals.filter(d => d.size >= 0.6), [world]);
-  useFrame(({ camera, size }) => {
-    camera.updateMatrixWorld();
-    const seen: number[][] = [], see = (x: number, y: number, z: number) => { v.set(x, y, z).project(camera); return [((v.x + 1) / 2) * size.width, ((1 - v.y) / 2) * size.height]; };
-    for (const d of titles) {
-      const w = Math.min(d.max, d.text.length * d.size * 0.56), a = see(d.x, d.y, d.z), b = see(d.x + w, d.y, d.z), t = see(d.x, d.y + (d.face === 'front' ? d.size / 2 : 0), d.z - (d.face === 'top' ? d.size / 2 : 0)), k = Math.max(4, Math.abs(t[1] - a[1]));
-      seen.push([Math.min(a[0], b[0]), Math.min(a[1], b[1]) - k, Math.max(a[0], b[0]), Math.max(a[1], b[1]) + k]);
-    }
-    const printed = seen.length, clash = (b: number[], from: number) => seen.some((s, i) => i >= from && b[0] < s[2] && b[2] > s[0] && b[1] < s[3] && b[3] > s[1]);
-    let n = 0;
-    for (const p of order) {
-      if (n >= els.current.length) break;
-      const [x, y] = see(p.x, p.y, p.z), y0 = Math.max(34, y), w = p.text.length * 7.6 + 18;
-      if (v.z > 1 || x < 0 || x > size.width || y < 0 || y > size.height) continue;
-      // One step up when the place is taken, for a warning two. A warning is worth covering a name, but not another warning.
-      const box = (up: number) => [x - w / 2, y0 - 32 - up, x + w / 2, y0 - 6 - up], up = (p.rank >= 80 ? [0, 26, 52] : [0, 26]).find(u => u < y0 - 32 && !clash(box(u), 0)) ?? (p.rank >= 80 && !clash(box(0), printed) ? 0 : undefined);
-      if (up === undefined) continue;
-      seen.push(box(up));
-      const el = els.current[n++];
-      if (el.textContent !== p.text) el.textContent = p.text;
-      if (el.className !== p.tone) el.className = p.tone;
-      el.style.transform = `translate(-50%,-100%) translate(${x.toFixed(1)}px,${(y0 - 8 - up).toFixed(1)}px)`;
-      el.style.display = '';
-    }
-    for (let i = n; i < els.current.length; i++) els.current[i].style.display = 'none';
-  });
-  return null;
-}
-
-/** Copies the readings, which are HTML, onto a picture of the scene. */
-function stamp(g: CanvasRenderingContext2D, host: HTMLElement) {
-  const o = host.getBoundingClientRect();
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  for (const e of host.children as Iterable<HTMLElement>) {
-    if (e.style.display === 'none' || !e.textContent) continue;
-    const r = e.getBoundingClientRect(), c = getComputedStyle(e), x = r.left - o.left, y = r.top - o.top;
-    g.beginPath(); g.roundRect(x, y, r.width, r.height, Math.min(r.height / 2, parseFloat(c.borderTopLeftRadius) || 0));
-    g.fillStyle = c.backgroundColor; g.fill();
-    if (c.borderTopColor !== 'rgba(0, 0, 0, 0)') { g.strokeStyle = c.borderTopColor; g.lineWidth = 1; g.stroke(); }
-    g.font = `${c.fontWeight} ${c.fontSize} ${c.fontFamily}`; g.fillStyle = c.color;
-    g.fillText(e.textContent, x + r.width / 2, y + r.height / 2 + 0.5);
-  }
-}
-
-function Rig({ world, api, entry, tag, focus, playing, onLost, onSlow }: Pick<Props, 'world' | 'api' | 'entry' | 'tag' | 'focus' | 'playing' | 'onLost' | 'onSlow'>) {
+function Rig({ world, api, entry, tag, chapter, above: up, focus, playing, onLost, onSlow, tide }: Pick<Props, 'world' | 'api' | 'entry' | 'tag' | 'chapter' | 'above' | 'focus' | 'playing' | 'onLost' | 'onSlow'> & { tide: Tide }) {
   const { camera, gl, invalidate, size, advance } = useThree();
   const cam = camera as THREE.PerspectiveCamera;
   const controls = useRef<OrbitControls>(null!);
@@ -404,13 +217,13 @@ function Rig({ world, api, entry, tag, focus, playing, onLost, onSlow }: Pick<Pr
   };
   /** Fits a floor area in view from the front right, like an isometric drawing, or from straight above, like a map. */
   const frame = (z: Zone, now = false, above = false) => {
-    const dir = (above ? new THREE.Vector3(0, 1, 0.001) : size.width < size.height ? new THREE.Vector3(1.3, 1.15, 0.6) : new THREE.Vector3(0.62, 0.95, 1)).normalize(), target = new THREE.Vector3(z.x, z.y, z.z);
+    const dir = (above ? new THREE.Vector3(0, 1, 0.001) : size.width < size.height ? new THREE.Vector3(1.3, 1.15, 0.6) : new THREE.Vector3(...(z.from ?? [0.62, 0.95, 1]))).normalize(), target = new THREE.Vector3(z.x, z.y, z.z);
     const right = new THREE.Vector3().crossVectors(UP, dir).normalize(), up = new THREE.Vector3().crossVectors(dir, right);
     const pts = world.boxes.filter(b => Math.abs(b.x - z.x) <= z.w / 2 && Math.abs(b.z - z.z) <= z.d / 2)
       .flatMap(b => CORNERS.map(k => new THREE.Vector3(b.x + (k[0] - 0.5) * b.w, b.y + k[1] * b.h, b.z + (k[2] - 0.5) * b.d)));
     // Room for the readings above and for the caption and buttons that lie over the lower edge.
     const half = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)), edge = (px: number, of: number) => Math.max(0.5, 1 - (2 * px) / of);
-    const tx = half * (size.width / size.height) * edge(24, size.width), top = half * edge(34, size.height), low = half * edge(size.width < 700 ? 76 : 60, size.height), v = new THREE.Vector3();
+    const slim = size.width < NARROW, tx = half * (size.width / size.height) * edge(slim ? 20 : Math.min(110, size.width * 0.07), size.width), top = half * edge(slim ? 34 : 48, size.height), low = half * edge(slim ? 60 : 40, size.height), v = new THREE.Vector3();
     let dist = 0;
     // Real shapes rarely fill their bounding box, so centre on what is actually seen, then back off until it fits.
     for (let pass = 0; pass < 4; pass++) {
@@ -433,6 +246,13 @@ function Rig({ world, api, entry, tag, focus, playing, onLost, onSlow }: Pick<Pr
     c.addEventListener('change', f); c.addEventListener('start', hold);
     return () => { c.removeEventListener('change', f); c.removeEventListener('start', hold); c.dispose(); };
   }, [cam, gl, invalidate]);
+  const swell = useRef<{ at: number; long: number } | null>(null);
+  useFrame(() => {
+    const s = swell.current;
+    if (!s) return;
+    tide.value = Math.min(1, (performance.now() - s.at) / s.long);
+    if (tide.value < 1) invalidate(); else swell.current = null;
+  }, -1);
   const wide = Math.round(size.width / 80), tall = Math.round(size.height / 8);
   const shown = useRef({ tag: '', wide: 0, tall: 0, w: 0, d: 0 });
   useLayoutEffect(() => {
@@ -442,9 +262,11 @@ function Rig({ world, api, entry, tag, focus, playing, onLost, onSlow }: Pick<Pr
     if (!fresh && !grown && was.wide === wide && (held.current || was.tall === tall)) return invalidate();
     shown.current = { tag, wide, tall, w, d };
     if (fresh) held.current = !!entry.pose;
+    // What is seen for the first time comes up in front of the eyes; what was left a moment ago is simply there again.
+    if (fresh) { const wave = !calm && !entry.pose && entry.from !== 'out'; tide.value = wave ? 0 : 1; swell.current = wave ? { at: performance.now(), long: entry.from ? 700 : 1100 } : null; }
     if (fresh && entry.pose) {
       controls.current.target.fromArray(entry.pose.t); cam.position.fromArray(entry.pose.p); controls.current.update(); fly.current = null;
-    } else frame(world.zones.all, fresh || !fly.current);
+    } else frame(world.zones[chapter] ?? world.zones.all, fresh, up);
     // Going in ends a little further away and settles closer; coming back does the opposite.
     if (fresh && entry.from && !calm) {
       const t = controls.current.target.clone(), p = cam.position.clone();
@@ -497,7 +319,7 @@ function Rig({ world, api, entry, tag, focus, playing, onLost, onSlow }: Pick<Pr
     look: p => { held.current = true; move(new THREE.Vector3(...p.p), new THREE.Vector3(...p.t), true); },
     shot: host => {
       const el = gl.domElement, was = gl.getPixelRatio(), k = Math.max(2, was), cv = document.createElement('canvas'), g = cv.getContext('2d')!;
-      gl.setPixelRatio(k);
+      gl.setPixelRatio(k); tide.value = 1; swell.current = null;
       // A whole frame at once, so that readings and shapes belong to the same moment.
       advance(performance.now());
       cv.width = el.width; cv.height = el.height;
@@ -544,46 +366,26 @@ function Rig({ world, api, entry, tag, focus, playing, onLost, onSlow }: Pick<Pr
   return null;
 }
 
-function Sun({ world }: { world: World }) {
-  const ref = useRef<THREE.DirectionalLight>(null!);
-  const { gl, invalidate } = useThree();
-  const z = world.zones.all, r = Math.hypot(z.w, z.d) / 2 + 2;
-  useLayoutEffect(() => {
-    const l = ref.current, c = l.shadow.camera;
-    l.position.set(z.x - r * 0.55, r * 1.5, z.z + r * 0.35);
-    l.target.position.set(z.x, 0, z.z);
-    l.target.updateMatrixWorld();
-    c.left = c.bottom = -r; c.right = c.top = r; c.near = 1; c.far = r * 4;
-    c.updateProjectionMatrix();
-    // Nothing that casts a shadow moves, so the shadow is drawn once and reused.
-    gl.shadowMap.autoUpdate = false;
-    gl.shadowMap.needsUpdate = true;
-    invalidate();
-  }, [world, z, r, gl, invalidate]);
-  return <directionalLight ref={ref} intensity={2} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0006} shadow-normalBias={0.05} />;
-}
-
 export default function Scene(p: Props) {
-  const solid = useMemo(() => p.world.boxes.filter(b => !b.glass), [p.world]);
-  const glass = useMemo(() => p.world.boxes.filter(b => b.glass), [p.world]);
-  const z = p.world.zones.all, touch = { onPick: p.onPick, onHover: p.onHover };
+  const solid = useMemo(() => p.world.boxes.filter(b => !b.glass), [p.world]), glass = useMemo(() => p.world.boxes.filter(b => b.glass), [p.world]);
+  // Only what is wrong wears a rim of its own; what is under the mouse gets one in the colour of a choice.
+  const marked = useMemo(() => p.world.boxes.filter(b => b.line && !b.glass && !faded(p.lit, b.id)), [p.world, p.lit]), under = useMemo(() => (p.hovered ? p.world.boxes.filter(b => b.id === p.hovered && !b.glass) : []), [p.world, p.hovered]);
+  const touch = { onPick: p.onPick, onHover: p.onHover }, tide = useMemo((): Tide => ({ value: 1 }), []), lift = useMemo(() => lifts(p.world), [p.world]), up = { tide, lift };
   return (
-    <Canvas frameloop="demand" shadows="percentage" dpr={[1, 2]} camera={{ fov: 20, near: 2, far: 2000 }} onPointerMissed={() => p.onPick(null)} onPointerLeave={() => p.onHover(null, 0, 0)}>
+    <Canvas frameloop="demand" dpr={[1, 2]} flat camera={{ fov: 17, near: 2, far: 2000 }} onPointerMissed={() => p.onPick(null)} onPointerLeave={() => p.onHover(null, 0, 0)}>
       <color attach="background" args={[p.palette.bg]} />
-      <hemisphereLight args={['#ffffff', p.palette.ground, 1.9]} />
-      <Sun world={p.world} />
-      <mesh rotation-x={-Math.PI / 2} position={[z.x, -0.02, z.z]} receiveShadow raycast={() => null}>
-        <planeGeometry args={[2000, 2000]} /><shadowMaterial opacity={0.16} />
-      </mesh>
-      <Boxes key={`s${solid.length}`} items={solid} palette={p.palette} lit={p.lit} glass={false} {...touch} />
-      <Cylinders key={`c${p.world.cyls.length}`} world={p.world} palette={p.palette} {...touch} />
-      <Outlines world={p.world} palette={p.palette} lit={p.lit} />
-      <Decals world={p.world} palette={p.palette} lit={p.lit} />
-      <Links world={p.world} palette={p.palette} lit={p.lit} selected={p.selected} playing={p.playing} />
-      {glass.length > 0 && <Boxes key={`g${glass.length}`} items={glass} palette={p.palette} lit={p.lit} glass {...touch} />}
-      <Cursor world={p.world} palette={p.palette} id={p.hovered} />
-      <Rig world={p.world} api={p.api} entry={p.entry} tag={p.tag} focus={p.focus} playing={p.playing} onLost={p.onLost} onSlow={p.onSlow} />
-      {p.labels && <Pins world={p.world} lit={p.lit} selected={p.selected} chapter={p.chapter} host={p.labels} />}
+      <hemisphereLight args={['#ffffff', p.palette.ground, 2.1]} />
+      <directionalLight position={[-3, 8, 4]} intensity={1.15} />
+      <Boxes key={`s${solid.length}`} items={solid} palette={p.palette} lit={p.lit} glass={false} {...up} {...touch} />
+      <Cylinders key={`c${p.world.cyls.length}`} world={p.world} palette={p.palette} lit={p.lit} {...up} {...touch} />
+      <Shade world={p.world} palette={p.palette} tide={tide} />
+      <Rim items={marked} color={b => p.palette[b.line as Tone]} grow={0.06} tide={tide} />
+      <Rim items={under} color={p.palette.net} />
+      <Decals world={p.world} palette={p.palette} lit={p.lit} tide={tide} />
+      <Links world={p.world} palette={p.palette} lit={p.lit} selected={p.selected} playing={p.playing} tide={tide} />
+      {glass.length > 0 && <Boxes key={`g${glass.length}`} items={glass} palette={p.palette} lit={p.lit} glass {...up} {...touch} />}
+      <Rig world={p.world} api={p.api} entry={p.entry} tag={p.tag} chapter={p.chapter} above={p.above} focus={p.focus} playing={p.playing} onLost={p.onLost} onSlow={p.onSlow} tide={tide} />
+      {p.labels && <Callouts world={p.world} lit={p.lit} selected={p.selected} chapter={p.chapter} host={p.labels} tide={tide} {...touch} />}
     </Canvas>
   );
 }

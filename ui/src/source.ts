@@ -30,7 +30,7 @@ export type Source = {
 
 const KINDS = ['port', 'peer', 'service', 'container', 'process', 'volume', 'mount'];
 export function isSnapshot(x: any): x is Snapshot {
-  return x?.schema === 3 && Array.isArray(x.nodes) && Array.isArray(x.edges) && x.host && x.health && x.groups
+  return x?.schema === 3 && Array.isArray(x.nodes) && Array.isArray(x.edges) && x.host && Array.isArray(x.health?.findings) && x.groups
     && x.nodes.every((n: any) => typeof n.id === 'string' && KINDS.includes(n.kind) && typeof n.label === 'string' && n.detail && Array.isArray(n.members))
     && Array.isArray(x.host.core_pct) && Array.isArray(x.host.nics) && Array.isArray(x.host.disks);
 }

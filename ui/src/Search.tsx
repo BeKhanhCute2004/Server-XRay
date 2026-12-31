@@ -1,13 +1,15 @@
-import { useMemo } from 'react';
+import { type RefObject, useMemo, useState } from 'react';
+import { Icon } from './icons';
 import { type Go, kindName } from './Side';
 import { PLACE, clean, meant, nameOf, split } from './names';
 import { type Source } from './source';
+import { type Topic, topics } from './topics';
 import type { Snapshot, XNode } from './types';
 
 type Deep = { text: string; from: string; id: string; part: string };
-export type Found = { q: string; hits: XNode[]; list: string[]; deep: Deep[] };
+export type Found = { q: string; hits: XNode[]; list: { id: string; part?: string; topic?: string }[]; deep: Deep[] };
 
-/** Names from the scan, places typed in full, and rows of everything read so far. */
+/** Names from the scan, places typed in full, subjects, and rows of everything read so far. */
 export function useFind(query: string, src: Source, shown: Snapshot, can: (id: string) => boolean): Found {
   const q = query.trim().toLowerCase(), s = src.snapshot;
   // The name itself comes before a name that starts with it, contains it, or only mentions it.
@@ -15,7 +17,13 @@ export function useFind(query: string, src: Source, shown: Snapshot, can: (id: s
     const near = (n: XNode) => { const l = n.label.toLowerCase(); return l === q ? 0 : l.startsWith(q) ? 1 : l.includes(q) ? 2 : Object.values(n.detail).join(' ').toLowerCase().includes(q) ? 3 : 4; };
     return q ? shown.nodes.map(n => ({ n, k: near(n) })).filter(x => x.k < 4).sort((a, b) => a.k - b.k).map(x => x.n) : [];
   }, [q, shown]);
-  const list = useMemo(() => (q ? meant(query, hits.map(n => n.id), src.live, id => !!src.peek(id)).slice(0, 14) : []), [q, query, hits, src]);
+  // Whoever types "cron" means the service of that name first, then what runs on a schedule, then whatever else mentions it.
+  const list = useMemo(() => {
+    if (!q) return [];
+    const ids = meant(query, hits.map(n => n.id), src.live, id => !!src.peek(id)), sure = ids.filter(id => { const n = hits.find(x => x.id === id); return !n || n.label.toLowerCase() === q || id.startsWith('port:') && id.endsWith(`:${q}`); });
+    const some = topics(query, s, (id, part) => { const d = src.peek(id); return can(id) && (!d || !part || d.parts.some(p => p.id === part && p.status !== 'missing')); });
+    return [...sure.map(id => ({ id })), ...some.map((t: Topic) => ({ id: t.id, part: t.part, topic: t.name })), ...ids.filter(id => !sure.includes(id)).map(id => ({ id }))].slice(0, 14);
+  }, [q, query, hits, src, s, can]);
   const deep = useMemo(() => {
     if (q.length < 3) return [];
     const out: Deep[] = [];
@@ -28,19 +36,31 @@ export function useFind(query: string, src: Source, shown: Snapshot, can: (id: s
   return { q, hits, list, deep };
 }
 
-export function Results({ found: { q, hits, list, deep }, src, go }: { found: Found; src: Source; go: Go }) {
-  const s = src.snapshot, port = /^\d+$/.test(q) && Number(q) > 0 && Number(q) < 65536 && !list.some(id => id.startsWith('port:') && id.endsWith(`:${q}`));
+type SeekProps = { id?: string; box: RefObject<HTMLInputElement | null>; query: string; set: (q: string) => void; found: Found; src: Source; go: Go };
+/** One box for everything on this server. What is found also lights up in the scene. */
+export function Seek({ id, box, query, set, found: { q, hits, list, deep }, src, go }: SeekProps) {
+  const [on, setOn] = useState(false), [at, setAt] = useState(0), all: { id: string; part?: string }[] = [...list, ...deep.map(x => ({ id: x.id, part: x.part || undefined }))];
+  const s = src.snapshot, port = /^\d+$/.test(q) && Number(q) > 0 && Number(q) < 65536 && !list.some(x => x.id.startsWith('port:') && x.id.endsWith(`:${q}`)), now = Math.min(at, all.length - 1);
+  const open = (x?: { id: string; part?: string }) => { if (!x) return; setOn(false); box.current?.blur(); go(x.id, x.part); };
+  const row = (i: number, text: string, note: string) => <li key={i}><button tabIndex={-1} className={i === now ? 'on' : undefined} onPointerMove={() => setAt(i)} onClick={() => open(all[i])}><span>{text}</span><small>{note}</small></button></li>;
   return (
-    <section>
-      <h2>{list.length + deep.length ? 'Tìm thấy' : 'Không tìm thấy'}</h2>
-      {port && ['ok', 'partial'].includes(s.groups.network) && <p className="hint">Không có chương trình nào nghe ở port {q} lúc quét.</p>}
-      <ul className="rows">
-        {list.map(id => {
-          const n = hits.find(x => x.id === id);
-          return <li key={id}><button onClick={() => go(id)}><span>{n?.label ?? nameOf(id, s)}</span><small>{n ? kindName(n) : src.live && id.startsWith('file:') ? 'mở file hoặc thư mục' : PLACE[split(id)[0]]}</small></button></li>;
-        })}
-      </ul>
-      {deep.length > 0 && <><h3>Trong những chỗ đã đọc</h3><ul className="rows">{deep.map(x => <li key={x.text}><button onClick={() => go(x.id, x.part || undefined)}><span>{clean(x.text).slice(0, 90)}</span><small>{x.from}</small></button></li>)}</ul></>}
-    </section>
+    <div className="seek" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOn(false); }}>
+      <Icon is="search" />
+      <input id={id} ref={box} type="search" value={query} placeholder="Tìm trong server này" aria-label="Tìm tên, port, đường dẫn, PID, IP" autoComplete="off" spellCheck={false} onFocus={() => setOn(true)} onChange={e => { set(e.target.value); setAt(0); setOn(true); }}
+        onKeyDown={e => {
+          if (e.key === 'Enter') { e.preventDefault(); open(all[Math.max(0, now)]); }
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (all.length) setAt((now + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length); }
+          if (e.key === 'Escape' && query) set('');
+        }} />
+      <kbd aria-hidden>Ctrl K</kbd>
+      {on && <div className="pop found" onPointerDown={e => e.preventDefault()}>
+        {!q ? <p className="hint">Tên service, container, tiến trình. Hoặc gõ thẳng port <b>5432</b>, đường dẫn <b>/etc/nginx</b>, PID, IP, hay thứ cần xem: <b>cron</b>, <b>firewall</b>, <b>user</b>.</p> : <>
+          {!all.length && <h4>Không tìm thấy</h4>}
+          {port && ['ok', 'partial'].includes(s.groups.network) && <p className="hint">Không có chương trình nào nghe ở port {q} lúc quét.</p>}
+          <ul>{list.map((x, i) => { const n = hits.find(y => y.id === x.id); return row(i, x.topic ?? n?.label ?? nameOf(x.id, s), x.topic ? x.id.startsWith('case:') ? 'Điều tra' : x.part || nameOf(x.id, s) !== x.topic ? nameOf(x.id, s) : '' : n ? kindName(n) : src.live && x.id.startsWith('file:') ? 'mở file hoặc thư mục' : PLACE[split(x.id)[0]]); })}</ul>
+          {deep.length > 0 && <><h4>Trong những chỗ đã đọc</h4><ul>{deep.map((x, i) => row(list.length + i, clean(x.text).slice(0, 90), x.from))}</ul></>}
+        </>}
+      </div>}
+    </div>
   );
 }

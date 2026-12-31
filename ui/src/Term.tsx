@@ -107,7 +107,7 @@ export function Term({ info, wish, shown, onShow, onEnd, go, say, count }: Props
   useEffect(() => { if (info.shells) { void shells.listen(); onShow(true); } return () => shells.leave(); }, [shells]); // eslint-disable-line
   useEffect(() => { if (wish.n) void open(wish); }, [wish.n]); // eslint-disable-line
   useEffect(() => { count(alive); }, [alive, count]);
-  useEffect(() => { hold('term', alive ? `Đang mở ${alive} terminal trên ${info.word}.` : null); return () => hold('term', null); }, [alive, info.word]);
+  useEffect(() => { const who = `term-${info.id}`; hold(who, alive ? `Đang mở ${alive} terminal trên ${info.word}.` : null); return () => hold(who, null); }, [alive, info.id, info.word]);
   const drag = (e: Drag<HTMLDivElement>) => {
     e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId);
     const from = e.clientY, was = high, el = e.currentTarget, move = (m: PointerEvent) => size(was + from - m.clientY), end = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', end); el.removeEventListener('pointercancel', end); };

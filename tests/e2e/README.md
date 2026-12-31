@@ -21,6 +21,7 @@ Chạy từ thư mục gốc của repo, mỗi lúc một bộ, vì các bộ d�
 | `tests/e2e/operate.mjs` | Cổng thao tác, nút bấm, sửa file, terminal |
 | `tests/ui/page.mjs`, `tests/ui/view.mjs` | Trang mở từ file với máy mẫu: cảnh 3D, bản vẽ 2D, lọc, xuất file |
 | `tests/ui/connect.mjs`, `tests/ui/history.mjs`, `tests/ui/operate.mjs` | Bấm giao diện trong trình duyệt với server thật |
+| `tests/ui/desk.mjs` | Nhiều server cùng mở: danh sách, nhóm, tìm, đổi qua lại, terminal chạy song song |
 | `tests/ui/desktop.mjs` | App trong cửa sổ của nó, bằng bàn phím, chuột và clipboard thật. Trên Windows thì xem `.github/workflows/windows.yml` |
 
 Biến môi trường: `XRAY` là đường dẫn tới lệnh `xray`, `PLAYWRIGHT` là thư mục của gói Playwright, `CHROMIUM` là đường dẫn tới trình duyệt.

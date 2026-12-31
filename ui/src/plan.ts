@@ -7,7 +7,7 @@ import { shortAlert } from './world';
  * The same scan as a flat drawing: who is outside, which ports they reach, what runs behind
  * them, and where that keeps its data. No drawing happens here; sizes are in pixels.
  */
-export type Ink = 'service' | 'container' | 'process' | 'net' | 'local' | 'crate' | 'store' | 'metal' | 'none';
+export type Ink = 'chip' | 'service' | 'container' | 'process' | 'net' | 'local' | 'crate' | 'store' | 'metal' | 'none';
 /** `sub` is the second line, `note` stands at its right end. */
 export type Cell = { id?: string; x: number; y: number; w: number; h: number; label: string; sub?: string; note?: string; ink: Ink; severity: Severity; fill?: number; small?: boolean };
 export type Wire = { from: string; to: string; d: string; kind: 'listens' | 'calls' | 'connects' | 'uses' | 'stored_on'; count: number };
@@ -67,8 +67,8 @@ export function plan(s: Snapshot, title = false): Plan {
     if (parts.length) gauges.push({ id, x: x + 12, y: top + 55, w: w - 24, h: 8, parts });
   };
   const nics = h.nics.slice(0, 3), wide3 = [236, 396], nx = L + wide3[0] + wide3[1] + 24, nw = (R - nx + 12) / Math.max(1, nics.length) - 12;
-  card('cpu', L, wide3[0], `CPU ${h.cores} nhân${h.cpu_pct === null ? '' : `, đang dùng ${Math.round(h.cpu_pct)}%`}`, `tải ${h.load1}`, h.cpu_pct === null ? [] : [{ v: h.cpu_pct / 100, ink: 'service' }]);
-  card('mem', L + wide3[0] + 12, wide3[1], `RAM ${gb(h.mem_total_kb)}, còn dùng được ${gb(h.mem_available_kb)}`, `giữ ${gb(used)}, đệm ${gb(h.mem_cache_kb)}${h.swap_total_kb ? `, swap ${gb(h.swap_total_kb - h.swap_free_kb)} trên ${gb(h.swap_total_kb)}` : ''}`, [{ v: used / total, ink: 'service' }, { v: h.mem_cache_kb / total, ink: 'local' }]);
+  card('cpu', L, wide3[0], `CPU ${h.cores} nhân${h.cpu_pct === null ? '' : `, đang dùng ${Math.round(h.cpu_pct)}%`}`, `tải ${h.load1}`, h.cpu_pct === null ? [] : [{ v: h.cpu_pct / 100, ink: 'chip' }]);
+  card('mem', L + wide3[0] + 12, wide3[1], `RAM ${gb(h.mem_total_kb)}, còn dùng được ${gb(h.mem_available_kb)}`, `giữ ${gb(used)}, đệm ${gb(h.mem_cache_kb)}${h.swap_total_kb ? `, swap ${gb(h.swap_total_kb - h.swap_free_kb)} trên ${gb(h.swap_total_kb)}` : ''}`, [{ v: used / total, ink: 'chip' }, { v: h.mem_cache_kb / total, ink: 'store' }]);
   nics.forEach((n, i) => card(`nic:${n.name}`, nx + i * (nw + 12), nw, `${n.name}  ${n.addresses[0] ?? ''}`, `vào ${rate(n.rx_bps)}, ra ${rate(n.tx_bps)}`, []));
   y += 74 + 32;
 
@@ -77,7 +77,7 @@ export function plan(s: Snapshot, title = false): Plan {
   heads.forEach(([x, t]) => words.push({ x, y, text: t, size: 17, bold: true }));
   y += 14;
   const start = y, chip = (n: XNode, x: number, cy: number, w: number, ink: Ink, label = n.label) => put({ id: n.id, x, y: cy, w, h: CHIP, label: cut(label, 14, w - 20), ink, severity: n.severity, small: true });
-  const portChip = (n: XNode, cy: number) => chip(n, PORT.x, cy, PORT.w, n.id.split(':')[2] === 'local' ? 'local' : 'net', n.label.replace('/tcp', '').replace('/udp', ' udp'));
+  const portChip = (n: XNode, cy: number) => chip(n, PORT.x, cy, PORT.w, n.id.split(':')[2] === 'local' ? 'local' : 'chip', n.label.replace('/tcp', '').replace('/udp', ' udp'));
   const orphans = of('port').filter(p => !homed.has(p.id)).sort((a, b) => number(a) - number(b));
   if (orphans.length) {
     const rows = orphans.length;

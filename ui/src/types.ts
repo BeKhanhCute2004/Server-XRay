@@ -36,10 +36,10 @@ export type Session = { schema: number; target?: string; snapshot: Snapshot; det
 // ---- What the engine keeps on this computer
 
 /** One open connection. */
-export type Info = { id: string; name: string; address: string; target: string; user: string; root: boolean; production: boolean; banner: string; via: string[];
+export type Info = { id: string; name: string; /** The saved server it was opened from. */ profile: number | null; address: string; target: string; user: string; root: boolean; production: boolean; banner: string; via: string[];
   /** May things be changed right now, what has to be typed to allow it where that matters, and how many terminals are open. */
   operate: boolean; word: string; shells: number };
-export type Profile = { id: number; name: string; host: string; user: string | null; port: number | null; key: string | null; jump: string | null; sudo: boolean; production: boolean; note: string; used: number };
+export type Profile = { id: number; name: string; host: string; user: string | null; port: number | null; key: string | null; jump: string | null; sudo: boolean; production: boolean; group: string; note: string; used: number };
 /** One past scan. */
 export type Entry = { id: number; taken: number; user: string; root: boolean; hostname: string; label: string; pinned: boolean; crit: number; warn: number };
 export type Question =

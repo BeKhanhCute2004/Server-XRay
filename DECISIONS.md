@@ -127,3 +127,22 @@ Log của sshd còn có một phép thử riêng: nó phải ghi ít nhất mộ
 ## Không có `ss` thì đọc bảng của kernel
 `/proc/net/tcp` kể cùng một chuyện với `ss`, chỉ thiếu độ trễ, lượng dữ liệu và sức chứa của hàng chờ, và đọc chậm hơn khi server có rất nhiều kết nối. Vì vậy `ss` vẫn được hỏi trước.
 Server chỉ gửi về những dòng thuộc về chỗ đang xem. App viết lại chúng đúng kiểu của `ss`, nên phần còn lại chỉ phải hiểu một định dạng. Cột nào không biết thì để trống, không ghi số 0.
+
+## v2.0: cảnh 3D là mô hình trên bàn, số đo đứng ở lề
+Bản 1.0 để nhãn trôi trên từng khối, tô màu theo loại và đặt nút ở cả bốn góc nên mắt không biết nhìn đâu trước. Giờ cả server là một mô hình màu giấy trên một tấm đế, chia khu như bản vẽ kiến trúc.
+Số đo quan trọng nhất đứng thành hai cột ở lề, mỗi số có một đường mảnh dẫn tới đúng khối của nó. Khối bình thường không có màu: thấy vàng hay đỏ là chỗ cần xem, thấy xanh là thứ đang chạy hoặc đang chọn.
+Vào một phần hay một chỗ bên trong cũng cùng một kiểu: một tấm đế, các khu nằm sát nhau và thẳng mép. Mọi chỗ dùng chung một bộ dựng (`ui/src/kit.ts`) nên không chỗ nào lệch phong cách.
+Khối mọc lên theo một đợt sóng khi mới vào, 0,7 tới 1,1 giây, và nhãn chỉ hiện khi sóng xong. Máy đặt giảm chuyển động thì không có gì chạy.
+
+## Khung bên phải chỉ có khi cần
+Ở toàn cảnh, cảnh chiếm cả màn hình và chỉ có một câu kết luận ("4 chỗ cần xử lý ngay"). Bấm vào câu đó hoặc vào một chỗ thì khung đọc mới mở. Việc ít dùng nằm sau ba menu: Điều tra, Hiển thị, Việc khác.
+
+## Nhiều server: mỗi server giữ nguyên chỗ của nó, chỉ server đang xem dùng card đồ họa
+Trang giữ mọi server đang mở nên quay lại là đúng thư mục, đúng bảng đang đọc, terminal vẫn chạy và phím gõ về lại đúng terminal đó. Cảnh 3D thì chỉ dựng cho server trên màn hình, vì mỗi cảnh giữ một phần bộ nhớ của card và trình duyệt chỉ cho mở số cảnh có hạn.
+Danh sách bên cạnh không phân biệt server đã lưu, tên trong `~/.ssh/config`, server gõ tạm và file cũ: tất cả là một dòng, vẽ rỗng khi chưa mở và đặc khi đang mở. Không nhập từ PuTTY hay MobaXterm, theo ý người dùng.
+
+## Tìm theo chủ đề nằm trong ô tìm chung
+Gõ "cron", "tường lửa" hay "dmesg" là tìm chủ đề chứ không phải tìm tên. Tên trùng khớp hoàn toàn vẫn đứng trước, rồi tới chủ đề, rồi mới tới tên chỉ chứa chữ đó. Bảng từ nằm ở `ui/src/topics.ts`, không cần gõ dấu.
+
+## File khóa gõ sai đường dẫn thì dừng ngay
+`ssh` bỏ qua file khóa không có và đi hỏi mật khẩu, làm người ta tưởng server từ chối khóa. App nói thẳng là không có file đó. Khóa ghi trong `~/.ssh/config` thì vẫn theo cách của `ssh`.

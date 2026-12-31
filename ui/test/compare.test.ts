@@ -14,8 +14,8 @@ test('what is gone comes back as a ghost, once', () => {
   const both = merge(now, s, d), { world, ids } = mark(build(both), d);
   expect(both.nodes.filter(n => n.id === svc.id)).toHaveLength(1);
   expect(world.boxes.filter(b => b.id === svc.id).every(b => b.glass)).toBe(true);
-  expect(world.pins.filter(p => p.id === svc.id).map(p => p.text)).toEqual(['− không còn']);
-  expect(world.pins.find(p => p.id === port.id)?.text).toBe('+ mới');
+  expect(world.pins.filter(p => p.id === svc.id).map(p => [p.text, p.sub])).toEqual([[svc.label, 'không còn']]);
+  expect(world.pins.find(p => p.id === port.id)?.sub).toBe('mới có');
   expect(world.pins.find(p => p.id === 'os')?.text).toContain('1 thay đổi');
   expect([...ids].sort()).toEqual([svc.id, port.id, 'os'].sort());
   expect(merge(s, s, d)).toBe(s);

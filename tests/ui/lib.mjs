@@ -18,6 +18,16 @@ export async function page(b, options = {}) {
   p.shot = name => p.screenshot({ path: `${SHOTS}/${name}.png` });
   return p;
 }
+/** The first of these a person can see: servers that are open but not on screen keep their page behind it. */
+export const visible = l => l.filter({ visible: true }).first();
+/** Opens a menu and takes something from it. */
+export async function pick(p, menu, item) {
+  const at = visible(p.getByRole('button', { name: menu, exact: true }));
+  if (await at.getAttribute('aria-expanded') !== 'true') await at.click();
+  await visible(p.locator('.pop').getByRole('button', { name: item, exact: typeof item === 'string' })).click();
+}
+/** The names and readings on the scene. */
+export const pins = p => p.locator('.labels .call:not(.off), .labels span').evaluateAll(l => l.filter(e => e.style.display !== 'none' && e.offsetParent).map(e => [...e.children].map(x => x.textContent).filter(Boolean).join(': ') || e.textContent));
 /** What a person would call broken: a page wider than the screen, buttons cut off or too small to hit. */
 export const layout = p => p.evaluate(() => {
   const out = [], w = innerWidth, seen = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };

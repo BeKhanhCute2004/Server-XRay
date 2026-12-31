@@ -76,11 +76,12 @@ const log = (d: Detail, id = 'log', title = 'Log gần nhất'): Section | null 
 export const level = (l: string): Severity =>
   /\b(error|err|fatal|crit|critical|panic|failed|traceback|emerg|segfault)\b/i.test(l) || /[a-z](Error|Exception)\b/.test(l) ? 'crit' : /\b(warn|warning|deprecated|timeout)\b/i.test(l) ? 'warn' : 'ok';
 
-function ram(d: Detail): Section | null {
+function ram(d: Detail, whole: number): Section | null {
   const text = fact(d, 'RAM')?.value ?? '', now = value(text), limit = /giới hạn (.+)$/.exec(text)?.[1], max = limit ? value(limit) : null;
   if (!now) return null;
-  const total = max ?? now, full = now / total;
-  return bar(max ? `RAM trên giới hạn ${limit}` : 'RAM, không đặt giới hạn', [
+  // Without a limit of its own it may take whatever the machine has.
+  const total = max ?? Math.max(now, whole), full = now / total;
+  return bar(max ? `RAM trên giới hạn ${limit}` : `RAM, không đặt giới hạn, máy có ${bytes(total)}`, [
     { label: 'Đang dùng', sub: bytes(now), v: now, tone: full > 0.9 && max ? 'crit' : full > 0.75 && max ? 'warn' : 'ram0' },
     { label: 'Còn được dùng', sub: bytes(total - now), v: total - now, tone: 'metal', glass: true },
   ], total, { w: 15, part: 'limits' });
@@ -120,12 +121,11 @@ export function buildPlace(d: Detail, x: Extra, snap: Snapshot): World | null {
   if (dead(d)) {
     // Whoever went there and waits, in a red case. An error is better read than drawn.
     if (!d.parts.some(p => p.id === 'stuck')) return null;
-    compose(s, { mid: columns(`Đang kẹt ở ${short(clean(d.title), 40)}`, rows(d, 'stuck').map(r => known(r, 'metal', { label: short(clean(r.cells[0]), 40), sub: `PID ${r.cells[1]}, ${r.cells[2]}`, size: 0.2 })), { part: 'stuck', tone: 'slab', glass: true, severity: 'crit' }) });
+    compose(s, { mid: columns(`Đang kẹt ở ${short(clean(d.title), 40)}`, rows(d, 'stuck').map(r => known(r, 'metal', { label: short(clean(r.cells[0]), 40), sub: `PID ${r.cells[1]}, ${r.cells[2]}`, size: 0.2 })), { part: 'stuck', glass: true, severity: 'crit' }) });
     return s.done();
   }
   if (d.kind === 'dir' || (d.kind === 'mnt' && x.dir)) {
     const f = d.kind === 'dir' ? d : x.dir!, { list, more } = plots(f, x), boxed = inside(arg, snap);
-    const up = arg !== '/' && arg !== boxed?.top ? arg.replace(/\/$/, '').replace(/\/[^/]*$/, '') || '/' : null;
     const left: (Section | null)[] = [];
     if (d.kind === 'mnt') {
       const df = fact(d, 'Đã dùng')?.value ?? '', used = value(df) ?? 0, total = value(/trên (.+?) \(/.exec(df)?.[1] ?? '') ?? used, free = value(fact(d, 'Còn trống')?.value ?? '') ?? 0;
@@ -139,49 +139,49 @@ export function buildPlace(d: Detail, x: Extra, snap: Snapshot): World | null {
       left.push(tiles('File đã xóa chưa nhả chỗ', rows(d, 'deleted').map(r => known(r, 'warn', { label: base(r.cells[0]), sub: r.cells[1] })), { cap: 5, part: 'deleted', maxW: 9, severity: worst(d, 'deleted') }));
       const disks = d.facts.filter(f => f.link?.startsWith('disk:'));
       if (disks.length) left.push(tiles('Nằm trên ổ', disks.map(f => ({ label: name(f.link!), sub: f.value, id: f.link, tone: 'store', size: 0.3 }))));
-    } else if (up) left.push(tiles('Lên trên', [{ label: `${boxed ? clean(up.slice(boxed.top.length)) || '/' : clean(up)}`, id: `dir:${up}`, tone: 'dir', size: 0.2 }]));
+    }
     compose(s, { mid: city(d.kind === 'mnt' ? `Bên trong ${arg}` : clean(boxed ? `${boxed.box.label}:${boxed.path}` : arg), list, more), left });
     return s.done();
   }
 
   if (d.kind === 'ctr' || d.kind === 'svc' || d.kind === 'proc') {
     const box = d.kind === 'ctr', list = rows(d, 'procs');
-    const inner = columns(d.title, procs(list, 3, 4), { part: 'procs', none: none(d, 'procs'), tone: box ? 'container' : d.kind === 'svc' ? 'service' : 'process', glass: box, maxW: 15, severity: d.notes[0]?.severity });
+    const crew = (lift?: number) => columns(d.title, procs(list, 3, 4), { part: 'procs', none: none(d, 'procs'), tray: box ? 'container' : d.kind === 'svc' ? 'service' : 'process', glass: box, maxW: 15, lift, severity: d.notes[0]?.severity });
     const image = rows(d, 'layers').filter(r => (r.weight ?? 0) > 1000).reverse().map(r => ({ label: short(r.cells[0], 60), sub: r.cells[1], v: r.weight ?? 0 }));
-    const stack = image.length ? layers(image, inner.w, inner.d) : null;
+    const top = crew(0), pile = image.length ? layers(image, top.w + 0.7, top.d + 0.7) : null, held = pile ? crew(pile.h) : null;
     // The container stands on the layers of its image; its processes run inside the glass.
-    const mid: Section = stack ? { w: inner.w + 0.7, d: inner.d + 0.7, draw: (st, px, pz) => { stack.draw(st, px, pz); columns(d.title, procs(list, 3, 4), { part: 'procs', none: none(d, 'procs'), tone: 'container', glass: true, maxW: 15, lift: stack.h, severity: d.notes[0]?.severity }).draw(st, px, pz); } } : inner;
-    const ports = rows(d, box ? 'nets' : 'ports').map(r => known(r, r.tag === 'public' ? 'net' : 'local', { sub: r.cells[1] || r.cells[2], size: r.tag === 'public' ? 0.3 : 0.1 }));
+    const mid: Section = pile && held ? { w: held.w + 1.7, d: held.d + 1.7, draw: (st, px, pz, w, z) => { st.plate('', px, pz, w, z); pile.draw(st, px, pz); held.draw(st, px, pz, held.w, held.d); } } : crew();
+    const ports = rows(d, box ? 'nets' : 'ports').map(r => known(r, r.tag === 'public' ? 'chip' : 'local', { sub: r.cells[1] || r.cells[2], size: r.tag === 'public' ? 0.15 : 0.05 }));
     const files = box
-      ? rows(d, 'mounts').map(r => known(r, 'crate', { sub: short(r.cells[1], 30), size: 0.35 }))
-      : [...d.facts.filter(f => /^(file|dir):/.test(f.link ?? '')).map(f => ({ label: base(f.value), sub: f.label, id: f.link, tone: 'conf' as Tone, size: 0.25 })), ...rows(d, 'conf').map(r => known(r, TONE[r.cells[0].includes('/log') ? 'log' : r.link?.startsWith('dir') ? 'dir' : 'conf'], { size: 0.15 }))];
+      ? rows(d, 'mounts').map(r => known(r, 'crate', { sub: short(r.cells[1], 30), size: 0.2 }))
+      : [...d.facts.filter(f => /^(file|dir):/.test(f.link ?? '')).map(f => ({ label: base(f.value), sub: f.label, id: f.link, tone: 'conf' as Tone, size: 0.12 })), ...rows(d, 'conf').map(r => known(r, TONE[r.cells[0].includes('/log') ? 'log' : r.link?.startsWith('dir') ? 'dir' : 'conf'], { size: 0.05 }))];
     const root = fact(d, 'File bên trong container')?.link;
-    if (root) files.unshift({ label: 'Hệ thống file bên trong', sub: 'bấm để duyệt', id: root, tone: 'dir', size: 0.5 });
+    if (root) files.unshift({ label: 'Hệ thống file bên trong', sub: 'bấm để duyệt', id: root, tone: 'dir', size: 0.35 });
     compose(s, {
       mid,
       left: [tiles(box ? 'Mạng và port' : 'Port đang mở', ports, { part: box ? 'nets' : 'ports', maxW: 10 })],
       right: [tiles(box ? 'File và volume' : 'File liên quan', files, { part: box ? 'mounts' : 'conf', maxW: 11, severity: worst(d, 'mounts') })],
-      front: [ram(d), tiles('Phụ thuộc', rows(d, 'deps').filter(r => r.link).map(r => known(r, 'service', { label: r.cells[0].replace('.service', ''), sub: r.cells[1], size: 0.1 })), { part: 'deps', cap: 6, maxW: 16 }), box && rows(d, 'diff').length ? tiles('Đã đổi so với image', rows(d, 'diff').filter(r => r.tag !== 'C').map(r => known(r, r.tag === 'D' ? 'warn' : 'conf', { sub: r.cells[1] })), { part: 'diff', cap: 5, maxW: 13 }) : null],
+      front: [ram(d, snap.host.mem_total_kb * 1024), tiles('Phụ thuộc', rows(d, 'deps').filter(r => r.link).map(r => known(r, 'service', { label: r.cells[0].replace('.service', ''), sub: r.cells[1], size: 0.1 })), { part: 'deps', cap: 6, maxW: 16 }), box && rows(d, 'diff').length ? tiles('Đã đổi so với image', rows(d, 'diff').filter(r => r.tag !== 'C').map(r => known(r, r.tag === 'D' ? 'warn' : 'conf', { sub: r.cells[1] })), { part: 'diff', cap: 5, maxW: 13 }) : null],
       back: [log(d)],
     });
-    for (const p of ports) if (p.id && list[0]?.link) s.link(p.id, list[0].link, 1);
+    for (const p of ports.slice(0, 6)) if (p.id && list[0]?.link) s.link(p.id, list[0].link, 1);
     return s.done();
   }
 
   if (d.kind === 'pid') {
     const th = rows(d, 'threads'), top = Math.max(0.1, ...th.map(r => r.weight ?? 0));
-    const mid = columns(`${d.title} (${arg}), ${th.length} luồng`, th.map(r => ({ label: r.cells[0], sub: r.cells[3], tone: r.tag === 'D' ? 'warn' : 'metal', size: 0.12 + ((r.weight ?? 0) / top) * 0.6, heat: r.tag === 'R' ? 0.8 : 0, tip: `Luồng ${r.cells[1]}: ${r.cells[2]}\nCPU đã dùng ${r.cells[3]}` })), { part: 'threads', tone: 'process', maxW: 14 });
+    const mid = columns(`${d.title} (${arg}), ${th.length} luồng`, th.map(r => ({ label: r.cells[0], sub: r.cells[3], tone: r.tag === 'D' ? 'warn' : 'metal', size: 0.12 + ((r.weight ?? 0) / top) * 0.6, heat: r.tag === 'R' ? 0.8 : 0, tip: `Luồng ${r.cells[1]}: ${r.cells[2]}\nCPU đã dùng ${r.cells[3]}` })), { part: 'threads', tray: 'process', maxW: 14 });
     const files = rows(d, 'fds').filter(r => ['deleted', 'file'].includes(r.tag ?? '')), nets = rows(d, 'net'), total = value(fact(d, 'RAM')?.value ?? '') ?? 0;
     const tint: Tone[] = ['ram0', 'ram4', 'ram2'], own = rows(d, 'memory').slice(0, 3).filter(r => !/Đỉnh|Không ai/.test(r.cells[0]));
-    const links: Item[] = ['Chương trình', 'Thư mục làm việc', 'Gốc hệ thống file'].flatMap(k => { const f = fact(d, k); return f?.link ? [{ label: base(f.value), sub: k, id: f.link, tone: (f.link.startsWith('dir') ? 'dir' : 'conf') as Tone, size: 0.25 }] : []; });
+    const links: Item[] = ['Chương trình', 'Thư mục làm việc', 'Gốc hệ thống file'].flatMap(k => { const f = fact(d, k); return f?.link ? [{ label: base(f.value), sub: k, id: f.link, tone: (f.link.startsWith('dir') ? 'dir' : 'conf') as Tone, size: 0.1 }] : []; });
     const home = fact(d, 'Thuộc về');
     compose(s, {
       mid,
-      left: [tiles('Kết nối mạng', nets.map(r => known(r, r.tag === 'listen' ? 'local' : 'net', { label: short(r.cells[0].replace(/^\S+ → /, '→ '), 34), sub: r.cells[2], size: 0.15 })), { part: 'net', maxW: 11, cap: 12 })],
-      right: [tiles('Chạy từ đâu', links, { maxW: 11 }), tiles('File đang mở', files.map(r => known(r, r.tag === 'deleted' ? 'warn' : 'conf', { label: base(r.cells[0]), sub: r.tag === 'deleted' ? 'đã xóa, còn giữ chỗ' : `số ${r.cells[1]}`, size: 0.15, tip: r.cells[0] })), { part: 'fds', cap: 10, total: rows(d, 'fds').length, maxW: 11, severity: worst(d, 'fds') })],
+      left: [tiles('Kết nối mạng', nets.map(r => known(r, r.tag === 'listen' ? 'chip' : 'metal', { label: short(r.cells[0].replace(/^\S+ → /, '→ '), 34), sub: r.cells[2], size: 0.05 })), { part: 'net', maxW: 11, cap: 12 })],
+      right: [tiles('Chạy từ đâu', links, { maxW: 11 }), tiles('File đang mở', files.map(r => known(r, r.tag === 'deleted' ? 'warn' : 'conf', { label: base(r.cells[0]), sub: r.tag === 'deleted' ? 'đã xóa, còn giữ chỗ' : `số ${r.cells[1]}`, size: 0.05, tip: r.cells[0] })), { part: 'fds', cap: 10, total: rows(d, 'fds').length, maxW: 11, severity: worst(d, 'fds') })],
       front: [total ? bar(`RAM ${fact(d, 'RAM')?.value}`, own.map((r, i): Seg => ({ label: r.cells[0], sub: r.cells[1], v: r.weight ?? 0, tone: tint[i] })), sum(own.map(r => r.weight ?? 0)), { w: 20, part: 'memory' }) : null],
       back: [
-        home?.link ? tiles('Thuộc về', [{ label: home.value, id: home.link, tone: home.link.startsWith('ctr') ? 'container' : 'service', size: 0.4 }]) : null,
+        home?.link ? tiles('Thuộc về', [{ label: home.value, id: home.link, tone: home.link.startsWith('ctr') ? 'container' : 'service', size: 0.2 }]) : null,
         tiles('Cha và con', rows(d, 'tree').map(r => known(r, r.tag === 'đang xem' ? 'process' : 'metal', { label: program(r.cells[0]), sub: r.cells[1], size: Math.min(1, scale(r.weight ?? 0, 2 * 1024 ** 3)) })), { part: 'tree', maxW: 26, cap: 14 }),
       ],
     });
@@ -193,18 +193,18 @@ export function buildPlace(d: Detail, x: Extra, snap: Snapshot): World | null {
     const peers = rows(d, 'peers'), most = Math.max(1, ...peers.map(r => r.weight ?? 0)), who = d.facts.filter(f => f.label === 'Chương trình đang nghe' || f.label === 'Thuộc về');
     const end = d.facts.find(f => f.label === 'Chứng chỉ hết hạn'), q = /(\d+) đang chờ, tối đa (\d+)/.exec(fact(d, 'Hàng chờ kết nối mới')?.value ?? '');
     const gate: Section = {
-      w: 9, d: 9,
-      draw(st, px, pz) {
-        st.plate(d.title, px, pz, 9, 9);
-        st.box({ x: px, y: 0.5, z: pz - 1, w: 5.4, h: 2.2, d: 4, tone: arg.includes(':local:') ? 'local' : 'net', id: 'gate', line: d.notes[0]?.severity === 'crit' ? 'crit' : undefined }, d.title);
-        st.text(arg.split(':').pop()!, px - 2.3, 2.7, pz - 1, 1.6, 5, { on: 'net' });
-        if (q) st.text(`Hàng chờ ${q[1]} trên ${q[2]}`, px - 4, 0.5, pz + 2, 0.6, 8);
+      w: 9, d: 8,
+      draw(st, px, pz, w, z) {
+        const y = st.plate(d.title, px, pz, w, z), tone: Tone = arg.includes(':local:') ? 'local' : 'chip', cz = pz - 0.5;
+        st.box({ x: px, y, z: cz, w: 5.4, h: 1.5, d: 3.6, tone, id: 'gate', line: d.notes[0]?.severity === 'crit' ? 'crit' : undefined }, d.title);
+        st.text(arg.split(':').pop()!, px - 2.3, y + 1.5, cz, 1.6, 5, { on: tone });
+        if (q && Number(q[1])) st.pin(`Hàng chờ ${q[1]} trên ${q[2]}`, 'kết nối mới chưa ai nhận', px + 2.7, y + 0.8, cz + 1.8, 'plain', 60, 'gate');
       },
     };
     compose(s, {
       mid: gate,
       left: [columns('Ai đang nối vào', peers.map(r => ({ label: r.cells[0], sub: many(r, r.cells[3]), id: r.link, tone: 'metal', size: 0.1 + ((r.weight ?? 0) / most) * 0.7, tip: `${r.cells[0]}\n${many(r, r.cells[3] && `trễ ${r.cells[3]}`)}${r.cells[4] ? `\nnhận ${r.cells[4]}, gửi ${r.cells[5]}` : ''}` })), { part: 'peers', none: none(d, 'peers', arg.startsWith('udp') ? 'UDP không giữ kết nối' : 'Không có máy nào'), maxW: 16, cap: 15 })],
-      right: [tiles('Chương trình nhận', who.map(f => ({ label: f.value, sub: f.label === 'Thuộc về' ? 'service hoặc container' : 'tiến trình', id: f.link, tone: f.link?.startsWith('ctr') ? 'container' : f.link?.startsWith('svc') ? 'service' : 'process', size: 0.4 })), { maxW: 10 })],
+      right: [tiles('Chương trình nhận', who.map(f => ({ label: f.value, sub: f.label === 'Thuộc về' ? 'service hoặc container' : 'tiến trình', id: f.link, tone: f.link?.startsWith('ctr') ? 'container' : f.link?.startsWith('svc') ? 'service' : 'process', size: 0.2 })), { maxW: 10 })],
       front: [
         tiles('Luật firewall nhắc tới port này', rows(d, 'fw').map(r => known(r, r.tag === 'drop' ? 'crit' : 'conf', { label: short(r.cells[0], 40), sub: `${r.cells[1]}, chuỗi ${r.cells[2]}`, size: 0.2 })), { part: 'fw', cap: 6, maxW: 24 }),
         end?.at ? tiles('Chứng chỉ TLS', [{ label: `Còn ${Math.floor((end.at - d.taken_at) / 86400)} ngày`, sub: `hết hạn ${day(end.at)}`, id: 'part:tls', tone: end.severity === 'crit' ? 'crit' : end.severity === 'warn' ? 'warn' : 'conf', size: 0.3 }], { part: 'tls' }) : null,
@@ -218,18 +218,18 @@ export function buildPlace(d: Detail, x: Extra, snap: Snapshot): World | null {
   if (d.kind === 'peer') {
     const uses = rows(d, 'uses'), bad = rows(d, 'conns');
     const tower: Section = {
-      w: 9, d: 9,
-      draw(st, px, pz) {
-        st.plate(d.title, px, pz, 9, 9);
-        st.box({ x: px, y: 0.5, z: pz - 1, w: 3, h: 5, d: 4, tone: 'metal', id: 'tower' }, d.title);
-        for (let i = 0; i < 4; i++) st.boxes.push({ x: px, y: 1.2 + i * 1.05, z: pz + 1.03, w: 2.4, h: 0.16, d: 0.06, tone: 'net', line: false });
+      w: 9, d: 8,
+      draw(st, px, pz, w, z) {
+        const y = st.plate(d.title, px, pz, w, z), cz = pz - 0.5;
+        st.box({ x: px, y, z: cz, w: 2.6, h: 4.6, d: 3.6, tone: 'metal', id: 'tower' }, d.title);
+        for (let i = 0; i < 4; i++) st.boxes.push({ x: px, y: y + 0.7 + i * 0.95, z: cz + 1.82, w: 2, h: 0.16, d: 0.06, tone: 'store', line: false });
       },
     };
     const seen = new Map<string, Row>();
     for (const r of bad) if (r.link && !seen.has(r.link)) seen.set(r.link, r);
     compose(s, {
       mid: tower,
-      right: [tiles('Dùng để làm gì', uses.map((r, i) => known(r, 'net', { sub: many(r, r.cells[2]), id: `use:${i}`, size: 0.25 })), { part: 'uses', maxW: 14 }), tiles('Tiến trình bên server', [...seen.values()].map(r => known(r, 'process', { label: r.cells[6], size: 0.2 })), { part: 'conns', maxW: 14, cap: 8 })],
+      right: [tiles('Dùng để làm gì', uses.map((r, i) => known(r, 'chip', { sub: many(r, r.cells[2]), id: `use:${i}`, size: 0.1 })), { part: 'uses', maxW: 14 }), tiles('Tiến trình bên server', [...seen.values()].map(r => known(r, 'process', { label: r.cells[6], size: 0.1 })), { part: 'conns', maxW: 14, cap: 8 })],
       back: [log(d, 'ssh', 'Log SSH từ máy này')],
     });
     uses.forEach((r, i) => s.link('tower', `use:${i}`, Math.log2((r.weight ?? 0) + 1)));
@@ -237,18 +237,18 @@ export function buildPlace(d: Detail, x: Extra, snap: Snapshot): World | null {
   }
 
   if (d.kind === 'nic' || d.kind === 'net') {
-    const near = (id: string, title: string, o = {}) => tiles(title, rows(d, id).map(r => known(r, r.severity === 'warn' ? 'warn' : 'metal', { sub: r.cells[2], size: 0.12 })), { part: id, cap: 8, maxW: 12, ...o });
-    const routes = tiles('Đường đi', rows(d, 'routes').map(r => known(r, r.tag === 'default' ? 'net' : 'local', { sub: r.cells[1] === 'trực tiếp' ? `thẳng ra ${r.cells[2]}` : `qua ${r.cells[1]}, ${r.cells[2]}`, size: 0.15 })), { part: 'routes', maxW: 12 });
+    const near = (id: string, title: string, o = {}) => tiles(title, rows(d, id).map(r => known(r, r.severity === 'warn' ? 'warn' : 'metal', { sub: r.cells[2], size: 0.05 })), { part: id, cap: 8, maxW: 12, ...o });
+    const routes = tiles('Đường đi', rows(d, 'routes').map(r => known(r, r.tag === 'default' ? 'chip' : 'local', { sub: r.cells[1] === 'trực tiếp' ? `thẳng ra ${r.cells[2]}` : `qua ${r.cells[1]}, ${r.cells[2]}`, size: 0.05 })), { part: 'routes', maxW: 12 });
     if (d.kind === 'nic') {
       const card: Section = {
-        w: 11, d: 8,
-        draw(st, px, pz) {
-          st.plate(`${arg}  ${fact(d, 'Địa chỉ')?.value ?? ''}`, px, pz, 11, 8, 'raw', d.notes[0]?.severity);
-          st.box({ x: px, y: 0.5, z: pz - 0.9, w: 9, h: 0.5, d: 4.2, tone: 'board', id: 'card' }, `Đang nhận ${fact(d, 'Đang nhận')?.value ?? '?'}\nĐang gửi ${fact(d, 'Đang gửi')?.value ?? '?'}`);
-          st.box({ x: px - 3.2, y: 1, z: pz - 0.9, w: 2.4, h: 1.7, d: 2.2, tone: 'metal' });
-          st.box({ x: px + 1.4, y: 1, z: pz - 0.9, w: 2.4, h: 0.4, d: 2.2, tone: 'chip' });
-          st.pin(`Vào ${fact(d, 'Đang nhận')?.value ?? ''}`, px - 3.2, 3.4, pz - 0.9, 'plain', 70);
-          st.pin(`Ra ${fact(d, 'Đang gửi')?.value ?? ''}`, px + 2.2, 2.2, pz - 0.9, 'plain', 69);
+        w: 11, d: 7.4,
+        draw(st, px, pz, w, z) {
+          const y = st.plate(`${arg}  ${fact(d, 'Địa chỉ')?.value ?? ''}`, px, pz, w, z, 'raw', d.notes[0]?.severity), cz = pz - 0.4;
+          st.box({ x: px, y, z: cz, w: 9, h: 0.4, d: 4.2, tone: 'chip', id: 'card' }, `Đang nhận ${fact(d, 'Đang nhận')?.value ?? '?'}\nĐang gửi ${fact(d, 'Đang gửi')?.value ?? '?'}`);
+          st.box({ x: px - 3, y: y + 0.4, z: cz, w: 2.2, h: 1.3, d: 2.2, tone: 'metal' });
+          st.box({ x: px + 1.6, y: y + 0.4, z: cz, w: 2.2, h: 0.35, d: 2.2, tone: 'local' });
+          st.pin(`Vào ${fact(d, 'Đang nhận')?.value ?? ''}`, 'tốc độ nhận lúc này', px - 3, y + 1.7, cz, 'plain', 70, 'card');
+          st.pin(`Ra ${fact(d, 'Đang gửi')?.value ?? ''}`, 'tốc độ gửi lúc này', px + 1.6, y + 0.75, cz, 'plain', 69, 'card');
         },
       };
       const peers = rows(d, 'peers'), most = Math.max(1, ...peers.map(r => r.weight ?? 0));
@@ -256,14 +256,14 @@ export function buildPlace(d: Detail, x: Extra, snap: Snapshot): World | null {
       for (const r of peers) if (r.link) s.link(r.link, 'card', Math.log2((r.weight ?? 0) + 1));
       return s.done();
     }
-    const cards = tiles('Card mạng của server', rows(d, 'addr').filter(r => r.cells[0] !== 'lo').map(r => known(r, 'board', { sub: r.cells[1], size: 0.3 })), { part: 'addr', maxW: 13 });
-    const out = d.facts.filter(f => f.link?.startsWith('peer:')).map(f => ({ label: f.value, sub: f.label, id: f.link, tone: 'net' as Tone, size: 0.4 }));
+    const cards = tiles('Card mạng của server', rows(d, 'addr').filter(r => r.cells[0] !== 'lo').map(r => known(r, 'chip', { sub: r.cells[1], size: 0.05 })), { part: 'addr', maxW: 13 });
+    const out = d.facts.filter(f => f.link?.startsWith('peer:')).map(f => ({ label: f.value, sub: f.label, id: f.link, tone: 'metal' as Tone, size: 0.3 }));
     compose(s, {
       mid: cards ?? tiles('Mạng', [{ label: snap.host.hostname }])!,
       left: [tiles('Ra ngoài qua', out, { maxW: 11 }), routes],
-      right: [tiles('Mạng của container', rows(d, 'nets').map(r => known(r, r.tag === 'ctr' ? 'container' : 'local', { label: r.cells[0].trim(), sub: r.cells[1] || r.cells[2], size: r.tag === 'ctr' ? 0.35 : 0.05 })), { part: 'nets', maxW: 13 })],
-      front: [tiles('Firewall ufw', rows(d, 'ufw').map(r => known(r, r.tag === 'drop' ? 'crit' : 'conf', { sub: `${r.cells[1]} từ ${r.cells[2]}`, size: r.tag === 'drop' ? 0.6 : 0.1 })), { part: 'ufw', maxW: 19, cap: 12, severity: worst(d, 'ufw') }), near('neigh', 'Máy cùng mạng')],
-      back: [tiles('Kết nối theo trạng thái', rows(d, 'states').map(r => known(r, 'net', { sub: r.cells[1], size: 0.1 + Math.min(1, Math.log10((r.weight ?? 0) + 1) / 4) })), { part: 'states', maxW: 30 })],
+      right: [tiles('Mạng của container', rows(d, 'nets').map(r => known(r, r.tag === 'ctr' ? 'container' : 'local', { label: r.cells[0].trim(), sub: r.cells[1] || r.cells[2], size: r.tag === 'ctr' ? 0.15 : 0.02 })), { part: 'nets', maxW: 13 })],
+      front: [tiles('Firewall ufw', rows(d, 'ufw').map(r => known(r, r.tag === 'drop' ? 'crit' : 'conf', { sub: `${r.cells[1]} từ ${r.cells[2]}`, size: r.tag === 'drop' ? 0.3 : 0.05 })), { part: 'ufw', maxW: 19, cap: 12, severity: worst(d, 'ufw') }), near('neigh', 'Máy cùng mạng')],
+      back: [tiles('Kết nối theo trạng thái', rows(d, 'states').map(r => known(r, 'metal', { sub: r.cells[1], size: 0.1 + Math.min(1, Math.log10((r.weight ?? 0) + 1) / 4) })), { part: 'states', maxW: 30 })],
     });
     return s.done();
   }
@@ -271,12 +271,12 @@ export function buildPlace(d: Detail, x: Extra, snap: Snapshot): World | null {
   if (d.kind === 'disk') {
     const parts = rows(d, 'parts'), total = value(fact(d, 'Dung lượng')?.value ?? '') ?? 1, busy = fact(d, 'Bận')?.value ?? '';
     const platter: Section = {
-      w: 11, d: 10,
-      draw(st, px, pz) {
-        st.plate(`${arg}  ${fact(d, 'Dung lượng')?.value ?? ''}`, px, pz, 11, 10, 'parts', d.notes[0]?.severity);
-        for (let k = 0; k < 4; k++) st.cyls.push({ x: px, y: 0.5 + k * 1.05, z: pz - 1, r: 3.2, h: 0.9, tone: k % 2 ? 'store' : 'metal', id: 'part:parts' });
-        st.at.set('platter', [px, 4.7, pz - 1]);
-        st.pin(`Bận ${busy.replace(' thời gian', '')}`, px, 5, pz - 1, fact(d, 'Bận')?.severity === 'crit' ? 'crit' : fact(d, 'Bận')?.severity === 'warn' ? 'warn' : 'plain', 80);
+      w: 10, d: 9,
+      draw(st, px, pz, w, z) {
+        const y = st.plate(`${arg}  ${fact(d, 'Dung lượng')?.value ?? ''}`, px, pz, w, z, 'parts', d.notes[0]?.severity), cz = pz - 0.5, high = y + 3 * 0.95 + 0.8, how = fact(d, 'Bận')?.severity;
+        for (let k = 0; k < 4; k++) st.cyls.push({ x: px, y: y + k * 0.95, z: cz, r: 2.9, h: 0.8, tone: k % 2 ? 'store' : 'metal', id: 'part:parts' });
+        st.at.set('platter', [px, high, cz]);
+        st.pin(`Bận ${busy.replace(' thời gian', '')}`, ['Đang đọc', 'Đang ghi'].flatMap(k => fact(d, k)?.value.replace(/ \(.*/, '').replace(/^/, `${k.slice(5)} `) ?? []).join(', '), px, high, cz, how === 'crit' || how === 'warn' ? how : 'plain', 80);
       },
     };
     const leaf = parts.filter((r, i) => r.cells[4] || !parts[i + 1]?.cells[0].startsWith(`${/^\s*/.exec(r.cells[0])![0]}  `));
@@ -294,13 +294,13 @@ export function buildPlace(d: Detail, x: Extra, snap: Snapshot): World | null {
   if (d.kind === 'cpu') {
     const cores = rows(d, 'cores'), k = Math.max(1, Math.ceil(Math.sqrt(cores.length * 1.4))), step = 3.1, W = Math.max(11, k * step + 1), D = Math.max(7, Math.ceil(cores.length / k) * step + 1);
     const chip: Section = {
-      w: W + 1.6, d: D + 2.6,
-      draw(st, px, pz) {
-        st.plate(`CPU ${cores.length} nhân, dùng ${fact(d, 'Đang dùng')?.value ?? '?'}`, px, pz, W + 1.6, D + 2.6, 'cores');
-        st.box({ x: px, y: 0.5, z: pz - 0.6, w: W, h: 0.6, d: D, tone: 'chip', id: 'part:cores' });
+      w: W + 1.4, d: D + 2.3,
+      draw(st, px, pz, w, z) {
+        const base = st.plate(`CPU ${cores.length} nhân, dùng ${fact(d, 'Đang dùng')?.value ?? '?'}`, px, pz, w, z, 'cores'), mid = pz - 0.45, foot = base + 0.42;
+        st.box({ x: px, y: base, z: mid, w: W, h: 0.42, d: D, tone: 'chip', id: 'part:cores' });
         cores.forEach((r, i) => {
-          const cx = px + ((i % k) - (k - 1) / 2) * step, cz = pz - 0.6 + (Math.floor(i / k) - (Math.ceil(cores.length / k) - 1) / 2) * step;
-          let y = 1.1;
+          const cx = px + ((i % k) - (k - 1) / 2) * step, cz = mid + (Math.floor(i / k) - (Math.ceil(cores.length / k) - 1) / 2) * step;
+          let y = foot;
           // From the bottom: programs, kernel, waiting for disk, interrupts, taken by the hypervisor
           (['ram4', 'ram2', 'warn', 'cache', 'crit'] as Tone[]).forEach((tone, j) => {
             const h = ((value(r.cells[2 + j]) ?? 0) / 100) * 5;
@@ -308,8 +308,8 @@ export function buildPlace(d: Detail, x: Extra, snap: Snapshot): World | null {
             st.box({ x: cx, y, z: cz, w: 1.7, h, d: 1.7, tone, id: `core:${i}` }, `${r.cells[0]}: đang dùng ${r.cells[1]}\nchương trình ${r.cells[2]}, kernel ${r.cells[3]}\nchờ ổ đĩa ${r.cells[4]}, ngắt ${r.cells[5]}, steal ${r.cells[6]}`);
             y += h;
           });
-          st.boxes.push({ x: cx, y: 1.1, z: cz, w: 1.8, h: 5, d: 1.8, tone: 'metal', glass: true, id: `core:${i}` });
-          st.pin(r.cells[1], cx, 6.2, cz, (r.weight ?? 0) > 90 ? 'crit' : 'name', 40);
+          st.boxes.push({ x: cx, y: foot, z: cz, w: 1.8, h: 5, d: 1.8, tone: 'store', glass: true, id: `core:${i}` });
+          if (cores.length <= 16 || (r.weight ?? 0) > 90) st.pin(`${r.cells[0]} ${r.cells[1]}`, `app ${r.cells[2]}, kernel ${r.cells[3]}`, cx, y, cz, (r.weight ?? 0) > 90 ? 'crit' : 'plain', 40 + (r.weight ?? 0) / 10, `core:${i}`);
         });
       },
     };
@@ -339,34 +339,34 @@ export function buildPlace(d: Detail, x: Extra, snap: Snapshot): World | null {
 
   if (d.kind === 'os') {
     const log14 = rows(d, 'changed').filter(r => r.at), today = dayNumber(d.taken_at), days = Array.from({ length: 14 }, (_, i) => today - 13 + i);
-    const kinds: [string, Tone, string][] = [['file', 'conf', 'file cấu hình'], ['pkg', 'data', 'gói phần mềm']];
+    const kinds: [string, Tone, string][] = [['file', 'conf', 'file cấu hình'], ['pkg', 'data', 'gói phần mềm']], said = new Map<number, string[]>();
     const time: Section = {
-      w: 32, d: 8.5,
-      draw(stg, px, pz) {
-        stg.plate('Vừa thay đổi, 14 ngày qua', px, pz, 32, 8.5, 'changed');
+      w: 32, d: 7.6,
+      draw(stg, px, pz, w, z) {
+        const base = stg.plate('Vừa thay đổi, 14 ngày qua', px, pz, w, z, 'changed'), step = (w - 1.6) / days.length;
         days.forEach((n, i) => {
-          const cx = px - 14.4 + i * 2.2, cz = pz - 1.4;
-          let y = 0.5;
+          const cx = px - w / 2 + 0.8 + (i + 0.5) * step, cz = pz + z / 2 - 4.4;
+          let y = base, all = 0;
           for (const [tag, tone, label] of kinds) {
             const c = log14.filter(r => r.tag === tag && dayNumber(r.at!) === n).length;
             if (!c) continue;
             const h = Math.min(6, 0.4 + Math.sqrt(c) * 0.62);
             stg.box({ x: cx, y, z: cz, w: 1.6, h, d: 2.6, tone, id: 'part:changed' });
-            stg.pin(String(c), cx, y + h, cz, 'name', c, undefined);
-            stg.tips.set('part:changed', `Đổi ${label}: bấm để xem từng cái`);
-            y += h;
+            said.set(n, [...(said.get(n) ?? []), `${c} ${label}`]);
+            y += h; all += c;
           }
-          stg.box({ x: cx, y: 0.5, z: cz, w: 1.9, h: 0.08, d: 2.9, tone: 'deck', line: false, id: 'part:changed' });
-          stg.text(day(n * 86400 + 43200 - 0), cx - 0.8, 0.5, pz + 1.1, 0.56, 2);
+          if (all) stg.pin(day(n * 86400 + 43200), said.get(n)!.join(', '), cx, y, cz, 'plain', Math.min(60, all), 'part:changed');
+          stg.boxes.push({ x: cx, y: base, z: cz, w: 1.8, h: 0.07, d: 2.8, tone: 'local', id: 'part:changed' });
+          stg.text(day(n * 86400 + 43200), cx - 0.8, base, cz + 1.95, 0.56, 2);
         });
       },
     };
     const recent = log14.filter(r => r.tag === 'file').slice(0, 8);
     compose(s, {
       mid: time,
-      left: [tiles('Đăng nhập SSH không được', rows(d, 'failed').map(r => known(r, 'warn', { sub: `${r.cells[1]} lần: ${short(r.cells[2], 24)}`, size: Math.min(1, (r.weight ?? 0) / 100) })), { part: 'failed', maxW: 12, cap: 6, severity: worst(d, 'failed') }), tiles('Tài khoản vào được', rows(d, 'users').map(r => known(r, r.tag === 'admin' ? 'ram3' : 'metal', { sub: r.cells[2] ? `quyền ${r.cells[2]}` : r.cells[3] || 'không có khóa SSH', size: r.tag === 'admin' ? 0.4 : 0.1 })), { part: 'users', maxW: 12 })],
-      right: [tiles('File cấu hình mới sửa', recent.map(r => known(r, 'conf', { label: base(r.cells[0]), sub: ago(r.at!, d.taken_at), size: 0.2, tip: `${r.cells[0]}\nsửa ${ago(r.at!, d.taken_at)}` })), { part: 'changed', maxW: 12, total: log14.length }), tiles('Unit đang hỏng', rows(d, 'units').map(r => known(r, 'crit', { label: r.cells[0].replace('.service', ''), sub: short(r.cells[1], 30), size: 0.3 })), { part: 'units', maxW: 12, severity: 'crit' })],
-      front: [tiles('Việc chạy theo giờ', rows(d, 'jobs').map(r => known(r, r.tag === 'timer' ? 'service' : 'conf', { label: short(r.cells[0], 34), sub: short(r.cells[1], 30), size: 0.12 })), { part: 'jobs', maxW: 40, cap: 10 })],
+      left: [tiles('Đăng nhập SSH không được', rows(d, 'failed').map(r => known(r, 'warn', { sub: `${r.cells[1]} lần: ${short(r.cells[2], 24)}`, size: Math.min(1, (r.weight ?? 0) / 100) })), { part: 'failed', maxW: 12, cap: 6, severity: worst(d, 'failed') }), tiles('Tài khoản vào được', rows(d, 'users').map(r => known(r, r.tag === 'admin' ? 'ram3' : 'metal', { sub: r.cells[2] ? `quyền ${r.cells[2]}` : r.cells[3] || 'không có khóa SSH', size: r.tag === 'admin' ? 0.2 : 0.05 })), { part: 'users', maxW: 12 })],
+      right: [tiles('File cấu hình mới sửa', recent.map(r => known(r, 'conf', { label: base(r.cells[0]), sub: ago(r.at!, d.taken_at), size: 0.05, tip: `${r.cells[0]}\nsửa ${ago(r.at!, d.taken_at)}` })), { part: 'changed', maxW: 12, total: log14.length }), tiles('Unit đang hỏng', rows(d, 'units').map(r => known(r, 'crit', { label: r.cells[0].replace('.service', ''), sub: short(r.cells[1], 30), size: 0.15 })), { part: 'units', maxW: 12, severity: 'crit' })],
+      front: [tiles('Việc chạy theo giờ', rows(d, 'jobs').map(r => known(r, r.tag === 'timer' ? 'service' : 'conf', { label: short(r.cells[0], 34), sub: short(r.cells[1], 30), size: 0.05 })), { part: 'jobs', maxW: 40, cap: 10 })],
       back: [log(d, 'kernel', 'Cảnh báo của kernel')],
     });
     return s.done();

@@ -94,6 +94,8 @@ pub struct Session {
     /// What past scans are filed under
     pub target: String,
     pub name: String,
+    /// The saved server it was opened from
+    pub profile: Option<i64>,
     pub production: bool,
     /// While it is closed this engine refuses everything that could change the server.
     gate: operate::Gate,
@@ -108,7 +110,7 @@ pub struct Session {
 impl Session {
     fn info(&self) -> Value {
         json!({
-            "id": self.id, "name": self.name, "address": self.conn.name(), "target": self.target, "user": self.conn.user(),
+            "id": self.id, "name": self.name, "profile": self.profile, "address": self.conn.name(), "target": self.target, "user": self.conn.user(),
             "root": self.conn.is_root(), "production": self.production, "operate": self.operating(), "word": self.word(), "shells": self.shells.count(), "banner": self.conn.banner,
             "via": self.conn.route.iter().rev().skip(1).rev().map(|h| h.alias.clone()).collect::<Vec<_>>(),
         })
@@ -512,6 +514,7 @@ impl Engine {
             let s = Arc::new(Session {
                 id: work::nonce(),
                 name: name.unwrap_or_else(|| conn.server().alias.clone()),
+                profile: c.profile,
                 target: conn.target(),
                 conn,
                 production: c.production,

@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { browser, page } from './lib.mjs';
+import { browser, page, pick } from './lib.mjs';
 
 const { SERVER, IDENTITY, XRAY = 'target/release/xray', DOCS = 'docs' } = process.env, b = await browser(), look = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: 'dark' };
 const p = await page(b, look), wait = ms => p.waitForTimeout(ms), shot = (q, name) => q.screenshot({ path: join(DOCS, `${name}.png`) });
@@ -17,13 +17,13 @@ await wait(3000); await shot(p, 'toan-canh');
 await to('/etc'); await shot(p, 'thu-muc');
 await home(); await to('shop-api'); await shot(p, 'container');
 await home();
-await p.getByRole('button', { name: 'Lịch sử', exact: true }).click(); await wait(2500); await shot(p, 'so-sanh');
+await pick(p, 'Việc khác', 'Lịch sử các lần quét'); await wait(2500); await shot(p, 'so-sanh');
 
 if (SERVER) {
   const x = spawn(XRAY, ['open', '--no-browser', '--no-store'], { env: { ...process.env, XRAY_DATA: mkdtempSync(join(tmpdir(), 'xray-')) } });
   const url = await new Promise(ok => x.stdout.on('data', d => { const m = String(d).match(/http\S+/); if (m) ok(m[0]); })), q = await page(b, look);
   await q.goto(url); await q.fill('#to', SERVER);
-  await q.getByRole('button', { name: /Khóa, bastion/ }).click(); await q.getByLabel('File khóa riêng').fill(IDENTITY);
+  await q.getByRole('button', { name: /Khóa riêng/ }).click(); await q.getByLabel('File khóa riêng').fill(IDENTITY);
   await q.getByRole('button', { name: 'Kết nối', exact: true }).click();
   const yes = q.getByRole('button', { name: 'Đúng máy này, nhớ lại' });
   await Promise.race([yes.waitFor().then(() => yes.click()), q.getByText('điểm sức khỏe').first().waitFor()]);

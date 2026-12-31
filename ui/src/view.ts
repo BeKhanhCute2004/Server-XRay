@@ -8,6 +8,12 @@ export function remember(k: string, v: string) {
   try { localStorage.setItem(`xray-${k}`, v); } catch { /* it asks again next time */ }
 }
 
+/** The same width as in style.css: a phone, or a window beside others. */
+const slim = () => matchMedia('(max-width: 820px)');
+export const narrow = () => slim().matches;
+/** Tells when the window becomes narrow, or wide again. */
+export const onNarrow = (f: (on: boolean) => void) => { const m = slim(), g = () => f(m.matches); m.addEventListener('change', g); return () => m.removeEventListener('change', g); };
+
 /** three.js needs WebGL 2. Asked once, on a canvas of its own that gives its place back at once. */
 export const WEBGL = (() => {
   try {

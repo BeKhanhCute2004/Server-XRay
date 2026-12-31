@@ -2,8 +2,10 @@
 //! This is best effort: it cannot recognise every secret. When in doubt it hides, because one click shows a file as it is.
 
 /// What announces a secret inside a name, once `_`, `-` and `.` are taken out.
-const WORDS: [&str; 18] = [
+const WORDS: [&str; 19] = [
     "password",
+    // The same in Vietnamese: MatKhau, mat_khau_db
+    "matkhau",
     "passwd",
     "passphrase",
     "pwd",
@@ -356,7 +358,8 @@ impl Veil {
             i = till(b, i, |c| !in_name(c));
             let (n, before) = (plain(&l[start..i]), &l[..start]);
             let head = n.ends_with("authorization") || n.ends_with("cookie");
-            let hit = announces(&n);
+            // "mat khau: x" is two words, and only the second one touches the sign.
+            let hit = announces(&n) || n == "khau" && plain(before).ends_with("mat");
             // Names that may hold something harmless as well: only what looks like a key is hidden.
             let maybe = n == "auth"
                 || n.ends_with("key")
@@ -482,6 +485,19 @@ fn shapes(l: &str, cuts: &mut Cuts) {
             Some((user, _)) => cuts.push((from + user.len() + 1, from + at)),
             None if random(&l[from..from + at]) => cuts.push((from, from + at)),
             None => {}
+        }
+    }
+    // The word for a password with all its accents, in notes people leave for each other
+    for word in ["mật khẩu", "Mật khẩu", "Mật Khẩu", "MẬT KHẨU"] {
+        for (p, _) in l.match_indices(word) {
+            let sign = till(b, p + word.len(), |c| !blank(c));
+            if matches!(b.get(sign), Some(b':' | b'=')) {
+                let from = till(b, sign + 1, |c| !blank(c) && !matches!(c, b'"' | b'\''));
+                let to = till(b, from, |c| blank(c) || b"\"',;".contains(&c));
+                if !harmless("password", &l[from..to]) {
+                    cuts.push((from, to));
+                }
+            }
         }
     }
     let run = |from: usize, more: &[u8]| till(b, from, |c| !(c.is_ascii_alphanumeric() || more.contains(&c)));
@@ -723,6 +739,12 @@ mod tests {
                 "RUN echo ~ | chpasswd",
                 "ExecStart=/usr/bin/agent --token ~ --port 80",
                 "openssl rsa -passin pass:~",
+                "mat_khau=~",
+                "  MatKhauDb: ~",
+                "<add key=\"MatKhau\" value=\"~\" />",
+                "mat khau: ~",
+                "- mật khẩu: ~ (đổi tháng 3)",
+                "Mật khẩu root = \"abc\", MẬT KHẨU = \"~\"",
             ],
             |t| line(t, &mut 0),
         );

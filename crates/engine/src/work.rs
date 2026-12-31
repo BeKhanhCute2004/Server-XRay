@@ -43,6 +43,7 @@ pub async fn scan_raw(c: &Conn, wait: u64) -> Result<String> {
     }
     let o = o?;
     let mut raw = String::from_utf8_lossy(&o.out).into_owned();
+    c.admin.store(c.windows() && raw.contains("\nadmin=1\n"), SeqCst);
     if o.cut {
         raw.push_str("\n@@CUT\n");
     } else if !whole(&o.out) {
@@ -68,7 +69,6 @@ pub async fn scan(c: &Conn, say: impl Fn(String)) -> Result<(String, Snapshot)> 
         raw = scan_raw(c, PATIENT).await?;
         s = parse(&raw)?;
     }
-    c.admin.store(c.windows() && raw.contains("\nadmin=1\n"), SeqCst);
     Ok((raw, s))
 }
 

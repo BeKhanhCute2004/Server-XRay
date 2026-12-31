@@ -42,3 +42,9 @@ fn changing(nonce: &str, vars: &str, body: &str) -> Vec<u8> {
     let head = concat!(include_str!("head.ps1"), include_str!("../look/win/look.ps1"));
     crate::unix(&format!("$W = 140; $K = '{nonce}'; $E = '{nonce} end'\n{vars}{head}{body}part done {{}}\n")).into_bytes()
 }
+
+/// A script that carries bytes from here or to here. It says itself when it is done, and keeps its own time.
+pub(crate) fn moving(nonce: &str, vars: &[(&str, &str)], body: &str) -> Vec<u8> {
+    let vars: String = vars.iter().map(|(k, v)| format!("${k} = {}\n", crate::look::win::quote(v))).collect();
+    crate::unix(&format!("$W = 60; $K = '{nonce}'; $E = '{nonce} end'\n{vars}{}{body}", include_str!("head.ps1"))).into_bytes()
+}

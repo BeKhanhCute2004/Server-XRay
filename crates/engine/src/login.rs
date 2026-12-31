@@ -105,6 +105,8 @@ struct HopMemory {
     refused: HashSet<String>,
     /// What the server accepted last time, tried first next time.
     worked: HashSet<String>,
+    /// Offers to ask its own questions and then refuses without asking any, as OpenSSH for Windows does.
+    mute: bool,
 }
 impl Memory {
     /// Forgets what the server refused, for a new try by a person.
@@ -845,9 +847,9 @@ async fn enter(
             }
         }
         // PAM first: only this way can a server ask for a code after the password.
-        if left.contains(&MethodKind::KeyboardInteractive) && wrong < 3 {
+        if left.contains(&MethodKind::KeyboardInteractive) && !d.m.mute && wrong < 3 {
             let mut r = timed(d.s.authenticate_keyboard_interactive_start(&hop.user, None)).await?;
-            let mut typed: Option<Zeroizing<String>> = None;
+            let (mut typed, mut asked): (Option<Zeroizing<String>>, bool) = (None, false);
             for _ in 0..10 {
                 if d.s.is_closed() {
                     return Ok(Entry::Dropped);
@@ -864,12 +866,17 @@ async fn enter(
                         if partial_success {
                             continue 'step;
                         }
+                        if !asked {
+                            d.m.mute = true;
+                            continue 'step;
+                        }
                         wrong += 1;
                         again = true;
                         d.m.password = None;
                         continue 'step;
                     }
                     Kbd::InfoRequest { name, instructions, prompts } => {
+                        asked |= !prompts.is_empty();
                         let answers = if prompts.is_empty() {
                             vec![]
                         } else if let Some(p) = d.m.password.clone().filter(|_| is_password(&prompts) && typed.is_none()) {

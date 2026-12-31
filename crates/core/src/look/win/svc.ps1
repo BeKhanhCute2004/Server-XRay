@@ -2,7 +2,7 @@ $q = wql $arg
 part show {
   $x = cim "SELECT Name,DisplayName,Description,State,Status,StartMode,DelayedAutoStart,ProcessId,ExitCode,ServiceSpecificExitCode,StartName,PathName,ServiceType,AcceptStop FROM Win32_Service WHERE Name='$q'"
   if (!$x) { throw (New-Object IO.FileNotFoundException "Không có service $arg") }
-  $script:one = $x; foreach ($n in 'Name', 'DisplayName', 'Description', 'State', 'StartMode', 'DelayedAutoStart', 'ProcessId', 'ExitCode', 'ServiceSpecificExitCode', 'StartName', 'PathName', 'ServiceType', 'AcceptStop') { put "$n=$($x.$n)" }
+  $script:one = $x; foreach ($n in 'Name', 'DisplayName', 'Description', 'State', 'StartMode', 'DelayedAutoStart', 'ProcessId', 'ExitCode', 'ServiceSpecificExitCode', 'StartName', 'PathName', 'ServiceType', 'AcceptStop') { put "$n=$($x.$n)" }; if (!(there $x.PathName)) { put 'Gone=1' }
   $k = key "SYSTEM\CurrentControlSet\Services\$arg"; $v = $k.GetValue('FailureActions'); if ($v) { put "FailureActions=$([BitConverter]::ToString($v))" }
   put "FailureCommand=$($k.GetValue('FailureCommand'))"; put "Trigger=$([int][bool]$k.OpenSubKey('TriggerInfo'))"
   $d = $k.OpenSubKey('Parameters'); $d = if ($d) { $d.GetValue('ServiceDll') }; if (!$d) { $d = $k.GetValue('ServiceDll') }; put "ServiceDll=$d"

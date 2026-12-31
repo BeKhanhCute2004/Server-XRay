@@ -286,38 +286,40 @@ pub(crate) fn slashes(path: &str) -> String {
 }
 
 /// What a scan is worth when the log says something nobody may miss.
-fn from_log(log: &str, findings: &mut Vec<Finding>) {
-    let mut add = |severity, penalty, title: String| findings.push(Finding { severity, penalty, title, node: None });
+fn from_log(log: &str, services: &[Service], g: &Graph, findings: &mut Vec<Finding>) {
+    let mut add = |severity, penalty, title: String, node| findings.push(Finding { severity, penalty, title, node });
     let (mut cut, mut disk, mut memory, mut hardware, mut died) = (0, 0, 0, 0, BTreeMap::<String, usize>::new());
     for l in log.lines() {
-        let f: Vec<&str> = l.splitn(6, '\t').collect();
-        let [_, _, _, from, id, said] = f[..] else { continue };
+        let f: Vec<&str> = l.splitn(7, '\t').collect();
+        let [_, _, _, from, id, _, who] = f[..] else { continue };
         match (from, id) {
             ("Microsoft-Windows-Kernel-Power", "41") | ("EventLog", "6008") => cut += 1,
             ("disk", "7" | "11" | "51") | ("Ntfs" | "Microsoft-Windows-Ntfs", "55" | "137" | "140") => disk += 1,
             ("Microsoft-Windows-Resource-Exhaustion-Detector", "2004") => memory += 1,
             ("Microsoft-Windows-WHEA-Logger", _) => hardware += 1,
-            ("Service Control Manager", "7031" | "7034") => {
-                let name = said.split("The ").nth(1).and_then(|x| x.split(" service terminated").next()).unwrap_or("Một service");
-                *died.entry(name.chars().take(60).collect()).or_default() += 1;
-            }
+            ("Service Control Manager", "7031" | "7034") if !who.is_empty() => *died.entry(who.to_string()).or_default() += 1,
             _ => {}
         }
     }
     if disk > 0 {
-        add(Severity::Crit, 20, format!("Log có {disk} lỗi đọc ghi ổ đĩa trong 24 giờ qua"));
+        add(Severity::Crit, 20, format!("Log có {disk} lỗi đọc ghi ổ đĩa trong 24 giờ qua"), None);
     }
     if hardware > 0 {
-        add(Severity::Crit, 15, format!("Windows ghi nhận {hardware} lỗi phần cứng (WHEA) trong 24 giờ qua"));
+        add(Severity::Crit, 15, format!("Windows ghi nhận {hardware} lỗi phần cứng (WHEA) trong 24 giờ qua"), None);
     }
     if memory > 0 {
-        add(Severity::Crit, 15, "Windows từng báo cạn bộ nhớ trong 24 giờ qua".into());
+        add(Severity::Crit, 15, "Windows từng báo cạn bộ nhớ trong 24 giờ qua".into(), None);
     }
     if cut > 0 {
-        add(Severity::Warn, 8, "Máy từng tắt đột ngột trong 24 giờ qua (mất điện, treo hoặc bị tắt cứng)".into());
+        add(Severity::Warn, 8, "Máy từng tắt đột ngột trong 24 giờ qua (mất điện, treo hoặc bị tắt cứng)".into(), None);
     }
-    for (name, n) in died.into_iter().take(4) {
-        add(Severity::Warn, 5, format!("Service {name} tự chết {n} lần trong 24 giờ qua"));
+    // The log knows a service by its long name. One that is down right now has been spoken of already.
+    let known = |who: &str| services.iter().find(|s| s.about == who || s.name == who);
+    for (who, n) in died.into_iter().filter(|(who, _)| known(who).is_none_or(|s| s.runs() || s.start != "Auto")).take(4) {
+        let s = known(&who);
+        let id = s.map(|s| format!("svc:{}", s.name)).filter(|id| g.nodes.contains_key(id));
+        let name = s.map_or_else(|| who.chars().take(60).collect(), |s| title(s.name));
+        add(Severity::Warn, 5, format!("Service {name} tự chết {n} lần trong 24 giờ qua"), id);
     }
 }
 
@@ -762,7 +764,7 @@ pub(crate) fn parse(raw: &str, taken_at: u64) -> Snapshot {
     groups.insert("storage".into(), status("vol"));
     host.disks.retain(|d| !d.mounts.is_empty() || d.busy_pct > 0.0);
 
-    from_log(body("log"), &mut findings);
+    from_log(body("log"), &services, &g, &mut findings);
     groups.insert("logs".into(), status("log"));
 
     let mut marks = Marks::default();

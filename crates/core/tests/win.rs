@@ -81,12 +81,25 @@ fn what_is_wrong_is_said_in_plain_words() {
     assert_eq!(found(&s, "SaoLuuSvc đặt tự chạy nhưng đang dừng").node.as_deref(), Some("svc:SaoLuuSvc"));
     // Turned off on purpose, or started by Windows only when something asks for it
     assert!(!has(&s, "svc:TatHanSvc") && !has(&s, "svc:wuauserv") && !has(&s, "svc:sppsvc"));
-    assert_eq!(found(&s, "Phần mềm kế toán tự chết 2 lần").severity, Severity::Warn);
+    // The log knows it by its long name; it is down, and that has been said once.
+    assert_eq!(s.health.findings.iter().filter(|f| f.title.contains("KeToanSvc") || f.title.contains("Phần mềm kế toán")).count(), 1);
     assert_eq!(found(&s, "tắt đột ngột").severity, Severity::Warn);
     assert_eq!(found(&s, "C:").severity, Severity::Crit);
     found(&s, "đang chờ khởi động lại");
     // One was called a moment ago, the other one long enough to say so.
     assert_eq!((d(&s, "peer:192.168.1.77", "unanswered"), has(&s, "peer:192.168.1.78")), ("1", false));
+}
+
+/// A service that is back up says nothing of its troubles by itself. The log names it by its long name, in the language of that Windows.
+#[test]
+fn a_service_that_keeps_dying_is_named() {
+    let s = parse(&ADMIN.replace("\tPhần mềm kế toán\n1798", "\tpostgresql-x64-14 - PostgreSQL Server 14\n1798"), 0);
+    let f = found(&s, "tự chết 2 lần trong 24 giờ qua");
+    assert_eq!((f.severity, f.node.as_deref()), (Severity::Warn, Some("svc:postgresql-x64-14")));
+    assert!(f.title.starts_with("Service PostgreSQL") || f.title.starts_with("Service postgresql"), "{}", f.title);
+    // One that is not on the list any more still gets its line.
+    let s = parse(&ADMIN.replace("\tPhần mềm kế toán\n1798", "\tChương trình cũ\n1798"), 0);
+    assert_eq!(found(&s, "Service Chương trình cũ tự chết 2 lần").node, None);
 }
 
 /// "Open to every address" is worth a warning only when the firewall lets every address in.

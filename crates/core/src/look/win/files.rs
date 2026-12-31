@@ -321,6 +321,13 @@ pub fn file(s: &Secs, path: &str, raw: bool, d: &mut Detail) {
         text: None,
     };
     let mut kind = "nhị phân";
+    if s.code("body") == Some(32) {
+        d.note(
+            Info,
+            "body",
+            "Một chương trình đang khóa file này nên Windows không cho ai khác đọc. Hay gặp với file dữ liệu của database và của chính Windows.",
+        );
+    }
     if s.st("body") == GOT {
         let mut l = s.get("body").trim_start_matches('\n').lines();
         let head = Line(l.next().unwrap_or("").split('\t').collect());

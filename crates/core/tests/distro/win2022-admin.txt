@@ -253,11 +253,11 @@ D:\	NTFS	161059172352	157865123840	0	1	Temporary Storage
 @@END drive 0
 
 @@XRAY log
-1798727000	2	System	Service Control Manager	7034	The Phần mềm kế toán service terminated unexpectedly.  It has done this 2 time(s).
-1798726900	2	System	Service Control Manager	7034	The Phần mềm kế toán service terminated unexpectedly.  It has done this 1 time(s).
-1798726000	1	System	Microsoft-Windows-Kernel-Power	41	The system has rebooted without cleanly shutting down first.
-1798725736	2	System	Service Control Manager	7000	The Microsoft Edge Update Service (edgeupdate) service failed to start due to the following error:  The system cannot find the file specified.
-1798725592	2	System	volmgr	46	Crash dump initialization failed!
+1798727000	2	System	Service Control Manager	7034	The Phần mềm kế toán service terminated unexpectedly.  It has done this 2 time(s).	Phần mềm kế toán
+1798726900	2	System	Service Control Manager	7034	The Phần mềm kế toán service terminated unexpectedly.  It has done this 1 time(s).	Phần mềm kế toán
+1798726000	1	System	Microsoft-Windows-Kernel-Power	41	The system has rebooted without cleanly shutting down first.	
+1798725736	2	System	Service Control Manager	7000	The Microsoft Edge Update Service (edgeupdate) service failed to start due to the following error:  The system cannot find the file specified.	Microsoft Edge Update Service (edgeupdate)
+1798725592	2	System	volmgr	46	Crash dump initialization failed!	
 
 
 @@END log 0

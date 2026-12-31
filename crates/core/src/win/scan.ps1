@@ -38,7 +38,7 @@ part svc {
   $all = key 'SYSTEM\CurrentControlSet\Services'
   foreach ($x in cim 'SELECT Name,DisplayName,State,StartMode,DelayedAutoStart,ProcessId,ExitCode,ServiceSpecificExitCode,StartName,PathName FROM Win32_Service') {
     $by = if ($x.StartMode -eq 'Auto' -and $x.State -ne 'Running') { [int][bool]$all.OpenSubKey("$($x.Name)\TriggerInfo") } else { 0 }
-    put $x.Name $x.State $x.StartMode $x.DelayedAutoStart $by $x.ProcessId $x.ExitCode $x.ServiceSpecificExitCode $x.StartName $x.PathName $x.DisplayName
+    put $x.Name $x.State $x.StartMode $x.DelayedAutoStart $by $x.ProcessId (reason $x ($x.DelayedAutoStart -or $by)) $x.ServiceSpecificExitCode $x.StartName $x.PathName $x.DisplayName
   }
 }
 part proc {
@@ -114,7 +114,9 @@ part log {
     while ($m -lt 150 -and ($e = $from.ReadEvent())) {
       $m++; $say = if ($t.ElapsedMilliseconds -lt 1500) { try { $e.FormatDescription() } catch { '' } } else { '' }
       if (!$say) { $say = @($e.Properties | Select-Object -First 6 | ForEach-Object { "$($_.Value)" }) -join ' ' }; $say = $space.Replace("$say", ' ')
-      put $e.TimeCreated $e.Level $name $e.ProviderName $e.Id $say.Substring(0, [Math]::Min(400, $say.Length))
+      # Which service it is about, by the name it carries and not by a sentence in the language of this Windows
+      $who = if ($e.ProviderName -eq 'Service Control Manager' -and $e.Properties.Count) { "$($e.Properties[0].Value)" } else { '' }
+      put $e.TimeCreated $e.Level $name $e.ProviderName $e.Id $say.Substring(0, [Math]::Min(400, $say.Length)) $who
     }
   }
 }

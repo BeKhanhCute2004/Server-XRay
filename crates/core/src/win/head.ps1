@@ -19,13 +19,13 @@ function put {
   }
   $wire.Write([string]::Join("`t", $a)); $wire.Write("`n")
 }
-# What went wrong, in Windows' own words, and as a number: 13 not allowed, 127 not there, 124 no answer in time, 1 anything else
+# What went wrong, in Windows' own words, and as a number: 13 not allowed, 127 not there, 124 no answer in time, 32 held by another program, 1 anything else
 function wrong($e) {
   $x = $e.Exception.GetBaseException(); $t = $space.Replace($x.Message, ' ').Trim(); $n = $x.HResult; $c = "$($x.NativeErrorCode)$($x.StatusCode)"
   if ($t) { $wire.Write($t); $wire.Write("`n") }
   if ($x -is [UnauthorizedAccessException] -or $x -is [Security.SecurityException] -or $n -in -2147024891, -2147217405 -or $c -match '^5$|AccessDenied') { 13 }
   elseif ($e.FullyQualifiedErrorId -match '^CommandNotFound|PathNotFound' -or $n -in -2147217394, -2147217392, -2147221164, -2147024894 -or $c -match '^(2|3|1060)$|InvalidNamespace|InvalidClass|NotFound') { 127 }
-  elseif ($n -in 262148, -2147209215 -or $t -match 'timed out|timeout' -or $x -is [TimeoutException]) { 124 } else { 1 }
+  elseif ($n -in 262148, -2147209215 -or $t -match 'timed out|timeout' -or $x -is [TimeoutException]) { 124 } elseif ($n -in -2147024864, -2147024863) { 32 } else { 1 }
 }
 function part([string]$name, [scriptblock]$do) {
   $wire.Write("`n@@$K $name`n"); $code = 0
@@ -39,3 +39,11 @@ function cim([string]$q, [string]$at = 'root/cimv2', [int]$s = 8) {
   Get-CimInstance -Namespace $at -Query $q -OperationTimeoutSec $s
 }
 function key([string]$path) { [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($path) }
+# Whether the program of a service is still there. Without quotes a path may hold spaces, and Windows tries one piece after the other.
+# Only on this machine's own drives: a dead share would hold everything up.
+function there([string]$line) {
+  $p = [Environment]::ExpandEnvironmentVariables($line).Trim(); if ($p -notmatch '^"?[a-z]:\\') { return $true }; if ($p[0] -eq '"') { return [IO.File]::Exists($p.Split('"')[1]) }
+  $x = ''; foreach ($w in $p.Split(' ')) { $x = "$x $w".Trim(); if ([IO.File]::Exists($x) -or [IO.File]::Exists("$x.exe")) { return $true } }; $false
+}
+# Why a service is down. Windows keeps no number for one whose program is gone, it only writes that in its log.
+function reason($x, $lazy) { if ($x.ExitCode -in 0, 1077 -and $x.StartMode -eq 'Auto' -and $x.State -eq 'Stopped' -and !$lazy -and !(there $x.PathName)) { 2 } else { $x.ExitCode } }

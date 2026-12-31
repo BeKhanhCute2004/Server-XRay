@@ -1,6 +1,6 @@
 //! Each file in `win/` is the raw answer of a real Windows Server 2022 to one request, shortened, with other names in it and a few troubles added.
 use xray_core::look::{plan, read, Ask, Detail, Row};
-use xray_core::GroupStatus::{Denied, Partial};
+use xray_core::GroupStatus::{Denied, Failed, Partial};
 use xray_core::Severity::{Crit, Info, Warn};
 
 macro_rules! answer {
@@ -71,6 +71,44 @@ fn a_service_that_died_says_why() {
     assert!(!all(&d).contains("SieuBiMat123") && fact(&d, "Chương trình").contains("--password=***"));
     assert_eq!(link(&d, "Chương trình"), "file:D:/KeToan/svc.exe");
     assert_eq!(d.acts.iter().map(|a| a.verb).collect::<Vec<_>>(), ["start", "disable"]);
+}
+
+/// Windows keeps no number for a service whose program is gone, so the script looks for the file itself.
+#[test]
+fn a_service_without_its_program_says_so() {
+    let was = include_str!("win/failed.txt");
+    let with = |code: &str, start: &str| {
+        let s = was.replacen("\nExitCode=1067\n", &format!("\nExitCode={code}\nGone=1\n"), 1).replacen(
+            "\nStartMode=Auto\n",
+            &format!("\nStartMode={start}\n"),
+            1,
+        );
+        assert_ne!(s, was);
+        read(&Ask { windows: true, ..Ask::new("svc:KeToanSvc") }, "xyz", s.as_bytes(), 5)
+    };
+    says(&with("0", "Auto"), Crit, "không tìm thấy file chương trình (mã 2)");
+    // Nobody waits for one that is only started by hand.
+    let d = with("0", "Manual");
+    says(&d, Warn, "File chương trình của service này không còn trên máy");
+    assert!(d.notes.iter().all(|n| n.severity != Crit));
+}
+
+/// "Không đọc được" alone helps nobody.
+#[test]
+fn a_part_that_failed_says_why() {
+    let raw = |code: i32, said: &str| {
+        let part = |name: &str, body: &str, code: i32| format!("\n@@xyz {name}\n{body}\n@@xyz end {name} {code}\n");
+        let s = part("who", "0\n1798730000 +0700\n77\nWEB01", 0)
+            + &part("self", "file\t32\t1620461211\t1797217765\t1797217765\t65536\t", 0)
+            + &part("acl", "", 0)
+            + &part("body", said, code)
+            + &part("done", "", 0);
+        read(&Ask { windows: true, ..Ask::new("file:C:/Windows/System32/config/SAM") }, "xyz", s.as_bytes(), 5)
+    };
+    let d = raw(32, "The process cannot access the file because it is being used by another process.");
+    says(&d, Info, "Một chương trình đang khóa file này");
+    assert_eq!((status(&d, "body"), d.notes.iter().filter(|n| n.part.as_deref() == Some("body")).count()), (Failed, 1));
+    says(&raw(1, "Có gì đó password=abc12345 không ổn"), Info, "Không đọc được nội dung. Server báo: Có gì đó password=*** không ổn");
 }
 
 #[test]

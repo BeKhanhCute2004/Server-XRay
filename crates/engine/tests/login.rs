@@ -41,7 +41,8 @@ fn key_file(name: &str, passphrase: Option<&str>) -> (PathBuf, PublicKey) {
 
 #[derive(Clone, Default)]
 struct Rules {
-    /// What has to succeed, in this order: "key", "password", "code", "pam" (password asked by the server, then a code)
+    /// What has to succeed, in this order: "key", "password", "code", "pam" (password asked by the server, then a code),
+    /// "windows" (a password, by a server that also offers to ask itself but never does)
     steps: Vec<&'static str>,
     keys: Vec<PublicKey>,
     max_sessions: usize,
@@ -67,6 +68,7 @@ fn methods(step: Option<&&str>) -> MethodSet {
     MethodSet::from(match step {
         Some(&"key") => &[MethodKind::PublicKey][..],
         Some(&"password") => &[MethodKind::Password][..],
+        Some(&"windows") => &[MethodKind::PublicKey, MethodKind::Password, MethodKind::KeyboardInteractive][..],
         Some(_) => &[MethodKind::KeyboardInteractive][..],
         None => &[][..],
     })
@@ -104,10 +106,13 @@ impl russh::server::Handler for Peer {
         Ok(self.step())
     }
     async fn auth_password(&mut self, _: &str, p: &str) -> Result<Auth, Self::Error> {
-        Ok(if self.is("password") && p == "dung" { self.step() } else { self.no() })
+        Ok(if (self.is("password") || self.is("windows")) && p == "dung" { self.step() } else { self.no() })
     }
     async fn auth_keyboard_interactive<'a>(&'a mut self, _: &str, _: &str, r: Option<Response<'a>>) -> Result<Auth, Self::Error> {
         let ask = |s: &'static str| Auth::Partial { name: "".into(), instructions: "".into(), prompts: vec![(s.into(), false)].into() };
+        if self.is("windows") {
+            return Ok(self.no());
+        }
         let first = if self.is("pam") { "Password: " } else { "Verification code: " };
         let Some(r) = r else { return Ok(ask(first)) };
         let r: Vec<String> = r.map(|b| String::from_utf8_lossy(&b).into_owned()).collect();
@@ -357,6 +362,21 @@ async fn a_password_asked_by_the_server_and_then_a_code() {
     let p = Person::new(&["sai", "dung", "123456"]);
     Conn::open(vec![hop(&s)], &p).await.unwrap();
     assert_eq!(p.kinds(), ["host_key", "Password:", "Password:", "Verification code:"]);
+}
+
+#[tokio::test]
+async fn a_server_that_offers_to_ask_but_never_does_still_gets_its_password() {
+    let (file, _) = key_file("not-for-windows", None);
+    let s = server(Rules { steps: vec!["windows"], ..Default::default() }, new_key(), None).await;
+    let p = Person::new(&["sai", "dung"]);
+    let c = Conn::open(vec![Hop { keys: vec![file], ..hop(&s) }], &p).await.unwrap();
+    assert_eq!(p.kinds(), ["host_key", "password", "password"]);
+    // Picked up by itself later on, with the password that worked.
+    c.close().await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(c.exec("van chay", b"", S5).await.unwrap().out, b"van chay");
+    let (c, text) = code(Conn::open(vec![hop(&s)], &Person::new(&["a", "b", "c", "d"])).await);
+    assert!(c == "refused" && text.contains("không đúng"), "{text}");
 }
 
 #[tokio::test]

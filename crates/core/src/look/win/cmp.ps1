@@ -42,7 +42,7 @@ switch ($arg) {
     part fixes { foreach ($h in cim 'SELECT HotFixID,Description FROM Win32_QuickFixEngineering') { put $h.HotFixID $h.Description } }
     part roles { $k = key 'SOFTWARE\Microsoft\ServerManager\ServicingStorage\ServerComponentCache'; if ($k) { foreach ($n in $k.GetSubKeyNames()) { if ($k.OpenSubKey($n).GetValue('InstallState') -eq 1) { put $n } } } }
   }
-  'units' { part all { $k = key 'SYSTEM\CurrentControlSet\Services'; foreach ($x in cim 'SELECT Name,DisplayName,State,StartMode,DelayedAutoStart,ProcessId,ExitCode,ServiceSpecificExitCode,StartName,PathName FROM Win32_Service') { put $x.Name $x.State $x.StartMode $x.DelayedAutoStart ([int][bool]$k.OpenSubKey("$($x.Name)\TriggerInfo")) $x.ProcessId $x.ExitCode $x.ServiceSpecificExitCode $x.StartName $x.PathName $x.DisplayName } } }
+  'units' { part all { $k = key 'SYSTEM\CurrentControlSet\Services'; foreach ($x in cim 'SELECT Name,DisplayName,State,StartMode,DelayedAutoStart,ProcessId,ExitCode,ServiceSpecificExitCode,StartName,PathName FROM Win32_Service') { put $x.Name $x.State $x.StartMode $x.DelayedAutoStart ([int][bool]$k.OpenSubKey("$($x.Name)\TriggerInfo")) $x.ProcessId (reason $x) $x.ServiceSpecificExitCode $x.StartName $x.PathName $x.DisplayName } } }
   'cron' {
     part tasks {
       $s = New-Object -ComObject Schedule.Service; $s.Connect(); $todo = New-Object Collections.Stack; $todo.Push($s.GetFolder('\'))

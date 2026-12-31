@@ -19,7 +19,7 @@ export const finish = () => { console.log(bad ? `\n${bad} chỗ sai` : '\nTất 
 export async function start(env = {}, ...args) {
   const home = `${OUT}/home`;
   rmSync(home, { recursive: true, force: true }); mkdirSync(`${home}/.ssh`, { recursive: true });
-  const e = { ...process.env, HOME: home, XDG_DATA_HOME: `${home}/data`, ...env };
+  const own = process.platform === 'win32' ? { USERPROFILE: home, XRAY_DATA: `${home}/data` } : { HOME: home, XDG_DATA_HOME: `${home}/data` }, e = { ...process.env, ...own, ...env };
   if (!env.SSH_AUTH_SOCK) delete e.SSH_AUTH_SOCK;
   const p = spawn(XRAY, ['open', '--no-browser', ...args], { env: e, stdio: ['ignore', 'pipe', 'inherit'] });
   const url = await new Promise((ok, no) => { let s = ''; p.stdout.on('data', d => { s += d; const m = s.match(/http:\S+/); if (m) ok(m[0]); }); p.on('exit', c => no(new Error(`xray thoát: ${c}`))); });
@@ -43,7 +43,7 @@ export async function api(run) {
       asked.push(r.ask);
       const a = r.ask.kind === 'host_key' ? ['save'] : answers.shift();
       if (a === undefined) { await call('cancel', { ticket: r.ticket }); throw Object.assign(new Error(`hỏi thêm: ${JSON.stringify(r.ask)}`), { asked }); }
-      r = await call('answer', { ticket: r.ticket, values: [].concat(a) });
+      r = await call('answer', { ticket: r.ticket, values: [].concat(a) }).catch(e => { throw Object.assign(e, { asked }); });
     }
     return { ...r, asked, kinds: asked.map(q => q.kind).join() };
   };

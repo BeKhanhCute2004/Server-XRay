@@ -402,6 +402,11 @@ pub fn read(ask: &Ask, nonce: &str, out: &[u8], took_ms: u64) -> Detail {
             "Server trả lời quá chậm nên có phần chưa đọc hết. Chỗ nào ghi là không có thì chưa chắc đã đúng, hãy bấm Đọc lại.",
         );
     }
+    for (id, title) in d.parts.iter().filter(|p| p.status == Failed).map(|p| (p.id.clone(), p.title.clone())).collect::<Vec<_>>() {
+        if let Some(said) = s.said(&id).filter(|_| !d.notes.iter().any(|n| n.part.as_deref() == Some(&*id))) {
+            d.note(Severity::Info, &id, format!("Không đọc được {}. Server báo: {said}", title.to_lowercase()));
+        }
+    }
     d.notes.sort_by_key(|n| std::cmp::Reverse(n.severity));
     d
 }
@@ -515,6 +520,15 @@ impl Secs {
     }
     pub fn line(&self, n: &str) -> &str {
         self.get(n).lines().next().unwrap_or("").trim()
+    }
+    /// What the server said about a part that failed, when it is clear which words belong to it.
+    fn said(&self, part: &str) -> Option<String> {
+        let words = |n: &str| Some(self.line(n)).filter(|t| !t.is_empty() && self.st(n) == Failed);
+        let one = words(part).or_else(|| {
+            let mut all = self.map.keys().filter_map(|n| words(n));
+            all.next().filter(|_| all.next().is_none())
+        })?;
+        Some(crate::redact::text(&one[..one.floor_char_boundary(300)]).0)
     }
     pub fn code(&self, n: &str) -> Option<i32> {
         self.map.get(n).and_then(|x| x.1)

@@ -151,7 +151,7 @@ fn windows(folder: Option<&str>) -> String {
         format!("Set-Location -LiteralPath {path};")
     });
     // Whether the last command went well has to be asked first, before anything here changes it.
-    let marks = "function prompt{[string]::Concat([char]27,']133;D;',[int]-not(Get-Variable ? -ValueOnly),[char]7,[char]27,']7;file:///',\
+    let marks = "function prompt{[string]::Concat([char]27,']133;D;',[int]-not(Get-Variable [?] -ValueOnly),[char]7,[char]27,']7;file:///',\
         (Get-Location).ProviderPath.Replace('\\','/'),[char]7,[char]27,']133;A',[char]7,(xray-prompt))};\
         function PSConsoleHostReadLine{[Microsoft.PowerShell.PSConsoleReadLine]::ReadLine((Get-Variable Host -ValueOnly).Runspace,\
         (Get-Variable ExecutionContext -ValueOnly));[Console]::Write([string]::Concat([char]27,']133;C',[char]7))}";

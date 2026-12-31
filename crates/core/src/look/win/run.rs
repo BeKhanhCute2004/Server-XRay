@@ -520,7 +520,12 @@ pub fn svc(s: &Secs, name: &str, d: &mut Detail) {
         d.some("Tên đầy đủ", g("DisplayName"));
     }
     d.some("Mô tả", g("Description"));
-    let failed = why(num(g("ExitCode")) as u32, num(g("ServiceSpecificExitCode")) as u32).filter(|_| pid == 0);
+    let (auto, gone) = (g("StartMode") == "Auto", g("Gone") == "1");
+    let code = Some(num(g("ExitCode")) as u32).filter(|c| !(gone && auto && matches!(c, 0 | 1077))).unwrap_or(2);
+    let failed = why(code, num(g("ServiceSpecificExitCode")) as u32).filter(|_| pid == 0);
+    if gone && code != 2 {
+        d.note(Warn, "", "File chương trình của service này không còn trên máy, nên nó không chạy lên được nữa.");
+    }
     if asked {
         let word = match g("State") {
             "Running" => "đang chạy",
@@ -541,7 +546,6 @@ pub fn svc(s: &Secs, name: &str, d: &mut Detail) {
         d.fact("Tiến trình chính", format!("{} ({pid})", x.name)).link = Some(format!("pid:{pid}"));
         d.moment("Chạy từ", x.born);
     }
-    let auto = g("StartMode") == "Auto";
     d.some("Khi bật máy", starts(g("StartMode"), g("DelayedAutoStart") == "True", g("Trigger") == "1"));
     if asked && auto && pid == 0 && failed.is_none() && g("DelayedAutoStart") != "True" && g("Trigger") != "1" {
         d.note(Warn, "log", "Service đặt tự chạy nhưng đang dừng. Có người dừng nó, hoặc nó tự thoát mà không báo lỗi.");

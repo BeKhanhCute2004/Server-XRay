@@ -198,6 +198,8 @@ Máy nào từ Server 2016 trở lên cũng có sẵn PowerShell 5.1, nên scrip
 - Script được đọc bằng `FileStream` mở trên chính đầu vào chuẩn, không dùng `[Console]::In` có sẵn. OpenSSH của Windows đưa cho chương trình một đường ống kiểu bất đồng bộ, và bộ đọc có sẵn của .NET hỏi đúng lúc ống đang trống thì chờ mãi, kể cả khi dữ liệu tới ngay sau đó. Trong mạng nội bộ hầu như không gặp vì script tới trước khi PowerShell kịp mở. Mạng chậm, script dài hay tải file lên thì kẹt. Đã dựng lại được cả hai trường hợp trên máy thật.
 - Số dòng của script được báo trước, vì phần tới sau nó trên cùng đường ống có thể là một file đang tải lên.
 - Nó cũng mời đăng nhập kiểu hỏi đáp rồi từ chối ngay. App thử một lần, biết là máy câm thì chuyển qua mật khẩu và nhớ lại để không tốn lượt thử của tài khoản.
+- Số đo CPU, RAM, ổ đĩa đọc thẳng từ `HKEY_PERFORMANCE_DATA`, theo số hiệu của từng bộ đếm nên không dính tên theo ngôn ngữ. Hỏi qua WMI thì lần đầu sau khi máy bật mất 4 tới 11 giây, làm lần quét đầu tiên kéo dài tới 40 giây; đọc thẳng mất chưa tới 0,1 giây và ra đúng những con số đó (đã đối chiếu 32 bộ đếm trên Windows Server 2022 và 2025). Đổi lại phải tự tách khối dữ liệu nhị phân, khoảng 20 dòng trong `head.ps1`.
+- `netsh http show` cũng mất vài giây ở lần đầu nên cho chạy bên cạnh ngay từ đầu, tới lượt thì lấy kết quả.
 - Nhật ký sự kiện được đọc theo giá trị, không theo câu chữ, vì câu chữ đổi theo ngôn ngữ của Windows.
 - Dung lượng thư mục đo bằng `robocopy /L`, chỉ liệt kê chứ không chép. Nhanh hơn PowerShell nhiều lần và đi được đường dẫn dài.
 - Tìm chữ dùng bộ đọc file của .NET thay cho `findstr`, vì `findstr` không đọc được UTF-16 mà log của Windows hay dùng.

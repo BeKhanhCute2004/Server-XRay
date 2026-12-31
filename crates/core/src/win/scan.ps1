@@ -1,14 +1,19 @@
-# Counters are read at the start and again at the end; the difference is the current speed. The first time anybody asks, Windows takes long
-# to get these numbers together, so that happens on the side.
-$count = {
-  $s = 8; $z = [char]9
-  foreach ($n in [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) { if ("$($n.NetworkInterfaceType)" -ne 'Loopback') { $x = $n.GetIPStatistics(); "net$z$([DateTime]::UtcNow.Ticks)$z$($x.BytesReceived)$z$($x.BytesSent)$z$($n.Name)" } }
-  foreach ($p in Get-CimInstance -Query 'SELECT ProcessId,KernelModeTime,UserModeTime FROM Win32_Process' -OperationTimeoutSec $s) { "proc$z$($p.ProcessId)$z$($p.KernelModeTime + $p.UserModeTime)" }
-  "now$z$([DateTime]::UtcNow.Ticks)"
-  foreach ($p in Get-CimInstance -Query 'SELECT Name,PercentProcessorTime,Timestamp_Sys100NS FROM Win32_PerfRawData_PerfOS_Processor' -OperationTimeoutSec $s) { "cpu$z$($p.Name)$z$($p.PercentProcessorTime)$z$($p.Timestamp_Sys100NS)" }
-  foreach ($p in Get-CimInstance -Query 'SELECT Name,DiskReadBytesPersec,DiskWriteBytesPersec,PercentIdleTime,Timestamp_Sys100NS FROM Win32_PerfRawData_PerfDisk_PhysicalDisk' -OperationTimeoutSec $s) { "disk$z$($p.Name)$z$($p.DiskReadBytesPersec)$z$($p.DiskWriteBytesPersec)$z$($p.PercentIdleTime)$z$($p.Timestamp_Sys100NS)" }
+# Counters are read at the start and again at the end; the difference is the current speed.
+function count {
+  foreach ($n in [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) { if ("$($n.NetworkInterfaceType)" -ne 'Loopback') { $x = $n.GetIPStatistics(); put 'net' ([DateTime]::UtcNow.Ticks) $x.BytesReceived $x.BytesSent $n.Name } }
+  # Each of them can be switched off or broken by itself.
+  $bad = $null
+  foreach ($do in { foreach ($p in tally 238 @(6)) { put 'cpu' $p[0] $p[1] $when } },
+    { foreach ($p in tally 230 @(784, 6)) { if ($p[1]) { put 'proc' $p[1] $p[2] } }; put 'now' $when },
+    { foreach ($p in tally 234 @(220, 222, 1482)) { put 'disk' $p[0] $p[1] $p[2] $p[3] $when } }) { try { & $do } catch { $bad = $_ } }
+  if ($bad) { throw $bad }
 }
-if ($wmi) { $side = [PowerShell]::Create(); $null = $side.AddScript($count.ToString()); $first = $side.BeginInvoke() }
+# Web ports belong to the kernel; only it knows which programs stand behind them. Its first answer takes seconds, so it gets ready on the side.
+try {
+  $i = New-Object Diagnostics.ProcessStartInfo 'netsh.exe', 'http show servicestate view=requestq'; $i.UseShellExecute = $false; $i.RedirectStandardInput = $true; $i.RedirectStandardOutput = $true
+  $web = [Diagnostics.Process]::Start($i); $web.StandardInput.Close(); $told = $web.StandardOutput.ReadToEndAsync()
+} catch { $told = $null }
+part c1 { count }; $first = [Diagnostics.Stopwatch]::StartNew()
 
 part host {
   $v = key 'SOFTWARE\Microsoft\Windows NT\CurrentVersion'; $now = Get-Date
@@ -93,10 +98,10 @@ if ($open.Count) {
     }
   }
 }
-# Web ports belong to the kernel; only it knows which programs stand behind them. A queue starts at the left edge, its programs and addresses follow.
+# A queue starts at the left edge, its programs and addresses follow.
 part http {
-  $q = @(); $urls = @()
-  foreach ($l in @(netsh http show servicestate view=requestq) + 'end') {
+  if (!$told) { throw (New-Object IO.FileNotFoundException 'Không hỏi được HTTP.sys') }; $q = @(); $urls = @()
+  foreach ($l in $told.Result.Split("`n") + 'end') {
     if ($l -match '^\S') { foreach ($u in $urls) { put $u ($q -join ' ') }; $q = @(); $urls = @() }
     elseif ($l -match '^\s+\S*:?\s*(\d+),.*\.exe\s*$') { $q += $Matches[1] } elseif ($l -match '^\s+(https?://\S+)') { $urls += $Matches[1] }
   }
@@ -146,12 +151,10 @@ part marks {
     put 'g' $name ((@($who | Select-Object -SkipLast 1)) -join ',')
   }
 }
-if ($wmi) {
-  $was = @($side.EndInvoke($first)); part c1 { foreach ($l in $was) { $wire.Write("$l`n") } }
-  $gap = 500 - ([DateTime]::UtcNow.Ticks - [long]("$(@($was) -match '^now')".Split([char]9)[1])) / 10000; if ($gap -gt 0) { Start-Sleep -Milliseconds $gap }
-  part c2 { foreach ($l in . $count) { $wire.Write("$l`n") } }
-  part ram { foreach ($m in cim 'SELECT FreeAndZeroPageListBytes,StandbyCacheNormalPriorityBytes,StandbyCacheReserveBytes,StandbyCacheCoreBytes,ModifiedPageListBytes,CommittedBytes,CommitLimit FROM Win32_PerfRawData_PerfOS_Memory') { put $m.FreeAndZeroPageListBytes ($m.StandbyCacheNormalPriorityBytes + $m.StandbyCacheReserveBytes + $m.StandbyCacheCoreBytes) $m.ModifiedPageListBytes $m.CommittedBytes $m.CommitLimit } }
-}
+$gap = 500 - $first.ElapsedMilliseconds; if ($gap -gt 0) { Start-Sleep -Milliseconds $gap }
+part c2 { count }
+# Free, standby (three queues), changed and not written yet, promised, and how much may be promised
+part ram { $m = tally 4 @(1676, 1682, 1680, 1684, 1678, 26, 30); put $m[1] ($m[2] + $m[3] + $m[4]) $m[5] $m[6] $m[7] }
 # Whoever is called and has not answered by now, more than half a second later
 if ($calls.any) { part wait { foreach ($c in tcp '=3') { if ($c.State -eq 3) { put $c.LocalAddress $c.LocalPort $c.RemoteAddress $c.RemotePort } } } }
 part done {}

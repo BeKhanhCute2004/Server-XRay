@@ -38,6 +38,29 @@ function cim([string]$q, [string]$at = 'root/cimv2', [int]$s = 8) {
   if (!$wmi) { throw (New-Object UnauthorizedAccessException 'Windows chỉ cho tài khoản trong nhóm Administrators hỏi WMI') }
   Get-CimInstance -Namespace $at -Query $q -OperationTimeoutSec $s
 }
+# What Windows counts, straight from where it keeps it. $what is the number of the thing, $want are those of its counters; they are the same on
+# every Windows. Through WMI the first question for these takes ten seconds and more on a machine that was just started. Each row is a name
+# and then the values. The number of times that belongs to an average goes by the same number as the average, here with a minus in front.
+function tally([int]$what, [int[]]$want) {
+  $b = try { [Microsoft.Win32.Registry]::PerformanceData.GetValue("$what") } catch [UnauthorizedAccessException] { throw (New-Object UnauthorizedAccessException 'Windows chỉ cho tài khoản trong nhóm Administrators hoặc Performance Monitor Users xem số đo này') }
+  $o = [BitConverter]::ToInt32($b, 24); $k = [BitConverter]::ToInt32($b, 28)
+  while ($k -gt 0 -and [BitConverter]::ToInt32($b, $o + 12) -ne $what) { $k--; $o += [BitConverter]::ToInt32($b, $o) }
+  if ($k -le 0) { throw (New-Object IO.FileNotFoundException 'Bộ đếm này của Windows đang tắt') }
+  $script:when = [BitConverter]::ToInt64($b, 72); $script:tick = [BitConverter]::ToInt64($b, 56); $script:beat = [BitConverter]::ToInt64($b, 64)
+  $c = $o + [BitConverter]::ToInt32($b, $o + 8); $at = @{}
+  for ($n = [BitConverter]::ToInt32($b, $o + 32); $n -gt 0; $n--) {
+    $id = [BitConverter]::ToInt32($b, $c + 4); if ([BitConverter]::ToInt32($b, $c + 28) -eq 0x40030402) { $id = -$id }
+    # A clock may follow under the same number as what it was read for: the first one is meant.
+    if (!$at.ContainsKey($id)) { $at[$id] = [BitConverter]::ToInt32($b, $c + 36), ([BitConverter]::ToInt32($b, $c + 32) -eq 8) }; $c += [BitConverter]::ToInt32($b, $c)
+  }
+  # A thing there is only one of has no rows, just the values.
+  $p = $o + [BitConverter]::ToInt32($b, $o + 4); $n = [BitConverter]::ToInt32($b, $o + 40); $one = $n -lt 0; if ($one) { $n = 1 }
+  for (; $n -gt 0; $n--) {
+    $who = ''; if (!$one) { $who = [Text.Encoding]::Unicode.GetString($b, $p + [BitConverter]::ToInt32($b, $p + 16), [BitConverter]::ToInt32($b, $p + 20)).TrimEnd([char]0); $p += [BitConverter]::ToInt32($b, $p) }
+    , @($who; foreach ($id in $want) { $a = $at[$id]; if (!$a) { '' } elseif ($a[1]) { [BitConverter]::ToInt64($b, $p + $a[0]) } else { [BitConverter]::ToUInt32($b, $p + $a[0]) } })
+    $p += [BitConverter]::ToInt32($b, $p)
+  }
+}
 function key([string]$path) { [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($path) }
 # Whether the program of a service is still there. Without quotes a path may hold spaces, and Windows tries one piece after the other.
 # Only on this machine's own drives: a dead share would hold everything up.

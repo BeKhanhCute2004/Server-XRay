@@ -12,6 +12,6 @@ part fw {
 }
 part proxy { foreach ($l in netsh winhttp show proxy) { put $l } }
 part listen { foreach ($c in tcp) { put $c.State $c.LocalAddress $c.LocalPort $c.RemoteAddress $c.RemotePort $c.OwningProcess } }
-part count { foreach ($k in 'TCPv4', 'TCPv6') { $x = cim "SELECT SegmentsSentPersec,SegmentsRetransmittedPersec,ConnectionFailures,ConnectionsReset FROM Win32_PerfRawData_Tcpip_$k"; put $k $x.SegmentsSentPersec $x.SegmentsRetransmittedPersec $x.ConnectionFailures $x.ConnectionsReset } }
+part count { $x = [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetTcpIPv4Statistics(); put 'TCPv4' $x.SegmentsSent $x.SegmentsResent $x.FailedConnectionAttempts $x.ResetConnections }
 part shares { foreach ($s in cim 'SELECT Name,Path,Description,Type FROM Win32_Share') { put $s.Name $s.Path $s.Type $s.Description } }
 part cache { $n = 0; foreach ($c in cim 'SELECT Entry,Data,Type,Status FROM MSFT_DNSClientCache' $sc) { if (++$n -le 200) { put $c.Entry $c.Data $c.Type $c.Status } } }

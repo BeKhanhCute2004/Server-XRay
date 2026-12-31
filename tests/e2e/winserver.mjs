@@ -55,7 +55,16 @@ try {
   const scan = async s => { const t = Date.now(), x = await call('scan', { session: s.id }); return { ...x.snapshot, info: x.session, ms: Date.now() - t }; };
   const A = await scan(a), B = await scan(b), again = await scan(a), told = x => Object.entries(x.groups).filter(g => g[1] !== 'ok').map(g => g.join(' ')).join(', ') || 'đủ cả';
   check(A.host.system === 'windows' && A.nodes.length > 30 && Object.entries(A.groups).every(([k, g]) => g === 'ok' || k === 'containers'), `quản trị (${A.info?.root}): ${A.ms} ms, lần sau ${again.ms} ms, ${A.nodes.length} chỗ, ${told(A)}`);
+  // On a machine nobody has asked anything since it started, WMI alone would take longer than this to find its counters.
+  check(A.ms < 20000, `chưa ai hỏi gì máy này từ lúc bật mà vẫn quét xong ngay lần đầu: ${A.ms} ms`);
+  for (const [k, h] of Object.entries({ 'lần đầu': A.host, 'lần sau': again.host })) check(h.cpu_pct !== null && h.core_pct.length === h.cores && h.mem_free_kb > 0 && h.mem_cache_kb > 0 && h.disks.length > 0, `${k} có đủ số đo: CPU ${h.cpu_pct}%, ${h.core_pct.length} trên ${h.cores} nhân, RAM trống ${h.mem_free_kb >> 10} MB, cache ${h.mem_cache_kb >> 10} MB, ${h.disks.length} ổ`);
   check(B.nodes.length > 10 && Object.values(B.groups).every(g => !/failed|timeout/.test(g)), `thường: ${B.ms} ms, ${B.nodes.length} chỗ, ${told(B)}`);
+  // A disk at work has to look like one: the same four megabytes again and again, straight to the disk, in a file that goes away by itself.
+  const o = '[IO.FileOptions]', load = spawn('powershell', ['-NoProfile', '-NonInteractive', '-Command', `$f = New-Object IO.FileStream('${T}\\nang.bin', [IO.FileMode]::Create, [IO.FileAccess]::Write, [IO.FileShare]::None, 4096, (${o}::WriteThrough -bor ${o}::DeleteOnClose)); $b = New-Object byte[] 4194304; $t = [Diagnostics.Stopwatch]::StartNew(); while ($t.ElapsedMilliseconds -lt 9000) { $f.Position = 0; $f.Write($b, 0, $b.Length) }; $f.Dispose()`], { env: own, stdio: 'ignore' });
+  await sleep(2500);
+  const C = (await scan(a)).host.disks.find(d => d.mounts.some(m => /^C:/.test(m))), facts = Object.fromEntries((await look(a, `disk:${C.name}`)).facts.map(f => [f.label, f.value]));
+  check(C.busy_pct > 5 && C.write_bps > 1e6 && parseInt(facts['Bận']) > 5, `ổ ${C.name} đang bị ghi liên tục: quét thấy bận ${C.busy_pct}%, ghi ${(C.write_bps / 1048576).toFixed(0)} MB/s; màn ổ đĩa: ${facts['Bận']}, ${facts['Đang ghi']}`);
+  load.kill();
   const n = id => A.nodes.find(x => x.id === id), keep = (name, x) => { if (process.env.KEEP) { mkdirSync(process.env.KEEP, { recursive: true }); writeFileSync(`${process.env.KEEP}\\${name}.json`, JSON.stringify(x)); } };
   keep('scan', { A, B });
   console.log(`       ${A.host.os} ${A.host.kernel}, điểm ${A.health.score}`); for (const f of A.health.findings) console.log(`       ${f.severity}: ${f.title}`);

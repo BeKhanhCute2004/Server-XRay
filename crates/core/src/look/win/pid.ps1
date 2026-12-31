@@ -4,7 +4,7 @@ part one {
   if (!$p) { throw (New-Object IO.FileNotFoundException "Không còn tiến trình $no") }
   $script:exe = $p.ExecutablePath
   foreach ($n in 'Name', 'ExecutablePath', 'CommandLine', 'ParentProcessId', 'SessionId', 'Priority', 'ThreadCount', 'HandleCount', 'WorkingSetSize', 'PeakWorkingSetSize', 'PrivatePageCount', 'PeakPageFileUsage', 'KernelModeTime', 'UserModeTime', 'ReadTransferCount', 'WriteTransferCount') { put "$n=$($p.$n)" }; put "CreationDate=$(stamp $p.CreationDate)"
-  $w = cim "SELECT WorkingSetPrivate FROM Win32_PerfRawData_PerfProc_Process WHERE IDProcess=$no"; put "WorkingSetPrivate=$($w.WorkingSetPrivate)"
+  try { foreach ($w in tally 230 @(784, 1478)) { if ($w[1] -eq $no) { put "WorkingSetPrivate=$($w[2])" } } } catch {}
 }
 processes; services; users @($no)
 part threads { foreach ($t in (Get-Process -Id $no).Threads) { put $t.Id "$($t.ThreadState)" $(if ("$($t.ThreadState)" -eq 'Wait') { "$($t.WaitReason)" }) ([long]$t.TotalProcessorTime.TotalMilliseconds) } }

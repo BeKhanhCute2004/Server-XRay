@@ -429,7 +429,7 @@ fn harm(l: &str) -> Option<String> {
     }
     // Programs of Windows that can do more than tell
     for (program, only) in [
-        ("netsh", &["netsh http show ", "netsh winhttp show "][..]),
+        ("netsh", &["netsh http show ", "'netsh.exe', 'http show ", "netsh winhttp show "][..]),
         ("bcdedit", &["bcdedit /enum "]),
         ("w32tm", &["w32tm /query "]),
         ("net localgroup", &["net localgroup $"]),
@@ -456,6 +456,7 @@ fn windows_scripts_only_read() {
         "[IO.File]::WriteAllText($p, 'x')",
         "Get-Process > $file",
         "netsh advfirewall set allprofiles state off",
+        "New-Object Diagnostics.ProcessStartInfo 'netsh.exe', 'http delete urlacl url=http://+:80/'",
         "net localgroup $g x /add",
         "robocopy.exe a b /MIR",
         "Restart-Computer",

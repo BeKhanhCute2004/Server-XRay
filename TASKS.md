@@ -32,6 +32,7 @@ Làm từ trên xuống. Một task chỉ được đánh dấu xong khi test, c
 - [x] M2. Đọc sâu: CPU, RAM, ổ đĩa, thư mục, file, service, tiến trình, port, mạng, máy ngoài, nhật ký sự kiện
 - [x] M3. Thao tác: service, tiến trình, sửa file, terminal
 - [ ] M4. Kiểm thật trên Windows Server 2022 và 2025
+- [ ] M5. Máy vừa bật, chưa ai hỏi gì: lần quét đầu tiên cũng phải xong ngay, không bắt chờ 40 giây
 
 ## N. Truyền file và chuyển tiếp port
 - [x] N1. Tải về (file hoặc cả thư mục), tải lên (bấm nút hoặc kéo thả), có tiến độ, dừng được, trùng tên thì hỏi, hỏng giữa chừng thì file cũ vẫn nguyên

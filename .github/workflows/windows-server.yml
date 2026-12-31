@@ -1,0 +1,56 @@
+# Uses the whole program against a real Windows Server: signing in, the scan, every view, buttons, editing, files, ports.
+# The runner is both sides at once. It is thrown away afterwards, so its accounts, services and firewall may be changed.
+name: Windows Server
+on:
+  # Only by hand, since minutes on Windows cost more. The program is built on Linux for the same reason.
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-server-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  program:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: ui/package-lock.json }
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: windows-server-${{ hashFiles('Cargo.lock') }}
+      - name: Page
+        working-directory: ui
+        run: npm ci && npm run build
+      - name: Program
+        run: |
+          rustup target add x86_64-pc-windows-gnu
+          sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 >/dev/null
+          cargo build --locked --profile quick --target x86_64-pc-windows-gnu -p xray
+      - uses: actions/upload-artifact@v7
+        with: { name: xray, path: target/x86_64-pc-windows-gnu/quick/xray.exe, retention-days: 3 }
+
+  server:
+    needs: program
+    strategy:
+      fail-fast: false
+      matrix: { system: [windows-2022, windows-2025] }
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 30
+    defaults:
+      run: { shell: pwsh }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: xray, path: program }
+      - name: Accounts, services and an SSH server
+        run: ./tests/e2e/winserver.ps1
+      - name: Everything the program can do
+        env: { XRAY: '${{ github.workspace }}\program\xray.exe', OUT: 'C:\xray-test\out' }
+        run: node tests/e2e/winserver.mjs; exit $LASTEXITCODE

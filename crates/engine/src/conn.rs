@@ -114,6 +114,18 @@ fn crowded() -> anyhow::Error {
     )
 }
 
+fn place(host: &str, port: u16) -> String {
+    if host.contains(':') {
+        format!("[{host}]:{port}")
+    } else {
+        format!("{host}:{port}")
+    }
+}
+/// Nothing listens there.
+pub fn nobody(host: &str, port: u16) -> anyhow::Error {
+    fail("refused", format!("Server không nối được tới {}: ở đó không có gì trả lời.", place(host, port)))
+}
+
 impl Conn {
     pub async fn open(route: Vec<Hop>, ask: &dyn Asker) -> Result<Conn> {
         let mut memory = Memory::default();
@@ -451,9 +463,26 @@ impl Conn {
         self.stay(command, None).await
     }
 
+    /// Whether anything answers there. OpenSSH on Windows says yes before it knows, and hangs up right after when nobody was there.
+    pub async fn answers(&self, host: &str, port: u16) -> Result<()> {
+        let mut ch = self.reach(host, port).await?;
+        let hangs_up = async {
+            loop {
+                match ch.wait().await {
+                    None | Some(ChannelMsg::Eof | ChannelMsg::Close) => return true,
+                    Some(ChannelMsg::Data { .. }) => return false,
+                    _ => {}
+                }
+            }
+        };
+        // Whoever waits for us to speak first says nothing, so silence is a good sign.
+        if self.windows() && tokio::time::timeout(Duration::from_millis(400), hangs_up).await == Ok(true) {
+            return Err(nobody(host, port));
+        }
+        Ok(())
+    }
     /// A connection the server makes for this computer, to a port of its own or to another machine.
     pub async fn reach(&self, host: &str, port: u16) -> Result<Channel<Msg>> {
-        let place = if host.contains(':') { format!("[{host}]:{port}") } else { format!("{host}:{port}") };
         let mut again = true;
         loop {
             let line = self.live().await?;
@@ -470,9 +499,11 @@ impl Conn {
                     ))
                 }
                 Ok(Err(russh::Error::ChannelOpenFailure(_))) => {
-                    return Err(fail("refused", format!("Server không nối được tới {place}: ở đó không có gì trả lời.")))
+                    return Err(nobody(host, port));
                 }
-                Err(_) => return Err(fail("timeout", format!("Server gọi {place} mà 10 giây không ai trả lời. Thường là tường lửa chặn."))),
+                Err(_) => {
+                    return Err(fail("timeout", format!("Server gọi {} mà 10 giây không ai trả lời. Thường là tường lửa chặn.", place(host, port))))
+                }
                 Ok(Err(_)) if again => {
                     again = false;
                     self.reopen(&line, &Nobody).await?;

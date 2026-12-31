@@ -128,6 +128,10 @@ Log của sshd còn có một phép thử riêng: nó phải ghi ít nhất mộ
 `/proc/net/tcp` kể cùng một chuyện với `ss`, chỉ thiếu độ trễ, lượng dữ liệu và sức chứa của hàng chờ, và đọc chậm hơn khi server có rất nhiều kết nối. Vì vậy `ss` vẫn được hỏi trước.
 Server chỉ gửi về những dòng thuộc về chỗ đang xem. App viết lại chúng đúng kiểu của `ss`, nên phần còn lại chỉ phải hiểu một định dạng. Cột nào không biết thì để trống, không ghi số 0.
 
+## Chỉ phép đo nặng mới nhường CPU
+Bản 1.0 chạy mọi lệnh với `nice -n 19`. Trên server đang kịch CPU thì lệnh đó gần như không được chia phần nào: màn RAM mất 19 giây và nhiều dòng quá giờ, đúng lúc người trực cần xem nhất.
+Một lần đọc chỉ tốn vài chục mili giây CPU nên giờ chạy ở mức bình thường, cùng màn đó còn 1,4 giây. Phép đo đi qua nhiều file (`du`, `find`, `grep -r`) thì vẫn nhường mọi việc khác.
+
 ## v2.0: cảnh 3D là mô hình trên bàn, số đo đứng ở lề
 Bản 1.0 để nhãn trôi trên từng khối, tô màu theo loại và đặt nút ở cả bốn góc nên mắt không biết nhìn đâu trước. Giờ cả server là một mô hình màu giấy trên một tấm đế, chia khu như bản vẽ kiến trúc.
 Số đo quan trọng nhất đứng thành hai cột ở lề, mỗi số có một đường mảnh dẫn tới đúng khối của nó. Khối bình thường không có màu: thấy vàng hay đỏ là chỗ cần xem, thấy xanh là thứ đang chạy hoặc đang chọn.
@@ -191,7 +195,8 @@ Một máy tự ghi tên hay địa chỉ của chính nó vào cấu hình (`--
 
 ## Windows Server: đọc bằng PowerShell 5.1 đi qua stdin, không ghi gì xuống đĩa
 Máy nào từ Server 2016 trở lên cũng có sẵn PowerShell 5.1, nên script chỉ dùng cú pháp của bản đó. App bật `powershell` với một dòng ngắn rồi gửi script qua stdin, không có file tạm, không `-EncodedCommand`, không `-ExecutionPolicy`, không base64: đó là những thứ phần mềm diệt virus hay chặn, và người canh máy nhìn vào nhật ký vẫn đọc được app đã chạy gì.
-- OpenSSH của Windows làm mất đoạn cuối của stdin khi đóng, nên script được đọc theo số dòng đã báo trước, app không bao giờ gửi dấu hết.
+- Script được đọc bằng `FileStream` mở trên chính đầu vào chuẩn, không dùng `[Console]::In` có sẵn. OpenSSH của Windows đưa cho chương trình một đường ống kiểu bất đồng bộ, và bộ đọc có sẵn của .NET hỏi đúng lúc ống đang trống thì chờ mãi, kể cả khi dữ liệu tới ngay sau đó. Trong mạng nội bộ hầu như không gặp vì script tới trước khi PowerShell kịp mở. Mạng chậm, script dài hay tải file lên thì kẹt. Đã dựng lại được cả hai trường hợp trên máy thật.
+- Số dòng của script được báo trước, vì phần tới sau nó trên cùng đường ống có thể là một file đang tải lên.
 - Nó cũng mời đăng nhập kiểu hỏi đáp rồi từ chối ngay. App thử một lần, biết là máy câm thì chuyển qua mật khẩu và nhớ lại để không tốn lượt thử của tài khoản.
 - Nhật ký sự kiện được đọc theo giá trị, không theo câu chữ, vì câu chữ đổi theo ngôn ngữ của Windows.
 - Dung lượng thư mục đo bằng `robocopy /L`, chỉ liệt kê chứ không chép. Nhanh hơn PowerShell nhiều lần và đi được đường dẫn dài.
@@ -199,13 +204,15 @@ Máy nào từ Server 2016 trở lên cũng có sẵn PowerShell 5.1, nên scrip
 - Những gì Windows tự chạy cho nó gom thành một khối. Người trực cần thấy IIS, SQL Server, PostgreSQL, không cần thấy sáu chục service có sẵn.
 - Không có nút tắt Defender, tắt tường lửa hay xóa nhật ký sự kiện. Đó là những việc phải làm có chủ ý, trong terminal, bằng chính tay mình.
 - Đường dẫn trong app viết `C:/inetpub`, lúc hiện ra thì là `C:\inetpub`. Dán kiểu nào vào ô tìm cũng được.
-- So một máy Windows với một máy Linux thì chỉ so hệ điều hành, phần cứng, port. Hai máy Windows có cùng SID (dựng từ một bản sao chưa sysprep) thì báo, vì từ bản vá tháng 8/2025 chúng không đăng nhập qua lại được với nhau nữa.
+- So một máy Windows với một máy Linux thì chỉ so hệ điều hành, phần cứng, port. Hai máy Windows có cùng SID (dựng từ một bản sao chưa sysprep) thì báo: từ các bản vá sau ngày 29/8/2025, Windows 11 24H2, 25H2 và Windows Server 2025 không cho hai máy như vậy đăng nhập qua lại bằng Kerberos hay NTLM nữa.
 - Container và Kubernetes trên Windows chưa làm: danh sách container nằm trong màn của service Docker, chưa mở terminal vào trong được.
 
 ## Truyền file đi qua chính script, không dùng SFTP
 SFTP luôn chạy bằng tài khoản đăng nhập, nên không lấy được file chỉ root đọc và không ghi được vào `/etc` dù đã dùng sudo. Có server còn tắt hẳn SFTP. App gửi một script nhỏ, server trả file ra stdout hoặc nhận file từ stdin, đi trong kết nối SSH đang có, dùng đúng quyền đang dùng.
-- Tải về không đổi gì trên server nên Chỉ xem vẫn làm được. Cả thư mục thì server nén ngay trên đường đi (`tar.gz`, trên Windows là `zip`), không tạo file tạm trên đó.
+- Tải về không đổi gì trên server nên Chỉ xem vẫn làm được. Cả thư mục thì server nén ngay trên đường đi (`tar.gz`, trên Windows là `zip`), không tạo file tạm trên đó. File `zip` do script tự ghép: bộ ghi có sẵn của .NET Framework đòi biết mình đang ở byte thứ mấy, mà đường ống thì không trả lời được câu đó. Phần nén vẫn là của `GZipStream`, script chỉ đặt nó vào khuôn của `zip`, kể cả khuôn cho file trên 4 GB.
 - Tải lên thì ghi vào một file tạm nằm cạnh, đủ từng byte mới đổi tên thành file thật. Đứt mạng, ổ đầy, bấm dừng thì file cũ vẫn nguyên và file tạm bị xóa. Ghi đè thì giữ quyền và chủ của file cũ. Chỗ nào không tạo được file tạm (chỉ có quyền ghi vào file, không có quyền trong thư mục) mới ghi thẳng.
+- Trên Windows, bấm dừng là OpenSSH giết luôn chương trình nên phần dọn dẹp cuối script không kịp chạy. Vì vậy file tạm mở bằng cờ `DeleteOnClose`: chương trình chết kiểu gì thì Windows cũng tự xóa nó. Tới đủ rồi file mới được đặt thêm một tên thứ hai (hard link), và chỉ tên đó ở lại. Ổ không có hard link (FAT) thì chép sang.
+  Cờ này phải viết bằng đúng kiểu của nó. Viết bằng chữ thì PowerShell chọn nhầm hàm dựng khác của `FileStream` và bỏ cờ đi mà không báo gì.
 - Script kết thúc bằng `exit` nằm cùng khối với phần chạy: lỡ hỏng giữa chừng thì phần còn lại của file không bao giờ bị shell đọc như lệnh. Có test gửi một file đầy lệnh `touch` để chắc điều đó.
 - File chưa tải xong mang đuôi `.part` trong Downloads, xong mới có tên thật. Trùng tên thì thêm số. Tên có ký tự Windows không cho dùng thì thay bằng gạch dưới.
 - Mỗi server mỗi chiều chỉ đi một file một lúc, và luôn chừa một đường để quét. Chưa tải lên nguyên thư mục được, app nói hãy nén lại trước.
@@ -214,6 +221,7 @@ SFTP luôn chạy bằng tài khoản đăng nhập, nên không lấy được 
 Database, trang quản trị thường chỉ nghe trong máy hoặc trong mạng kín. Bấm một nút ở màn của port, hay của máy mà server đang gọi tới, là port đó có mặt trên máy bạn, đi trong đường SSH đang có.
 - App chỉ nghe ở 127.0.0.1 nên máy khác trong mạng không dùng ké được. Đóng app hay ngắt kết nối thì port đóng theo.
 - App nối thử ngay lúc mở: không ai nghe ở đầu kia, hay server cấm chuyển tiếp, thì nói liền chứ không đợi tới lúc dùng.
+- OpenSSH của Windows nhận lời trước rồi mới đi hỏi: không ai nghe ở đầu kia thì nó mở kênh xong lại ngắt ngay. App chờ thêm 0,4 giây sau câu nhận lời đó mới coi là được.
 - Giữ nguyên số port nếu được (5432 vẫn là 5432), dưới 1024 thì cộng 8000 (80 thành 8080). Port 3389 thành 13389 vì Remote Desktop không cho nối vào 3389 của chính máy mình.
 - Trước khi nghe, app thử nối vào port đó trên máy bạn. Windows cho hai chương trình cùng nghe một port mà không báo gì, nên phải tự hỏi trước.
 - Đây là port duy nhất bản desktop mở ra, và chỉ khi bạn bấm.

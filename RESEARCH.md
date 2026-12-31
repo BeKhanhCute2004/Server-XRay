@@ -72,6 +72,15 @@ Câu hỏi: vì sao màn của v1.0 vẫn rối, và làm sao để nó trông n
 | Bóng mềm chỗ khối chạm mặt bàn là thứ làm mô hình trông thật, không phải hiệu ứng ánh sáng ([softbox](https://cdn.jsdelivr.net/npm/softbox@4.25.0/README.md)) | Bóng vẽ sẵn thành một lớp phẳng dưới mỗi khối, không tốn thêm lượt vẽ nào của card đồ họa | J3 |
 | Trình quản lý SSH mà người ta quen dùng đều có: nhóm, tìm, trạng thái, mở cả nhóm, phím số để đổi ([Oryxis](https://raw.githubusercontent.com/wilsonglasser/oryxis/main/docs/FEATURES.md)) | Đủ những thứ đó, không có tab màu và cây lồng nhiều tầng | K1, K2 |
 
-## 6. Đo trên container thật
+## 6. Windows Server làm máy đích
+
+| Phát hiện | Áp dụng | Task |
+| --- | --- | --- |
+| OpenSSH Server cài sẵn nhưng đang tắt trên Windows Server 2025, còn 2019 và 2022 phải tự thêm ([Microsoft](https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh-overview)) | README ghi cách bật cho từng bản | O2 |
+| Hai máy dựng từ cùng một bản sao chưa sysprep có chung SID. Sau các bản cập nhật từ ngày 29/8/2025, Windows 11 24H2, 25H2 và Windows Server 2025 không cho chúng đăng nhập qua lại bằng Kerberos hay NTLM ([Microsoft KB5070568](https://support.microsoft.com/help/5070568), [BornCity](https://borncity.com/win/2025/10/23/windows-11-24h2-25-h2-server-2025-sid-duplicates-cause-ntlm-kerberos-authentication-errors/)) | So hai máy Windows mà trùng SID thì báo ngay, kèm hậu quả | K4, M2 |
+| OpenSSH cho Windows mở ống đầu vào của chương trình con ở chế độ bất đồng bộ ([mã nguồn](https://github.com/PowerShell/openssh-portable/blob/latestw_all/contrib/win32/win32compat/fileio.c)). Đo trên Windows Server 2025: `[Console]::In` và `[Console]::OpenStandardInput()` của .NET Framework kẹt mãi khi hỏi lúc ống đang trống, còn `ReadFile` gọi thẳng thì chạy tốt | Đọc bằng `FileStream` mở trên đầu vào chuẩn, cho cả script lẫn file tải lên | M1, N1 |
+| Bộ ghi `zip` của .NET Framework hỏi vị trí hiện tại của đường ra, nên không ghi thẳng ra đường ống được. Đo trên Windows Server 2025: báo `Stream does not support seeking` ngay ở file đầu tiên | Script tự ghép `zip` từ phần nén của `GZipStream` | N1 |
+
+## 7. Đo trên container thật
 
 Xem bảng trong `PROGRESS.md`, mục B4.

@@ -91,8 +91,10 @@ pub fn said(raw: &[u8], nonce: &str) -> Option<(Said, usize)> {
             "kept" => Some(Said::Kept { size: number(0), more: rest.split_once(' ').map_or("", |x| x.1).into() }),
             "denied" if rest.is_empty() || rest.contains("denied") => Some(Said::No("Tài khoản này không có quyền ở đó.".into())),
             "denied" => no("Server không cho ghi vào chỗ đó"),
+            "unread" => no("Server không cho đọc chỗ đó"),
             "gone" => Some(Said::No("Không thấy chỗ đó trên server.".into())),
             "folder" => Some(Said::No("Ở đó đang có một thư mục cùng tên.".into())),
+            "fixed" => Some(Said::No("File ở đó có dấu Read-only nên không ghi đè được. Bỏ dấu bằng lệnh attrib -R rồi thử lại.".into())),
             "odd" => Some(Said::No("Đây không phải file thường nên không tải được.".into())),
             "full" => Some(Said::No(format!("Ổ đĩa trên server không đủ chỗ, chỉ còn {}.", say(number(0))))),
             "short" => {
@@ -167,6 +169,7 @@ mod tests {
         };
         assert_eq!(no("denied Permission denied"), "Tài khoản này không có quyền ở đó.");
         assert_eq!(no("denied Read-only file system"), "Server không cho ghi vào chỗ đó: Read-only file system.");
+        assert_eq!(no("unread It is being used by another process."), "Server không cho đọc chỗ đó: It is being used by another process.");
         assert!(no("full 1048576").contains("chỉ còn 1.0 MB") && no("short 0 No space left on device").contains("No space left"));
         // Words of another request, or words that are not ours, mean nothing.
         assert_eq!(said(b"\n@@n2 ready\n\n@@n1 who\n", "n1"), None);

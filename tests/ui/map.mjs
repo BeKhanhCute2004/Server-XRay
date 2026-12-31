@@ -1,39 +1,13 @@
 // The map of several servers, with real calls between them: who calls whom, what hangs, what is not open yet (tests/e2e/up.sh first).
-import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
-import { check, finish, IPS, OUT, put, sh, sleep, start } from '../e2e/lib.mjs';
+import { check, finish, hush, IPS, OUT, sleep, start, talk } from '../e2e/lib.mjs';
 import { browser, layout, page, pick, pins, visible } from './lib.mjs';
 
 const A = IPS.ubuntu2404, B = IPS.ubuntu2604, C = IPS.debian12, BOXES = ['ubuntu2404', 'ubuntu2604'];
-// PORT listens and picks up; PORT:deaf listens for one caller and never picks up; HOST:PORT:N calls and holds on, again and again when nobody answers.
-const TALK = `import socket, sys, threading, time
-held = []
-def serve(port, deaf):
-    s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("0.0.0.0", port)); s.listen(1 if deaf else 64); held.append(s)
-    while not deaf: held.append(s.accept()[0])
-def call(host, port):
-    while True:
-        s = socket.socket(); s.settimeout(60)
-        try: s.connect((host, port)); s.settimeout(None); s.recv(1)
-        except OSError: s.close(); time.sleep(1)
-def go(f, *a):
-    t = threading.Thread(target=f, args=a); t.daemon = True; t.start()
-for a in sys.argv[1:]:
-    f = a.split(":")
-    if len(f) < 3: go(serve, int(f[0]), len(f) == 2)
-time.sleep(2)
-for a in sys.argv[1:]:
-    f = a.split(":")
-    if len(f) == 3: [go(call, f[0], int(f[1])) for _ in range(int(f[2]))]
-time.sleep(600)
-`;
-const run_ = (box, name, ...args) => { sh(box, `mkdir -p /tmp/thu && ln -sf "$(command -v python3)" /tmp/thu/${name}`); execFileSync('docker', ['exec', '-d', `xe-${box}`, `/tmp/thu/${name}`, '/tmp/thu/talk.py', ...args]); };
-const hush = (box, name) => sh(box, `for p in $(pgrep -x '${name}'); do kill $p; done; true`);
-for (const x of BOXES) { sh(x, 'mkdir -p /tmp/thu'); put(x, '/tmp/thu/talk.py', TALK); }
-run_('ubuntu2604', 'cua-hang', '7070', `${C}:6379:2`);
-run_('ubuntu2604', 'ke-toan', '7443:deaf');
-run_('ubuntu2404', 'cong-vao', `${B}:7070:3`);
-run_('ubuntu2404', 'sao-luu', `${B}:7443:5`);
+talk('ubuntu2604', 'cua-hang', '7070', `${C}:6379:2`);
+talk('ubuntu2604', 'ke-toan', '7443:deaf');
+talk('ubuntu2404', 'cong-vao', `${B}:7070:3`);
+talk('ubuntu2404', 'sao-luu', `${B}:7443:5`);
 const talking = sleep(4500);
 
 const run = await start(), key = `  User root\n  IdentityFile ${OUT}/key\n`;

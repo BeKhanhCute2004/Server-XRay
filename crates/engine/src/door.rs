@@ -1,5 +1,6 @@
 //! Ports of a server, or of a machine it can reach, opened on this computer and for this computer alone.
 
+use crate::conn::nobody;
 use crate::work::nonce;
 use crate::{explain, fail, Engine, Session};
 use anyhow::Result;
@@ -49,7 +50,11 @@ impl Door {
                 self.trouble.lock().unwrap().clear();
                 let _ = near.set_nodelay(true);
                 self.open.fetch_add(1, SeqCst);
-                let _ = tokio::io::copy_bidirectional_with_sizes(&mut near, &mut far.into_stream(), 65536, 65536).await;
+                let went = tokio::io::copy_bidirectional_with_sizes(&mut near, &mut far.into_stream(), 65536, 65536).await;
+                // OpenSSH on Windows never says that nobody was there. Something was asked and nothing came back: that is how it looks.
+                if s.conn.windows() && matches!(went, Ok((1.., 0))) {
+                    *self.trouble.lock().unwrap() = explain(&nobody(&self.host, self.port)).text;
+                }
                 self.open.fetch_sub(1, SeqCst);
             }
             Err(e) => *self.trouble.lock().unwrap() = explain(&e).text,
@@ -87,9 +92,9 @@ impl Engine {
         }
         // Tried once right away: better to hear now that nobody answers there, or that the server does not allow it.
         // What listens on the server for itself alone may do so on either of its two addresses.
-        let host = match s.conn.reach(&host, w.port).await {
+        let host = match s.conn.answers(&host, w.port).await {
             Ok(_) => host,
-            Err(e) if host == "127.0.0.1" && explain(&e).code == "refused" && s.conn.reach("::1", w.port).await.is_ok() => "::1".into(),
+            Err(e) if host == "127.0.0.1" && explain(&e).code == "refused" && s.conn.answers("::1", w.port).await.is_ok() => "::1".into(),
             Err(e) => return Err(e),
         };
         let l = match w.local {

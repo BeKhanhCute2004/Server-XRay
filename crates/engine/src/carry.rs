@@ -242,7 +242,10 @@ async fn bring(s: &Session, m: &Move, script: &[u8], n: &str, folder: &Path) -> 
             fail("refused", format!("Server báo: {why}"))
         });
     };
-    let (at, code) = carry::ended(&raw, n).ok_or_else(|| fail("network", format!("Đứt giữa chừng, mới tải được {}.", bytes(part.size as f64))))?;
+    let (at, code) = carry::ended(&raw, n).ok_or_else(|| {
+        let (got, why) = (bytes(part.size as f64), aside(&err));
+        fail("network", format!("Đứt giữa chừng, mới tải được {got}.{}", if why.is_empty() { String::new() } else { format!(" Server báo: {why}") }))
+    })?;
     part.write(&raw[..at]).await?;
     m.moved(part.size);
     let (got, why) = (part.size, aside(&err));

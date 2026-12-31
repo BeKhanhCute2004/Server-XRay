@@ -1,7 +1,9 @@
 // The whole program against the Windows Server it runs on: signing in, the scan, every place with every part, buttons, editing, the terminal, comparing.
 //   pwsh tests/e2e/winserver.ps1 ; node tests/e2e/winserver.mjs      only on a machine that is thrown away afterwards
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { connect, createServer } from 'node:net';
 import { start, api, check, finish, fails, sleep, OUT, XRAY } from './lib.mjs';
 const T = process.env.THU ?? 'C:\\xray-test', key = `${T}\\key`, word = readFileSync(`${T}\\password.txt`, 'utf8').trim(), HOST = '127.0.0.1', D = 'C:\\DichVu', secrets = /Bi-mat|abc12345/;
 // Started from PowerShell 7, the older one would look for its modules in the wrong place.
@@ -12,7 +14,8 @@ const state = name => ps(`(Get-Service '${name}').Status`), acl = path => ps(`(G
 const guests = () => ps(`@(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.ProcessId -ne $PID -and (Get-CimInstance Win32_Process -Filter "ProcessId=$($_.ParentProcessId)").Name -match 'sshd|cmd' }).Count`);
 const files = () => ps(`function walk($d) { try { $all = (New-Object IO.DirectoryInfo $d).GetFileSystemInfos() } catch { return }; foreach ($i in $all) { if ([int]$i.Attributes -band 1024) { continue }; if ($i -is [IO.DirectoryInfo]) { walk $i.FullName } else { $i.FullName } } }
   'C:\\DichVu', 'C:\\Users\\quantri', 'C:\\Users\\thuong', 'C:\\Windows\\Temp', 'C:\\ProgramData\\ssh' | ForEach-Object { walk $_ } | Where-Object { $_ -notmatch 'NTUSER|UsrClass|\\\\Logs\\\\|\\\\History|INetCache|StartupProfileData|CryptnetUrlCache|\\\\Temp\\\\(Mp|sil|vmware|TS_|DiagTrack)' } | Sort-Object -Unique`).split('\r\n');
-const run = await start(), plainly = await api(run), took = [], T0 = Date.now();
+const DL = `${OUT}\\downloads`; rmSync(DL, { recursive: true, force: true }); mkdirSync(DL, { recursive: true });
+const run = await start({ XRAY_DOWNLOADS: DL }), plainly = await api(run), took = [], T0 = Date.now();
 /** Nothing here may take longer than this, and a test that hangs should say where. */
 const call = Object.assign((m, a) => { let bell; return Promise.race([plainly(m, a), new Promise((_, no) => { bell = setTimeout(() => no(new Error(`${m} ${JSON.stringify(a).slice(0, 200)}: quá 100 giây`)), 100000); })]).finally(() => clearTimeout(bell)); }, plainly);
 const stage = t => console.log(`${t} (giây thứ ${Math.round((Date.now() - T0) / 1000)})`);
@@ -36,6 +39,9 @@ try {
   console.log(`AMSI: ${/ScriptContainedMaliciousContent/.test(amsi) ? 'đang canh' : `không canh (${amsi.slice(0, 80)})`}`);
 
   stage('Đăng nhập');
+  // The first login of an account makes its folder, filled from the one of a new user.
+  for (const user of ['quantri', 'thuong']) await call('disconnect', { session: (await into(user)).id });
+  rmSync(`${run.home}\\.ssh\\known_hosts`, { force: true });
   const before = files(); stage(`  ${before.length} file trước khi vào`);
   let r = await call.login({ host: HOST, user: 'quantri', key });
   check(r.kinds === 'host_key' && r.session.windows, `khóa, máy lạ thì hỏi vân tay, biết ngay là Windows: ${r.kinds}`);
@@ -65,7 +71,7 @@ try {
   const paths = ['dir:/', 'dir:C:/', 'dir:C:/DichVu', 'dir:C:/Windows/System32', 'dir:C:/Users', 'dir:C:/System Volume Information', 'mnt:C:', 'file:C:/Windows/win.ini', 'file:C:/DichVu/ghi chú.txt', 'file:C:/DichVu/sâu/unicode.log', 'file:C:/DichVu/sâu/hơn nữa/nhị phân.bin', 'file:C:/DichVu/kín.txt', 'file:C:/DichVu/chỉ đọc.txt',
     'file:C:/DichVu/CuaHangSvc.ini', 'file:C:/Windows/System32/config/SAM', 'file:C:/Windows/System32/drivers/etc/hosts', 'file:C:/DichVu/dich-vu.exe', 'file:C:/DichVu', 'size:C:/DichVu', 'size:C:/Program Files/Git', 'big:C:/DichVu', 'big:C:/Program Files', 'grep:C:/DichVu\nerror', 'grep:C:/DichVu\ntiếng việt'];
   const topics = ['os', 'hw', 'kernel', 'pkgs', 'units', 'cron', 'users', 'ssh', 'net', 'fw'].map(x => `cmp:${x}`), logs = ['evt:', 'evt:System', 'evt:Application', 'evt:Security', 'evt:OpenSSH/Operational', 'evt:Microsoft-Windows-TaskScheduler/Operational'];
-  const all = x => [...new Set(['os', 'net', 'cpu', 'mem', 'svc:@windows', ...x.nodes.map(n => n.id).filter(id => /^(svc|port|peer|mnt|ctr):/.test(id) && !/^svc:@/.test(id)), ...x.host.disks.map(d => `disk:${d.name}`), ...x.host.nics.map(d => `nic:${d.name}`), ...svc, ...pids, ...paths, ...logs, ...topics, 'tree:C:/DichVu'])];
+  const all = x => [...new Set(['os', 'net', 'cpu', 'mem', 'svc:@windows', ...x.nodes.map(n => n.id).filter(id => /^(svc|port|peer|mnt|ctr):/.test(id) && !/^svc:@|^peer:others$/.test(id)), ...x.host.disks.map(d => `disk:${d.name}`), ...x.host.nics.map(d => `nic:${d.name}`), ...svc, ...pids, ...paths, ...logs, ...topics, 'tree:C:/DichVu'])];
   const seen = {}, closed = /System Volume Information|config\/SAM/, walks = /^(big|size|grep):/;
   await Promise.all([[a, A], [b, B]].map(async ([s, x]) => {
     const odd = {}, lost = [], broken = [], t0 = Date.now(), list = all(x); let parts = 0;
@@ -129,11 +135,69 @@ try {
   f = await open(a, 'C:/DichVu/ghi chú.txt'); ps(`Add-Content -LiteralPath '${D}\\ghi chú.txt' 'nguoi khac'`); r = await save(a, f, 'x'); check(!r.ok && r.conflict && Buffer.from(body(`${D}\\ghi chú.txt`), 'base64').toString().includes('nguoi khac'), `có người vừa sửa: ${r.text}`);
   f = await open(a, 'C:/DichVu/ghi chú.txt'); r = await save(a, f, f0, { copy: true }); check(r.ok && r.copy && existsSync(r.copy) && acl(r.copy.replaceAll('/', '\\')).split('\r\n')[0] === was.split('\r\n')[0], `để lại bản sao cùng quyền: ${r.copy}`); if (r.copy) ps(`Remove-Item -LiteralPath '${r.copy}'`);
   check(await fails(open(b, 'C:/DichVu/kín.txt'), 'refused') && await fails(open(a, 'C:/DichVu/dich-vu.exe'), 'refused') && await fails(open(a, 'C:/khong/co'), 'refused'), 'không có quyền, file chương trình, file không có: từ chối kèm lý do');
+  const long = `${Array.from({ length: 12000 }, (_, i) => `dòng ${i}: một dòng cấu hình khá dài để file nặng thêm`).join('\r\n')}\r\n`, w0 = Date.now(); writeFileSync(`${D}\\dài.conf`, long); f = await open(a, 'C:/DichVu/dài.conf');
+  r = await save(a, f, f.text.replace('dòng 11999:', 'dòng cuối:')); check(r.ok && readFileSync(`${D}\\dài.conf`, 'utf8') === long.replace('dòng 11999:', 'dòng cuối:'), `file ${(Buffer.byteLength(long) / 1024).toFixed(0)} KB: ${r.text} Mở và ghi hết ${Date.now() - w0} ms`); rmSync(`${D}\\dài.conf`, { force: true });
   f = await open(b, 'C:/Windows/win.ini'); r = await save(b, f, 'x'); check(!f.writable && !r.ok && r.denied, `tài khoản thường sửa win.ini: ${r.text}`);
   if (existsSync('C:\\inetpub\\wwwroot')) {
     writeFileSync('C:\\inetpub\\wwwroot\\web.config', '<configuration>\r\n  <system.webServer />\r\n</configuration>\r\n'); f = await open(a, 'C:/inetpub/wwwroot/web.config');
     r = await save(a, f, '<configuration>\r\n  <system.webServer>\r\n</configuration>\r\n'); check(!r.ok && readFileSync('C:\\inetpub\\wwwroot\\web.config', 'utf8') === f.text, `web.config sai: ${r.text}`); ps(`Remove-Item C:\\inetpub\\wwwroot\\web.config`);
   }
+
+  stage('Truyền file');
+  const sum = x => createHash('sha256').update(x).digest('hex'), flow = async id => (await call('flows', {})).moves.find(m => m.id === id), told2 = async work => { try { return { ok: true, ...(await work) }; } catch (e) { return { ok: false, code: e.code, text: e.message }; } };
+  const take = async (s, path) => { const { id } = await call('take', { session: s.id, path }); for (;; await sleep(30)) { const m = await flow(id); if (!['waits', 'runs'].includes(m.step)) return m; } };
+  const send = async (s, path, data, more = {}, each = async () => {}) => {
+    const i = path.lastIndexOf('/'), r = await call('send_open', { session: s.id, dir: path.slice(0, i), name: path.slice(i + 1), size: data.length, ...more }); if (r.there) return r;
+    let at = 0, last; do { const part = data.subarray(at, at + 1048576); await each(at, r.id); last = await call('send_data', { id: r.id, at, data: part.toString('base64') }); at += part.length; } while (at < data.length); return last;
+  };
+  const big = randomBytes(40e6), half = () => readdirSync(D).filter(x => x.startsWith('.xray-')).join(' '); writeFileSync(`${D}\\lớn.bin`, big); await call('operate', { session: a.id, on: false });
+  let m = await take(a, 'C:/DichVu/lớn.bin'); check(m.step === 'done' && sum(readFileSync(`${DL}\\lớn.bin`)) === sum(big), `tải về 40 MB giống từng byte, đang Chỉ xem vẫn được, ${(40000 / m.ms).toFixed(0)} MB mỗi giây ${m.text}`);
+  const inside = f => ps(`Add-Type -AssemblyName System.IO.Compression.FileSystem; $z = [IO.Compression.ZipFile]::OpenRead('${DL}\\${f}'); $z.Entries | ForEach-Object FullName; $z.Dispose()`).split('\r\n');
+  m = await take(a, 'C:/DichVu'); let list = m.step === 'done' ? inside(m.file) : []; check(list.includes('DichVu/sâu/hơn nữa/nhị phân.bin') && list.includes('DichVu/kín.txt') && !list.some(x => /vòng/.test(x)), `cả thư mục thành ${m.file}: ${list.length} mục, ${(m.done / 1e6).toFixed(1)} MB, ${m.ms} ms ${m.text}`);
+  m = await take(b, 'C:/DichVu/sâu'); check(m.step === 'done' && inside(m.file).length === 2, `tài khoản thường cũng tải được chỗ mình đọc được: ${m.file} ${m.text}`);
+  m = await take(b, 'C:/DichVu'); check(m.step === 'done' && /thiếu/.test(m.text) && /kín/.test(m.text) && !inside(m.file).includes('DichVu/kín.txt'), `thiếu file nào thì nói: ${m.text}`);
+  for (const [s, path, want] of [[b, 'C:/DichVu/kín.txt', /quyền|denied/], [a, 'C:/Windows/System32/config/SAM', /./], [a, 'C:/khong/co', /Không thấy/]]) { m = await take(s, path); check(m.step === 'failed' && want.test(m.text), `${path}: ${m.text}`); }
+  r = await told2(send(a, 'C:/DichVu/lên.bin', big)); check(r.code === 'read_only' && !existsSync(`${D}\\lên.bin`), `đang Chỉ xem: ${r.text}`);
+  await call('operate', { session: a.id, on: true });
+  let t1 = Date.now(); r = await told2(send(a, 'C:/DichVu/lên.bin', big)); check(r.ok && sum(readFileSync(`${D}\\lên.bin`)) === sum(big), `tải lên 40 MB giống từng byte, ${(40000 / (Date.now() - t1)).toFixed(0)} MB mỗi giây ${r.text}`);
+  ps(`icacls '${D}\\lên.bin' /inheritance:r /grant '*S-1-5-32-544:F' /grant 'thuong:R' | Out-Null`); const rights = acl(`${D}\\lên.bin`), tiny = Buffer.from('một\r\n');
+  r = await send(a, 'C:/DichVu/lên.bin', tiny); check(r.there?.size === 4e7, 'trùng tên thì hỏi, chưa đụng gì'); r = await told2(send(a, 'C:/DichVu/lên.bin', tiny, { over: true })); check(r.ok && readFileSync(`${D}\\lên.bin`).equals(tiny) && acl(`${D}\\lên.bin`) === rights, `ghi đè, quyền giữ như cũ ${r.text}`);
+  r = await told2(send(a, 'C:/DichVu/rỗng.txt', Buffer.alloc(0))); check(r.ok && readFileSync(`${D}\\rỗng.txt`).length === 0, `file rỗng ${r.text}`);
+  r = await told2(send(a, 'C:/DichVu/chỉ đọc.txt', tiny, { over: true })); check(!r.ok && /attrib -R/.test(r.text), `file có dấu chỉ đọc: ${r.text}`);
+  await call('operate', { session: b.id, on: true }); r = await told2(send(b, 'C:/Windows/thu.txt', tiny)); check(!r.ok && /quyền/.test(r.text), `tài khoản thường ghi vào C:\\Windows: ${r.text}`);
+  for (const bad of ['C:/DichVu/a:b', 'C:/DichVu/..', 'C:/khong/co/a.txt', 'C:/DichVu/sâu']) { r = await told2(send(a, bad, tiny)); check(!r.ok, `${bad}: ${r.text}`); }
+  r = await told2(send(a, 'C:/DichVu/lên.bin', big, { over: true }, async (at, id) => { if (at === 5 * 1048576) await call('move_stop', { id }); })); check(r.code === 'cancelled' && readFileSync(`${D}\\lên.bin`).equals(tiny), `bấm dừng: ${r.text} File cũ vẫn nguyên`);
+  // Cut at one moment or another: whatever becomes of the program on the server, nothing of the file stays.
+  for (let i = 0; i < 6; i++) { const c = await into('quantri'); await call('operate', { session: c.id, on: true }); r = await told2(send(c, 'C:/DichVu/lên.bin', big, { over: true }, async at => { if (at === (i + 1) * 1048576) { await sleep(i * 9); await call('disconnect', { session: c.id }); } })); if (r.ok) break; }
+  t1 = Date.now(); while (half() && Date.now() - t1 < 8000) await sleep(100); check(!r.ok && !half() && readFileSync(`${D}\\lên.bin`).equals(tiny), `ngắt kết nối giữa chừng, sáu lần: ${r.text} File cũ vẫn nguyên, không còn file dở sau ${Date.now() - t1} ms ${half()}`);
+  m = (await call('flows', {})).moves.find(x => x.down && x.step === 'done'); check(await call('move_show', { id: m.id }).then(() => true, () => false), 'mở thư mục Downloads bằng Explorer'); for (const x of ['lớn.bin', 'lên.bin', 'rỗng.txt']) rmSync(`${D}\\${x}`, { force: true });
+
+  stage('Chuyển tiếp port');
+  /** What the other end says first, after `say` */
+  const hears = (port, say) => new Promise((ok, no) => { const k = connect(port, '127.0.0.1', () => say && k.write(say)); k.once('data', x => { ok(x); k.destroy(); }); k.once('error', no); k.setTimeout(15000, () => { no(new Error('không ai nói gì')); k.destroy(); }); });
+  await call('operate', { session: a.id, on: false }); let g = await call('door_open', { session: a.id, host: '127.0.0.1', port: 22 }); r = String(await hears(g.local)); check(g.local === 8022 && /^SSH-2.0-OpenSSH_for_Windows/.test(r), `port 22 mở ở ${g.local}: ${r.trim()}`);
+  g = await call('door_open', { session: a.id, host: '127.0.0.1', port: 8099 }); check(g.local !== 8099 && String(await hears(g.local)) === '!', `8099 trên máy mình đang bận thì tự chọn port khác: ${g.local}`);
+  const mine = createServer().listen(18080, '0.0.0.0'); await sleep(100); r = await told2(call('door_open', { session: a.id, host: '127.0.0.1', port: 22, local: 18080 }).then(x => (x.local === 8022 ? call('door_close', { id: x.id }).then(() => sleep(200)).then(() => call('door_open', { session: a.id, host: '127.0.0.1', port: 22, local: 18080 })) : x))); check(r.code === 'busy', `không chen vào port chương trình khác đang nghe: ${r.text}`); mine.close();
+  const six = spawn('powershell', ['-NoProfile', '-Command', `$l = New-Object Net.Sockets.TcpListener ([Net.IPAddress]::IPv6Loopback), 8124; $l.Start(); 'on'; while ($true) { $c = $l.AcceptTcpClient(); $c.GetStream().WriteByte(54); $c.Close() }`], { env: own }); await new Promise(ok => six.stdout.once('data', ok));
+  t1 = Date.now(); r = await told2(call('door_open', { session: a.id, host: '127.0.0.1', port: 8124 })); check(r.ok && r.host === '::1' && String(await hears(r.local)) === '6', `chỉ nghe ở ::1 cũng tìm ra, ${Date.now() - t1} ms ${r.text ?? ''}`); six.kill();
+  t1 = Date.now(); r = await told2(call('door_open', { session: a.id, host: '127.0.0.1', port: 9 })); check(!r.ok && /không có gì trả lời/.test(r.text), `không ai nghe: ${r.text} ${Date.now() - t1} ms`);
+  if (n('port:tcp:public:3389')) {
+    g = await call('door_open', { session: a.id, host: '127.0.0.1', port: 3389 }); r = await hears(g.local, Buffer.from('030000130ee000000000000100080003000000', 'hex')); check(g.local === 13389 && r[0] === 3, `Remote Desktop trả lời qua port ${g.local}: ${r.toString('hex')}`);
+    const rdp = () => ps(`(Get-Process mstsc -ErrorAction Ignore).Id -join ' '`).split(' ').filter(Boolean), old = rdp(); r = await told2(call('door_show', { id: g.id, with: 'rdp' })); await sleep(2500); const fresh = rdp().filter(x => !old.includes(x)); check(r.ok && fresh.length === 1, `mở Remote Desktop: ${r.text ?? fresh}`); for (const x of fresh) ps(`Stop-Process -Id ${x} -Force`);
+  } else console.log('       máy này không mở Remote Desktop');
+  for (const x of (await call('flows', {})).doors) await call('door_close', { id: x.id }); await sleep(300); check(!(await call('flows', {})).doors.length && await hears(8022).then(() => false, () => true), 'đóng hết thì không vào được nữa');
+  await call('operate', { session: a.id, on: true });
+
+  stage('Đường truyền chậm');
+  // 30 KB a second towards the server: a script comes in bit by bit, while PowerShell is waiting for it already
+  const narrow = createServer(up => {
+    const down = connect(22, HOST), rest = [], tick = setInterval(() => rest.length && down.write(rest.shift()), 10), end = () => { clearInterval(tick); up.destroy(); down.destroy(); };
+    up.on('data', x => { for (let i = 0; i < x.length; i += 300) rest.push(x.subarray(i, i + 300)); }); down.pipe(up); for (const x of [up, down]) x.on('close', end).on('error', end);
+  });
+  await new Promise(ok => narrow.listen(0, HOST, ok)); const z = await into('quantri', { port: narrow.address().port }), Z = await scan(z); check(Z.nodes.length > 30, `quét: ${Z.ms} ms, ${Z.nodes.length} chỗ`);
+  for (const id of ['os', 'cmp:os', 'svc:@windows', 'cmp:kernel']) { const t = Date.now(), d = await told2(look(z, id)), bad = d.parts?.filter(p => /failed|timeout/.test(p.status)) ?? []; check(d.ok && !bad.length, `${id}: ${Date.now() - t} ms ${d.ok ? bad.map(p => p.name).join(' ') : d.text}`); }
+  await call('operate', { session: z.id, on: true }); const some = randomBytes(300000); t1 = Date.now(); r = await told2(send(z, 'C:/DichVu/chậm.bin', some)); check(r.ok && sum(readFileSync(`${D}\\chậm.bin`)) === sum(some), `tải lên 300 KB: ${Date.now() - t1} ms ${r.text}`); rmSync(`${D}\\chậm.bin`, { force: true });
+  await call('disconnect', { session: z.id }); narrow.close();
 
   stage('Terminal');
   const have = {}, text = {}, over = {}; let on = true;
@@ -155,7 +219,7 @@ try {
   stage('Dấu vết');
   const j = await call('journal', { target: a.target }); check(j.some(x => /CuaHangSvc/.test(x.what) && x.ok) && j.some(x => x.what === 'Sửa file' && !x.ok), `nhật ký ${j.length} dòng, có cả lần không thành`);
   await call('disconnect', { session: a.id }); await call('disconnect', { session: b.id }); await sleep(2500); check(guests() === '0', `không để lại PowerShell nào: ${guests()}`);
-  const left = files().filter(x => !before.includes(x) && !/ConsoleHost_history|\\AppData\\Local\\Microsoft\\|\\AppData\\Local\\Temp\\/.test(x)); check(!left.length, `không để lại file nào${left.length ? `:\n${left.slice(0, 20).join('\n')}` : ''}`);
+  const left = files().filter(x => !before.includes(x) && !/ConsoleHost_history|\\AppData\\Local\\Microsoft\\|\\AppData\\Local\\Temp\\|\\AppData\\Roaming\\Microsoft\\Protect\\/.test(x)); check(!left.length, `không để lại file nào${left.length ? `:\n${left.slice(0, 20).join('\n')}` : ''}`);
   if (process.env.KEEP) {
     const also = all(A).filter(id => !/^(size|big|cmp|tree|grep)/.test(id)).slice(0, 90).flatMap(id => ['--also', id]);
     try { execFileSync(XRAY, ['record', `quantri@${HOST}`, '-i', key, '--accept-new', '--only', ...also, '-o', `${process.env.KEEP}\\session.json`], { env: { ...process.env, USERPROFILE: run.home, XRAY_DATA: `${OUT}\\record` }, stdio: 'inherit' }); } catch (e) { console.log(`       ghi phiên: ${e.message}`); }

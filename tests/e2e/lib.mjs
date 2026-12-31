@@ -1,12 +1,18 @@
 // Starts `xray open` and speaks to it the way the page does.
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 export const XRAY = process.env.XRAY ?? 'target/release/xray', OUT = process.env.OUT ?? '/tmp/e2e';
 /** With WINE=1 the program under test is the Windows one, which sees this disk as Z: (see xray-wine.sh). */
 export const WINE = process.env.WINE === '1', here = p => p.replace(/^Z:/, '').replaceAll('\\', '/');
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 export const sh = (box, cmd) => execFileSync('docker', ['exec', `xe-${box}`, 'sh', '-c', cmd], { encoding: 'utf8' });
 export const put = (box, path, text) => execFileSync('docker', ['exec', '-i', `xe-${box}`, 'sh', '-c', `cat > '${path}'`], { input: text });
+/** A program under any name that listens and calls the way talk.py says */
+export const talk = (box, name, ...args) => {
+  sh(box, `mkdir -p /tmp/thu && ln -sf "$(command -v python3)" /tmp/thu/${name}`); put(box, '/tmp/thu/talk.py', readFileSync(new URL('talk.py', import.meta.url)));
+  execFileSync('docker', ['exec', '-d', `xe-${box}`, `/tmp/thu/${name}`, '/tmp/thu/talk.py', ...args]);
+};
+export const hush = (box, name) => sh(box, `for p in $(pgrep -x '${name}'); do kill $p; done; true`);
 /** In the order of up.sh, which hands out the addresses */
 export const IPS = Object.fromEntries(['ubuntu2404', 'ubuntu2204', 'ubuntu2004', 'ubuntu1804', 'ubuntu1604', 'debian12', 'debian11', 'debian10', 'rockylinux9', 'rockylinux8', 'centos7', 'alpine', 'openrc',
   'ubuntu2604', 'debian13', 'rockylinux10', 'amazonlinux2023', 'opensuseleap16', 'opensuseleap15'].map((n, i) => [n, `10.77.0.${11 + i}`]));

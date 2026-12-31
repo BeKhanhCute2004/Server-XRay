@@ -11,10 +11,14 @@ use std::sync::LazyLock;
 
 /// What is run on the server. The script itself travels over stdin, as text, so nothing has to be written there and nothing is hidden from
 /// whoever watches over that machine. It holds no `$`, so cmd, PowerShell and bash all hand it on unchanged, whichever of them the server uses.
-/// It says how many lines to read, since waiting for the end of the input gets stuck: OpenSSH for Windows 9.5 often loses it.
+/// It says how many lines to read, since what follows on the same line may be a file on its way to the server.
+/// -10 is the name Windows itself has for the standard input. The reader .NET keeps for it must not be used: OpenSSH hands over a pipe made for
+/// waiting in another way, so whoever asks at a moment when nothing has come yet waits for ever, even when everything arrives a moment later.
 pub fn boot(script: &[u8]) -> String {
     let lines = script.iter().filter(|b| **b == b'\n').count().max(1);
-    format!("powershell -NoProfile -NonInteractive -Command \"[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex((1..{lines}|foreach{{[Console]::In.ReadLine()}})-join[char]10)\"")
+    let utf8 = "New-Object Text.UTF8Encoding 0";
+    let stdin = "New-Object IO.FileStream (New-Object Microsoft.Win32.SafeHandles.SafeFileHandle ([IntPtr](-10)),0),1,1";
+    format!("powershell -NoProfile -NonInteractive -Command \"[Console]::OutputEncoding={utf8};[Console]::SetIn((New-Object IO.StreamReader ({stdin}),({utf8}),0,65536));iex((1..{lines}|foreach{{[Console]::In.ReadLine()}})-join[char]10)\"")
 }
 
 /// How a server introduces itself before the login: "SSH-2.0-OpenSSH_for_Windows_9.5"
@@ -46,5 +50,6 @@ fn changing(nonce: &str, vars: &str, body: &str) -> Vec<u8> {
 /// A script that carries bytes from here or to here. It says itself when it is done, and keeps its own time.
 pub(crate) fn moving(nonce: &str, vars: &[(&str, &str)], body: &str) -> Vec<u8> {
     let vars: String = vars.iter().map(|(k, v)| format!("${k} = {}\n", crate::look::win::quote(v))).collect();
-    crate::unix(&format!("$W = 60; $K = '{nonce}'; $E = '{nonce} end'\n{vars}{}{body}", include_str!("head.ps1"))).into_bytes()
+    let head = concat!(include_str!("head.ps1"), include_str!("carry.ps1"));
+    crate::unix(&format!("$W = 60; $K = '{nonce}'; $E = '{nonce} end'\n{vars}{head}{body}")).into_bytes()
 }

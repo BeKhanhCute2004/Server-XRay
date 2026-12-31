@@ -10,15 +10,20 @@ if [ "$1" = down ]; then docker rm -fv $A $B >/dev/null 2>&1 || true; exit 0; fi
 [ -x "$OUT/sshd/sshd" ] || { echo "Run up.sh first"; exit 1; }
 docker network inspect $NET >/dev/null 2>&1 || docker network create --subnet 10.77.0.0/24 $NET >/dev/null
 say() { echo "$(date +%H:%M:%S) $*"; }
-wait_for() { n=$1; shift; for i in $(seq "$n"); do "$@" >/dev/null 2>&1 && return 0; sleep 1; done; echo "Gave up on: $*"; return 1; }
+wait_for() { n=$1; shift; for try in $(seq "$n"); do "$@" >/dev/null 2>&1 && return 0; sleep 1; done; echo "Gave up on: $*"; return 1; }
 
 ip=60; for i in $A $B; do
   docker rm -fv $i >/dev/null 2>&1 || true
-  docker run -d --name $i --hostname $i --network $NET --ip 10.77.0.$ip --privileged --security-opt label=disable --tmpfs /tmp --tmpfs /run \
+  docker run -d --name $i --hostname $i --network $NET --ip 10.77.0.$ip --privileged --cgroupns private --security-opt label=disable --tmpfs /tmp --tmpfs /run -v /var \
     -e HTTP_PROXY= -e HTTPS_PROXY= -e NO_PROXY= -v "$OUT/sshd:/xsshd:ro" kindest/node:$V >/dev/null
   ip=$((ip + 1))
 done
-for i in $A $B; do wait_for 60 docker exec $i crictl version; done
+for i in $A $B; do
+  wait_for 60 docker exec $i crictl version
+  # Where nobody may lower this number, no container starts until containerd stops trying.
+  docker exec $i sh -c 'sh -c "echo -998 > /proc/self/oom_score_adj" 2>/dev/null || { sed -i "s/restrict_oom_score_adj = false/restrict_oom_score_adj = true/" /etc/containerd/config.toml; systemctl restart containerd; }'
+  wait_for 60 docker exec $i crictl version
+done
 
 # The image of a node brings most of what a cluster runs. What is missing is fetched here, under the second name where the first is out of reach.
 give() {

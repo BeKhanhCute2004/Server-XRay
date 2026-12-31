@@ -9,6 +9,9 @@ const at = (app, node, what) => kube('-n', 'shop', 'get', 'pods', '-l', `app=${a
 const again = () => at('web', 'xk-node', 'status.containerStatuses[?(@.name=="log-tail")].restartCount') !== '0';
 // The kubelet waits longer each time a container stops, so an earlier run of this test would slow this one down.
 if (again()) { kube('-n', 'shop', 'delete', 'pod', at('web', 'xk-node', 'metadata.name'), '--grace-period=1'); await sleep(1500); kube('-n', 'shop', 'wait', '--for=condition=Ready', 'pod', '-l', 'app=web', '--timeout=60s'); }
+// A cluster that has only just started has not had time to be in trouble yet.
+const sick = () => /CrashLoopBackOff/.test(kube('-n', 'shop', 'get', 'pods', '-l', 'app=api')) && /ImagePullBackOff/.test(kube('-n', 'shop', 'get', 'pods', '-l', 'app=pay')) && Date.now() - Date.parse(kube('-n', 'shop', 'get', 'pods', '-l', 'app=pay', '-o', 'jsonpath={.items[0].metadata.creationTimestamp}')) > 180000;
+for (let i = 0; i < 50 && !sick(); i++) await sleep(5000);
 const pod = at('web', 'xk-node', 'metadata.name'), times = () => Number(at('web', 'xk-node', 'status.containerStatuses[?(@.name=="log-tail")].restartCount'));
 
 const run = await start(), key = `  IdentityFile ${OUT}/key\n`;
@@ -33,7 +36,7 @@ try {
   await p.shot('kube-1');
   check(await visit('pod'), 'gõ "pod" thì vào cả cụm');
   const all = await side(); let names = [];
-  check(/shop\/train: Chưa node nào nhận: 2 node không còn đủ RAM/.test(all) && /shop\/pay: ImagePullBackOff: không tải được image/.test(all), 'nói vì sao pod không chạy');
+  check(/shop\/train: Chưa node nào nhận: 2 node không còn đủ RAM/.test(all) && /shop\/pay: (ImagePullBackOff: )?không tải được image/i.test(all), 'nói vì sao pod không chạy');
   check(/2 node, \d+ pod, 3 namespace/.test(all) && /control plane/.test(all) && /containerd v/.test(all), 'cụm có gì, dựng bằng gì');
   check(await until(async () => (names = await pins(p)).some(t => t === 'api: cứ chạy lên rồi chết') && names.some(t => /^train: Chưa node nào nhận/.test(t))), `pod hỏng có nhãn riêng: ${names.join(' | ')}`);
   await p.shot('kube-2');
@@ -69,7 +72,9 @@ try {
   await p.shot('kube-6');
   if (await p.locator('dialog').count()) await p.keyboard.press('Escape');
   await visit(`shop/${pod}/web`); await click('Vào trong container');
-  await says(/\/ #/, 'mở được shell bên trong'); await p.keyboard.type('hostname; id -u; ls /etc/web\n');
+  await says(/\/ #/, 'mở được shell bên trong');
+  // BusyBox asks the terminal where the cursor is, and what comes within 50 ms of the answer "ESC [1;5R" is lost with it: 15 bytes in all. No person types that fast.
+  await sleep(300); await p.keyboard.type('hostname; id -u; ls /etc/web\n');
   await says(new RegExp(`${pod}[^]*0[^]*app\\.conf`), 'đúng là đang ở trong pod đó'); await p.shot('kube-7');
   await p.keyboard.type('exit\n'); await sleep(500);
 

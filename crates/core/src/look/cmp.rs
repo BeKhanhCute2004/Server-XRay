@@ -9,7 +9,7 @@ use super::{bytes, num, span, words, Detail, Row, Secs, FINE, GOT};
 use crate::model::GroupStatus::{self, Denied, Failed, Partial};
 use crate::model::Severity::{Crit, Info, Warn};
 use crate::parse::{scope, unescape};
-use crate::redact;
+use crate::{kube, redact};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
 
@@ -17,13 +17,14 @@ use std::collections::{BTreeMap, HashMap};
 const HIDDEN: &str = "?";
 
 /// Name, title
-pub const TOPICS: [(&str, &str); 12] = [
+pub const TOPICS: [(&str, &str); 13] = [
     ("os", "Hệ điều hành"),
     ("hw", "Phần cứng và ổ đĩa"),
     ("kernel", "Tham số kernel"),
     ("pkgs", "Phần mềm đã cài"),
     ("units", "Service"),
     ("ctrs", "Container"),
+    ("kube", "Kubernetes"),
     ("cron", "Lịch chạy"),
     ("users", "Người dùng và quyền"),
     ("ssh", "Cách đăng nhập SSH"),
@@ -41,6 +42,7 @@ pub fn cmp(s: &Secs, topic: &str, d: &mut Detail) {
         "pkgs" => pkgs(s, d),
         "units" => units(s, d),
         "ctrs" => ctrs(s, d),
+        "kube" => kube(s, d),
         "cron" => cron(s, d),
         "users" => users(s, d),
         "ssh" => ssh(s, d),
@@ -84,7 +86,9 @@ fn sums(raw: &str) -> Vec<Row> {
         .lines()
         .filter_map(|l| {
             let [size, sum, path] = l.splitn(3, '|').collect::<Vec<_>>()[..] else { return None };
-            Some(Row::new([path.to_string(), bytes(num(size)), brief(sum)]).link(format!("file:{path}")).weight(num(size)))
+            // Without the right to read it, only its size is known.
+            let sum = if sum.is_empty() { HIDDEN.into() } else { brief(sum) };
+            Some(Row::new([path.to_string(), bytes(num(size)), sum]).link(format!("file:{path}")).weight(num(size)))
         })
         .collect();
     rows.sort_by(|a, b| a.cells[0].cmp(&b.cells[0]));
@@ -704,6 +708,257 @@ fn ctrs(s: &Secs, d: &mut Detail) {
     d.table("rest", "Mạng, volume và bản Docker", format!("{tool} network ls; {tool} volume ls; {tool} version"), st, &["Mục", "Giá trị"], rest);
 }
 
+/// Enough of YAML for the settings of a kubelet: "a:\n  b: 1\n  c:\n  - x" says ("a.b", "1") and ("a.c", "x").
+fn flat(yaml: &str) -> Vec<(String, String)> {
+    let mut on: Vec<(usize, &str)> = vec![];
+    let mut out: Vec<(String, String)> = vec![];
+    for l in yaml.lines().map(str::trim_end) {
+        let mut x = l.trim_start();
+        let mut depth = l.len() - x.len();
+        if x.is_empty() || x.starts_with(['#', '%']) || x == "---" {
+            continue;
+        }
+        // The entries of a list may stand as far left as its name does.
+        if let Some(rest) = x.strip_prefix("- ") {
+            on.retain(|p| p.0 <= depth);
+            (x, depth) = (rest.trim_start(), depth + 2);
+        }
+        on.retain(|p| p.0 < depth);
+        let name = |last: &str| on.iter().map(|p| p.1).chain([last]).filter(|p| !p.is_empty()).collect::<Vec<_>>().join(".");
+        let clean = |v: &str| v.trim().trim_matches(['"', '\'']).to_string();
+        match x.split_once(": ").or_else(|| x.strip_suffix(':').map(|k| (k, ""))) {
+            Some((k, "")) => on.push((depth, k)),
+            Some((k, v)) => out.push((name(k), clean(v))),
+            None => out.push((name(""), clean(x))),
+        }
+    }
+    gather(out)
+}
+
+/// A node of a Kubernetes cluster. Which pods the scheduler has put on it is chance, so only what every node has must be alike.
+fn kube(s: &Secs, d: &mut Detail) {
+    let here = !s.line("here").is_empty();
+    let st = |x: GroupStatus| if here { x } else { GroupStatus::Missing };
+    let cri: HashMap<&str, &str> = s.get("cri").lines().filter_map(|l| l.split_once(':')).map(|(k, v)| (k, v.trim())).collect();
+    let tool = if s.line("cri").is_empty() { "crictl" } else { s.line("cri") };
+    let mut node = s.good("node").lines();
+    let mut json = || serde_json::from_str::<Value>(node.next().unwrap_or("")).unwrap_or_default();
+    let (labels, taints, closed) = (json(), json(), json());
+    let range = node.next().unwrap_or("").to_string();
+    let room: Value = serde_json::from_str(node.next().unwrap_or("")).unwrap_or_default();
+    let t = |x: &Value| x.as_str().map(String::from).unwrap_or_else(|| if x.is_null() { String::new() } else { x.to_string() });
+    let knows = labels.is_object();
+    let files = sums(s.get("files"));
+    let args: Vec<&str> = s.get("args").lines().collect();
+    let master = files.iter().any(|r| r.cells[0].ends_with("/kube-apiserver.yaml"))
+        || labels.as_object().is_some_and(|l| l.contains_key("node-role.kubernetes.io/control-plane"))
+        || args.first().is_some_and(|a| a.contains("k3s") || a.contains("rke2")) && args.contains(&"server");
+    let memory = kube::amount(&t(&room["memory"]));
+    let mut nets: Vec<&str> = s.get("cni").lines().filter_map(|l| l.rsplit('"').nth(1)).collect();
+    nets.dedup();
+    let rows = vec![
+        ("Bản kubelet", s.line("version").trim_start_matches("Kubernetes ").to_string(), ""),
+        ("Bản kubeadm", s.line("kubeadm").to_string(), ""),
+        ("Chạy container bằng", [cri.get("RuntimeName"), cri.get("RuntimeVersion")].into_iter().flatten().copied().collect::<Vec<_>>().join(" "), ""),
+        (
+            "Vai trò",
+            if !here {
+                ""
+            } else if master {
+                "control plane"
+            } else {
+                "worker"
+            }
+            .into(),
+            "",
+        ),
+        ("Mạng của pod (CNI)", nets.join(", "), ""),
+        (
+            "Nhận pod mới",
+            if !knows {
+                ""
+            } else if closed == Value::Bool(true) {
+                "không, đang bị cordon"
+            } else {
+                "có"
+            }
+            .into(),
+            "",
+        ),
+        ("Số pod tối đa", t(&room["pods"]), ""),
+        ("CPU chia cho pod", t(&room["cpu"]), "auto"),
+        ("RAM chia cho pod", if memory > 0.0 { bytes(memory) } else { String::new() }, "auto"),
+        ("Dải địa chỉ của pod", range, "own"),
+    ];
+    facts(d, "sys", "Thông tin chung", "kubelet --version; crictl version", st(GOT), rows);
+
+    // What only one machine can be called, wherever it is set
+    let own =
+        |k: &str| ["node-ip", "node-external-ip", "hostname-override", "node-name", "provider-id", "providerID"].contains(&k.trim_start_matches('-'));
+    let (path, conf) = s.get("conf").split_once('\n').unwrap_or(("", ""));
+    let conf = if s.st("conf") == GOT { flat(conf) } else { vec![] };
+    let mut set: Vec<(String, String)> = conf.into_iter().filter(|x| !["kind", "apiVersion"].contains(&x.0.as_str())).collect();
+    let from = set.len();
+    let mut rest = args.iter().skip(1).peekable();
+    let mut flags = vec![];
+    while let Some(a) = rest.next().filter(|a| !a.is_empty()) {
+        if !a.starts_with('-') {
+            continue;
+        }
+        let (k, v) = match a.split_once('=') {
+            Some((k, v)) => (k, v.to_string()),
+            None => (*a, rest.next_if(|n| !n.starts_with('-') && !n.is_empty()).map_or("có".into(), |v| v.to_string())),
+        };
+        flags.push((k.to_string(), v));
+    }
+    set.extend(gather(flags));
+    let rows = set.iter().enumerate().map(|(i, (k, v))| {
+        let r = secret_row(k, v);
+        let r = if i < from { r.link(format!("file:{path}")) } else { r };
+        if own(k) {
+            r.tag("own")
+        } else {
+            r
+        }
+    });
+    // k3s needs no file of its own, so that there is none says nothing. But whoever may not look inside the folder sees none either.
+    let how = if path.is_empty() && !s.root {
+        Partial
+    } else if path.is_empty() || s.st("conf") == GOT {
+        GOT
+    } else {
+        s.st("conf")
+    };
+    d.table(
+        "kubelet",
+        "Cấu hình kubelet",
+        format!("cat {}", if path.is_empty() { "/var/lib/kubelet/config.yaml" } else { path }),
+        st(how),
+        &["Mục", "Giá trị"],
+        rows.collect(),
+    );
+
+    let mut rows: Vec<Row> = labels
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(k, v)| {
+            let mine = ["/hostname", "/instance-id", "/internal-ip", "/node-name"].iter().any(|e| k.ends_with(e));
+            Row::new([k.clone(), if t(v).is_empty() { "có".into() } else { t(v) }]).tag(if mine { "own" } else { "" })
+        })
+        .collect();
+    let taint = |x: &Value| {
+        (format!("Taint {}", t(&x["key"])), [t(&x["value"]), t(&x["effect"])].into_iter().filter(|v| !v.is_empty()).collect::<Vec<_>>().join(", "))
+    };
+    rows.extend(gather(taints.as_array().into_iter().flatten().map(taint)).into_iter().map(|(k, v)| Row::new([k, v])));
+    let asked = !s.line("keys").is_empty();
+    let how = if knows {
+        GOT
+    } else if asked {
+        s.st("node")
+    } else if s.root {
+        GroupStatus::Missing
+    } else {
+        Denied
+    };
+    if here && asked && !knows {
+        d.note(Warn, "node", format!("API của cụm không trả lời node này: {}", redact::args(s.get("node").lines().last().unwrap_or(""))));
+    }
+    d.table("node", "Nhãn và taint của node", "kubectl get node -o json", st(how), &["Nhãn", "Giá trị"], rows);
+
+    let closed: Vec<&str> = s.get("shut").lines().filter(|l| !l.is_empty()).collect();
+    if !closed.is_empty() {
+        d.note(Info, "files", format!("Không được xem bên trong {}.", closed.join(", ")));
+    }
+    let how = if closed.is_empty() { GOT } else { Partial };
+    d.table("files", "File cấu hình của node", "sha256sum /etc/kubernetes/manifests/* /etc/cni/net.d/*", st(how), &["File", "Cỡ", "Nội dung"], files);
+
+    let k = kube::read(s.get("pods"));
+    let list = |kind: &'static str| s.get("pods").lines().filter_map(move |l| l.strip_prefix(kind)?.split_once('|')).collect::<Vec<_>>();
+    let builds = list("img|");
+    let sizes: HashMap<&str, &str> = list("size|").into_iter().collect();
+    let owners: HashMap<(&str, &str), &str> = s
+        .good("owners")
+        .lines()
+        .filter_map(|l| if let [ns, pod, kind] = l.split('|').collect::<Vec<_>>()[..] { Some(((ns, pod), kind)) } else { None })
+        .filter(|x| !x.1.is_empty())
+        .collect();
+    let mut told = std::collections::HashSet::new();
+    let shown: Vec<&kube::Boxed> = k.boxes.iter().filter(|b| !b.done(s.now)).filter(|b| told.insert((&b.ns, &b.pod, &b.name))).collect();
+    let name = s.line("name");
+    let names = kube::names(&shown, name);
+    let roams = |ns: &str, pod: &str| owners.get(&(ns, pod)).map_or_else(|| kube::roams(pod, name), |kind| !matches!(*kind, "DaemonSet" | "Node"));
+    let tag = |ns: &str, pod: &str| if roams(ns, pod) { "idle" } else { "" };
+    let mut rows: Vec<Row> = shown
+        .iter()
+        .map(|b| {
+            let what = &names[&(b.ns.clone(), b.pod.clone(), b.name.clone())].0;
+            let (state, bad) = match b.told(s.now).0 {
+                "running" => ("đang chạy", false),
+                "restarting" => ("cứ chạy lên rồi chết", true),
+                "exited" => ("đã dừng", false),
+                "created" => ("đã tạo, chưa chạy", false),
+                _ => (HIDDEN, false),
+            };
+            let build = b
+                .image
+                .contains(':')
+                .then(|| builds.iter().find(|x| x.1.trim_start_matches("docker.io/").trim_start_matches("library/") == b.image))
+                .flatten();
+            let image = if b.image.is_empty() {
+                HIDDEN.into()
+            } else if build.is_some() {
+                b.image.clone()
+            } else {
+                brief(&b.image)
+            };
+            Row::new([
+                format!("{}/{what}", b.ns),
+                image,
+                if k.heard { build.map_or(String::new(), |x| brief(x.0)) } else { HIDDEN.into() },
+                state.into(),
+            ])
+            .link(format!("ctr:{}/{}/{}", b.ns, b.pod, b.name))
+            .sev(if bad { Crit } else { FINE })
+            .tag(tag(&b.ns, &b.pod))
+        })
+        .collect();
+    rows.extend(k.empty.iter().map(|(ns, pod, _)| {
+        Row::new([format!("{ns}/{}", kube::app(pod, name).0), HIDDEN.into(), HIDDEN.into(), "chưa chạy được container nào".into()])
+            .tag(tag(ns, pod))
+            .sev(Warn)
+    }));
+    rows.sort_by(|a, b| a.cells.cmp(&b.cells));
+    let how = if k.heard {
+        GOT
+    } else if s.root {
+        GroupStatus::Missing
+    } else {
+        Partial
+    };
+    d.table("load", "Pod đang chạy trên node", format!("{tool} ps -a"), st(how), &["Pod", "Image", "Bản image", "Trạng thái"], rows);
+    let mut rows: Vec<Row> = builds
+        .iter()
+        .filter(|x| !x.1.contains("<none>"))
+        .map(|(id, name)| Row::new([name.to_string(), brief(id), sizes.get(id).copied().unwrap_or("").to_string()]).tag("idle"))
+        .collect();
+    rows.sort_by(|a, b| a.cells[0].cmp(&b.cells[0]));
+    d.table(
+        "images",
+        "Image đã tải về",
+        format!("{tool} images"),
+        st(if k.heard {
+            GOT
+        } else if s.root {
+            GroupStatus::Missing
+        } else {
+            Denied
+        }),
+        &["Image", "Bản", "Cỡ"],
+        rows,
+    );
+}
+
 fn cron(s: &Secs, d: &mut Detail) {
     let jobs = s.get("cron").lines().filter_map(|l| {
         let (file, line) = l.split_once(':')?;
@@ -1070,4 +1325,27 @@ pub fn tree(s: &Secs, path: &str, d: &mut Detail) {
         d.note(Info, "tree", format!("{unread} file chỉ so được cỡ, vì quá lớn, không được phép đọc, hoặc đọc không kịp."));
     }
     d.table("tree", "File và thư mục", command, if cut || shut > 0 { Partial } else { s.st("tree") }, &HEAD, rows);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settings_of_a_kubelet_are_named_by_their_way_down() {
+        let got = flat("---\n# của mình\nkind: X\nauth:\n  anonymous:\n    enabled: false\ndns:\n- 10.96.0.10\n- 10.96.0.11\nhard:\n  nodefs.available: \"0%\"\nmirrors:\n  - host: a.b:5000\n    tls: true\nend: unix:///run/x.sock\n");
+        let got: Vec<String> = got.into_iter().map(|(k, v)| format!("{k}={v}")).collect();
+        assert_eq!(
+            got,
+            [
+                "kind=X",
+                "auth.anonymous.enabled=false",
+                "dns=10.96.0.10, 10.96.0.11",
+                "hard.nodefs.available=0%",
+                "mirrors.host=a.b:5000",
+                "mirrors.tls=true",
+                "end=unix:///run/x.sock"
+            ]
+        );
+    }
 }

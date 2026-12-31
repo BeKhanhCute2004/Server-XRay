@@ -1,0 +1,212 @@
+
+@@xyz who
+0
+1798724069 +0000
+8944
+
+@@xyz end who 0
+
+@@xyz cri
+crictl
+Version:  0.1.0
+RuntimeName:  containerd
+RuntimeVersion:  v2.1.3
+RuntimeApiVersion:  v1
+
+@@xyz end cri 0
+
+@@xyz kind
+kubeadm
+
+@@xyz end kind 0
+
+@@xyz version
+Kubernetes v1.34.0
+
+@@xyz end version 0
+
+@@xyz unit
+NRestarts=0
+ExecMainStartTimestamp=Thu 2026-12-31 12:32:15 UTC
+Id=kubelet.service
+LoadState=loaded
+ActiveState=active
+SubState=running
+
+NRestarts=0
+ExecMainStartTimestamp=
+Id=k3s.service
+LoadState=not-found
+ActiveState=inactive
+SubState=dead
+
+NRestarts=0
+ExecMainStartTimestamp=
+Id=k3s-agent.service
+LoadState=not-found
+ActiveState=inactive
+SubState=dead
+
+NRestarts=0
+ExecMainStartTimestamp=
+Id=rke2-server.service
+LoadState=not-found
+ActiveState=inactive
+SubState=dead
+
+NRestarts=0
+ExecMainStartTimestamp=
+Id=rke2-agent.service
+LoadState=not-found
+ActiveState=inactive
+SubState=dead
+
+NRestarts=0
+ExecMainStartTimestamp=
+Id=snap.microk8s.daemon-kubelite.service
+LoadState=not-found
+ActiveState=inactive
+SubState=dead
+
+NRestarts=0
+ExecMainStartTimestamp=
+Id=k0scontroller.service
+LoadState=not-found
+ActiveState=inactive
+SubState=dead
+
+NRestarts=0
+ExecMainStartTimestamp=
+Id=k0sworker.service
+LoadState=not-found
+ActiveState=inactive
+SubState=dead
+
+@@xyz end unit 0
+
+@@xyz conf
+/var/lib/kubelet/config.yaml
+apiVersion: kubelet.config.k8s.io/v1beta1
+authentication:
+  anonymous:
+    enabled: false
+  webhook:
+    cacheTTL: 0s
+    enabled: true
+  x509:
+    clientCAFile: /etc/kubernetes/pki/ca.crt
+authorization:
+  mode: Webhook
+  webhook:
+    cacheAuthorizedTTL: 0s
+    cacheUnauthorizedTTL: 0s
+cgroupDriver: systemd
+clusterDNS:
+- 10.96.0.10
+clusterDomain: cluster.local
+containerRuntimeEndpoint: unix:///var/run/containerd/containerd.sock
+cpuManagerReconcilePeriod: 0s
+crashLoopBackOff: {}
+evictionPressureTransitionPeriod: 0s
+fileCheckFrequency: 0s
+healthzBindAddress: 127.0.0.1
+healthzPort: 10248
+httpCheckFrequency: 0s
+imageMaximumGCAge: 0s
+imageMinimumGCAge: 0s
+kind: KubeletConfiguration
+logging:
+  flushFrequency: 0
+  options:
+    json:
+      infoBufferSize: "0"
+    text:
+      infoBufferSize: "0"
+  verbosity: 0
+memorySwap: {}
+nodeStatusReportFrequency: 0s
+nodeStatusUpdateFrequency: 0s
+rotateCertificates: true
+runtimeRequestTimeout: 0s
+shutdownGracePeriod: 0s
+shutdownGracePeriodCriticalPods: 0s
+staticPodPath: /etc/kubernetes/manifests
+streamingConnectionIdleTimeout: 0s
+syncFrequency: 0s
+volumeStatsAggPeriod: 0s
+evictionHard:
+  nodefs.available: "0%"
+  nodefs.inodesFree: "0%"
+  imagefs.available: "0%"
+imageGCHighThresholdPercent: 100
+
+@@xyz end conf 0
+
+@@xyz api
+https://10.77.0.60:6443
+
+@@xyz end api 0
+
+@@xyz cni
+"name": "kindnet"
+"type": "ptp"
+"type": "host-local"
+"type": "portmap"
+
+@@xyz end cni 0
+
+@@xyz static
+
+@@xyz end static 0
+
+@@xyz certs
+/etc/kubernetes/pki/ca.crt|notAfter=Dec 28 07:53:08 2036 GMT|subject=CN = kubernetes|
+/var/lib/kubelet/pki/kubelet-client-current.pem|notAfter=Dec 31 12:26:33 2027 GMT|subject=O = system:nodes, CN = system:node:xk-work|
+/var/lib/kubelet/pki/kubelet.crt|notAfter=Dec 31 11:31:33 2027 GMT|subject=CN = xk-work@1798720293|
+
+
+@@xyz end certs 0
+
+@@xyz pods
+pods|f19e21bbec21d9840abdd7401f4f5b3c288a532905c96f6da48d9d34c8d19316|SANDBOX_READY|1798723897|0||shop|web-6b69889bd8-f4qxx|web-6b69889bd8-f4qxx|
+pods|7eaf5d203ed7f33565d2ec45ad8d33590ce83fba0c3b6f237ddac6bf09c45e96|SANDBOX_READY|1798723895|0||shop|web-6b69889bd8-7dpvc|web-6b69889bd8-7dpvc|
+pods|2fd570d17ec1a5a398c6efacca7683def6bef3c5ace53f0f51bef42e4c6a9a22|SANDBOX_READY|1798723884|0||kube-system|kube-proxy-rvn9h|kube-proxy-rvn9h|
+pods|bf3c50c60c866e37693753b20a30ae65c1d82e2823e0ca7c08be0ba222fec758|SANDBOX_READY|1798723883|0||shop|cache-0|cache-0|
+pods|ab960e77ca8b059265f29794869017b58633bc3800058edf4f72f99fbdaef015|SANDBOX_READY|1798720336|0||kube-system|kindnet-l57zw|kindnet-l57zw|
+ps|81955eb5d831ab2a274568ce166ed0546b9514ffbf6bef0f3888b928528a0238|CONTAINER_RUNNING|1798723898|0|f19e21bbec21d9840abdd7401f4f5b3c288a532905c96f6da48d9d34c8d19316|shop|web-6b69889bd8-f4qxx|log-tail|sha256:bf8527eb54c3680e728d5b4b383a8ba730d72dae7236fbc8dff97ed6b224a731
+ps|507c1de48e9f14229727d85f109cfde0d82162379691a8a7505eb122caaf0f68|CONTAINER_RUNNING|1798723897|0|f19e21bbec21d9840abdd7401f4f5b3c288a532905c96f6da48d9d34c8d19316|shop|web-6b69889bd8-f4qxx|web|sha256:89566be1960185b4cdb3d5c2173d134ad681de75909305f41d554cfeca76aa13
+ps|a9f5245b611d78116a24915b430b596b354904614062cb8de059458bc0212c99|CONTAINER_RUNNING|1798723895|0|7eaf5d203ed7f33565d2ec45ad8d33590ce83fba0c3b6f237ddac6bf09c45e96|shop|web-6b69889bd8-7dpvc|log-tail|sha256:bf8527eb54c3680e728d5b4b383a8ba730d72dae7236fbc8dff97ed6b224a731
+ps|f588c11b60cede52044eddae1f653b4d33ce23c4b2ee5cef9d0ce1275b296c5c|CONTAINER_RUNNING|1798723895|0|7eaf5d203ed7f33565d2ec45ad8d33590ce83fba0c3b6f237ddac6bf09c45e96|shop|web-6b69889bd8-7dpvc|web|sha256:89566be1960185b4cdb3d5c2173d134ad681de75909305f41d554cfeca76aa13
+ps|21066be2b622107018c7527e56310dbe48b56bb9dd87968460c09e7bb8023af9|CONTAINER_RUNNING|1798723884|0|2fd570d17ec1a5a398c6efacca7683def6bef3c5ace53f0f51bef42e4c6a9a22|kube-system|kube-proxy-rvn9h|kube-proxy|sha256:df0860106674df871eebbd01fede90c764bf472f5b97eca7e945761292e9b0ce
+ps|ea532b4dda9e0a1c0bd4b2bad42f95f0a29c39add164f3a1fba05ab9f1d62b1b|CONTAINER_RUNNING|1798723884|0|bf3c50c60c866e37693753b20a30ae65c1d82e2823e0ca7c08be0ba222fec758|shop|cache-0|redis|sha256:bb8953020f6597e47d5d699a9910a25d77a69608dbd58e0f722940598ed85fc0
+ps|953e3d717f8240330dd7030e17801ece573ab12a00509368cba30377342bc950|CONTAINER_EXITED|1798723883|0|bf3c50c60c866e37693753b20a30ae65c1d82e2823e0ca7c08be0ba222fec758|shop|cache-0|prepare|sha256:bf8527eb54c3680e728d5b4b383a8ba730d72dae7236fbc8dff97ed6b224a731
+ps|8804d267aa3f9af1dcacc77e1bb422c97277ebfc961ff9bfa4bee09cb17d30ed|CONTAINER_RUNNING|1798720337|0|ab960e77ca8b059265f29794869017b58633bc3800058edf4f72f99fbdaef015|kube-system|kindnet-l57zw|kindnet-cni|sha256:409467f978b4a30fe717012736557d637f66371452c3b279c02b943b367a141c
+end|953e3d717f8240330dd7030e17801ece573ab12a00509368cba30377342bc950|0|Completed|2026-12-31T13:31:24.040334011Z
+x|shop/pay|10.104.240.96/32|tcp|8000|
+n|shop/web:http||tcp|30080|10.244.0.42:8080 10.244.2.7:8080 10.244.2.8:8080
+s|default/kubernetes:https|10.96.0.1/32|tcp|443|10.77.0.60:6443
+s|kube-system/kube-dns:metrics|10.96.0.10/32|tcp|9153|10.244.0.10:9153 10.244.0.7:9153
+s|kube-system/kube-dns:dns|10.96.0.10/32|udp|53|10.244.0.10:53 10.244.0.7:53
+s|kube-system/kube-dns:dns-tcp|10.96.0.10/32|tcp|53|10.244.0.10:53 10.244.0.7:53
+s|shop/cache|10.102.36.87/32|tcp|6379|10.244.2.6:6379
+s|shop/web:http|10.102.4.124/32|tcp|80|10.244.0.42:8080 10.244.2.7:8080 10.244.2.8:8080
+
+@@xyz end pods 0
+
+@@xyz log
+2026-12-31T12:37:16+0000 xk-work kubelet[1081]: E1231 12:37:16.098402    1081 container_manager_linux.go:557] "Failed to ensure process in container with oom score" err="failed to apply oom score -999 to PID 1081: write /proc/1081/oom_score_adj: permission denied"
+2026-12-31T12:38:54+0000 xk-work kubelet[1081]: E1231 12:38:54.669612    1081 log.go:32] "ContainerStatus from runtime service failed" err="rpc error: code = NotFound desc = an error occurred when try to find container \"23d977161ebe67ed3caab4acd5d7b4bde3788e49d43c9caa88bf541f5dc17372\": not found" containerID="23d977161ebe67ed3caab4acd5d7b4bde3788e49d43c9caa88bf541f5dc17372"
+2026-12-31T12:39:17+0000 xk-work kubelet[1081]: E1231 12:39:17.740379    1081 log.go:32] "ContainerStatus from runtime service failed" err="rpc error: code = NotFound desc = an error occurred when try to find container \"5b8cee5a73e87f91ffdf553e00c22962cfb78e2057281925abee7644a4faea5e\": not found" containerID="5b8cee5a73e87f91ffdf553e00c22962cfb78e2057281925abee7644a4faea5e"
+2026-12-31T12:42:16+0000 xk-work kubelet[1081]: E1231 12:42:16.300410    1081 container_manager_linux.go:557] "Failed to ensure process in container with oom score" err="failed to apply oom score -999 to PID 1081: write /proc/1081/oom_score_adj: permission denied"
+2026-12-31T12:47:16+0000 xk-work kubelet[1081]: E1231 12:47:16.502124    1081 container_manager_linux.go:557] "Failed to ensure process in container with oom score" err="failed to apply oom score -999 to PID 1081: write /proc/1081/oom_score_adj: permission denied"
+
+@@xyz end log 0
+
+@@xyz keys
+|
+
+@@xyz end keys 0
+
+@@xyz done
+
+@@xyz end done 0

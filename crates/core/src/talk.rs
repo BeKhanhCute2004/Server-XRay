@@ -1,7 +1,8 @@
 //! Who talks to whom: with other machines, and between the programs and containers of this one.
+use crate::kube::Way;
 use crate::model::Talk;
 use crate::parse::{kernel_addr, pids, scope, socket, split_addr};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// Far addresses kept in a scan. What this machine calls comes first, then its own network, then the public.
 pub(crate) const MAX_TALKS: usize = 600;
@@ -16,6 +17,8 @@ pub(crate) struct Known<'a> {
     pub listening: &'a HashMap<String, Vec<(String, String)>>,
     /// Container and the port inside it, to the port of this machine that leads there
     pub published: &'a HashMap<(String, String), String>,
+    /// Addresses that lead to pods, by address and port
+    pub ways: &'a HashMap<(String, String), Way>,
     /// Addresses of containers to their nodes; the scan section adds those it sees.
     pub ips: HashMap<String, String>,
 }
@@ -79,6 +82,15 @@ pub(crate) fn read(conn: &str, wait: &str, talk: &str, mut k: Known, boxed: impl
         v.iter().find(|(a, _)| a == addr).or_else(|| v.iter().find(|(a, _)| scope(a) == "public")).map(|(_, id)| id.clone())
     };
     let low = |p: &str| p.parse::<u16>().is_ok_and(|p| p < 32768);
+    // Nobody has the address of a Service: the kernel hands each call on to one of its pods. If that pod is here, it has a line of its own about
+    // the caller. The address the call came from is not always known.
+    let took: HashSet<(String, String, String)> = lines.iter().filter(|l| !l.3).map(|l| (l.4.clone(), l.5.clone(), l.6.clone())).collect();
+    let led = |ip: &str, port: &str, here: &str| -> Option<String> {
+        let to: Vec<_> = k.ways.get(&(ip.to_string(), port.to_string()))?.to.iter().filter_map(|x| split_addr(x)).collect();
+        let node = |(a, p): &(String, String)| k.ips.get(a).cloned().or_else(|| own(a).then(|| port_at(p, a)).flatten());
+        let sure = to.iter().find(|(a, p)| took.contains(&(a.clone(), p.clone(), here.to_string())));
+        sure.or(if to.len() == 1 { to.first() } else { None }).and_then(node)
+    };
 
     for l in conn.lines() {
         if let Some(n) = l.strip_prefix("total ESTAB ") {
@@ -109,6 +121,10 @@ pub(crate) fn read(conn: &str, wait: &str, talk: &str, mut k: Known, boxed: impl
         } else {
             // A visitor may outlive the program that let it in; its port says that it came from outside.
             let out = !(low(&lp) && !low(&pp));
+            if let (true, Some(who), Some(to)) = (out, &who, led(&pa, &pp, &la)) {
+                *h.near.entry((who.clone(), to)).or_default() += 1;
+                continue;
+            }
             far.add(&pa, if out { &pp } else { &lp }, out, &who.unwrap_or_default(), [1, 0, 0]);
         }
     }
@@ -147,6 +163,12 @@ pub(crate) fn read(conn: &str, wait: &str, talk: &str, mut k: Known, boxed: impl
             }
             continue;
         }
+        if let (true, Some(c), Some(to)) = (out && n[2] == 0, &who, led(&there, &port, &here)) {
+            if n[0] > 0 && *c != to {
+                *h.near.entry((c.clone(), to)).or_default() += n[0];
+            }
+            continue;
+        }
         match who {
             Some(c) if out => far.add(&there, &port, true, &c, n),
             Some(c) => {
@@ -166,7 +188,11 @@ pub(crate) fn read(conn: &str, wait: &str, talk: &str, mut k: Known, boxed: impl
     h.far = far
         .0
         .into_iter()
-        .filter_map(|((ip, port, out, who), [open, past, stuck])| Some(Talk { ip, port: port.parse().ok()?, out, who, open, past, stuck }))
+        .filter_map(|((ip, port, out, who), [open, past, stuck])| {
+            let number = port.parse().ok()?;
+            let way = k.ways.get(&(ip.clone(), port)).filter(|_| out).cloned().unwrap_or_default();
+            Some(Talk { ip, port: number, out, who, open, past, stuck, via: way.name, to: way.to })
+        })
         .collect();
     h.far.sort_by_cached_key(|t| (!t.out, t.stuck == 0, !private(&t.ip), usize::MAX - t.open, usize::MAX - t.past, t.ip.clone(), t.port));
     h.ips = k.ips.into_iter().collect();
@@ -194,6 +220,7 @@ mod tests {
             procs: &procs,
             listening: &listening,
             published: &published,
+            ways: &HashMap::new(),
             ips: [("172.17.0.3".to_string(), "ctr:db".to_string())].into(),
         };
         read(conn, wait, talk, known, |id| (id == "aaaaaaaaaaaa").then(|| "ctr:api".into()))

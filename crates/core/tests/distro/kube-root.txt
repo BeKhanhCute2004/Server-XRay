@@ -1,0 +1,810 @@
+
+@@XRAY c1
+cpu  737406 433 101725 5254139 30015 0 12523 3932 0 0
+cpu0 190066 92 25480 1306734 8813 0 5115 990 0 0
+cpu1 190305 126 25465 1307856 7658 0 3074 1010 0 0
+cpu2 181515 125 25220 1317284 7135 0 1910 990 0 0
+cpu3 175518 89 25558 1322263 6407 0 2423 941 0 0
+now 15429.04 52541.39
+Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+    lo: 215263452  839453    0    0    0     0          0         0 215263452  839453    0    0    0     0       0          0
+  eth0: 3652345   13424    0    0    0     0          0         0 15370971   14929    0    0    0     0       0          0
+veth93b5ee1d:  404917    4221    0    0    0     0          0         0   459216    4263    0    0    0     0       0          0
+vethe8564cc9:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+veth8e745034:   49589     530    0    0    0     0          0         0   124652     465    0    0    0     0       0          0
+vethc84d9577:  403366    4214    0    0    0     0          0         0   458415    4248    0    0    0     0       0          0
+vethaf7558a6:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+veth4bb0cdce:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+vethee9e8d4b:   31502     196    0    0    0     0          0         0    13629     159    0    0    0     0       0          0
+@disk
+   7       0 loop0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       1 loop1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       2 loop2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       3 loop3 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       4 loop4 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       5 loop5 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       6 loop6 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       7 loop7 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ 254       0 vda 761757 123888 83908522 370153 231859 120061 56435280 306698 0 295168 705806 53596 23 40355384 28946 16 7
+ 254      16 vdb 256 0 27782 52 0 0 0 0 0 16 52 0 0 0 0 0 0
+ 254      32 vdc 10993 3198 1275922 42089 0 0 0 0 0 1096 42089 0 0 0 0 0 0
+ 254      48 vdd 1201 1 41658 3416 0 0 0 0 0 60 3416 0 0 0 0 0 0
+ 254      64 vde 9 0 24 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ 254      80 vdf 9 0 26 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ 254      96 vdg 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ 254     112 vdh 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ 253       0 zram0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+@proc
+1 1053
+1102 18739
+1110 10655
+142 275
+158 5002
+2020 112
+2045 2
+2072 159
+2243 4
+2255 5
+2257 0
+2354 17508
+25668 12
+25707 1
+25735 53
+25767 1
+25783 6
+25815 0
+25842 21
+263 124
+2687 33
+269 128
+2727 78
+27671 0
+27698 0
+27704 0
+27721 0
+27722 0
+2793 97
+2798 76
+2829 98
+2856 98
+2928 2
+2957 2
+2977 1
+3009 1
+302 119
+3021 2
+3032 2
+322 113
+3536 557
+3618 691
+373 2
+383 2
+390 2
+398 1
+4035 61
+474 9132
+488 3265
+
+@@END c1 0
+
+@@XRAY host
+system=Linux
+hostname=xk-node
+kernel=6.18.44-fc-v5796
+cores=4
+uptime=15429.06 52541.40
+loadavg=0.59 0.80 0.89 5/866 27734
+uid=0
+sid=27698
+visitor=
+now=1798724068 +0000
+hz=100
+PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"
+init=13:hugetlb:/ 11:net_cls,net_prio:/ 10:perf_event:/ 9:name=systemd:/init.scope 8:pids:/init.scope 7:blkio:/init.scope 6:freezer:/ 5:devices:/init.scope 4:memory:/init.scope 3:cpuset:/ 2:cpuacct:/ 1:cpu:/init.scope 0::/init.scope 
+MemTotal:       16473216 kB
+MemFree:        13897776 kB
+MemAvailable:   14851900 kB
+Buffers:            5380 kB
+Cached:          1105248 kB
+SwapTotal:             0 kB
+SwapFree:              0 kB
+Shmem:             71288 kB
+SReclaimable:     243268 kB
+
+@@END host 0
+
+@@XRAY addr
+1: lo    inet 127.0.0.1/8 scope host lo\       valid_lft forever preferred_lft forever
+2: eth0    inet 10.77.0.60/24 brd 10.77.0.255 scope global eth0\       valid_lft forever preferred_lft forever
+4: veth93b5ee1d    inet 10.244.0.1/32 scope global veth93b5ee1d\       valid_lft forever preferred_lft forever
+5: vethe8564cc9    inet 10.244.0.1/32 scope global vethe8564cc9\       valid_lft forever preferred_lft forever
+7: veth8e745034    inet 10.244.0.1/32 scope global veth8e745034\       valid_lft forever preferred_lft forever
+8: vethc84d9577    inet 10.244.0.1/32 scope global vethc84d9577\       valid_lft forever preferred_lft forever
+10: vethaf7558a6    inet 10.244.0.1/32 scope global vethaf7558a6\       valid_lft forever preferred_lft forever
+11: veth4bb0cdce    inet 10.244.0.1/32 scope global veth4bb0cdce\       valid_lft forever preferred_lft forever
+43: vethee9e8d4b    inet 10.244.0.1/32 scope global vethee9e8d4b\       valid_lft forever preferred_lft forever
+
+@@END addr 0
+
+@@XRAY listen
+Netid State  Recv-Q Send-Q Local Address:Port  Peer Address:PortProcess                                   
+udp   UNCONN 0      0         127.0.0.11:53757      0.0.0.0:*                                             
+tcp   LISTEN 0      4096      10.77.0.60:2379       0.0.0.0:*    users:(("etcd",pid=1110,fd=7))           
+tcp   LISTEN 0      4096      10.77.0.60:2380       0.0.0.0:*    users:(("etcd",pid=1110,fd=3))           
+tcp   LISTEN 0      4096      127.0.0.11:36115      0.0.0.0:*                                             
+tcp   LISTEN 0      4096         0.0.0.0:6443       0.0.0.0:*    users:(("kube-apiserver",pid=1102,fd=3)) 
+tcp   LISTEN 0      4096       127.0.0.1:38871      0.0.0.0:*    users:(("containerd",pid=158,fd=12))     
+tcp   LISTEN 0      16           0.0.0.0:6379       0.0.0.0:*    users:(("python3",pid=2243,fd=4))        
+tcp   LISTEN 0      16           0.0.0.0:8080       0.0.0.0:*    users:(("python3",pid=2243,fd=3))        
+tcp   LISTEN 0      128          0.0.0.0:22         0.0.0.0:*    users:(("ld-linux-x86-64",pid=2255,fd=4))
+tcp   LISTEN 0      4096       127.0.0.1:10257      0.0.0.0:*    users:(("kube-controller",pid=474,fd=3)) 
+tcp   LISTEN 0      4096       127.0.0.1:10259      0.0.0.0:*    users:(("kube-scheduler",pid=488,fd=3))  
+tcp   LISTEN 0      4096       127.0.0.1:10249      0.0.0.0:*    users:(("kube-proxy",pid=25842,fd=11))   
+tcp   LISTEN 0      4096       127.0.0.1:10248      0.0.0.0:*    users:(("kubelet",pid=2354,fd=20))       
+tcp   LISTEN 0      4096       127.0.0.1:2379       0.0.0.0:*    users:(("etcd",pid=1110,fd=6))           
+tcp   LISTEN 0      4096       127.0.0.1:2381       0.0.0.0:*    users:(("etcd",pid=1110,fd=13))          
+tcp   LISTEN 0      4096         0.0.0.0:10250      0.0.0.0:*    users:(("kubelet",pid=2354,fd=8))        
+tcp   LISTEN 0      4096         0.0.0.0:10256      0.0.0.0:*    users:(("kube-proxy",pid=25842,fd=9))    
+tcp   LISTEN 0      128          0.0.0.0:2222       0.0.0.0:*    users:(("ld-linux-x86-64",pid=2257,fd=4))
+tcp   LISTEN 0      16         127.0.0.1:9000       0.0.0.0:*    users:(("python3",pid=2243,fd=7))        
+
+@@END listen 0
+
+@@XRAY conn
+Recv-Q Send-Q Local Address:Port  Peer Address:Port Process                                    
+0      0          127.0.0.1:2379     127.0.0.1:39704 users:(("etcd",pid=1110,fd=23))           
+0      0          127.0.0.1:2379     127.0.0.1:39734 users:(("etcd",pid=1110,fd=26))           
+0      39         127.0.0.1:2379     127.0.0.1:40324 users:(("etcd",pid=1110,fd=56))           
+0      0          127.0.0.1:2379     127.0.0.1:39620 users:(("etcd",pid=1110,fd=20))           
+0      0          127.0.0.1:2379     127.0.0.1:39970 users:(("etcd",pid=1110,fd=39))           
+0      0          127.0.0.1:2379     127.0.0.1:40064 users:(("etcd",pid=1110,fd=43))           
+0      0          127.0.0.1:2379     127.0.0.1:39692 users:(("etcd",pid=1110,fd=22))           
+0      0          127.0.0.1:2379     127.0.0.1:39592 users:(("etcd",pid=1110,fd=17))           
+0      0          127.0.0.1:2379     127.0.0.1:40066 users:(("etcd",pid=1110,fd=42))           
+0      0          127.0.0.1:2379     127.0.0.1:40260 users:(("etcd",pid=1110,fd=52))           
+0      0         10.77.0.60:6443    10.77.0.60:32611 users:(("kube-apiserver",pid=1102,fd=78)) 
+0      0          127.0.0.1:2379     127.0.0.1:40356 users:(("etcd",pid=1110,fd=51))           
+0      0          127.0.0.1:2379     127.0.0.1:40300 users:(("etcd",pid=1110,fd=54))           
+0      0          127.0.0.1:2379     127.0.0.1:40196 users:(("etcd",pid=1110,fd=49))           
+0      0          127.0.0.1:2379     127.0.0.1:39646 users:(("etcd",pid=1110,fd=19))           
+0      0         10.77.0.60:6443    10.77.0.61:42490 users:(("kube-apiserver",pid=1102,fd=88)) 
+0      0          127.0.0.1:2379     127.0.0.1:40498 users:(("etcd",pid=1110,fd=66))           
+0      0          127.0.0.1:2379     127.0.0.1:40646 users:(("etcd",pid=1110,fd=74))           
+0      0          127.0.0.1:2379     127.0.0.1:40154 users:(("etcd",pid=1110,fd=46))           
+0      0         10.77.0.60:33654   10.77.0.60:6443  users:(("kubelet",pid=2354,fd=11))        
+0      0          127.0.0.1:2379     127.0.0.1:40354 users:(("etcd",pid=1110,fd=58))           
+0      0          127.0.0.1:2379     127.0.0.1:39700 users:(("etcd",pid=1110,fd=21))           
+0      0          127.0.0.1:2379     127.0.0.1:40392 users:(("etcd",pid=1110,fd=61))           
+0      0          127.0.0.1:2379     127.0.0.1:40424 users:(("etcd",pid=1110,fd=62))           
+0      0          127.0.0.1:2379     127.0.0.1:39860 users:(("etcd",pid=1110,fd=33))           
+0      0         10.77.0.60:6443    10.77.0.60:47678 users:(("kube-apiserver",pid=1102,fd=71)) 
+0      0         10.77.0.60:37948   10.77.0.60:6443  users:(("kube-scheduler",pid=488,fd=7))   
+0      0          127.0.0.1:2379     127.0.0.1:40310 users:(("etcd",pid=1110,fd=55))           
+0      0         10.77.0.60:42800   10.77.0.60:6443  users:(("kube-controller",pid=474,fd=8))  
+0      0          127.0.0.1:2379     127.0.0.1:40552 users:(("etcd",pid=1110,fd=69))           
+0      0         10.77.0.60:47678   10.77.0.60:6443  users:(("kube-scheduler",pid=488,fd=6))   
+0      0         10.77.0.60:47694   10.77.0.60:6443  users:(("kube-controller",pid=474,fd=9))  
+0      0          127.0.0.1:2379     127.0.0.1:39824 users:(("etcd",pid=1110,fd=31))           
+0      0          127.0.0.1:2379     127.0.0.1:40348 users:(("etcd",pid=1110,fd=57))           
+0      0          127.0.0.1:2379     127.0.0.1:40378 users:(("etcd",pid=1110,fd=60))           
+0      0         10.77.0.60:49832   10.77.0.60:6443  users:(("kube-proxy",pid=25842,fd=6))     
+0      0         10.77.0.60:6443    10.77.0.61:53662 users:(("kube-apiserver",pid=1102,fd=84)) 
+0      0          127.0.0.1:2379     127.0.0.1:40152 users:(("etcd",pid=1110,fd=47))           
+0      0          127.0.0.1:2379     127.0.0.1:40610 users:(("etcd",pid=1110,fd=72))           
+0      0          127.0.0.1:2379     127.0.0.1:40622 users:(("etcd",pid=1110,fd=71))           
+0      0          127.0.0.1:2379     127.0.0.1:39838 users:(("etcd",pid=1110,fd=27))           
+0      0          127.0.0.1:2379     127.0.0.1:40228 users:(("etcd",pid=1110,fd=48))           
+0      0          127.0.0.1:2379     127.0.0.1:39800 users:(("etcd",pid=1110,fd=30))           
+0      0          127.0.0.1:2379     127.0.0.1:39762 users:(("etcd",pid=1110,fd=28))           
+0      0          127.0.0.1:2379     127.0.0.1:39972 users:(("etcd",pid=1110,fd=29))           
+0      0          127.0.0.1:2379     127.0.0.1:39716 users:(("etcd",pid=1110,fd=25))           
+0      0          127.0.0.1:2379     127.0.0.1:40408 users:(("etcd",pid=1110,fd=59))           
+0      0         10.77.0.60:60922    10.96.0.1:443   users:(("kindnetd",pid=2072,fd=14))       
+0      0          127.0.0.1:2379     127.0.0.1:40214 users:(("etcd",pid=1110,fd=50))           
+0      0          127.0.0.1:2379     127.0.0.1:40080 users:(("etcd",pid=1110,fd=45))           
+0      0         10.77.0.60:6443    10.77.0.61:34252 users:(("kube-apiserver",pid=1102,fd=83)) 
+0      0          127.0.0.1:2379     127.0.0.1:39912 users:(("etcd",pid=1110,fd=36))           
+0      0          127.0.0.1:2379     127.0.0.1:40038 users:(("etcd",pid=1110,fd=35))           
+0      0          127.0.0.1:2379     127.0.0.1:40110 users:(("etcd",pid=1110,fd=44))           
+0      0          127.0.0.1:2379     127.0.0.1:40654 users:(("etcd",pid=1110,fd=73))           
+0      0          127.0.0.1:2379     127.0.0.1:39642 users:(("etcd",pid=1110,fd=18))           
+0      0         10.77.0.60:6443    10.77.0.60:37948 users:(("kube-apiserver",pid=1102,fd=74)) 
+0      0         10.77.0.60:6443    10.77.0.60:33654 users:(("kube-apiserver",pid=1102,fd=76)) 
+0      0          127.0.0.1:2379     127.0.0.1:40578 users:(("etcd",pid=1110,fd=70))           
+0      0          127.0.0.1:2379     127.0.0.1:40278 users:(("etcd",pid=1110,fd=53))           
+0      0          127.0.0.1:2379     127.0.0.1:40710 users:(("etcd",pid=1110,fd=78))           
+0      0          127.0.0.1:2379     127.0.0.1:40672 users:(("etcd",pid=1110,fd=76))           
+0      0          127.0.0.1:2379     127.0.0.1:40584 users:(("etcd",pid=1110,fd=63))           
+0      0          127.0.0.1:6443     127.0.0.1:33064 users:(("kube-apiserver",pid=1102,fd=101))
+0      0          127.0.0.1:39592    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=6))  
+0      0          127.0.0.1:39620    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=7))  
+0      0          127.0.0.1:39642    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=8))  
+0      0          127.0.0.1:39646    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=9))  
+0      0          127.0.0.1:2379     127.0.0.1:39882 users:(("etcd",pid=1110,fd=32))           
+0      0          127.0.0.1:39680    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=13)) 
+0      0          127.0.0.1:39692    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=11)) 
+0      94         127.0.0.1:39700    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=10)) 
+0      0          127.0.0.1:39704    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=12)) 
+0      0          127.0.0.1:39716    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=14)) 
+0      0          127.0.0.1:39734    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=16)) 
+0      0          127.0.0.1:39762    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=17)) 
+0      0          127.0.0.1:39800    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=19)) 
+0      0          127.0.0.1:39824    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=15)) 
+0      0          127.0.0.1:39838    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=21)) 
+0      0          127.0.0.1:39860    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=22)) 
+0      0          127.0.0.1:39876    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=20)) 
+0      0          127.0.0.1:39882    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=23)) 
+0      0          127.0.0.1:39912    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=24)) 
+0      0          127.0.0.1:39928    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=26)) 
+0      0          127.0.0.1:39952    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=27)) 
+0      0          127.0.0.1:39970    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=28)) 
+0      0          127.0.0.1:39972    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=18)) 
+0      0          127.0.0.1:40008    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=29)) 
+0      0          127.0.0.1:40024    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=30)) 
+0      0          127.0.0.1:40038    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=25)) 
+0      0          127.0.0.1:40064    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=32)) 
+0      0          127.0.0.1:40066    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=31)) 
+0      0          127.0.0.1:40080    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=33)) 
+0      0          127.0.0.1:40110    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=34)) 
+0      0          127.0.0.1:40152    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=36)) 
+0      0          127.0.0.1:40154    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=35)) 
+0      0          127.0.0.1:40196    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=38)) 
+0      0          127.0.0.1:40214    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=39)) 
+0      0          127.0.0.1:40228    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=37)) 
+0      0          127.0.0.1:40260    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=41)) 
+0      0          127.0.0.1:40278    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=42)) 
+0      0          127.0.0.1:40300    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=43)) 
+0      0          127.0.0.1:40310    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=40)) 
+0      0          127.0.0.1:40324    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=45)) 
+0      0          127.0.0.1:40348    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=46)) 
+0      0          127.0.0.1:40354    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=47)) 
+0      0          127.0.0.1:40356    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=44)) 
+0      0          127.0.0.1:40378    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=49)) 
+0      0          127.0.0.1:2379     127.0.0.1:39680 users:(("etcd",pid=1110,fd=24))           
+0      0          127.0.0.1:40392    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=50)) 
+0      0          127.0.0.1:40408    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=51)) 
+0      0          127.0.0.1:40424    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=48)) 
+0      0          127.0.0.1:40446    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=53)) 
+0      0          127.0.0.1:40472    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=54)) 
+0      0          127.0.0.1:40498    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=55)) 
+0      0          127.0.0.1:40530    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=56)) 
+0      0          127.0.0.1:40548    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=57)) 
+0      0          127.0.0.1:40552    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=58)) 
+0      0          127.0.0.1:40578    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=59)) 
+0      0          127.0.0.1:40584    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=52)) 
+0      0          127.0.0.1:40610    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=61)) 
+0      0          127.0.0.1:40622    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=60)) 
+0      0          127.0.0.1:40646    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=62)) 
+0      0          127.0.0.1:40654    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=63)) 
+0      0          127.0.0.1:40672    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=65)) 
+0      0          127.0.0.1:40690    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=66)) 
+0      0          127.0.0.1:40710    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=67)) 
+0      0          127.0.0.1:40716    127.0.0.1:2379  users:(("kube-apiserver",pid=1102,fd=64)) 
+0      0          127.0.0.1:2379     127.0.0.1:40008 users:(("etcd",pid=1110,fd=40))           
+0      0         10.77.0.60:6443   10.244.0.10:38728 users:(("kube-apiserver",pid=1102,fd=80)) 
+0      0          127.0.0.1:2379     127.0.0.1:40690 users:(("etcd",pid=1110,fd=77))           
+0      0          127.0.0.1:33064    127.0.0.1:6443  users:(("kube-apiserver",pid=1102,fd=85)) 
+0      0          127.0.0.1:2379     127.0.0.1:40530 users:(("etcd",pid=1110,fd=67))           
+0      0         10.77.0.60:6443    10.244.0.5:59404 users:(("kube-apiserver",pid=1102,fd=81)) 
+0      0          127.0.0.1:2379     127.0.0.1:40446 users:(("etcd",pid=1110,fd=64))           
+0      0         10.77.0.60:6443    10.77.0.60:49832 users:(("kube-apiserver",pid=1102,fd=75)) 
+0      0          127.0.0.1:2379     127.0.0.1:39876 users:(("etcd",pid=1110,fd=34))           
+0      0          127.0.0.1:2379     127.0.0.1:40716 users:(("etcd",pid=1110,fd=75))           
+0      0          127.0.0.1:2379     127.0.0.1:40548 users:(("etcd",pid=1110,fd=68))           
+0      0          127.0.0.1:9000     127.0.0.1:48810 users:(("python3",pid=2243,fd=8))         
+0      0         10.77.0.60:6443    10.244.0.7:48588 users:(("kube-apiserver",pid=1102,fd=77)) 
+0      0          127.0.0.1:48810    127.0.0.1:9000  users:(("python3",pid=2243,fd=9))         
+0      0         10.77.0.60:6443    10.77.0.60:42800 users:(("kube-apiserver",pid=1102,fd=72)) 
+0      0          127.0.0.1:2379     127.0.0.1:40472 users:(("etcd",pid=1110,fd=65))           
+0      0         10.77.0.60:6443    10.77.0.60:47694 users:(("kube-apiserver",pid=1102,fd=73)) 
+0      0          127.0.0.1:2379     127.0.0.1:40024 users:(("etcd",pid=1110,fd=41))           
+0      0          127.0.0.1:2379     127.0.0.1:39952 users:(("etcd",pid=1110,fd=38))           
+0      0          127.0.0.1:2379     127.0.0.1:39928 users:(("etcd",pid=1110,fd=37))           
+
+@@END conn 0
+
+@@XRAY talk
+ip 585999712970,7203955b71c8,50b40eacab70 10.244.0.42
+ip 3b212d51bc5d 10.244.0.8
+ip 154b5eb11cf5 10.244.0.2
+ip b8421f5f5708,5d32d0896273 10.244.0.7
+ip df4672a7ced2,da6b043a814d 10.244.0.5
+ip 6656fe1e6e34 10.244.0.9
+ip 1965c65c4d16,d19175586a72 10.244.0.10
+1 b8421f5f5708,5d32d0896273 01 out 0700F40A 01BB 0100600A
+1 585999712970,7203955b71c8,50b40eacab70 01 out 2A00F40A 18EB 5724660A
+1 1965c65c4d16,d19175586a72 01 out 0A00F40A 01BB 0100600A
+2 - 06 out 0100F40A 1F90 0A00F40A
+1 df4672a7ced2,da6b043a814d 01 out 0500F40A 01BB 0100600A
+6 b8421f5f5708,5d32d0896273 06 in 0700F40A 1F90 0100F40A
+6 585999712970,7203955b71c8,50b40eacab70 06 in 2A00F40A 1F90 0100F40A
+5 1965c65c4d16,d19175586a72 06 in 0A00F40A 1F90 0100F40A
+6 b8421f5f5708,5d32d0896273 06 in 0700F40A 1FF5 0100F40A
+6 1965c65c4d16,d19175586a72 06 in 0A00F40A 1FF5 0100F40A
+
+@@END talk 0
+
+@@XRAY proc
+1 1 0 root Ss 0.2 14532 1 /init.scope /sbin/init
+142 142 1 root Ss 0.0 26796 1 /system.slice/systemd-journald.service /lib/systemd/systemd-journald
+158 158 1 root Ssl 1.1 73900 11 /system.slice/containerd.service /usr/local/bin/containerd
+158 263 1 root Sl 0.0 11636 12 /system.slice/containerd.service /usr/local/bin/containerd-shim-runc-v2 -namespace k8s.io -id dd71eab017610d4dc7bc2e882d72334357e1f02bde10d000c89a94612e9c9283 -address /run/containerd/containerd.sock
+158 269 1 root Sl 0.0 11856 12 /system.slice/containerd.service /usr/local/bin/containerd-shim-runc-v2 -namespace k8s.io -id b23cf06c61234fb7a15e2c2a5259ca06c60f8272e5cbb2661f41d709ce9699ce -address /run/containerd/containerd.sock
+158 302 1 root Sl 0.0 11784 12 /system.slice/containerd.service /usr/local/bin/containerd-shim-runc-v2 -namespace k8s.io -id cc8f340a2ef6f5e3d24e4c0410bf522d0c925338d71827043473b9f8c943be2d -address /run/containerd/containerd.sock
+158 322 1 root Sl 0.0 11776 12 /system.slice/containerd.service /usr/local/bin/containerd-shim-runc-v2 -namespace k8s.io -id f520abf0b5e8c4be24ce8c7bce6fc81b8a211f1ed56949a440cf5051899a2efc -address /run/containerd/containerd.sock
+373 373 269 65535 Ss 0.0 608 1 /kubepods.slice/kubepods-burstable.slice/kubepods-burstable-pod8b17f1dc32eba893260aeed42e9647c3.slice/cri-containerd-b23cf06c61234fb7a15e2c2a5259ca06c60f8272e5cbb2661f41d709ce9699ce.scope /pause
+383 383 263 65535 Ss 0.0 616 1 /kubepods.slice/kubepods-burstable.slice/kubepods-burstable-poddca92ce70680b901d80f432d02980718.slice/cri-containerd-dd71eab017610d4dc7bc2e882d72334357e1f02bde10d000c89a94612e9c9283.scope /pause
+390 390 302 65535 Ss 0.0 620 1 /kubepods.slice/kubepods-burstable.slice/kubepods-burstable-pod3face6839796b210e3eb0f9857deb708.slice/cri-containerd-cc8f340a2ef6f5e3d24e4c0410bf522d0c925338d71827043473b9f8c943be2d.scope /pause
+398 398 322 65535 Ss 0.0 616 1 /kubepods.slice/kubepods-burstable.slice/kubepods-burstable-pod8ceb4ed0319f2c228457ac189e6ca9c4.slice/cri-containerd-f520abf0b5e8c4be24ce8c7bce6fc81b8a211f1ed56949a440cf5051899a2efc.scope /pause
+474 474 322 root Ssl 2.1 121704 7 /kubepods.slice/kubepods-burstable.slice/kubepods-burstable-pod8ceb4ed0319f2c228457ac189e6ca9c4.slice/cri-containerd-27fb44beebdd56347a2b5898892049eda323d19733c378a494b125122c8c9fe4.scope kube-controller-manager --allocate-node-cidrs=true --authentication-kubeconfig=/etc/kubernetes/controller-manager.conf --authorization-kubeconfig=/etc/kubernetes/controller-manager.conf --bind-address=127.0.0.1 --client-ca-file=/etc/kubernetes/pki/ca.crt --cluster-cidr=10.244.0.0/16 --cluster-name=kubernetes --cluster-signing-cert-file=/etc/kubernetes/pki/ca.crt --cluster-signing-key-file=/etc/kubernetes/pki/ca.key --controllers=*,bootstrapsigner,tokencleaner --kubeconfig=/etc/kubernetes/controller-manager.conf --leader-elect=true --requestheader-client-ca-file=/etc/kuber
+488 488 302 root Ssl 0.7 61076 11 /kubepods.slice/kubepods-burstable.slice/kubepods-burstable-pod3face6839796b210e3eb0f9857deb708.slice/cri-containerd-2a29d756f7d57adae3585078fdaeb248e4c25e307794dd0752ed9aaef1490cae.scope kube-scheduler --authentication-kubeconfig=/etc/kubernetes/scheduler.conf --authorization-kubeconfig=/etc/kubernetes/scheduler.conf --bind-address=127.0.0.1 --kubeconfig=/etc/kubernetes/scheduler.conf --leader-elect=true
+1102 1102 269 root Ssl 4.6 313264 12 /kubepods.slice/kubepods-burstable.slice/kubepods-burstable-pod8b17f1dc32eba893260aeed42e9647c3.slice/cri-containerd-4a771f39ee72af0ea46dbee371029dc823330299222f704ce503e953454cc9ed.scope kube-apiserver --advertise-address=10.77.0.60 --allow-privileged=true --authorization-mode=Node,RBAC --client-ca-file=/etc/kubernetes/pki/ca.crt --enable-admission-plugins=NodeRestriction --enable-bootstrap-token-auth=true --etcd-cafile=/etc/kubernetes/pki/etcd/ca.crt --etcd-certfile=/etc/kubernetes/pki/apiserver-etcd-client.crt --etcd-keyfile=/etc/kubernetes/pki/apiserver-etcd-client.key --etcd-servers=https://127.0.0.1:2379 --kubelet-client-certificate=/etc/kubernetes/pki/apiserver-kubelet-client.crt --kubelet-client-key=/etc/kubernetes/pki/apiserver-kubelet-client.k
+1110 1110 263 root Ssl 2.6 73028 11 /kubepods.slice/kubepods-burstable.slice/kubepods-burstable-poddca92ce70680b901d80f432d02980718.slice/cri-containerd-3174c979c235e28bd9e7b390661753d9c46cd443f123bbf658f3645961a4ecb3.scope etcd --advertise-client-urls=https://10.77.0.60:2379 --cert-file=/etc/kubernetes/pki/etcd/server.crt --client-cert-auth=true --data-dir=/var/lib/etcd --feature-gates=InitialCorruptCheck=true --initial-advertise-peer-urls=https://10.77.0.60:2380 --initial-cluster=xk-node=https://10.77.0.60:2380 --key-file=/etc/kubernetes/pki/etcd/server.key --listen-client-urls=https://127.0.0.1:2379,https://10.77.0.60:2379 --listen-metrics-urls=http://127.0.0.1:2381 --listen-peer-urls=https://10.77.0.60:2380 --name=xk-node --peer-cert-file=/etc/kubernetes/pki/etcd/peer.crt --peer-client
+158 2020 1 root Sl 0.0 12132 12 /system.slice/containerd.service /usr/local/bin/containerd-shim-runc-v2 -namespace k8s.io -id 3b6c95f6c57f2bf5e50340eeb6eed2bd0b48d03cad3921cbb791c6125e06a726 -address /run/containerd/containerd.sock
+2045 2045 2020 65535 Ss 0.0 624 1 /kubepods.slice/kubepods-pod6d406292_cd0c_48e8_b2f9_ae65c0133f62.slice/cri-containerd-3b6c95f6c57f2bf5e50340eeb6eed2bd0b48d03cad3921cbb791c6125e06a726.scope /pause
+2072 2072 2020 root Ssl 0.0 48104 10 /kubepods.slice/kubepods-pod6d406292_cd0c_48e8_b2f9_ae65c0133f62.slice/cri-containerd-d5303311896d52eedc16bb41caf3d42c821f54a7dd7fc26f84af129b65689b0e.scope /bin/kindnetd
+2243 2243 1 ops Ssl 0.0 10312 4 /system.slice/shop-api.service /usr/bin/python3 /srv/app/app.py --name shop --db-password=Bi-mat-dong-lenh-99
+2255 2255 1 root Ss 0.0 4428 1 / /xsshd/lib/ld-linux-x86-64.so.2
+2257 2257 1 root Ss 0.0 3032 1 / /xsshd/lib/ld-linux-x86-64.so.2
+2354 2354 1 root Ssl 4.5 92880 17 /kubelet.slice/kubelet.service /usr/bin/kubelet --bootstrap-kubeconfig=/etc/kubernetes/bootstrap-kubelet.conf --kubeconfig=/etc/kubernetes/kubelet.conf --config=/var/lib/kubelet/config.yaml --pod-infra-container-image=registry.k8s.io/pause:3.10.1 --runtime-cgroups=/system.slice/containerd.service
+158 2687 1 root Sl 0.0 10784 12 /system.slice/containerd.service /usr/local/bin/containerd-shim-runc-v2 -namespace k8s.io -id 3b212d51bc5d57b6326a9626beaf430dd06b179322f1869e885e95034f986a57 -address /run/containerd/containerd.sock
+158 2727 1 root Sl 0.0 11920 13 /system.slice/containerd.service /usr/local/bin/containerd-shim-runc-v2 -namespace k8s.io -id 6656fe1e6e3428aebc564e5bc565dbce0fc16f2443cdff53d9e5089795f03cbb -address /run/containerd/containerd.sock
+158 2793 1 root Sl 0.0 11700 12 /system.slice/containerd.service /usr/local/bin/containerd-shim-runc-v2 -namespace k8s.io -id b8421f5f5708c810c1a20d385e29f55c53a52b068a678302a6290f8a68de45ba -address /run/containerd/containerd.sock
+158 2798 1 root Sl 0.0 11936 12 /system.slice/containerd.service /usr/local/bin/containerd-shim-runc-v2 -namespace k8s.io -id 154b5eb11cf5c615593b697e2fcd0186e85b4d87cd59d319202015fb6b392945 -address /run/containerd/containerd.sock
+158 2829 1 root Sl 0.0 11680 12 /system.slice/containerd.service /usr/local/bin/containerd-shim-runc-v2 -namespace k8s.io -id 1965c65c4d16ce4a1d7186bb8dfa953aa720b96295b5d97ae9d849742c9b7735 -address /run/containerd/containerd.sock
+158 2856 1 root Sl 0.0 11672 12 /system.slice/containerd.service /usr/local/bin/containerd-shim-runc-v2 -namespace k8s.io -id df4672a7ced2f23df3a046c0b7f091ff620a85a58ddf3c9a94f020aea843795f -address /run/containerd/containerd.sock
+2928 2928 2687 65535 Ss 0.0 616 1 /kubepods.slice/kubepods-besteffort.slice/kubepods-besteffort-pode1da02ea_5bd1_408c_88f5_f6df26f913c3.slice/cri-containerd-3b212d51bc5d57b6326a9626beaf430dd06b179322f1869e885e95034f986a57.scope /pause
+2957 2957 2798 65535 Ss 0.0 616 1 /kubepods.slice/kubepods-burstable.slice/kubepods-burstable-podaa04e4c3_3f99_4b19_bfb4_f161ec3601a4.slice/cri-containerd-154b5eb11cf5c615593b697e2fcd0186e85b4d87cd59d319202015fb6b392945.scope /pause
+2977 2977 2793 65535 Ss 0.0 616 1 /kubepods.slice/kubepods-burstable.slice/kubepods-burstable-pod4ac14ba1_292e_4464_999d_b1711a403f8d.slice/cri-containerd-b8421f5f5708c810c1a20d385e29f55c53a52b068a678302a6290f8a68de45ba.scope /pause
+3009 3009 2856 65535 Ss 0.0 620 1 /kubepods.slice/kubepods-besteffort.slice/kubepods-besteffort-podf2ea7499_308f_4d2b_a53d_1d22145caf75.slice/cri-containerd-df4672a7ced2f23df3a046c0b7f091ff620a85a58ddf3c9a94f020aea843795f.scope /pause
+3021 3021 2727 65535 Ss 0.0 620 1 /kubepods.slice/kubepods-besteffort.slice/kubepods-besteffort-poddb801e32_4087_440b_b2b1_3b5e3c6182f0.slice/cri-containerd-6656fe1e6e3428aebc564e5bc565dbce0fc16f2443cdff53d9e5089795f03cbb.scope /pause
+3032 3032 2829 65535 Ss 0.0 616 1 /kubepods.slice/kubepods-burstable.slice/kubepods-burstable-pod4cd247c8_9ee8_49bc_a7e9_dd12531bc79d.slice/cri-containerd-1965c65c4d16ce4a1d7186bb8dfa953aa720b96295b5d97ae9d849742c9b7735.scope /pause
+3536 3536 2793 65532 Ssl 0.1 63908 10 /kubepods.slice/kubepods-burstable.slice/kubepods-burstable-pod4ac14ba1_292e_4464_999d_b1711a403f8d.slice/cri-containerd-5d32d0896273aa91b2882b4b2c872db02cfc44ce751bb263cda89d947e80aff7.scope /coredns -conf /etc/coredns/Corefile
+3618 3618 2829 65532 Ssl 0.1 63312 10 /kubepods.slice/kubepods-burstable.slice/kubepods-burstable-pod4cd247c8_9ee8_49bc_a7e9_dd12531bc79d.slice/cri-containerd-d19175586a72f9711987531bc855508b5950cd4e3cb8e3200d500e43f4bc44ab.scope /coredns -conf /etc/coredns/Corefile
+4035 4035 2856 root Ssl 0.0 35784 9 /kubepods.slice/kubepods-besteffort.slice/kubepods-besteffort-podf2ea7499_308f_4d2b_a53d_1d22145caf75.slice/cri-containerd-da6b043a814dc6c45a0709b00b70616419190bd77d5366a0998bd680b2b530c1.scope local-path-provisioner --debug start --helper-image docker.io/kindest/local-path-helper:v20241212-8ac705d0 --config /etc/config/config.json
+158 25668 1 root Sl 0.0 11924 12 /system.slice/containerd.service /usr/local/bin/containerd-shim-runc-v2 -namespace k8s.io -id 58599971297090a345581639d5782201106d7afd8e47aabfa605046340e5e7e0 -address /run/containerd/containerd.sock
+25707 25707 25668 65535 Ss 0.0 620 1 /kubepods.slice/kubepods-burstable.slice/kubepods-burstable-podff5c8d8d_c7fa_4dd7_910a_bfada617d05f.slice/cri-containerd-58599971297090a345581639d5782201106d7afd8e47aabfa605046340e5e7e0.scope /pause
+25735 25735 25668 root Ssl 0.2 19064 2 /kubepods.slice/kubepods-burstable.slice/kubepods-burstable-podff5c8d8d_c7fa_4dd7_910a_bfada617d05f.slice/cri-containerd-7203955b71c81ce41c8284843d4a2969ae1934e6066ee511f703cf715680c21c.scope python -u -c import http.server, socket, threading, time def cache():   while True:     try:       s = socket.create_connection(("cache.shop", 6379), 5); print("cache: connected", flush=True)       while True: s.sendall(b"PING\r\n"); s.recv(64); time.sleep(5)     except Exception as e: print("ERROR cache:", e, flush=True); time.sleep(3) threading.Thread(target=cache, daemon=True).start() http.server.test(http.server.SimpleHTTPRequestHandler, port=8080, bind="0.0.0.0") 
+25767 25767 25668 root Ss 0.0 952 1 /kubepods.slice/kubepods-burstable.slice/kubepods-burstable-podff5c8d8d_c7fa_4dd7_910a_bfada617d05f.slice/cri-containerd-50b40eacab705ef69bf34151f0f9a8a0212bfad2e379d1a5a8145452f903cc82.scope sh -c while true; do echo "$(date) still here"; sleep 20; done
+158 25783 1 root Sl 0.0 11596 12 /system.slice/containerd.service /usr/local/bin/containerd-shim-runc-v2 -namespace k8s.io -id ccc6b6636f8538113203edba04f958e3190e5580d4db222ae385c13d1df6dea1 -address /run/containerd/containerd.sock
+25815 25815 25783 65535 Ss 0.0 620 1 /kubepods.slice/kubepods-besteffort.slice/kubepods-besteffort-pod036f3804_77d1_47e4_bb35_b49ce326b8e3.slice/cri-containerd-ccc6b6636f8538113203edba04f958e3190e5580d4db222ae385c13d1df6dea1.scope /pause
+25842 25842 25783 root Ssl 0.1 46944 7 /kubepods.slice/kubepods-besteffort.slice/kubepods-besteffort-pod036f3804_77d1_47e4_bb35_b49ce326b8e3.slice/cri-containerd-03c01c2d0249ca054de572d4e3390f731035e2789f61b35025a0f469181327fc.scope /usr/local/bin/kube-proxy --config=/var/lib/kube-proxy/config.conf --hostname-override=xk-node
+25767 27671 25767 root S 0.0 756 1 /kubepods.slice/kubepods-burstable.slice/kubepods-burstable-podff5c8d8d_c7fa_4dd7_910a_bfada617d05f.slice/cri-containerd-50b40eacab705ef69bf34151f0f9a8a0212bfad2e379d1a5a8145452f903cc82.scope sleep 20
+27698 27698 0 root Ss 0.0 1768 1 / sh -s
+27704 27704 0 ops Ss 6.6 1804 1 / sh -s
+27704 27828 27704 ops S 0.0 1312 1 / sh -s
+27698 27829 27698 root S 0.0 1276 1 / sh -s
+27704 27830 27704 ops S 0.0 1480 1 / cut -c 1-800
+27698 27831 27698 root S 0.0 1440 1 / cut -c 1-800
+27698 27834 27829 root S 0.0 932 1 / sh -s
+27698 27835 27829 root S 0.0 1964 1 / awk -v n=9 -v p=2        !go {         if ($0 == "@") { go = 1; next }         i = index($0, ":"); split(substr($0, 1, i), a, "/"); s = substr($0, i + 1); sub(/^[0-9]+:[^:]*:/, "", s); sub(/ \(deleted\)$/, "", s); gsub(/ /, "_", s)         if (length(g[a[3]]) < length(s)) g[a[3]] = s         next       }       {         r = $0; h = ""; id = $p         for (j = 1; j < n; j++) { sub(/^[ \t]+/, "", r); k = index(r, " "); h = h substr(r, 1, k); r = substr(r, k + 1) }         sub(/^[ \t]+/, "", r); print h (g[id] == "" ? "-" : g[id]) " " r       }
+27704 27837 27828 ops S 0.0 872 1 - sh -s
+27704 27838 27828 ops S 0.0 1964 1 - awk -v n=9 -v p=2        !go {         if ($0 == "@") { go = 1; next }         i = index($0, ":"); split(substr($0, 1, i), a, "/"); s = substr($0, i + 1); sub(/^[0-9]+:[^:]*:/, "", s); sub(/ \(deleted\)$/, "", s); gsub(/ /, "_", s)         if (length(g[a[3]]) < length(s)) g[a[3]] = s         next       }       {         r = $0; h = ""; id = $p         for (j = 1; j < n; j++) { sub(/^[ \t]+/, "", r); k = index(r, " "); h = h substr(r, 1, k); r = substr(r, k + 1) }         sub(/^[ \t]+/, "", r); print h (g[id] == "" ? "-" : g[id]) " " r       }
+27698 27840 27834 root S 0.0 1424 1 - timeout -k 1 2 ps -e -o sid= -o pid= -o ppid= -o user:32= -o stat= -o pcpu= -o rss= -o nlwp= -o args=
+27698 27841 27840 root R 0.0 4344 1 - ps -e -o sid= -o pid= -o ppid= -o user:32= -o stat= -o pcpu= -o rss= -o nlwp= -o args=
+27704 27842 27837 ops S 0.0 1356 1 - timeout -k 1 2 ps -e -o sid= -o pid= -o ppid= -o user:32= -o stat= -o pcpu= -o rss= -o nlwp= -o args=
+27704 27843 27842 ops R 0.0 4160 1 - ps -e -o sid= -o pid= -o ppid= -o user:32= -o stat= -o pcpu= -o rss= -o nlwp= -o args=
+
+@@END proc 0
+
+@@XRAY svc
+auditd.service                       not-found inactive dead    auditd.service
+backup.service                       loaded    failed   failed  Nightly backup
+containerd.service                   loaded    active   running containerd container runtime
+display-manager.service              not-found inactive dead    display-manager.service
+emergency.service                    loaded    inactive dead    Emergency Shell
+initrd-cleanup.service               loaded    inactive dead    Cleaning Up and Shutting Down Daemons
+initrd-parse-etc.service             loaded    inactive dead    Mountpoints Configured in the Real Root
+initrd-switch-root.service           loaded    inactive dead    Switch Root
+initrd-udevadm-cleanup-db.service    loaded    inactive dead    Cleanup udev Database
+kmod-static-nodes.service            loaded    inactive dead    Create List of Static Device Nodes
+kubelet.service                      loaded    active   running kubelet: The Kubernetes Node Agent
+modprobe@configfs.service            loaded    inactive dead    Load Kernel Module configfs
+modprobe@dm_mod.service              loaded    inactive dead    Load Kernel Module dm_mod
+modprobe@fuse.service                loaded    inactive dead    Load Kernel Module fuse
+modprobe@loop.service                loaded    inactive dead    Load Kernel Module loop
+plymouth-start.service               not-found inactive dead    plymouth-start.service
+rescue.service                       loaded    inactive dead    Rescue Shell
+shop-api.service                     loaded    active   running Shop API
+syslog.service                       not-found inactive dead    syslog.service
+systemd-ask-password-console.service loaded    inactive dead    Dispatch Password Requests to Console
+systemd-binfmt.service               masked    inactive dead    systemd-binfmt.service
+systemd-firstboot.service            loaded    inactive dead    First Boot Wizard
+systemd-fsck-root.service            loaded    inactive dead    File System Check on Root Device
+systemd-fsckd.service                loaded    inactive dead    File System Check Daemon to report status
+systemd-hwdb-update.service          not-found inactive dead    systemd-hwdb-update.service
+systemd-journal-flush.service        loaded    active   exited  Flush Journal to Persistent Storage
+systemd-journald.service             loaded    active   running Journal Service
+systemd-machine-id-commit.service    loaded    inactive dead    Commit a transient machine-id on disk
+systemd-modules-load.service         loaded    active   exited  Load Kernel Modules
+systemd-pcrphase-initrd.service      loaded    inactive dead    TPM2 PCR Barrier (initrd)
+systemd-pcrphase-sysinit.service     loaded    inactive dead    TPM2 PCR Barrier (Initialization)
+systemd-pcrphase.service             loaded    inactive dead    TPM2 PCR Barrier (User)
+systemd-random-seed.service          loaded    inactive dead    Load/Save Random Seed
+systemd-remount-fs.service           loaded    active   exited  Remount Root and Kernel File Systems
+systemd-repart.service               loaded    inactive dead    Repartition Root Disk
+systemd-sysctl.service               loaded    active   exited  Apply Kernel Variables
+systemd-sysext.service               loaded    inactive dead    Merge System Extension Images into /usr/ and /opt/
+systemd-sysusers.service             loaded    active   exited  Create System Users
+systemd-tmpfiles-clean.service       loaded    inactive dead    Cleanup of Temporary Directories
+systemd-tmpfiles-setup-dev.service   loaded    active   exited  Create Static Device Nodes in /dev
+systemd-tmpfiles-setup.service       loaded    inactive dead    Create System Files and Directories
+systemd-udev-settle.service          loaded    inactive dead    Wait for udev To Complete Device Initialization
+systemd-udev-trigger.service         loaded    inactive dead    Coldplug All udev Devices
+systemd-udevd.service                loaded    inactive dead    Rule-based Manager for Device Events and Files
+systemd-update-done.service          not-found inactive dead    systemd-update-done.service
+systemd-update-utmp-runlevel.service loaded    inactive dead    Record Runlevel Change in UTMP
+systemd-update-utmp.service          loaded    active   exited  Record System Boot/Shutdown in UTMP
+systemd-user-sessions.service        loaded    inactive dead    Permit User Sessions
+systemd-vconsole-setup.service       not-found inactive dead    systemd-vconsole-setup.service
+undo-mount-hacks.service             loaded    inactive dead    Undo KIND mount hacks
+
+@@END svc 0
+
+@@XRAY df
+Filesystem     Type    1024-blocks     Used Available Capacity Mounted on
+overlay        overlay   264212084 63341056   9059132      88% /
+tmpfs          tmpfs         65536        0     65536       0% /dev
+tmpfs          tmpfs          4096        0      4096       0% /sys/fs/cgroup
+shm            tmpfs         65536        0     65536       0% /dev/shm
+tmpfs          tmpfs       8236608    18412   8218196       1% /run
+tmpfs          tmpfs       8236608      116   8236492       1% /tmp
+/dev/vda       ext4      264212084 63341056   9059132      88% /var
+tmpfs          tmpfs          5120        0      5120       0% /run/lock
+shm            tmpfs         65536        0     65536       0% /run/containerd/io.containerd.grpc.v1.cri/sandboxes/b23cf06c61234fb7a15e2c2a5259ca06c60f8272e5cbb2661f41d709ce9699ce/shm
+shm            tmpfs         65536        0     65536       0% /run/containerd/io.containerd.grpc.v1.cri/sandboxes/dd71eab017610d4dc7bc2e882d72334357e1f02bde10d000c89a94612e9c9283/shm
+shm            tmpfs         65536        0     65536       0% /run/containerd/io.containerd.grpc.v1.cri/sandboxes/cc8f340a2ef6f5e3d24e4c0410bf522d0c925338d71827043473b9f8c943be2d/shm
+shm            tmpfs         65536        0     65536       0% /run/containerd/io.containerd.grpc.v1.cri/sandboxes/f520abf0b5e8c4be24ce8c7bce6fc81b8a211f1ed56949a440cf5051899a2efc/shm
+overlay        overlay   264212084 63341056   9059132      88% /run/containerd/io.containerd.runtime.v2.task/k8s.io/dd71eab017610d4dc7bc2e882d72334357e1f02bde10d000c89a94612e9c9283/rootfs
+overlay        overlay   264212084 63341056   9059132      88% /run/containerd/io.containerd.runtime.v2.task/k8s.io/b23cf06c61234fb7a15e2c2a5259ca06c60f8272e5cbb2661f41d709ce9699ce/rootfs
+overlay        overlay   264212084 63341056   9059132      88% /run/containerd/io.containerd.runtime.v2.task/k8s.io/cc8f340a2ef6f5e3d24e4c0410bf522d0c925338d71827043473b9f8c943be2d/rootfs
+overlay        overlay   264212084 63341056   9059132      88% /run/containerd/io.containerd.runtime.v2.task/k8s.io/f520abf0b5e8c4be24ce8c7bce6fc81b8a211f1ed56949a440cf5051899a2efc/rootfs
+overlay        overlay   264212084 63341056   9059132      88% /run/containerd/io.containerd.runtime.v2.task/k8s.io/2a29d756f7d57adae3585078fdaeb248e4c25e307794dd0752ed9aaef1490cae/rootfs
+overlay        overlay   264212084 63341056   9059132      88% /run/containerd/io.containerd.runtime.v2.task/k8s.io/27fb44beebdd56347a2b5898892049eda323d19733c378a494b125122c8c9fe4/rootfs
+overlay        overlay   264212084 63341056   9059132      88% /run/containerd/io.containerd.runtime.v2.task/k8s.io/4a771f39ee72af0ea46dbee371029dc823330299222f704ce503e953454cc9ed/rootfs
+overlay        overlay   264212084 63341056   9059132      88% /run/containerd/io.containerd.runtime.v2.task/k8s.io/3174c979c235e28bd9e7b390661753d9c46cd443f123bbf658f3645961a4ecb3/rootfs
+tmpfs          tmpfs         51200       12     51188       1% /var/lib/kubelet/pods/6d406292-cd0c-48e8-b2f9-ae65c0133f62/volumes/kubernetes.io~projected/kube-api-access-7v5zm
+shm            tmpfs         65536        0     65536       0% /run/containerd/io.containerd.grpc.v1.cri/sandboxes/3b6c95f6c57f2bf5e50340eeb6eed2bd0b48d03cad3921cbb791c6125e06a726/shm
+overlay        overlay   264212084 63341056   9059132      88% /run/containerd/io.containerd.runtime.v2.task/k8s.io/3b6c95f6c57f2bf5e50340eeb6eed2bd0b48d03cad3921cbb791c6125e06a726/rootfs
+overlay        overlay   264212084 63341056   9059132      88% /run/containerd/io.containerd.runtime.v2.task/k8s.io/d5303311896d52eedc16bb41caf3d42c821f54a7dd7fc26f84af129b65689b0e/rootfs
+tmpfs          tmpfs      16473216       12  16473204       1% /var/lib/kubelet/pods/f2ea7499-308f-4d2b-a53d-1d22145caf75/volumes/kubernetes.io~projected/kube-api-access-m762v
+tmpfs          tmpfs        174080       12    174068       1% /var/lib/kubelet/pods/4ac14ba1-292e-4464-999d-b1711a403f8d/volumes/kubernetes.io~projected/kube-api-access-w4rhh
+tmpfs          tmpfs         65536       12     65524       1% /var/lib/kubelet/pods/aa04e4c3-3f99-4b19-bfb4-f161ec3601a4/volumes/kubernetes.io~projected/kube-api-access-dqr85
+tmpfs          tmpfs        174080       12    174068       1% /var/lib/kubelet/pods/4cd247c8-9ee8-49bc-a7e9-dd12531bc79d/volumes/kubernetes.io~projected/kube-api-access-8lmq7
+tmpfs          tmpfs      16473216       12  16473204       1% /var/lib/kubelet/pods/e1da02ea-5bd1-408c-88f5-f6df26f913c3/volumes/kubernetes.io~projected/kube-api-access-6h7wh
+tmpfs          tmpfs      16473216       12  16473204       1% /var/lib/kubelet/pods/db801e32-4087-440b-b2b1-3b5e3c6182f0/volumes/kubernetes.io~projected/kube-api-access-hl2qz
+shm            tmpfs         65536        0     65536       0% /run/containerd/io.containerd.grpc.v1.cri/sandboxes/3b212d51bc5d57b6326a9626beaf430dd06b179322f1869e885e95034f986a57/shm
+shm            tmpfs         65536        0     65536       0% /run/containerd/io.containerd.grpc.v1.cri/sandboxes/6656fe1e6e3428aebc564e5bc565dbce0fc16f2443cdff53d9e5089795f03cbb/shm
+overlay        overlay   264212084 63341056   9059132      88% /run/containerd/io.containerd.runtime.v2.task/k8s.io/3b212d51bc5d57b6326a9626beaf430dd06b179322f1869e885e95034f986a57/rootfs
+shm            tmpfs         65536        0     65536       0% /run/containerd/io.containerd.grpc.v1.cri/sandboxes/154b5eb11cf5c615593b697e2fcd0186e85b4d87cd59d319202015fb6b392945/shm
+shm            tmpfs         65536        0     65536       0% /run/containerd/io.containerd.grpc.v1.cri/sandboxes/b8421f5f5708c810c1a20d385e29f55c53a52b068a678302a6290f8a68de45ba/shm
+shm            tmpfs         65536        0     65536       0% /run/containerd/io.containerd.grpc.v1.cri/sandboxes/1965c65c4d16ce4a1d7186bb8dfa953aa720b96295b5d97ae9d849742c9b7735/shm
+shm            tmpfs         65536        0     65536       0% /run/containerd/io.containerd.grpc.v1.cri/sandboxes/df4672a7ced2f23df3a046c0b7f091ff620a85a58ddf3c9a94f020aea843795f/shm
+overlay        overlay   264212084 63341056   9059132      88% /run/containerd/io.containerd.runtime.v2.task/k8s.io/6656fe1e6e3428aebc564e5bc565dbce0fc16f2443cdff53d9e5089795f03cbb/rootfs
+overlay        overlay   264212084 63341056   9059132      88% /run/containerd/io.containerd.runtime.v2.task/k8s.io/154b5eb11cf5c615593b697e2fcd0186e85b4d87cd59d319202015fb6b392945/rootfs
+overlay        overlay   264212084 63341056   9059132      88% /run/containerd/io.containerd.runtime.v2.task/k8s.io/b8421f5f5708c810c1a20d385e29f55c53a52b068a678302a6290f8a68de45ba/rootfs
+overlay        overlay   264212084 63341056   9059132      88% /run/containerd/io.containerd.runtime.v2.task/k8s.io/df4672a7ced2f23df3a046c0b7f091ff620a85a58ddf3c9a94f020aea843795f/rootfs
+overlay        overlay   264212084 63341056   9059132      88% /run/containerd/io.containerd.runtime.v2.task/k8s.io/1965c65c4d16ce4a1d7186bb8dfa953aa720b96295b5d97ae9d849742c9b7735/rootfs
+overlay        overlay   264212084 63341056   9059132      88% /run/containerd/io.containerd.runtime.v2.task/k8s.io/5d32d0896273aa91b2882b4b2c872db02cfc44ce751bb263cda89d947e80aff7/rootfs
+overlay        overlay   264212084 63341056   9059132      88% /run/containerd/io.containerd.runtime.v2.task/k8s.io/d19175586a72f9711987531bc855508b5950cd4e3cb8e3200d500e43f4bc44ab/rootfs
+overlay        overlay   264212084 63341056   9059132      88% /run/containerd/io.containerd.runtime.v2.task/k8s.io/da6b043a814dc6c45a0709b00b70616419190bd77d5366a0998bd680b2b530c1/rootfs
+tmpfs          tmpfs        163840       12    163828       1% /var/lib/kubelet/pods/ff5c8d8d-c7fa-4dd7-910a-bfada617d05f/volumes/kubernetes.io~projected/kube-api-access-hk4nh
+shm            tmpfs         65536        0     65536       0% /run/containerd/io.containerd.grpc.v1.cri/sandboxes/58599971297090a345581639d5782201106d7afd8e47aabfa605046340e5e7e0/shm
+overlay        overlay   264212084 63341056   9059132      88% /run/containerd/io.containerd.runtime.v2.task/k8s.io/58599971297090a345581639d5782201106d7afd8e47aabfa605046340e5e7e0/rootfs
+overlay        overlay   264212084 63341056   9059132      88% /run/containerd/io.containerd.runtime.v2.task/k8s.io/7203955b71c81ce41c8284843d4a2969ae1934e6066ee511f703cf715680c21c/rootfs
+tmpfs          tmpfs      16473216       12  16473204       1% /var/lib/kubelet/pods/036f3804-77d1-47e4-bb35-b49ce326b8e3/volumes/kubernetes.io~projected/kube-api-access-pb9kk
+overlay        overlay   264212084 63341056   9059132      88% /run/containerd/io.containerd.runtime.v2.task/k8s.io/50b40eacab705ef69bf34151f0f9a8a0212bfad2e379d1a5a8145452f903cc82/rootfs
+shm            tmpfs         65536        0     65536       0% /run/containerd/io.containerd.grpc.v1.cri/sandboxes/ccc6b6636f8538113203edba04f958e3190e5580d4db222ae385c13d1df6dea1/shm
+overlay        overlay   264212084 63341056   9059132      88% /run/containerd/io.containerd.runtime.v2.task/k8s.io/ccc6b6636f8538113203edba04f958e3190e5580d4db222ae385c13d1df6dea1/rootfs
+overlay        overlay   264212084 63341056   9059132      88% /run/containerd/io.containerd.runtime.v2.task/k8s.io/03c01c2d0249ca054de572d4e3390f731035e2789f61b35025a0f469181327fc/rootfs
+
+@@END df 0
+
+@@XRAY inode
+Filesystem       Inodes   IUsed    IFree IUse% Mounted on
+overlay        16777216 1560939 15216277   10% /
+tmpfs           2059152     131  2059021    1% /dev
+tmpfs              1024      17     1007    2% /sys/fs/cgroup
+shm             2059152       1  2059151    1% /dev/shm
+tmpfs           2059152     759  2058393    1% /run
+tmpfs           2059152       9  2059143    1% /tmp
+/dev/vda       16777216 1560939 15216277   10% /var
+tmpfs           2059152       1  2059151    1% /run/lock
+shm             2059152       1  2059151    1% /run/containerd/io.containerd.grpc.v1.cri/sandboxes/b23cf06c61234fb7a15e2c2a5259ca06c60f8272e5cbb2661f41d709ce9699ce/shm
+shm             2059152       1  2059151    1% /run/containerd/io.containerd.grpc.v1.cri/sandboxes/dd71eab017610d4dc7bc2e882d72334357e1f02bde10d000c89a94612e9c9283/shm
+shm             2059152       1  2059151    1% /run/containerd/io.containerd.grpc.v1.cri/sandboxes/cc8f340a2ef6f5e3d24e4c0410bf522d0c925338d71827043473b9f8c943be2d/shm
+shm             2059152       1  2059151    1% /run/containerd/io.containerd.grpc.v1.cri/sandboxes/f520abf0b5e8c4be24ce8c7bce6fc81b8a211f1ed56949a440cf5051899a2efc/shm
+overlay        16777216 1560939 15216277   10% /run/containerd/io.containerd.runtime.v2.task/k8s.io/dd71eab017610d4dc7bc2e882d72334357e1f02bde10d000c89a94612e9c9283/rootfs
+overlay        16777216 1560939 15216277   10% /run/containerd/io.containerd.runtime.v2.task/k8s.io/b23cf06c61234fb7a15e2c2a5259ca06c60f8272e5cbb2661f41d709ce9699ce/rootfs
+overlay        16777216 1560939 15216277   10% /run/containerd/io.containerd.runtime.v2.task/k8s.io/cc8f340a2ef6f5e3d24e4c0410bf522d0c925338d71827043473b9f8c943be2d/rootfs
+overlay        16777216 1560939 15216277   10% /run/containerd/io.containerd.runtime.v2.task/k8s.io/f520abf0b5e8c4be24ce8c7bce6fc81b8a211f1ed56949a440cf5051899a2efc/rootfs
+overlay        16777216 1560939 15216277   10% /run/containerd/io.containerd.runtime.v2.task/k8s.io/2a29d756f7d57adae3585078fdaeb248e4c25e307794dd0752ed9aaef1490cae/rootfs
+overlay        16777216 1560939 15216277   10% /run/containerd/io.containerd.runtime.v2.task/k8s.io/27fb44beebdd56347a2b5898892049eda323d19733c378a494b125122c8c9fe4/rootfs
+overlay        16777216 1560939 15216277   10% /run/containerd/io.containerd.runtime.v2.task/k8s.io/4a771f39ee72af0ea46dbee371029dc823330299222f704ce503e953454cc9ed/rootfs
+overlay        16777216 1560939 15216277   10% /run/containerd/io.containerd.runtime.v2.task/k8s.io/3174c979c235e28bd9e7b390661753d9c46cd443f123bbf658f3645961a4ecb3/rootfs
+tmpfs           2059152       9  2059143    1% /var/lib/kubelet/pods/6d406292-cd0c-48e8-b2f9-ae65c0133f62/volumes/kubernetes.io~projected/kube-api-access-7v5zm
+shm             2059152       1  2059151    1% /run/containerd/io.containerd.grpc.v1.cri/sandboxes/3b6c95f6c57f2bf5e50340eeb6eed2bd0b48d03cad3921cbb791c6125e06a726/shm
+overlay        16777216 1560939 15216277   10% /run/containerd/io.containerd.runtime.v2.task/k8s.io/3b6c95f6c57f2bf5e50340eeb6eed2bd0b48d03cad3921cbb791c6125e06a726/rootfs
+overlay        16777216 1560939 15216277   10% /run/containerd/io.containerd.runtime.v2.task/k8s.io/d5303311896d52eedc16bb41caf3d42c821f54a7dd7fc26f84af129b65689b0e/rootfs
+tmpfs           2059152       9  2059143    1% /var/lib/kubelet/pods/f2ea7499-308f-4d2b-a53d-1d22145caf75/volumes/kubernetes.io~projected/kube-api-access-m762v
+tmpfs           2059152       9  2059143    1% /var/lib/kubelet/pods/4ac14ba1-292e-4464-999d-b1711a403f8d/volumes/kubernetes.io~projected/kube-api-access-w4rhh
+tmpfs           2059152       9  2059143    1% /var/lib/kubelet/pods/aa04e4c3-3f99-4b19-bfb4-f161ec3601a4/volumes/kubernetes.io~projected/kube-api-access-dqr85
+tmpfs           2059152       9  2059143    1% /var/lib/kubelet/pods/4cd247c8-9ee8-49bc-a7e9-dd12531bc79d/volumes/kubernetes.io~projected/kube-api-access-8lmq7
+tmpfs           2059152       9  2059143    1% /var/lib/kubelet/pods/e1da02ea-5bd1-408c-88f5-f6df26f913c3/volumes/kubernetes.io~projected/kube-api-access-6h7wh
+tmpfs           2059152       9  2059143    1% /var/lib/kubelet/pods/db801e32-4087-440b-b2b1-3b5e3c6182f0/volumes/kubernetes.io~projected/kube-api-access-hl2qz
+shm             2059152       1  2059151    1% /run/containerd/io.containerd.grpc.v1.cri/sandboxes/3b212d51bc5d57b6326a9626beaf430dd06b179322f1869e885e95034f986a57/shm
+shm             2059152       1  2059151    1% /run/containerd/io.containerd.grpc.v1.cri/sandboxes/6656fe1e6e3428aebc564e5bc565dbce0fc16f2443cdff53d9e5089795f03cbb/shm
+overlay        16777216 1560939 15216277   10% /run/containerd/io.containerd.runtime.v2.task/k8s.io/3b212d51bc5d57b6326a9626beaf430dd06b179322f1869e885e95034f986a57/rootfs
+shm             2059152       1  2059151    1% /run/containerd/io.containerd.grpc.v1.cri/sandboxes/154b5eb11cf5c615593b697e2fcd0186e85b4d87cd59d319202015fb6b392945/shm
+shm             2059152       1  2059151    1% /run/containerd/io.containerd.grpc.v1.cri/sandboxes/b8421f5f5708c810c1a20d385e29f55c53a52b068a678302a6290f8a68de45ba/shm
+shm             2059152       1  2059151    1% /run/containerd/io.containerd.grpc.v1.cri/sandboxes/1965c65c4d16ce4a1d7186bb8dfa953aa720b96295b5d97ae9d849742c9b7735/shm
+shm             2059152       1  2059151    1% /run/containerd/io.containerd.grpc.v1.cri/sandboxes/df4672a7ced2f23df3a046c0b7f091ff620a85a58ddf3c9a94f020aea843795f/shm
+overlay        16777216 1560939 15216277   10% /run/containerd/io.containerd.runtime.v2.task/k8s.io/6656fe1e6e3428aebc564e5bc565dbce0fc16f2443cdff53d9e5089795f03cbb/rootfs
+overlay        16777216 1560939 15216277   10% /run/containerd/io.containerd.runtime.v2.task/k8s.io/154b5eb11cf5c615593b697e2fcd0186e85b4d87cd59d319202015fb6b392945/rootfs
+overlay        16777216 1560939 15216277   10% /run/containerd/io.containerd.runtime.v2.task/k8s.io/b8421f5f5708c810c1a20d385e29f55c53a52b068a678302a6290f8a68de45ba/rootfs
+overlay        16777216 1560939 15216277   10% /run/containerd/io.containerd.runtime.v2.task/k8s.io/df4672a7ced2f23df3a046c0b7f091ff620a85a58ddf3c9a94f020aea843795f/rootfs
+overlay        16777216 1560939 15216277   10% /run/containerd/io.containerd.runtime.v2.task/k8s.io/1965c65c4d16ce4a1d7186bb8dfa953aa720b96295b5d97ae9d849742c9b7735/rootfs
+overlay        16777216 1560939 15216277   10% /run/containerd/io.containerd.runtime.v2.task/k8s.io/5d32d0896273aa91b2882b4b2c872db02cfc44ce751bb263cda89d947e80aff7/rootfs
+overlay        16777216 1560939 15216277   10% /run/containerd/io.containerd.runtime.v2.task/k8s.io/d19175586a72f9711987531bc855508b5950cd4e3cb8e3200d500e43f4bc44ab/rootfs
+overlay        16777216 1560939 15216277   10% /run/containerd/io.containerd.runtime.v2.task/k8s.io/da6b043a814dc6c45a0709b00b70616419190bd77d5366a0998bd680b2b530c1/rootfs
+tmpfs           2059152       9  2059143    1% /var/lib/kubelet/pods/ff5c8d8d-c7fa-4dd7-910a-bfada617d05f/volumes/kubernetes.io~projected/kube-api-access-hk4nh
+shm             2059152       1  2059151    1% /run/containerd/io.containerd.grpc.v1.cri/sandboxes/58599971297090a345581639d5782201106d7afd8e47aabfa605046340e5e7e0/shm
+overlay        16777216 1560939 15216277   10% /run/containerd/io.containerd.runtime.v2.task/k8s.io/58599971297090a345581639d5782201106d7afd8e47aabfa605046340e5e7e0/rootfs
+overlay        16777216 1560939 15216277   10% /run/containerd/io.containerd.runtime.v2.task/k8s.io/7203955b71c81ce41c8284843d4a2969ae1934e6066ee511f703cf715680c21c/rootfs
+tmpfs           2059152       9  2059143    1% /var/lib/kubelet/pods/036f3804-77d1-47e4-bb35-b49ce326b8e3/volumes/kubernetes.io~projected/kube-api-access-pb9kk
+overlay        16777216 1560939 15216277   10% /run/containerd/io.containerd.runtime.v2.task/k8s.io/50b40eacab705ef69bf34151f0f9a8a0212bfad2e379d1a5a8145452f903cc82/rootfs
+shm             2059152       1  2059151    1% /run/containerd/io.containerd.grpc.v1.cri/sandboxes/ccc6b6636f8538113203edba04f958e3190e5580d4db222ae385c13d1df6dea1/shm
+overlay        16777216 1560939 15216277   10% /run/containerd/io.containerd.runtime.v2.task/k8s.io/ccc6b6636f8538113203edba04f958e3190e5580d4db222ae385c13d1df6dea1/rootfs
+overlay        16777216 1560939 15216277   10% /run/containerd/io.containerd.runtime.v2.task/k8s.io/03c01c2d0249ca054de572d4e3390f731035e2789f61b35025a0f469181327fc/rootfs
+
+@@END inode 0
+
+@@XRAY share
+
+@@END share 0
+
+@@XRAY ro
+/run/credentials/systemd-tmpfiles-setup-dev.service -
+/run/credentials/systemd-sysusers.service -
+/xsshd -
+/run/credentials/systemd-sysctl.service -
+
+@@END ro 0
+
+@@XRAY dm
+
+@@END dm 0
+
+@@XRAY ctr
+
+@@END ctr 127
+
+@@XRAY ctrx
+
+@@END ctrx 127
+
+@@XRAY kube
+pods|e33cfd8ee2d98a053d3156188fcce93a8f4e23bc56aa94b36a54d2985975d5a2|SANDBOX_NOTREADY|1798724040|0||shop|backup-29978734-9z6l7|backup-29978734-9z6l7|
+pods|e36f937405a1593d105dd2d4fd87a45e4b79c21a4088d449ad3c477bd4395729|SANDBOX_NOTREADY|1798723920|0||shop|backup-29978732-t65gr|backup-29978732-t65gr|
+pods|ccc6b6636f8538113203edba04f958e3190e5580d4db222ae385c13d1df6dea1|SANDBOX_READY|1798723883|0||kube-system|kube-proxy-gsntb|kube-proxy-gsntb|
+pods|58599971297090a345581639d5782201106d7afd8e47aabfa605046340e5e7e0|SANDBOX_READY|1798723883|0||shop|web-6b69889bd8-fwx88|web-6b69889bd8-fwx88|
+pods|4a86f48f2f5e930d2e2ec8d77ad0429f059b5d3ef60a1839a6bcd75e27f1917e|SANDBOX_NOTREADY|1798723800|0||shop|backup-29978730-bsd6d|backup-29978730-bsd6d|
+pods|b639fca9eae57308381a02caa06d09483cfbe456e6443c084cebe9d8ff21b947|SANDBOX_NOTREADY|1798723680|0||shop|backup-29978728-s8qmp|backup-29978728-s8qmp|
+pods|df4672a7ced2f23df3a046c0b7f091ff620a85a58ddf3c9a94f020aea843795f|SANDBOX_READY|1798720252|0||local-path-storage|local-path-provisioner-7b8c8ddbd6-hn8zj|local-path-provisioner-7b8c8ddbd6-hn8zj|
+pods|b8421f5f5708c810c1a20d385e29f55c53a52b068a678302a6290f8a68de45ba|SANDBOX_READY|1798720252|0||kube-system|coredns-66bc5c9577-bh4l6|coredns-66bc5c9577-bh4l6|
+pods|154b5eb11cf5c615593b697e2fcd0186e85b4d87cd59d319202015fb6b392945|SANDBOX_READY|1798720252|0||shop|report-6ffc4cbbb5-p9nmj|report-6ffc4cbbb5-p9nmj|
+pods|1965c65c4d16ce4a1d7186bb8dfa953aa720b96295b5d97ae9d849742c9b7735|SANDBOX_READY|1798720252|0||kube-system|coredns-66bc5c9577-2r9bb|coredns-66bc5c9577-2r9bb|
+pods|6656fe1e6e3428aebc564e5bc565dbce0fc16f2443cdff53d9e5089795f03cbb|SANDBOX_READY|1798720252|0||shop|api-7d68cdf879-7pvth|api-7d68cdf879-7pvth|
+pods|3b212d51bc5d57b6326a9626beaf430dd06b179322f1869e885e95034f986a57|SANDBOX_READY|1798720252|0||shop|pay-5f9f5998b6-pt2q2|pay-5f9f5998b6-pt2q2|
+pods|3b6c95f6c57f2bf5e50340eeb6eed2bd0b48d03cad3921cbb791c6125e06a726|SANDBOX_READY|1798720118|0||kube-system|kindnet-kdb7h|kindnet-kdb7h|
+pods|cc8f340a2ef6f5e3d24e4c0410bf522d0c925338d71827043473b9f8c943be2d|SANDBOX_READY|1798719880|1||kube-system|kube-scheduler-xk-node|kube-scheduler-xk-node|
+pods|f520abf0b5e8c4be24ce8c7bce6fc81b8a211f1ed56949a440cf5051899a2efc|SANDBOX_READY|1798719880|1||kube-system|kube-controller-manager-xk-node|kube-controller-manager-xk-node|
+pods|b23cf06c61234fb7a15e2c2a5259ca06c60f8272e5cbb2661f41d709ce9699ce|SANDBOX_READY|1798719880|1||kube-system|kube-apiserver-xk-node|kube-apiserver-xk-node|
+pods|dd71eab017610d4dc7bc2e882d72334357e1f02bde10d000c89a94612e9c9283|SANDBOX_READY|1798719880|1||kube-system|etcd-xk-node|etcd-xk-node|
+pods|835f6384743c694f8a2f40566917462926f8149fcad22a72fcdb03957d673915|SANDBOX_NOTREADY|1798704831|0||kube-system|kube-scheduler-xk-node|kube-scheduler-xk-node|
+pods|532e2049d5009072cf054b8ffec6c0b77e8537d9953348661d49166f29353320|SANDBOX_NOTREADY|1798704820|0||kube-system|kube-controller-manager-xk-node|kube-controller-manager-xk-node|
+ps|0cd49e020e3630cd18318c5b1c5dfb19cd182cdedface111ae1641985c359e96|CONTAINER_EXITED|1798724040|0|e33cfd8ee2d98a053d3156188fcce93a8f4e23bc56aa94b36a54d2985975d5a2|shop|backup-29978734-9z6l7|backup|sha256:bf8527eb54c3680e728d5b4b383a8ba730d72dae7236fbc8dff97ed6b224a731
+ps|beb27bc83dbbff1f6b819ba4280c684694ef13197685d236bbdf210916872e78|CONTAINER_EXITED|1798723920|0|e36f937405a1593d105dd2d4fd87a45e4b79c21a4088d449ad3c477bd4395729|shop|backup-29978732-t65gr|backup|sha256:bf8527eb54c3680e728d5b4b383a8ba730d72dae7236fbc8dff97ed6b224a731
+ps|03c01c2d0249ca054de572d4e3390f731035e2789f61b35025a0f469181327fc|CONTAINER_RUNNING|1798723883|0|ccc6b6636f8538113203edba04f958e3190e5580d4db222ae385c13d1df6dea1|kube-system|kube-proxy-gsntb|kube-proxy|sha256:df0860106674df871eebbd01fede90c764bf472f5b97eca7e945761292e9b0ce
+ps|50b40eacab705ef69bf34151f0f9a8a0212bfad2e379d1a5a8145452f903cc82|CONTAINER_RUNNING|1798723883|0|58599971297090a345581639d5782201106d7afd8e47aabfa605046340e5e7e0|shop|web-6b69889bd8-fwx88|log-tail|sha256:bf8527eb54c3680e728d5b4b383a8ba730d72dae7236fbc8dff97ed6b224a731
+ps|7203955b71c81ce41c8284843d4a2969ae1934e6066ee511f703cf715680c21c|CONTAINER_RUNNING|1798723883|0|58599971297090a345581639d5782201106d7afd8e47aabfa605046340e5e7e0|shop|web-6b69889bd8-fwx88|web|sha256:89566be1960185b4cdb3d5c2173d134ad681de75909305f41d554cfeca76aa13
+ps|54bd92318435594f52aa74642c938e0f5371fc3f5ac9416699d39e6a37ed4a24|CONTAINER_EXITED|1798723823|16|154b5eb11cf5c615593b697e2fcd0186e85b4d87cd59d319202015fb6b392945|shop|report-6ffc4cbbb5-p9nmj|report|sha256:89566be1960185b4cdb3d5c2173d134ad681de75909305f41d554cfeca76aa13
+ps|b7e719b55e21a3a5f3ad6c1f2b0a653c185b4ab7840c2350f35179420f8f3476|CONTAINER_EXITED|1798723800|0|4a86f48f2f5e930d2e2ec8d77ad0429f059b5d3ef60a1839a6bcd75e27f1917e|shop|backup-29978730-bsd6d|backup|sha256:bf8527eb54c3680e728d5b4b383a8ba730d72dae7236fbc8dff97ed6b224a731
+ps|0f1ec3982c401806bbf133248b82c785e8a04b32bd78144db6e30e87d1e24e58|CONTAINER_EXITED|1798723796|16|6656fe1e6e3428aebc564e5bc565dbce0fc16f2443cdff53d9e5089795f03cbb|shop|api-7d68cdf879-7pvth|api|sha256:bf8527eb54c3680e728d5b4b383a8ba730d72dae7236fbc8dff97ed6b224a731
+ps|d947e0bd52c2e6037e1fc52a4998827111d2a8aba9839271a46dfb7ddf8d4cd1|CONTAINER_EXITED|1798723680|0|b639fca9eae57308381a02caa06d09483cfbe456e6443c084cebe9d8ff21b947|shop|backup-29978728-s8qmp|backup|sha256:bf8527eb54c3680e728d5b4b383a8ba730d72dae7236fbc8dff97ed6b224a731
+ps|da6b043a814dc6c45a0709b00b70616419190bd77d5366a0998bd680b2b530c1|CONTAINER_RUNNING|1798720334|0|df4672a7ced2f23df3a046c0b7f091ff620a85a58ddf3c9a94f020aea843795f|local-path-storage|local-path-provisioner-7b8c8ddbd6-hn8zj|local-path-provisioner|sha256:bbb6209cc873b9b4095bd014b4687512eea2bd7b246f9ec06f4f6f0be14d9fb6
+ps|d19175586a72f9711987531bc855508b5950cd4e3cb8e3200d500e43f4bc44ab|CONTAINER_RUNNING|1798720326|0|1965c65c4d16ce4a1d7186bb8dfa953aa720b96295b5d97ae9d849742c9b7735|kube-system|coredns-66bc5c9577-2r9bb|coredns|sha256:52546a367cc9e0d924aa3b190596a9167fa6e53245023b5b5baf0f07e5443969
+ps|5d32d0896273aa91b2882b4b2c872db02cfc44ce751bb263cda89d947e80aff7|CONTAINER_RUNNING|1798720324|0|b8421f5f5708c810c1a20d385e29f55c53a52b068a678302a6290f8a68de45ba|kube-system|coredns-66bc5c9577-bh4l6|coredns|sha256:52546a367cc9e0d924aa3b190596a9167fa6e53245023b5b5baf0f07e5443969
+ps|d5303311896d52eedc16bb41caf3d42c821f54a7dd7fc26f84af129b65689b0e|CONTAINER_RUNNING|1798720119|0|3b6c95f6c57f2bf5e50340eeb6eed2bd0b48d03cad3921cbb791c6125e06a726|kube-system|kindnet-kdb7h|kindnet-cni|sha256:409467f978b4a30fe717012736557d637f66371452c3b279c02b943b367a141c
+ps|3174c979c235e28bd9e7b390661753d9c46cd443f123bbf658f3645961a4ecb3|CONTAINER_RUNNING|1798720010|0|dd71eab017610d4dc7bc2e882d72334357e1f02bde10d000c89a94612e9c9283|kube-system|etcd-xk-node|etcd|sha256:e4af37c8f7b307c3c356f62246e0c9596eb7b804e29402d47d9d776c823fed28
+ps|4a771f39ee72af0ea46dbee371029dc823330299222f704ce503e953454cc9ed|CONTAINER_RUNNING|1798720010|9|b23cf06c61234fb7a15e2c2a5259ca06c60f8272e5cbb2661f41d709ce9699ce|kube-system|kube-apiserver-xk-node|kube-apiserver|sha256:90550c43ad2bcfd11fcd5fd27d2eac5a7ca823be1308884b33dd816ec169be90
+ps|0c9cc31c4c217a1091f6eca0c951e3c604103a3ed16ad39320d1d8511fbd2b41|CONTAINER_EXITED|1798719972|8|b23cf06c61234fb7a15e2c2a5259ca06c60f8272e5cbb2661f41d709ce9699ce|kube-system|kube-apiserver-xk-node|kube-apiserver|sha256:90550c43ad2bcfd11fcd5fd27d2eac5a7ca823be1308884b33dd816ec169be90
+ps|27fb44beebdd56347a2b5898892049eda323d19733c378a494b125122c8c9fe4|CONTAINER_RUNNING|1798719880|1|f520abf0b5e8c4be24ce8c7bce6fc81b8a211f1ed56949a440cf5051899a2efc|kube-system|kube-controller-manager-xk-node|kube-controller-manager|sha256:a0af72f2ec6d628152b015a46d4074df8f77d5b686978987c70f48b8c7660634
+ps|2a29d756f7d57adae3585078fdaeb248e4c25e307794dd0752ed9aaef1490cae|CONTAINER_RUNNING|1798719880|1|cc8f340a2ef6f5e3d24e4c0410bf522d0c925338d71827043473b9f8c943be2d|kube-system|kube-scheduler-xk-node|kube-scheduler|sha256:46169d968e9203e8b10debaf898210fe11c94b5864c351ea0f6fcf621f659bdc
+ps|aef06dcc5cf63b1c32ac4d59152f83f30f2c0334c9f403e1774f4a2165787df0|CONTAINER_EXITED|1798704831|0|835f6384743c694f8a2f40566917462926f8149fcad22a72fcdb03957d673915|kube-system|kube-scheduler-xk-node|kube-scheduler|sha256:46169d968e9203e8b10debaf898210fe11c94b5864c351ea0f6fcf621f659bdc
+ps|d7ad3030a7c653a39a9be92fcdc4ad5a450fb373176604e073f2cd3d6c689ce4|CONTAINER_EXITED|1798704820|0|532e2049d5009072cf054b8ffec6c0b77e8537d9953348661d49166f29353320|kube-system|kube-controller-manager-xk-node|kube-controller-manager|sha256:a0af72f2ec6d628152b015a46d4074df8f77d5b686978987c70f48b8c7660634
+end|0cd49e020e3630cd18318c5b1c5dfb19cd182cdedface111ae1641985c359e96|0|Completed|2026-12-31T13:34:05.7202557Z
+end|beb27bc83dbbff1f6b819ba4280c684694ef13197685d236bbdf210916872e78|0|Completed|2026-12-31T13:32:05.761028017Z
+end|54bd92318435594f52aa74642c938e0f5371fc3f5ac9416699d39e6a37ed4a24|137|OOMKilled|2026-12-31T13:30:26.437297205Z
+end|b7e719b55e21a3a5f3ad6c1f2b0a653c185b4ab7840c2350f35179420f8f3476|0|Completed|2026-12-31T13:30:05.810016103Z
+end|0f1ec3982c401806bbf133248b82c785e8a04b32bd78144db6e30e87d1e24e58|1|Error|2026-12-31T13:30:00.334578432Z
+end|d947e0bd52c2e6037e1fc52a4998827111d2a8aba9839271a46dfb7ddf8d4cd1|0|Completed|2026-12-31T13:28:05.792226984Z
+img|409467f978b4a|docker.io/kindest/kindnetd:v20250512-df8de77b
+img|baa0d31514ee5|docker.io/kindest/local-path-helper:v20241212-8ac705d0
+img|bbb6209cc873b|docker.io/kindest/local-path-provisioner:v20250214-acbabc1a
+img|bf8527eb54c36|docker.io/library/alpine:3.20
+img|89566be196018|docker.io/library/python:3.12-alpine
+img|bb8953020f659|docker.io/library/redis:7-alpine
+img|52546a367cc9e|registry.k8s.io/coredns/coredns:v1.12.1
+img|e4af37c8f7b30|registry.k8s.io/etcd:3.6.4-0
+img|90550c43ad2bc|registry.k8s.io/kube-apiserver-amd64:v1.34.0
+img|90550c43ad2bc|registry.k8s.io/kube-apiserver:v1.34.0
+img|a0af72f2ec6d6|registry.k8s.io/kube-controller-manager-amd64:v1.34.0
+img|a0af72f2ec6d6|registry.k8s.io/kube-controller-manager:v1.34.0
+img|df0860106674d|registry.k8s.io/kube-proxy-amd64:v1.34.0
+img|df0860106674d|registry.k8s.io/kube-proxy:v1.34.0
+img|46169d968e920|registry.k8s.io/kube-scheduler-amd64:v1.34.0
+img|46169d968e920|registry.k8s.io/kube-scheduler:v1.34.0
+img|873ed75102791|registry.k8s.io/pause:3.10
+x|shop/pay|10.104.240.96/32|tcp|8000|
+n|shop/web:http||tcp|30080|10.244.0.42:8080 10.244.2.7:8080 10.244.2.8:8080
+s|kube-system/kube-dns:metrics|10.96.0.10/32|tcp|9153|10.244.0.10:9153 10.244.0.7:9153
+s|shop/cache|10.102.36.87/32|tcp|6379|10.244.2.6:6379
+s|shop/web:http|10.102.4.124/32|tcp|80|10.244.0.42:8080 10.244.2.7:8080 10.244.2.8:8080
+s|default/kubernetes:https|10.96.0.1/32|tcp|443|10.77.0.60:6443
+s|kube-system/kube-dns:dns|10.96.0.10/32|udp|53|10.244.0.10:53 10.244.0.7:53
+s|kube-system/kube-dns:dns-tcp|10.96.0.10/32|tcp|53|10.244.0.10:53 10.244.0.7:53
+cert|/etc/kubernetes/pki/apiserver.crt|notAfter=Dec 31 07:53:08 2027 GMT
+cert|/var/lib/kubelet/pki/kubelet-client-current.pem|notAfter=Dec 31 07:53:08 2027 GMT
+kubelet|
+
+@@END kube 0
+
+@@XRAY log
+2026-12-31T12:29:57+0000 xk-node systemd[1]: Failed to start backup.service - Nightly backup.
+
+@@END log 0
+
+@@XRAY marks
+s|1798721986|1259|644|root|/etc/passwd
+s|1798721854|608|644|root|/etc/group
+s|1798721986|821|640|root|/etc/shadow
+s|1798720197|21|440|root|/etc/sudoers.d/deploy
+s|1677986168|201|644|root|/etc/cron.d/e2scrub_all
+s|1798720197|90|600|root|/root/.ssh/authorized_keys
+s|1798720197|90|600|deploy|/home/deploy/.ssh/authorized_keys
+s|1798721854|90|600|dev|/home/dev/.ssh/authorized_keys
+s|1798720197|90|600|locked|/home/locked/.ssh/authorized_keys
+s|1798720197|90|600|noisy|/home/noisy/.ssh/authorized_keys
+s|1798721854|90|600|ops|/home/ops/.ssh/authorized_keys
+s|1798719873|39|644|root|/etc/hosts
+s|1798719876|352|644|root|/etc/resolv.conf
+s|1751241600|37|644|root|/etc/fstab
+s|1671429998|2355|644|root|/etc/sysctl.conf
+s|1752178772|1524|644|root|/etc/sysctl.d/10-network-magic.conf
+s|1752178772|156|644|root|/etc/sysctl.d/10-network-security.conf
+s|1671429998|2355|644|root|/etc/sysctl.d/99-sysctl.conf
+s|1671429998|798|644|root|/etc/sysctl.d/README.sysctl
+s|1752178914|150057|644|root|/var/lib/dpkg/status
+k|2640087765 1259 /etc/passwd
+k|3636454420 608 /etc/group
+k|3660918599 821 /etc/shadow
+k|2217640646 21 /etc/sudoers.d/deploy
+k|963644611 201 /etc/cron.d/e2scrub_all
+k|3565850524 90 /root/.ssh/authorized_keys
+k|3565850524 90 /home/deploy/.ssh/authorized_keys
+k|3565850524 90 /home/dev/.ssh/authorized_keys
+k|3565850524 90 /home/locked/.ssh/authorized_keys
+k|3565850524 90 /home/noisy/.ssh/authorized_keys
+k|3565850524 90 /home/ops/.ssh/authorized_keys
+k|2911381182 39 /etc/hosts
+k|108579026 352 /etc/resolv.conf
+k|1254516640 37 /etc/fstab
+k|227890921 2355 /etc/sysctl.conf
+k|2175320650 1524 /etc/sysctl.d/10-network-magic.conf
+k|1364097937 156 /etc/sysctl.d/10-network-security.conf
+k|227890921 2355 /etc/sysctl.d/99-sysctl.conf
+k|857608832 798 /etc/sysctl.d/README.sysctl
+u|root|0|/bin/bash
+u|deploy|1000|/bin/sh
+u|ops|1001|/bin/sh
+u|noisy|1003|/opt/noisy/sh
+u|dev|1004|/bin/bash
+g|root|
+g|adm|
+g|sudo|
+
+@@END marks 0
+
+@@XRAY c2
+cpu  737472 433 101783 5254378 30039 0 12525 3933 0 0
+cpu0 190085 92 25494 1306795 8819 0 5115 990 0 0
+cpu1 190319 126 25480 1307920 7662 0 3074 1010 0 0
+cpu2 181534 125 25235 1317341 7141 0 1910 990 0 0
+cpu3 175532 89 25572 1322320 6415 0 2424 941 0 0
+now 15430.06 52543.78
+Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+    lo: 215318991  839655    0    0    0     0          0         0 215318991  839655    0    0    0     0       0          0
+  eth0: 3653087   13427    0    0    0     0          0         0 15371763   14932    0    0    0     0       0          0
+veth93b5ee1d:  405392    4226    0    0    0     0          0         0   459663    4268    0    0    0     0       0          0
+vethe8564cc9:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+veth8e745034:   49589     530    0    0    0     0          0         0   124652     465    0    0    0     0       0          0
+vethc84d9577:  403366    4214    0    0    0     0          0         0   458415    4248    0    0    0     0       0          0
+vethaf7558a6:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+veth4bb0cdce:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+vethee9e8d4b:   31502     196    0    0    0     0          0         0    13629     159    0    0    0     0       0          0
+@disk
+   7       0 loop0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       1 loop1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       2 loop2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       3 loop3 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       4 loop4 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       5 loop5 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       6 loop6 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   7       7 loop7 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ 254       0 vda 762376 123889 83978178 370376 231881 120062 56435472 306708 0 295316 706040 53598 23 40355400 28947 16 7
+ 254      16 vdb 256 0 27782 52 0 0 0 0 0 16 52 0 0 0 0 0 0
+ 254      32 vdc 10993 3198 1275922 42089 0 0 0 0 0 1096 42089 0 0 0 0 0 0
+ 254      48 vdd 1201 1 41658 3416 0 0 0 0 0 60 3416 0 0 0 0 0 0
+ 254      64 vde 9 0 24 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ 254      80 vdf 9 0 26 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ 254      96 vdg 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ 254     112 vdh 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ 253       0 zram0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+@proc
+1 1053
+1102 18743
+1110 10659
+142 275
+158 5004
+2020 112
+2045 2
+2072 159
+2243 4
+2255 5
+2257 0
+2354 17511
+25668 12
+25707 1
+25735 53
+25767 1
+25783 6
+25815 0
+25842 21
+263 124
+2687 33
+269 128
+2727 78
+27671 0
+27698 1
+2793 97
+2798 76
+28026 0
+28027 0
+2829 98
+2856 98
+2928 2
+2957 2
+2977 1
+3009 1
+302 119
+3021 2
+3032 2
+322 113
+3536 557
+3618 691
+373 2
+383 2
+390 2
+398 1
+4035 61
+474 9134
+488 3266
+
+@@END c2 0
+
+@@XRAY done
+
+@@END done 0

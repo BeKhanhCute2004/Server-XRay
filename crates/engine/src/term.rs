@@ -11,6 +11,7 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::sync::Notify;
+use xray_core::look;
 
 /// What is kept of the output: enough to fill a page that was reloaded.
 const KEEP: usize = 1024 * 1024;
@@ -148,16 +149,30 @@ pub struct Wish {
 impl Engine {
     pub(crate) async fn shell_open(self: &Arc<Self>, s: Arc<Session>, w: Wish) -> Result<String> {
         s.changing()?;
+        // The password for sudo is asked for in the terminal itself.
+        let sudo = if s.conn.by_sudo() { "sudo " } else { "" };
+        const ANY: &str = r#"sh -c "command -v bash >/dev/null && exec bash || exec sh""#;
         let (title, shown, command) = match &w.inside {
+            Some(name) if name.contains('/') => {
+                let n = nonce();
+                let script = look::way_in(name, &n).ok_or_else(|| fail("bad_request", "Tên container không hợp lệ."))?;
+                let out = s.conn.run(&script, Duration::from_secs(20), false, |o| look::whole(o, &n)).await?.out;
+                let Some((tool, id)) = look::way_in_read(&n, &out) else {
+                    return Err(fail(
+                        "gone",
+                        "Không vào được container này: nó không đang chạy, hoặc tài khoản chưa có quyền root để hỏi bộ chạy container.",
+                    ));
+                };
+                let title =
+                    s.names.lock().unwrap().get(&id[..12]).map(|x| x.1.clone()).unwrap_or_else(|| name.rsplit('/').next().unwrap_or(name).into());
+                let go = format!("{sudo}{tool} exec -it {}", &id[..13]);
+                (title, format!("{go} sh"), format!("exec sh -c 'exec {go} {ANY}'"))
+            }
             Some(name) => {
                 if !name.starts_with(|c: char| c.is_ascii_alphanumeric()) || !name.chars().all(|c| c.is_ascii_alphanumeric() || "_.-".contains(c)) {
                     return Err(fail("bad_request", "Tên container không hợp lệ."));
                 }
-                // The password for sudo is asked for in the terminal itself.
-                let sudo = if s.conn.by_sudo() { "sudo " } else { "" };
-                let go = format!(
-                    r#"d=docker; command -v docker >/dev/null 2>&1 || d=podman; exec {sudo}$d exec -it {name} sh -c "command -v bash >/dev/null && exec bash || exec sh""#
-                );
+                let go = format!("d=docker; command -v docker >/dev/null 2>&1 || d=podman; exec {sudo}$d exec -it {name} {ANY}");
                 (name.clone(), format!("{sudo}docker exec -it {name} sh"), format!("exec sh -c '{go}'"))
             }
             None => (s.conn.name(), "ssh".to_string(), login(w.folder.as_deref())),

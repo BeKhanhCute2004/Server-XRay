@@ -1,0 +1,47 @@
+
+@@xyz who
+0
+1798724071 +0000
+28694
+
+@@xyz end who 0
+
+@@xyz conns
+State Recv-Q Send-Q Local Address:Port Peer Address:PortProcess
+
+@@xyz end conns 0
+
+@@xyz route
+10.104.240.96 via 10.77.0.1 dev eth0 src 10.77.0.60 uid 0 
+    cache 
+
+@@xyz end route 0
+
+@@xyz neigh
+
+@@xyz end neigh 0
+
+@@xyz hosts
+
+@@xyz end hosts 0
+
+@@xyz name
+
+@@xyz end name 0
+
+@@xyz logins
+
+@@xyz end logins 0
+
+@@xyz ssh
+
+@@xyz end ssh 0
+
+@@xyz ways
+x|shop/pay|10.104.240.96/32|tcp|8000|
+
+@@xyz end ways 0
+
+@@xyz done
+
+@@xyz end done 0

@@ -1,4 +1,5 @@
 import { CASES } from './cases';
+import { inPod } from './pods';
 import type { Snapshot } from './types';
 import { plain } from './words';
 
@@ -6,6 +7,7 @@ import { plain } from './words';
 export type Topic = { name: string; id: string; part?: string };
 
 const fullest = (s: Snapshot) => s.nodes.filter(n => n.kind === 'mount' && n.detail.read_only !== 'yes').sort((a, b) => (b.load ?? 0) - (a.load ?? 0))[0]?.id;
+const cluster = (s: Snapshot) => (s.nodes.some(inPod) ? 'kube' : undefined);
 const drive = (s: Snapshot) => (s.host.disks[0] ? `disk:${s.host.disks[0].name}` : undefined);
 
 /** Name, other words for it, the place, the part of it. The first of those that fit equally well comes first. */
@@ -39,6 +41,19 @@ const TOPICS: [string, string, string | ((s: Snapshot) => string | undefined), s
   ['Log của kernel', 'dmesg journal lỗi error', 'os', 'kernel'],
   ['Module của kernel', 'driver lsmod modprobe', 'os', 'mods'],
   ['Thông số mạng của kernel', 'sysctl tham số tuning somaxconn', 'net', 'sys'],
+  ['Kubernetes', 'k8s cụm cluster kubectl kubelet', cluster],
+  ['Pod cần xem', 'k8s kubernetes hỏng lỗi crashloopbackoff imagepullbackoff pending oomkilled evicted', cluster, 'sick'],
+  ['Mọi pod trong cụm', 'k8s kubernetes namespace kubectl get pods', cluster, 'all'],
+  ['Pod trên máy này', 'k8s kubernetes crictl', cluster, 'pods'],
+  ['Workload', 'k8s kubernetes deployment statefulset daemonset replica deploy sts ds', cluster, 'loads'],
+  ['Service của Kubernetes', 'k8s svc clusterip nodeport loadbalancer endpoint', cluster, 'svcs'],
+  ['Tên miền vào cụm', 'k8s kubernetes ingress', cluster, 'ings'],
+  ['Các node của cụm', 'k8s kubernetes notready cordon drain', cluster, 'nodes'],
+  ['Cảnh báo của cụm', 'k8s kubernetes event sự kiện', cluster, 'events'],
+  ['Kubelet báo lỗi gì', 'k8s kubernetes log error', cluster, 'log'],
+  ['Chứng chỉ của cụm', 'k8s kubernetes certificate tls hết hạn kubeadm certs', cluster, 'certs'],
+  ['Ổ đĩa của pod', 'k8s kubernetes pvc persistentvolume volume storage', cluster, 'pvcs'],
+  ['Việc hẹn giờ của cụm', 'k8s kubernetes cronjob job', cluster, 'crons'],
 ];
 const CASE_WORDS: Record<string, string> = {
   full: 'disk full hết chỗ no space left', slow: 'chậm lag slow treo load', web: 'không vào được port refused timeout website', down: 'chết down crash restart lỗi', ram: 'oom kill bộ nhớ memory', change: 'thay đổi change', guest: 'hack bảo mật security người lạ',

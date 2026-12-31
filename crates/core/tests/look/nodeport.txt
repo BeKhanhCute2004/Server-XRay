@@ -1,0 +1,294 @@
+
+@@xyz who
+0
+1798724071 +0000
+28415
+
+@@xyz end who 0
+
+@@xyz listen
+State Recv-Q Send-Q Local Address:Port Peer Address:PortProcess
+
+@@xyz end listen 0
+
+@@xyz conns
+State Recv-Q Send-Q Local Address:Port Peer Address:PortProcess
+
+@@xyz end conns 0
+
+@@xyz limits
+4096
+TcpExt: SyncookiesSent SyncookiesRecv SyncookiesFailed EmbryonicRsts PruneCalled RcvPruned OfoPruned OutOfWindowIcmps LockDroppedIcmps ArpFilter TW TWRecycled TWKilled PAWSActive PAWSEstab BeyondWindow TSEcrRejected PAWSOldAck PAWSTimewait DelayedACKs DelayedACKLocked DelayedACKLost ListenOverflows ListenDrops TCPHPHits TCPPureAcks TCPHPAcks TCPRenoRecovery TCPSackRecovery TCPSACKReneging TCPSACKReorder TCPRenoReorder TCPTSReorder TCPFullUndo TCPPartialUndo TCPDSACKUndo TCPLossUndo TCPLostRetransmit TCPRenoFailures TCPSackFailures TCPLossFailures TCPFastRetrans TCPSlowStartRetrans TCPTimeouts TCPLossProbes TCPLossProbeRecovery TCPRenoRecoveryFail TCPSackRecoveryFail TCPRcvCollapsed TCPBacklogCoalesce TCPDSACKOldSent TCPDSACKOfoSent TCPDSACKRecv TCPDSACKOfoRecv TCPAbortOnData TCPAbortOnClose TCPAbortOnMemory TCPAbortOnTimeout TCPAbortOnLinger TCPAbortFailed TCPMemoryPressures TCPMemoryPressuresChrono TCPSACKDiscard TCPDSACKIgnoredOld TCPDSACKIgnoredNoUndo TCPSpuriousRTOs TCPMD5NotFound TCPMD5Unexpected TCPMD5Failure TCPSackShifted TCPSackMerged TCPSackShiftFallback TCPBacklogDrop PFMemallocDrop TCPMinTTLDrop TCPDeferAcceptDrop IPReversePathFilter TCPTimeWaitOverflow TCPReqQFullDoCookies TCPReqQFullDrop TCPRetransFail TCPRcvCoalesce TCPOFOQueue TCPOFODrop TCPOFOMerge TCPChallengeACK TCPSYNChallenge TCPFastOpenActive TCPFastOpenActiveFail TCPFastOpenPassive TCPFastOpenPassiveFail TCPFastOpenListenOverflow TCPFastOpenCookieReqd TCPFastOpenBlackhole TCPSpuriousRtxHostQueues BusyPollRxPackets TCPAutoCorking TCPFromZeroWindowAdv TCPToZeroWindowAdv TCPWantZeroWindowAdv TCPSynRetrans TCPOrigDataSent TCPHystartTrainDetect TCPHystartTrainCwnd TCPHystartDelayDetect TCPHystartDelayCwnd TCPACKSkippedSynRecv TCPACKSkippedPAWS TCPACKSkippedSeq TCPACKSkippedFinWait2 TCPACKSkippedTimeWait TCPACKSkippedChallenge TCPWinProbe TCPKeepAlive TCPMTUPFail TCPMTUPSuccess TCPDelivered TCPDeliveredCE TCPAckCompressed TCPZeroWindowDrop TCPRcvQDrop TCPWqueueTooBig TCPFastOpenPassiveAltKey TcpTimeoutRehash TcpDuplicateDataRehash TCPDSACKRecvSegs TCPDSACKIgnoredDubious TCPMigrateReqSuccess TCPMigrateReqFailure TCPPLBRehash TCPAORequired TCPAOBad TCPAOKeyNotFound TCPAOGood TCPAODroppedIcmps
+TcpExt: 0 0 0 0 0 0 0 3 0 0 5992 0 0 0 0 0 0 0 0 64171 1 15 0 0 198347 66563 366557 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2 0 16 0 0 0 0 64 15 0 14 0 8222 325 0 0 0 0 0 0 0 0 10 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 24030 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2 2 12 0 542723 0 0 0 0 0 0 0 0 0 0 0 391 0 0 549794 0 0 0 0 0 0 0 0 14 0 0 0 0 0 0 0 0 0
+IpExt: InNoRoutes InTruncatedPkts InMcastPkts OutMcastPkts InBcastPkts OutBcastPkts InOctets OutOctets InMcastOctets OutMcastOctets InBcastOctets OutBcastOctets InCsumErrors InNoECTPkts InECT1Pkts InECT0Pkts InCEPkts ReasmOverlaps
+IpExt: 0 0 0 0 0 0 220791144 232287690 0 0 0 0 0 870523 0 0 0 0
+MPTcpExt: MPCapableSYNRX MPCapableSYNTX MPCapableSYNACKRX MPCapableACKRX MPCapableFallbackACK MPCapableFallbackSYNACK MPCapableSYNTXDrop MPCapableSYNTXDisabled MPCapableEndpAttempt MPFallbackTokenInit MPTCPRetrans MPJoinNoTokenFound MPJoinSynRx MPJoinSynBackupRx MPJoinSynAckRx MPJoinSynAckBackupRx MPJoinSynAckHMacFailure MPJoinAckRx MPJoinAckHMacFailure MPJoinRejected MPJoinSynTx MPJoinSynTxCreatSkErr MPJoinSynTxBindErr MPJoinSynTxConnectErr DSSNotMatching DSSCorruptionFallback DSSCorruptionReset InfiniteMapTx InfiniteMapRx DSSNoMatchTCP DataCsumErr OFOQueueTail OFOQueue OFOMerge NoDSSInWindow DuplicateData AddAddr AddAddrTx AddAddrTxDrop EchoAdd EchoAddTx EchoAddTxDrop PortAdd AddAddrDrop MPJoinPortSynRx MPJoinPortSynAckRx MPJoinPortAckRx MismatchPortSynRx MismatchPortAckRx RmAddr RmAddrDrop RmAddrTx RmAddrTxDrop RmSubflow MPPrioTx MPPrioRx MPFailTx MPFailRx MPFastcloseTx MPFastcloseRx MPRstTx MPRstRx SubflowStale SubflowRecover SndWndShared RcvWndShared RcvWndConflictUpdate RcvWndConflict MPCurrEstab Blackhole MPCapableDataFallback MD5SigFallback DssFallback SimultConnectFallback FallbackFailed WinProbe
+MPTcpExt: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+
+@@xyz end limits 0
+
+@@xyz fw
+# Warning: table ip nat is managed by iptables-nft, do not touch!
+table ip nat {
+	chain PREROUTING {
+		type nat hook prerouting priority dstnat; policy accept;
+		 counter packets 126 bytes 7725 jump KUBE-SERVICES
+		ip daddr 10.77.0.1 counter packets 2 bytes 169 jump DOCKER_OUTPUT
+	}
+
+	chain INPUT {
+		type nat hook input priority 100; policy accept;
+	}
+
+	chain OUTPUT {
+		type nat hook output priority -100; policy accept;
+		 counter packets 13115 bytes 787319 jump KUBE-SERVICES
+		ip daddr 10.77.0.1 counter packets 112 bytes 8501 jump DOCKER_OUTPUT
+	}
+
+	chain POSTROUTING {
+		type nat hook postrouting priority srcnat; policy accept;
+		 counter packets 13131 bytes 788444 jump KUBE-POSTROUTING
+		ip daddr 10.77.0.1 counter packets 0 bytes 0 jump DOCKER_POSTROUTING
+		fib daddr type != local  counter packets 2013 bytes 121968 jump KIND-MASQ-AGENT
+	}
+
+	chain DOCKER_OUTPUT {
+		ip daddr 10.77.0.1 tcp dport 53 counter packets 0 bytes 0 dnat to 127.0.0.11:36115
+		ip daddr 10.77.0.1 udp dport 53 counter packets 114 bytes 8670 dnat to 127.0.0.11:53757
+	}
+
+	chain DOCKER_POSTROUTING {
+		ip saddr 127.0.0.11 tcp sport 36115 counter packets 0 bytes 0 snat to 10.77.0.1:53
+		ip saddr 127.0.0.11 udp sport 53757 counter packets 0 bytes 0 snat to 10.77.0.1:53
+	}
+
+	chain KUBE-KUBELET-CANARY {
+	}
+
+	chain KIND-MASQ-AGENT {
+		ip daddr 10.244.0.0/16  counter packets 1969 bytes 119328 return
+		 counter packets 44 bytes 2640 masquerade
+	}
+
+	chain KUBE-PROXY-CANARY {
+	}
+
+	chain KUBE-SERVICES {
+		meta l4proto tcp ip daddr 10.96.0.10  tcp dport 9153 counter packets 0 bytes 0 jump KUBE-SVC-JD5MR3NA4I4DYORP
+		meta l4proto tcp ip daddr 10.102.36.87  tcp dport 6379 counter packets 0 bytes 0 jump KUBE-SVC-ECOJKWUFYSTLKQWG
+		meta l4proto tcp ip daddr 10.102.4.124  tcp dport 80 counter packets 0 bytes 0 jump KUBE-SVC-67NZLRHBNDSAWJRO
+		meta l4proto tcp ip daddr 10.96.0.1  tcp dport 443 counter packets 0 bytes 0 jump KUBE-SVC-NPX46M4PTMTKRN6Y
+		meta l4proto udp ip daddr 10.96.0.10  udp dport 53 counter packets 0 bytes 0 jump KUBE-SVC-TCOU7JCQXEZGVUNU
+		meta l4proto tcp ip daddr 10.96.0.10  tcp dport 53 counter packets 0 bytes 0 jump KUBE-SVC-ERIFXISQEP7F7OF4
+		 fib daddr type local counter packets 506 bytes 30360 jump KUBE-NODEPORTS
+	}
+
+	chain KUBE-POSTROUTING {
+		meta mark & 0x00004000 != 0x00004000 counter packets 572 bytes 34354 return
+		counter packets 0 bytes 0 meta mark set mark xor 0x4000
+		 counter packets 0 bytes 0 masquerade fully-random
+	}
+
+	chain KUBE-NODEPORTS {
+		meta l4proto tcp ip daddr 127.0.0.0/8  tcp dport 30080 xt match nfacct counter packets 0 bytes 0 jump KUBE-EXT-67NZLRHBNDSAWJRO
+		meta l4proto tcp  tcp dport 30080 counter packets 0 bytes 0 jump KUBE-EXT-67NZLRHBNDSAWJRO
+	}
+
+	chain KUBE-MARK-MASQ {
+		counter packets 0 bytes 0 meta mark set mark or 0x4000
+	}
+
+	chain KUBE-SVC-NPX46M4PTMTKRN6Y {
+		meta l4proto tcp ip saddr != 10.244.0.0/16 ip daddr 10.96.0.1  tcp dport 443 counter packets 0 bytes 0 jump KUBE-MARK-MASQ
+		 counter packets 0 bytes 0 jump KUBE-SEP-TGWVHJQUAGY75DUG
+	}
+
+	chain KUBE-SEP-TGWVHJQUAGY75DUG {
+		ip saddr 10.77.0.60  counter packets 0 bytes 0 jump KUBE-MARK-MASQ
+		meta l4proto tcp   counter packets 0 bytes 0 dnat to 10.77.0.60:6443
+	}
+
+	chain KUBE-SVC-TCOU7JCQXEZGVUNU {
+		meta l4proto udp ip saddr != 10.244.0.0/16 ip daddr 10.96.0.10  udp dport 53 counter packets 0 bytes 0 jump KUBE-MARK-MASQ
+		 meta random & 2147483647 < 1073741824 counter packets 4 bytes 306 jump KUBE-SEP-R7EMXN5TTQQVP4UW
+		 counter packets 2 bytes 153 jump KUBE-SEP-232DQYSHL5HNRYWJ
+	}
+
+	chain KUBE-SEP-R7EMXN5TTQQVP4UW {
+		ip saddr 10.244.0.10  counter packets 0 bytes 0 jump KUBE-MARK-MASQ
+		meta l4proto udp   counter packets 4 bytes 306 dnat to 10.244.0.10:53
+	}
+
+	chain KUBE-SEP-232DQYSHL5HNRYWJ {
+		ip saddr 10.244.0.7  counter packets 0 bytes 0 jump KUBE-MARK-MASQ
+		meta l4proto udp   counter packets 2 bytes 153 dnat to 10.244.0.7:53
+	}
+
+	chain KUBE-SVC-ERIFXISQEP7F7OF4 {
+		meta l4proto tcp ip saddr != 10.244.0.0/16 ip daddr 10.96.0.10  tcp dport 53 counter packets 0 bytes 0 jump KUBE-MARK-MASQ
+		 meta random & 2147483647 < 1073741824 counter packets 0 bytes 0 jump KUBE-SEP-OP4AXEAS4OXHBEQX
+		 counter packets 0 bytes 0 jump KUBE-SEP-A4UL7OUXQPUR7Y7Q
+	}
+
+	chain KUBE-SEP-OP4AXEAS4OXHBEQX {
+		ip saddr 10.244.0.10  counter packets 0 bytes 0 jump KUBE-MARK-MASQ
+		meta l4proto tcp   counter packets 0 bytes 0 dnat to 10.244.0.10:53
+	}
+
+	chain KUBE-SEP-A4UL7OUXQPUR7Y7Q {
+		ip saddr 10.244.0.7  counter packets 0 bytes 0 jump KUBE-MARK-MASQ
+		meta l4proto tcp   counter packets 0 bytes 0 dnat to 10.244.0.7:53
+	}
+
+	chain KUBE-SVC-JD5MR3NA4I4DYORP {
+		meta l4proto tcp ip saddr != 10.244.0.0/16 ip daddr 10.96.0.10  tcp dport 9153 counter packets 0 bytes 0 jump KUBE-MARK-MASQ
+		 meta random & 2147483647 < 1073741824 counter packets 0 bytes 0 jump KUBE-SEP-HJ7EWOW62IX6GL6R
+		 counter packets 0 bytes 0 jump KUBE-SEP-CPH3WXMLRJ2BZFXW
+	}
+
+	chain KUBE-SEP-HJ7EWOW62IX6GL6R {
+		ip saddr 10.244.0.10  counter packets 0 bytes 0 jump KUBE-MARK-MASQ
+		meta l4proto tcp   counter packets 0 bytes 0 dnat to 10.244.0.10:9153
+	}
+
+	chain KUBE-SEP-CPH3WXMLRJ2BZFXW {
+		ip saddr 10.244.0.7  counter packets 0 bytes 0 jump KUBE-MARK-MASQ
+		meta l4proto tcp   counter packets 0 bytes 0 dnat to 10.244.0.7:9153
+	}
+
+	chain KUBE-EXT-67NZLRHBNDSAWJRO {
+		 counter packets 0 bytes 0 jump KUBE-MARK-MASQ
+		counter packets 0 bytes 0 jump KUBE-SVC-67NZLRHBNDSAWJRO
+	}
+
+	chain KUBE-SVC-67NZLRHBNDSAWJRO {
+		meta l4proto tcp ip saddr != 10.244.0.0/16 ip daddr 10.102.4.124  tcp dport 80 counter packets 0 bytes 0 jump KUBE-MARK-MASQ
+		 meta random & 2147483647 < 715827883 counter packets 0 bytes 0 jump KUBE-SEP-CYA4P47YFODQGLPH
+		 meta random & 2147483647 < 1073741824 counter packets 0 bytes 0 jump KUBE-SEP-DYSIX5QMVXZZP7LU
+		 counter packets 0 bytes 0 jump KUBE-SEP-OOU4MFCTGRJM4IXC
+	}
+
+	chain KUBE-SVC-ECOJKWUFYSTLKQWG {
+		meta l4proto tcp ip saddr != 10.244.0.0/16 ip daddr 10.102.36.87  tcp dport 6379 counter packets 0 bytes 0 jump KUBE-MARK-MASQ
+		 counter packets 2 bytes 120 jump KUBE-SEP-OJMGJYQBTCYD2YQN
+	}
+
+	chain KUBE-SEP-OJMGJYQBTCYD2YQN {
+		ip saddr 10.244.2.6  counter packets 0 bytes 0 jump KUBE-MARK-MASQ
+		meta l4proto tcp   counter packets 2 bytes 120 dnat to 10.244.2.6:6379
+	}
+
+	chain KUBE-SEP-CYA4P47YFODQGLPH {
+		ip saddr 10.244.0.42  counter packets 0 bytes 0 jump KUBE-MARK-MASQ
+		meta l4proto tcp   counter packets 0 bytes 0 dnat to 10.244.0.42:8080
+	}
+
+	chain KUBE-SEP-DYSIX5QMVXZZP7LU {
+		ip saddr 10.244.2.7  counter packets 0 bytes 0 jump KUBE-MARK-MASQ
+		meta l4proto tcp   counter packets 0 bytes 0 dnat to 10.244.2.7:8080
+	}
+
+	chain KUBE-SEP-OOU4MFCTGRJM4IXC {
+		ip saddr 10.244.2.8  counter packets 0 bytes 0 jump KUBE-MARK-MASQ
+		meta l4proto tcp   counter packets 0 bytes 0 dnat to 10.244.2.8:8080
+	}
+}
+table ip mangle {
+	chain KUBE-IPTABLES-HINT {
+	}
+
+	chain KUBE-KUBELET-CANARY {
+	}
+
+	chain KUBE-PROXY-CANARY {
+	}
+}
+# Warning: table ip filter is managed by iptables-nft, do not touch!
+table ip filter {
+	chain KUBE-FIREWALL {
+		ip saddr != 127.0.0.0/8 ip daddr 127.0.0.0/8  ct status dnat counter packets 0 bytes 0 drop
+	}
+
+	chain OUTPUT {
+		type filter hook output priority filter; policy accept;
+		ct state new  counter packets 13115 bytes 787319 jump KUBE-PROXY-FIREWALL
+		ct state new  counter packets 13115 bytes 787319 jump KUBE-SERVICES
+		counter packets 864924 bytes 232117110 jump KUBE-FIREWALL
+	}
+
+	chain INPUT {
+		type filter hook input priority filter; policy accept;
+		ct state new  counter packets 11562 bytes 694139 jump KUBE-PROXY-FIREWALL
+		 counter packets 667527 bytes 158376279 jump KUBE-NODEPORTS
+		ct state new  counter packets 11563 bytes 694199 jump KUBE-EXTERNAL-SERVICES
+		counter packets 864134 bytes 220614435 jump KUBE-FIREWALL
+	}
+
+	chain KUBE-KUBELET-CANARY {
+	}
+
+	chain FORWARD {
+		type filter hook forward priority filter; policy accept;
+		ct state new  counter packets 27 bytes 1950 jump KUBE-PROXY-FIREWALL
+		 counter packets 2112 bytes 125538 jump KUBE-FORWARD
+		ct state new  counter packets 23 bytes 1710 jump KUBE-SERVICES
+		ct state new  counter packets 22 bytes 1650 jump KUBE-EXTERNAL-SERVICES
+	}
+
+	chain KUBE-PROXY-CANARY {
+	}
+
+	chain KUBE-EXTERNAL-SERVICES {
+	}
+
+	chain KUBE-NODEPORTS {
+	}
+
+	chain KUBE-SERVICES {
+		meta l4proto tcp ip daddr 10.104.240.96  tcp dport 8000 counter packets 0 bytes 0 reject
+	}
+
+	chain KUBE-FORWARD {
+		ct state invalid xt match nfacct counter packets 0 bytes 0 drop
+		 meta mark & 0x00004000 == 0x00004000 counter packets 0 bytes 0 accept
+		 ct state related,established counter packets 84 bytes 4732 accept
+	}
+
+	chain KUBE-PROXY-FIREWALL {
+	}
+}
+table ip6 mangle {
+	chain KUBE-IPTABLES-HINT {
+	}
+
+	chain KUBE-KUBELET-CANARY {
+	}
+}
+table ip6 nat {
+	chain KUBE-KUBELET-CANARY {
+	}
+}
+table ip6 filter {
+	chain KUBE-KUBELET-CANARY {
+	}
+}
+
+@@xyz end fw 0
+
+@@xyz tls
+
+@@xyz end tls 0
+
+@@xyz ways
+n|shop/web:http||tcp|30080|10.244.0.42:8080 10.244.2.7:8080 10.244.2.8:8080
+
+@@xyz end ways 0
+
+@@xyz track
+
+@@xyz end track 0
+
+@@xyz done
+
+@@xyz end done 0

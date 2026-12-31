@@ -1,0 +1,350 @@
+
+@@xyz who
+0
+1798724181 +0000
+29375
+
+@@xyz end who 0
+
+@@xyz cri
+crictl
+Version:  0.1.0
+RuntimeName:  containerd
+RuntimeVersion:  v2.1.3
+RuntimeApiVersion:  v1
+
+@@xyz end cri 0
+
+@@xyz kind
+kubeadm
+
+@@xyz end kind 0
+
+@@xyz version
+Kubernetes v1.34.0
+
+@@xyz end version 0
+
+@@xyz unit
+NRestarts=0
+ExecMainStartTimestamp=Thu 2026-12-31 12:30:49 UTC
+Id=kubelet.service
+LoadState=loaded
+ActiveState=active
+SubState=running
+
+NRestarts=0
+ExecMainStartTimestamp=
+Id=k3s.service
+LoadState=not-found
+ActiveState=inactive
+SubState=dead
+
+NRestarts=0
+ExecMainStartTimestamp=
+Id=k3s-agent.service
+LoadState=not-found
+ActiveState=inactive
+SubState=dead
+
+NRestarts=0
+ExecMainStartTimestamp=
+Id=rke2-server.service
+LoadState=not-found
+ActiveState=inactive
+SubState=dead
+
+NRestarts=0
+ExecMainStartTimestamp=
+Id=rke2-agent.service
+LoadState=not-found
+ActiveState=inactive
+SubState=dead
+
+NRestarts=0
+ExecMainStartTimestamp=
+Id=snap.microk8s.daemon-kubelite.service
+LoadState=not-found
+ActiveState=inactive
+SubState=dead
+
+NRestarts=0
+ExecMainStartTimestamp=
+Id=k0scontroller.service
+LoadState=not-found
+ActiveState=inactive
+SubState=dead
+
+NRestarts=0
+ExecMainStartTimestamp=
+Id=k0sworker.service
+LoadState=not-found
+ActiveState=inactive
+SubState=dead
+
+@@xyz end unit 0
+
+@@xyz conf
+/var/lib/kubelet/config.yaml
+apiVersion: kubelet.config.k8s.io/v1beta1
+authentication:
+  anonymous:
+    enabled: false
+  webhook:
+    cacheTTL: 0s
+    enabled: true
+  x509:
+    clientCAFile: /etc/kubernetes/pki/ca.crt
+authorization:
+  mode: Webhook
+  webhook:
+    cacheAuthorizedTTL: 0s
+    cacheUnauthorizedTTL: 0s
+cgroupDriver: systemd
+clusterDNS:
+- 10.96.0.10
+clusterDomain: cluster.local
+containerRuntimeEndpoint: unix:///var/run/containerd/containerd.sock
+cpuManagerReconcilePeriod: 0s
+crashLoopBackOff: {}
+evictionPressureTransitionPeriod: 0s
+fileCheckFrequency: 0s
+healthzBindAddress: 127.0.0.1
+healthzPort: 10248
+httpCheckFrequency: 0s
+imageMaximumGCAge: 0s
+imageMinimumGCAge: 0s
+kind: KubeletConfiguration
+logging:
+  flushFrequency: 0
+  options:
+    json:
+      infoBufferSize: "0"
+    text:
+      infoBufferSize: "0"
+  verbosity: 0
+memorySwap: {}
+nodeStatusReportFrequency: 0s
+nodeStatusUpdateFrequency: 0s
+rotateCertificates: true
+runtimeRequestTimeout: 0s
+shutdownGracePeriod: 0s
+shutdownGracePeriodCriticalPods: 0s
+staticPodPath: /etc/kubernetes/manifests
+streamingConnectionIdleTimeout: 0s
+syncFrequency: 0s
+volumeStatsAggPeriod: 0s
+evictionHard:
+  nodefs.available: "0%"
+  nodefs.inodesFree: "0%"
+  imagefs.available: "0%"
+imageGCHighThresholdPercent: 100
+
+@@xyz end conf 0
+
+@@xyz api
+https://10.77.0.60:6443
+
+@@xyz end api 0
+
+@@xyz cni
+"name": "kindnet"
+"type": "ptp"
+"type": "host-local"
+"type": "portmap"
+
+@@xyz end cni 0
+
+@@xyz static
+2582|1798703592|/etc/kubernetes/manifests/etcd.yaml
+3944|1798703592|/etc/kubernetes/manifests/kube-apiserver.yaml
+3458|1798703592|/etc/kubernetes/manifests/kube-controller-manager.yaml
+1726|1798703592|/etc/kubernetes/manifests/kube-scheduler.yaml
+
+@@xyz end static 0
+
+@@xyz certs
+/etc/kubernetes/pki/apiserver-kubelet-client.crt|notAfter=Dec 31 07:53:08 2027 GMT|subject=O = kubeadm:cluster-admins, CN = kube-apiserver-kubelet-client|
+/etc/kubernetes/pki/etcd/server.crt|notAfter=Dec 31 07:53:08 2027 GMT|subject=CN = xk-node|
+/etc/kubernetes/pki/etcd/peer.crt|notAfter=Dec 31 07:53:08 2027 GMT|subject=CN = xk-node|
+/etc/kubernetes/pki/etcd/ca.crt|notAfter=Dec 28 07:53:08 2036 GMT|subject=CN = etcd-ca|
+/etc/kubernetes/pki/etcd/healthcheck-client.crt|notAfter=Dec 31 07:53:08 2027 GMT|subject=CN = kube-etcd-healthcheck-client|
+/etc/kubernetes/pki/apiserver.crt|notAfter=Dec 31 07:53:08 2027 GMT|subject=CN = kube-apiserver|
+/etc/kubernetes/pki/front-proxy-ca.crt|notAfter=Dec 28 07:53:08 2036 GMT|subject=CN = front-proxy-ca|
+/etc/kubernetes/pki/front-proxy-client.crt|notAfter=Dec 31 07:53:08 2027 GMT|subject=CN = front-proxy-client|
+/etc/kubernetes/pki/ca.crt|notAfter=Dec 28 07:53:08 2036 GMT|subject=CN = kubernetes|
+/etc/kubernetes/pki/apiserver-etcd-client.crt|notAfter=Dec 31 07:53:08 2027 GMT|subject=CN = kube-apiserver-etcd-client|
+/var/lib/kubelet/pki/kubelet-client-current.pem|notAfter=Dec 31 07:53:08 2027 GMT|subject=O = system:nodes, CN = system:node:xk-node|
+/var/lib/kubelet/pki/kubelet.crt|notAfter=Dec 31 06:53:12 2027 GMT|subject=CN = xk-node@1798703593|
+/etc/kubernetes/admin.conf|notAfter=Dec 31 07:53:08 2027 GMT|subject=O = kubeadm:cluster-admins, CN = kubernetes-admin|
+/etc/kubernetes/controller-manager.conf|notAfter=Dec 31 07:53:08 2027 GMT|subject=CN = system:kube-controller-manager|
+/etc/kubernetes/kubelet.conf|notAfter=Dec 31 07:53:08 2027 GMT|subject=O = system:nodes, CN = system:node:xk-node|
+/etc/kubernetes/scheduler.conf|notAfter=Dec 31 07:53:08 2027 GMT|subject=CN = system:kube-scheduler|
+/etc/kubernetes/super-admin.conf|notAfter=Dec 31 07:53:08 2027 GMT|subject=O = system:masters, CN = kubernetes-super-admin|
+
+
+@@xyz end certs 0
+
+@@xyz pods
+pods|7df9b703156fb32260175dfe16b8da2ca8559ea36e95966cb4a7d8e064cda809|SANDBOX_NOTREADY|1798724160|0||shop|backup-29978736-lxczv|backup-29978736-lxczv|
+pods|e33cfd8ee2d98a053d3156188fcce93a8f4e23bc56aa94b36a54d2985975d5a2|SANDBOX_NOTREADY|1798724040|0||shop|backup-29978734-9z6l7|backup-29978734-9z6l7|
+pods|e36f937405a1593d105dd2d4fd87a45e4b79c21a4088d449ad3c477bd4395729|SANDBOX_NOTREADY|1798723920|0||shop|backup-29978732-t65gr|backup-29978732-t65gr|
+pods|ccc6b6636f8538113203edba04f958e3190e5580d4db222ae385c13d1df6dea1|SANDBOX_READY|1798723883|0||kube-system|kube-proxy-gsntb|kube-proxy-gsntb|
+pods|58599971297090a345581639d5782201106d7afd8e47aabfa605046340e5e7e0|SANDBOX_READY|1798723883|0||shop|web-6b69889bd8-fwx88|web-6b69889bd8-fwx88|
+pods|4a86f48f2f5e930d2e2ec8d77ad0429f059b5d3ef60a1839a6bcd75e27f1917e|SANDBOX_NOTREADY|1798723800|0||shop|backup-29978730-bsd6d|backup-29978730-bsd6d|
+pods|df4672a7ced2f23df3a046c0b7f091ff620a85a58ddf3c9a94f020aea843795f|SANDBOX_READY|1798720252|0||local-path-storage|local-path-provisioner-7b8c8ddbd6-hn8zj|local-path-provisioner-7b8c8ddbd6-hn8zj|
+pods|b8421f5f5708c810c1a20d385e29f55c53a52b068a678302a6290f8a68de45ba|SANDBOX_READY|1798720252|0||kube-system|coredns-66bc5c9577-bh4l6|coredns-66bc5c9577-bh4l6|
+pods|154b5eb11cf5c615593b697e2fcd0186e85b4d87cd59d319202015fb6b392945|SANDBOX_READY|1798720252|0||shop|report-6ffc4cbbb5-p9nmj|report-6ffc4cbbb5-p9nmj|
+pods|1965c65c4d16ce4a1d7186bb8dfa953aa720b96295b5d97ae9d849742c9b7735|SANDBOX_READY|1798720252|0||kube-system|coredns-66bc5c9577-2r9bb|coredns-66bc5c9577-2r9bb|
+pods|6656fe1e6e3428aebc564e5bc565dbce0fc16f2443cdff53d9e5089795f03cbb|SANDBOX_READY|1798720252|0||shop|api-7d68cdf879-7pvth|api-7d68cdf879-7pvth|
+pods|3b212d51bc5d57b6326a9626beaf430dd06b179322f1869e885e95034f986a57|SANDBOX_READY|1798720252|0||shop|pay-5f9f5998b6-pt2q2|pay-5f9f5998b6-pt2q2|
+pods|3b6c95f6c57f2bf5e50340eeb6eed2bd0b48d03cad3921cbb791c6125e06a726|SANDBOX_READY|1798720118|0||kube-system|kindnet-kdb7h|kindnet-kdb7h|
+pods|cc8f340a2ef6f5e3d24e4c0410bf522d0c925338d71827043473b9f8c943be2d|SANDBOX_READY|1798719880|1||kube-system|kube-scheduler-xk-node|kube-scheduler-xk-node|
+pods|f520abf0b5e8c4be24ce8c7bce6fc81b8a211f1ed56949a440cf5051899a2efc|SANDBOX_READY|1798719880|1||kube-system|kube-controller-manager-xk-node|kube-controller-manager-xk-node|
+pods|b23cf06c61234fb7a15e2c2a5259ca06c60f8272e5cbb2661f41d709ce9699ce|SANDBOX_READY|1798719880|1||kube-system|kube-apiserver-xk-node|kube-apiserver-xk-node|
+pods|dd71eab017610d4dc7bc2e882d72334357e1f02bde10d000c89a94612e9c9283|SANDBOX_READY|1798719880|1||kube-system|etcd-xk-node|etcd-xk-node|
+pods|835f6384743c694f8a2f40566917462926f8149fcad22a72fcdb03957d673915|SANDBOX_NOTREADY|1798704831|0||kube-system|kube-scheduler-xk-node|kube-scheduler-xk-node|
+pods|532e2049d5009072cf054b8ffec6c0b77e8537d9953348661d49166f29353320|SANDBOX_NOTREADY|1798704820|0||kube-system|kube-controller-manager-xk-node|kube-controller-manager-xk-node|
+ps|2f1b5909438e0b73ea5587c7c4e5b378fa024205a72a87cbd95425d6b6c096a2|CONTAINER_EXITED|1798724160|0|7df9b703156fb32260175dfe16b8da2ca8559ea36e95966cb4a7d8e064cda809|shop|backup-29978736-lxczv|backup|sha256:bf8527eb54c3680e728d5b4b383a8ba730d72dae7236fbc8dff97ed6b224a731
+ps|01ea2031a25d70e016fcebecf56dacb40dfe7369d1b5caaa22531af2a94419a1|CONTAINER_EXITED|1798724131|17|154b5eb11cf5c615593b697e2fcd0186e85b4d87cd59d319202015fb6b392945|shop|report-6ffc4cbbb5-p9nmj|report|sha256:89566be1960185b4cdb3d5c2173d134ad681de75909305f41d554cfeca76aa13
+ps|c69e05c3aaa20b579af5a50dbab33bc530b4d8656e73505fe92817dbd71e7f81|CONTAINER_EXITED|1798724105|17|6656fe1e6e3428aebc564e5bc565dbce0fc16f2443cdff53d9e5089795f03cbb|shop|api-7d68cdf879-7pvth|api|sha256:bf8527eb54c3680e728d5b4b383a8ba730d72dae7236fbc8dff97ed6b224a731
+ps|0cd49e020e3630cd18318c5b1c5dfb19cd182cdedface111ae1641985c359e96|CONTAINER_EXITED|1798724040|0|e33cfd8ee2d98a053d3156188fcce93a8f4e23bc56aa94b36a54d2985975d5a2|shop|backup-29978734-9z6l7|backup|sha256:bf8527eb54c3680e728d5b4b383a8ba730d72dae7236fbc8dff97ed6b224a731
+ps|beb27bc83dbbff1f6b819ba4280c684694ef13197685d236bbdf210916872e78|CONTAINER_EXITED|1798723920|0|e36f937405a1593d105dd2d4fd87a45e4b79c21a4088d449ad3c477bd4395729|shop|backup-29978732-t65gr|backup|sha256:bf8527eb54c3680e728d5b4b383a8ba730d72dae7236fbc8dff97ed6b224a731
+ps|03c01c2d0249ca054de572d4e3390f731035e2789f61b35025a0f469181327fc|CONTAINER_RUNNING|1798723883|0|ccc6b6636f8538113203edba04f958e3190e5580d4db222ae385c13d1df6dea1|kube-system|kube-proxy-gsntb|kube-proxy|sha256:df0860106674df871eebbd01fede90c764bf472f5b97eca7e945761292e9b0ce
+ps|50b40eacab705ef69bf34151f0f9a8a0212bfad2e379d1a5a8145452f903cc82|CONTAINER_RUNNING|1798723883|0|58599971297090a345581639d5782201106d7afd8e47aabfa605046340e5e7e0|shop|web-6b69889bd8-fwx88|log-tail|sha256:bf8527eb54c3680e728d5b4b383a8ba730d72dae7236fbc8dff97ed6b224a731
+ps|7203955b71c81ce41c8284843d4a2969ae1934e6066ee511f703cf715680c21c|CONTAINER_RUNNING|1798723883|0|58599971297090a345581639d5782201106d7afd8e47aabfa605046340e5e7e0|shop|web-6b69889bd8-fwx88|web|sha256:89566be1960185b4cdb3d5c2173d134ad681de75909305f41d554cfeca76aa13
+ps|b7e719b55e21a3a5f3ad6c1f2b0a653c185b4ab7840c2350f35179420f8f3476|CONTAINER_EXITED|1798723800|0|4a86f48f2f5e930d2e2ec8d77ad0429f059b5d3ef60a1839a6bcd75e27f1917e|shop|backup-29978730-bsd6d|backup|sha256:bf8527eb54c3680e728d5b4b383a8ba730d72dae7236fbc8dff97ed6b224a731
+ps|da6b043a814dc6c45a0709b00b70616419190bd77d5366a0998bd680b2b530c1|CONTAINER_RUNNING|1798720334|0|df4672a7ced2f23df3a046c0b7f091ff620a85a58ddf3c9a94f020aea843795f|local-path-storage|local-path-provisioner-7b8c8ddbd6-hn8zj|local-path-provisioner|sha256:bbb6209cc873b9b4095bd014b4687512eea2bd7b246f9ec06f4f6f0be14d9fb6
+ps|d19175586a72f9711987531bc855508b5950cd4e3cb8e3200d500e43f4bc44ab|CONTAINER_RUNNING|1798720326|0|1965c65c4d16ce4a1d7186bb8dfa953aa720b96295b5d97ae9d849742c9b7735|kube-system|coredns-66bc5c9577-2r9bb|coredns|sha256:52546a367cc9e0d924aa3b190596a9167fa6e53245023b5b5baf0f07e5443969
+ps|5d32d0896273aa91b2882b4b2c872db02cfc44ce751bb263cda89d947e80aff7|CONTAINER_RUNNING|1798720324|0|b8421f5f5708c810c1a20d385e29f55c53a52b068a678302a6290f8a68de45ba|kube-system|coredns-66bc5c9577-bh4l6|coredns|sha256:52546a367cc9e0d924aa3b190596a9167fa6e53245023b5b5baf0f07e5443969
+ps|d5303311896d52eedc16bb41caf3d42c821f54a7dd7fc26f84af129b65689b0e|CONTAINER_RUNNING|1798720119|0|3b6c95f6c57f2bf5e50340eeb6eed2bd0b48d03cad3921cbb791c6125e06a726|kube-system|kindnet-kdb7h|kindnet-cni|sha256:409467f978b4a30fe717012736557d637f66371452c3b279c02b943b367a141c
+ps|3174c979c235e28bd9e7b390661753d9c46cd443f123bbf658f3645961a4ecb3|CONTAINER_RUNNING|1798720010|0|dd71eab017610d4dc7bc2e882d72334357e1f02bde10d000c89a94612e9c9283|kube-system|etcd-xk-node|etcd|sha256:e4af37c8f7b307c3c356f62246e0c9596eb7b804e29402d47d9d776c823fed28
+ps|4a771f39ee72af0ea46dbee371029dc823330299222f704ce503e953454cc9ed|CONTAINER_RUNNING|1798720010|9|b23cf06c61234fb7a15e2c2a5259ca06c60f8272e5cbb2661f41d709ce9699ce|kube-system|kube-apiserver-xk-node|kube-apiserver|sha256:90550c43ad2bcfd11fcd5fd27d2eac5a7ca823be1308884b33dd816ec169be90
+ps|0c9cc31c4c217a1091f6eca0c951e3c604103a3ed16ad39320d1d8511fbd2b41|CONTAINER_EXITED|1798719972|8|b23cf06c61234fb7a15e2c2a5259ca06c60f8272e5cbb2661f41d709ce9699ce|kube-system|kube-apiserver-xk-node|kube-apiserver|sha256:90550c43ad2bcfd11fcd5fd27d2eac5a7ca823be1308884b33dd816ec169be90
+ps|27fb44beebdd56347a2b5898892049eda323d19733c378a494b125122c8c9fe4|CONTAINER_RUNNING|1798719880|1|f520abf0b5e8c4be24ce8c7bce6fc81b8a211f1ed56949a440cf5051899a2efc|kube-system|kube-controller-manager-xk-node|kube-controller-manager|sha256:a0af72f2ec6d628152b015a46d4074df8f77d5b686978987c70f48b8c7660634
+ps|2a29d756f7d57adae3585078fdaeb248e4c25e307794dd0752ed9aaef1490cae|CONTAINER_RUNNING|1798719880|1|cc8f340a2ef6f5e3d24e4c0410bf522d0c925338d71827043473b9f8c943be2d|kube-system|kube-scheduler-xk-node|kube-scheduler|sha256:46169d968e9203e8b10debaf898210fe11c94b5864c351ea0f6fcf621f659bdc
+ps|aef06dcc5cf63b1c32ac4d59152f83f30f2c0334c9f403e1774f4a2165787df0|CONTAINER_EXITED|1798704831|0|835f6384743c694f8a2f40566917462926f8149fcad22a72fcdb03957d673915|kube-system|kube-scheduler-xk-node|kube-scheduler|sha256:46169d968e9203e8b10debaf898210fe11c94b5864c351ea0f6fcf621f659bdc
+ps|d7ad3030a7c653a39a9be92fcdc4ad5a450fb373176604e073f2cd3d6c689ce4|CONTAINER_EXITED|1798704820|0|532e2049d5009072cf054b8ffec6c0b77e8537d9953348661d49166f29353320|kube-system|kube-controller-manager-xk-node|kube-controller-manager|sha256:a0af72f2ec6d628152b015a46d4074df8f77d5b686978987c70f48b8c7660634
+end|2f1b5909438e0b73ea5587c7c4e5b378fa024205a72a87cbd95425d6b6c096a2|0|Completed|2026-12-31T13:36:05.919505428Z
+end|01ea2031a25d70e016fcebecf56dacb40dfe7369d1b5caaa22531af2a94419a1|137|OOMKilled|2026-12-31T13:35:34.449638548Z
+end|c69e05c3aaa20b579af5a50dbab33bc530b4d8656e73505fe92817dbd71e7f81|1|Error|2026-12-31T13:35:09.350591958Z
+end|0cd49e020e3630cd18318c5b1c5dfb19cd182cdedface111ae1641985c359e96|0|Completed|2026-12-31T13:34:05.7202557Z
+end|beb27bc83dbbff1f6b819ba4280c684694ef13197685d236bbdf210916872e78|0|Completed|2026-12-31T13:32:05.761028017Z
+end|b7e719b55e21a3a5f3ad6c1f2b0a653c185b4ab7840c2350f35179420f8f3476|0|Completed|2026-12-31T13:30:05.810016103Z
+x|shop/pay|10.104.240.96/32|tcp|8000|
+n|shop/web:http||tcp|30080|10.244.0.42:8080 10.244.2.7:8080 10.244.2.8:8080
+s|kube-system/kube-dns:metrics|10.96.0.10/32|tcp|9153|10.244.0.10:9153 10.244.0.7:9153
+s|shop/cache|10.102.36.87/32|tcp|6379|10.244.2.6:6379
+s|shop/web:http|10.102.4.124/32|tcp|80|10.244.0.42:8080 10.244.2.7:8080 10.244.2.8:8080
+s|default/kubernetes:https|10.96.0.1/32|tcp|443|10.77.0.60:6443
+s|kube-system/kube-dns:dns|10.96.0.10/32|udp|53|10.244.0.10:53 10.244.0.7:53
+s|kube-system/kube-dns:dns-tcp|10.96.0.10/32|tcp|53|10.244.0.10:53 10.244.0.7:53
+
+@@xyz end pods 0
+
+@@xyz log
+2026-12-31T12:39:18+0000 xk-node kubelet[2354]: E1231 12:39:18.918899    2354 log.go:32] "ContainerStatus from runtime service failed" err="rpc error: code = NotFound desc = an error occurred when try to find container \"e184a57893bba2700aaf5f4af668384cba2004029a8393febb41c70441c9befa\": not found" containerID="e184a57893bba2700aaf5f4af668384cba2004029a8393febb41c70441c9befa"
+2026-12-31T13:05:51+0000 xk-node kubelet[2354]: E1231 13:05:51.824214    2354 container_manager_linux.go:557] "Failed to ensure process in container with oom score" err="failed to apply oom score -999 to PID 2354: write /proc/2354/oom_score_adj: permission denied"
+2026-12-31T13:07:19+0000 xk-node kubelet[2354]: E1231 13:07:19.164357    2354 log.go:32] "PullImage from image service failed" err="rpc error: code = Unknown desc = failed to pull and unpack image \"registry.example.com/shop/pay:3.1\": failed to resolve reference \"registry.example.com/shop/pay:3.1\": failed to do request: Head \"https://registry.example.com/v2/shop/pay/manifests/3.1\": dial tcp: lookup registry.example.com on 10.77.0.1:53: no such host" image="registry.example.com/shop/pay:3.1"
+2026-12-31T13:07:19+0000 xk-node kubelet[2354]: E1231 13:07:19.164501    2354 kuberuntime_image.go:43] "Failed to pull image" err="failed to pull and unpack image \"registry.example.com/shop/pay:3.1\": failed to resolve reference \"registry.example.com/shop/pay:3.1\": failed to do request: Head \"https://registry.example.com/v2/shop/pay/manifests/3.1\": dial tcp: lookup registry.example.com on 10.77.0.1:53: no such host" image="registry.example.com/shop/pay:3.1"
+2026-12-31T13:07:19+0000 xk-node kubelet[2354]: E1231 13:07:19.164659    2354 kuberuntime_manager.go:1449] "Unhandled Error" err="container pay start failed in pod pay-5f9f5998b6-pt2q2_shop(e1da02ea-5bd1-408c-88f5-f6df26f913c3): ErrImagePull: failed to pull and unpack image \"registry.example.com/shop/pay:3.1\": failed to resolve reference \"registry.example.com/shop/pay:3.1\": failed to do request: Head \"https://registry.example.com/v2/shop/pay/manifests/3.1\": dial tcp: lookup registry.example.com on 10.77.0.1:53: no such host" logger="UnhandledError"
+2026-12-31T13:07:19+0000 xk-node kubelet[2354]: E1231 13:07:19.164719    2354 pod_workers.go:1324] "Error syncing pod, skipping" err="failed to \"StartContainer\" for \"pay\" with ErrImagePull: \"failed to pull and unpack image \\\"registry.example.com/shop/pay:3.1\\\": failed to resolve reference \\\"registry.example.com/shop/pay:3.1\\\": failed to do request: Head \\\"https://registry.example.com/v2/shop/pay/manifests/3.1\\\": dial tcp: lookup registry.example.com on 10.77.0.1:53: no such host\"" pod="shop/pay-5f9f5998b6-pt2q2" podUID="e1da02ea-5bd1-408c-88f5-f6df26f913c3"
+2026-12-31T13:09:38+0000 xk-node kubelet[2354]: E1231 13:09:38.157434    2354 pod_workers.go:1324] "Error syncing pod, skipping" err="failed to \"StartContainer\" for \"api\" with CrashLoopBackOff: \"back-off 5m0s restarting failed container=api pod=api-7d68cdf879-7pvth_shop(db801e32-4087-440b-b2b1-3b5e3c6182f0)\"" pod="shop/api-7d68cdf879-7pvth" podUID="db801e32-4087-440b-b2b1-3b5e3c6182f0"
+2026-12-31T13:09:42+0000 xk-node kubelet[2354]: E1231 13:09:42.159354    2354 pod_workers.go:1324] "Error syncing pod, skipping" err="failed to \"StartContainer\" for \"pay\" with ImagePullBackOff: \"Back-off pulling image \\\"registry.example.com/shop/pay:3.1\\\": ErrImagePull: failed to pull and unpack image \\\"registry.example.com/shop/pay:3.1\\\": failed to resolve reference \\\"registry.example.com/shop/pay:3.1\\\": failed to do request: Head \\\"https://registry.example.com/v2/shop/pay/manifests/3.1\\\": dial tcp: lookup registry.example.com on 10.77.0.1:53: no such host\"" pod="shop/pay-5f9f5998b6-pt2q2" podUID="e1da02ea-5bd1-408c-88f5-f6df26f913c3"
+2026-12-31T13:09:47+0000 xk-node kubelet[2354]: E1231 13:09:47.227875    2354 pod_workers.go:1324] "Error syncing pod, skipping" err="failed to \"StartContainer\" for \"report\" with CrashLoopBackOff: \"back-off 5m0s restarting failed container=report pod=report-6ffc4cbbb5-p9nmj_shop(aa04e4c3-3f99-4b19-bfb4-f161ec3601a4)\"" pod="shop/report-6ffc4cbbb5-p9nmj" podUID="aa04e4c3-3f99-4b19-bfb4-f161ec3601a4"
+
+@@xyz end log 0
+
+@@xyz keys
+kubectl|/etc/kubernetes/admin.conf
+
+@@xyz end keys 0
+
+@@xyz many
+21
+
+@@xyz end many 0
+
+@@xyz cluster
+NAME           STATUS   ROLES           AGE   VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                         KERNEL-VERSION     CONTAINER-RUNTIME
+node/xk-node   Ready    control-plane   69m   v1.34.0   10.77.0.60    <none>        Debian GNU/Linux 12 (bookworm)   6.18.44-fc-v5796   containerd://2.1.3
+node/xk-work   Ready    <none>          64m   v1.34.0   10.77.0.61    <none>        Debian GNU/Linux 12 (bookworm)   6.18.44-fc-v5796   containerd://2.1.3
+
+NAMESPACE            NAME                                     READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS               IMAGES                                                        SELECTOR
+kube-system          deployment.apps/coredns                  2/2     2            2           68m   coredns                  registry.k8s.io/coredns/coredns:v1.12.1                       k8s-app=kube-dns
+local-path-storage   deployment.apps/local-path-provisioner   1/1     1            1           68m   local-path-provisioner   docker.io/kindest/local-path-provisioner:v20250214-acbabc1a   app=local-path-provisioner
+shop                 deployment.apps/api                      0/1     1            0           66m   api                      alpine:3.20                                                   app=api
+shop                 deployment.apps/pay                      0/1     1            0           66m   pay                      registry.example.com/shop/pay:3.1                             app=pay
+shop                 deployment.apps/report                   0/1     1            0           66m   report                   python:3.12-alpine                                            app=report
+shop                 deployment.apps/train                    0/1     1            0           66m   train                    alpine:3.20                                                   app=train
+shop                 deployment.apps/web                      3/3     3            3           66m   web,log-tail             python:3.12-alpine,alpine:3.20                                app=web
+
+NAMESPACE   NAME                     READY   AGE   CONTAINERS   IMAGES
+shop        statefulset.apps/cache   1/1     66m   redis        redis:7-alpine
+
+NAMESPACE     NAME                        DESIRED   CURRENT   READY   UP-TO-DATE   AVAILABLE   NODE SELECTOR            AGE   CONTAINERS    IMAGES                                          SELECTOR
+kube-system   daemonset.apps/kindnet      2         2         2       2            2           kubernetes.io/os=linux   68m   kindnet-cni   docker.io/kindest/kindnetd:v20250512-df8de77b   app=kindnet
+kube-system   daemonset.apps/kube-proxy   2         2         2       2            2           kubernetes.io/os=linux   68m   kube-proxy    registry.k8s.io/kube-proxy:v1.34.0              k8s-app=kube-proxy
+
+NAMESPACE   NAME                   SCHEDULE      TIMEZONE   SUSPEND   ACTIVE   LAST SCHEDULE   AGE   CONTAINERS   IMAGES        SELECTOR
+shop        cronjob.batch/backup   */2 * * * *   <none>     False     0        22s             66m   backup       alpine:3.20   <none>
+
+NAMESPACE     NAME                 TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)                  AGE   SELECTOR
+default       service/kubernetes   ClusterIP   10.96.0.1       <none>        443/TCP                  69m   <none>
+kube-system   service/kube-dns     ClusterIP   10.96.0.10      <none>        53/UDP,53/TCP,9153/TCP   68m   k8s-app=kube-dns
+shop          service/cache        ClusterIP   10.102.36.87    <none>        6379/TCP                 66m   app=cache
+shop          service/pay          ClusterIP   10.104.240.96   <none>        8000/TCP                 66m   app=pay
+shop          service/web          NodePort    10.102.4.124    <none>        80:30080/TCP             66m   app=web
+
+NAMESPACE   NAME                                 STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE   VOLUMEMODE
+shop        persistentvolumeclaim/data-cache-0   Bound    pvc-da9e638a-149c-4cd5-8e07-a30ccdda7069   1Gi        RWO            standard       <unset>                 66m   Filesystem
+
+@@xyz end cluster 0
+
+@@xyz all
+NAMESPACE            NAME                                      READY   STATUS             RESTARTS       AGE     IP            NODE      NOMINATED NODE   READINESS GATES
+kube-system          coredns-66bc5c9577-2r9bb                  1/1     Running            0              68m     10.244.0.10   xk-node   <none>           <none>
+kube-system          coredns-66bc5c9577-bh4l6                  1/1     Running            0              68m     10.244.0.7    xk-node   <none>           <none>
+kube-system          etcd-xk-node                              1/1     Running            0              69m     10.77.0.60    xk-node   <none>           <none>
+kube-system          kindnet-kdb7h                             1/1     Running            0              67m     10.77.0.60    xk-node   <none>           <none>
+kube-system          kindnet-l57zw                             1/1     Running            0              66m     10.77.0.61    xk-work   <none>           <none>
+kube-system          kube-apiserver-xk-node                    1/1     Running            9 (69m ago)    69m     10.77.0.60    xk-node   <none>           <none>
+kube-system          kube-controller-manager-xk-node           1/1     Running            1 (71m ago)    69m     10.77.0.60    xk-node   <none>           <none>
+kube-system          kube-proxy-gsntb                          1/1     Running            0              4m59s   10.77.0.60    xk-node   <none>           <none>
+kube-system          kube-proxy-rvn9h                          1/1     Running            0              4m58s   10.77.0.61    xk-work   <none>           <none>
+kube-system          kube-scheduler-xk-node                    1/1     Running            1 (71m ago)    69m     10.77.0.60    xk-node   <none>           <none>
+local-path-storage   local-path-provisioner-7b8c8ddbd6-hn8zj   1/1     Running            0              68m     10.244.0.5    xk-node   <none>           <none>
+shop                 api-7d68cdf879-7pvth                      0/1     CrashLoopBackOff   17 (73s ago)   66m     10.244.0.9    xk-node   <none>           <none>
+shop                 backup-29978732-t65gr                     0/1     Completed          0              4m22s   10.244.0.43   xk-node   <none>           <none>
+shop                 backup-29978734-9z6l7                     0/1     Completed          0              2m22s   10.244.0.44   xk-node   <none>           <none>
+shop                 backup-29978736-lxczv                     0/1     Completed          0              22s     10.244.0.45   xk-node   <none>           <none>
+shop                 cache-0                                   1/1     Running            0              4m59s   10.244.2.6    xk-work   <none>           <none>
+shop                 pay-5f9f5998b6-pt2q2                      0/1     ImagePullBackOff   0              66m     10.244.0.8    xk-node   <none>           <none>
+shop                 report-6ffc4cbbb5-p9nmj                   0/1     CrashLoopBackOff   17 (48s ago)   66m     10.244.0.2    xk-node   <none>           <none>
+shop                 train-86c7987b7b-prh98                    0/1     Pending            0              66m     <none>        <none>    <none>           <none>
+shop                 web-6b69889bd8-7dpvc                      2/2     Running            0              4m48s   10.244.2.7    xk-work   <none>           <none>
+shop                 web-6b69889bd8-f4qxx                      2/2     Running            0              4m45s   10.244.2.8    xk-work   <none>           <none>
+shop                 web-6b69889bd8-fwx88                      2/2     Running            0              5m      10.244.0.42   xk-node   <none>           <none>
+
+@@xyz end all 0
+
+@@xyz events
+NAMESPACE   LAST SEEN   TYPE      REASON             OBJECT                        SUBOBJECT                 SOURCE              COUNT    MESSAGE                                                                                                                                                         
+shop        19s         Warning   BackOff            pod/api-7d68cdf879-7pvth      spec.containers{api}      kubelet, xk-node    289      Back-off restarting failed container api in pod api-7d68cdf879-7pvth_shop(db801e32-4087-440b-b2b1-3b5e3c6182f0)                                                 
+shop        26s         Warning   Failed             pod/pay-5f9f5998b6-pt2q2      spec.containers{pay}      kubelet, xk-node    288      Error: ImagePullBackOff                                                                                                                                         
+shop        23s         Warning   BackOff            pod/report-6ffc4cbbb5-p9nmj   spec.containers{report}   kubelet, xk-node    288      Back-off restarting failed container report in pod report-6ffc4cbbb5-p9nmj_shop(aa04e4c3-3f99-4b19-bfb4-f161ec3601a4)                                           
+shop        14s         Warning   FailedScheduling   pod/train-86c7987b7b-prh98                              default-scheduler   47       0/2 nodes are available: 2 Insufficient memory. no new claims to deallocate, preemption: 0/2 nodes are available: 2 Preemption is not helpful for scheduling.   
+shop        4m46s       Warning   Unhealthy          pod/web-6b69889bd8-7dpvc      spec.containers{web}      kubelet, xk-work    1        Readiness probe failed: Get "http://10.244.2.7:8080/": dial tcp 10.244.2.7:8080: connect: connection refused                                                    
+shop        4m44s       Warning   Unhealthy          pod/web-6b69889bd8-f4qxx      spec.containers{web}      kubelet, xk-work    1        Readiness probe failed: Get "http://10.244.2.8:8080/": dial tcp 10.244.2.8:8080: connect: connection refused                                                    
+shop        4m58s       Warning   Unhealthy          pod/web-6b69889bd8-fwx88      spec.containers{web}      kubelet, xk-node    2        Readiness probe failed: Get "http://10.244.0.42:8080/": dial tcp 10.244.0.42:8080: connect: connection refused                                                  
+
+@@xyz end events 0
+
+@@xyz top
+error: Metrics API not available
+
+@@xyz end top 1
+
+@@xyz done
+
+@@xyz end done 0

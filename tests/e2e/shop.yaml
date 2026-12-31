@@ -1,0 +1,131 @@
+apiVersion: v1
+kind: Namespace
+metadata: {name: shop}
+---
+apiVersion: v1
+kind: Secret
+metadata: {name: db, namespace: shop}
+stringData: {password: hunter2-kube}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: web, namespace: shop}
+data: {app.conf: "greeting = hello\nworkers = 2\n"}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: web, namespace: shop, labels: {app: web}}
+spec:
+  replicas: 3
+  selector: {matchLabels: {app: web}}
+  template:
+    metadata: {labels: {app: web}}
+    spec:
+      topologySpreadConstraints: [{maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway, labelSelector: {matchLabels: {app: web}}}]
+      containers:
+      - name: web
+        image: python:3.12-alpine
+        command: [python, -u, -c]
+        args:
+        - |
+          import http.server, socket, threading, time
+          def cache():
+            while True:
+              try:
+                s = socket.create_connection(("cache.shop", 6379), 5); print("cache: connected", flush=True)
+                while True: s.sendall(b"PING\r\n"); s.recv(64); time.sleep(5)
+              except Exception as e: print("ERROR cache:", e, flush=True); time.sleep(3)
+          threading.Thread(target=cache, daemon=True).start()
+          http.server.test(http.server.SimpleHTTPRequestHandler, port=8080, bind="0.0.0.0")
+        ports: [{containerPort: 8080, name: http}]
+        env:
+        - {name: DB_PASSWORD, valueFrom: {secretKeyRef: {name: db, key: password}}}
+        - {name: LEVEL, value: info}
+        resources: {requests: {cpu: 20m, memory: 32Mi}, limits: {memory: 128Mi, cpu: 300m}}
+        readinessProbe: {httpGet: {path: /, port: 8080}, periodSeconds: 10}
+        volumeMounts: [{name: conf, mountPath: /etc/web}, {name: tmp, mountPath: /cache}]
+      - name: log-tail
+        image: alpine:3.20
+        command: [sh, -c, "while true; do echo \"$(date) still here\"; sleep 20; done"]
+        resources: {limits: {memory: 32Mi}}
+      volumes: [{name: conf, configMap: {name: web}}, {name: tmp, emptyDir: {}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: web, namespace: shop}
+spec: {type: NodePort, selector: {app: web}, ports: [{port: 80, targetPort: 8080, nodePort: 30080, name: http}]}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: cache, namespace: shop}
+spec:
+  serviceName: cache
+  replicas: 1
+  selector: {matchLabels: {app: cache}}
+  template:
+    metadata: {labels: {app: cache}}
+    spec:
+      nodeSelector: {kubernetes.io/hostname: xk-work}
+      initContainers: [{name: prepare, image: "alpine:3.20", command: [sh, -c, "echo ready; ls /data"], volumeMounts: [{name: data, mountPath: /data}]}]
+      containers:
+      - {name: redis, image: "redis:7-alpine", args: ["--appendonly", "yes"], ports: [{containerPort: 6379}], resources: {limits: {memory: 256Mi}}, volumeMounts: [{name: data, mountPath: /data}]}
+  volumeClaimTemplates: [{metadata: {name: data}, spec: {accessModes: [ReadWriteOnce], resources: {requests: {storage: 1Gi}}}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: cache, namespace: shop}
+spec: {selector: {app: cache}, ports: [{port: 6379}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: api, namespace: shop}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: api}}
+  template:
+    metadata: {labels: {app: api}}
+    spec:
+      nodeSelector: {kubernetes.io/hostname: xk-node}
+      containers: [{name: api, image: "alpine:3.20", command: [sh, -c, "echo 'api 2.14 starting'; sleep 4; echo 'FATAL: password authentication failed for user \"shop\"' >&2; exit 1"]}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: report, namespace: shop}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: report}}
+  template:
+    metadata: {labels: {app: report}}
+    spec:
+      nodeSelector: {kubernetes.io/hostname: xk-node}
+      containers: [{name: report, image: "python:3.12-alpine", command: [python, -c, "import time; print('loading', flush=True); time.sleep(3); x=bytearray(400<<20); time.sleep(9)"], resources: {limits: {memory: 64Mi}}}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: pay, namespace: shop}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: pay}}
+  template:
+    metadata: {labels: {app: pay}}
+    spec: {containers: [{name: pay, image: "registry.example.com/shop/pay:3.1"}]}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: pay, namespace: shop}
+spec: {selector: {app: pay}, ports: [{port: 8000}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: train, namespace: shop}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: train}}
+  template:
+    metadata: {labels: {app: train}}
+    spec: {containers: [{name: train, image: "alpine:3.20", command: [sleep, "1000"], resources: {requests: {memory: 500Gi}}}]}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: backup, namespace: shop}
+spec: {schedule: "*/2 * * * *", jobTemplate: {spec: {template: {spec: {restartPolicy: Never, nodeSelector: {kubernetes.io/hostname: xk-node}, containers: [{name: backup, image: "alpine:3.20", command: [sh, -c, "echo dumping; sleep 5; echo done"]}]}}}}}

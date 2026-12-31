@@ -1,5 +1,6 @@
 import { gb, moment, rate, span } from './format';
 import { NET, byDrive, chat, drives, room } from './names';
+import { inPod, spaces } from './pods';
 import type { Severity, Snapshot, XNode } from './types';
 import { shortAlert } from './world';
 
@@ -33,6 +34,7 @@ const number = (n: XNode) => parseInt(n.label) || 0;
 const PEER = { x: 20, w: 150 }, PORT = { x: 226, w: 92 }, APP = { x: 378, w: 268 }, VOL = { x: 708, w: 186 }, DISK = { x: 948, w: 212 }, W = 1180, L = PEER.x, R = W - PEER.x;
 /** Size 13 in the lighter weight, which runs a little narrower. */
 const THIN = 12.2, CHIP = 28, STEP = 34, GAP = 14, MOUNT = 62;
+type Team = [XNode['kind'], string, XNode[]];
 const NAMES: [XNode['kind'], string][] = [['container', 'Container'], ['service', 'Service'], ['process', 'Tiến trình lẻ']];
 
 export function plan(s: Snapshot, title = false): Plan {
@@ -81,12 +83,16 @@ export function plan(s: Snapshot, title = false): Plan {
   const orphans = of('port').filter(p => !homed.has(p.id)).sort((a, b) => number(a) - number(b));
   if (orphans.length) {
     const rows = orphans.length;
-    put({ x: APP.x, y, w: APP.w, h: Math.max(46, rows * STEP - 6), label: 'Chưa rõ chương trình nào', sub: 'cần quyền root để biết ai mở', ink: 'none', severity: 'ok' });
+    put({ x: APP.x, y, w: APP.w, h: Math.max(46, rows * STEP - 6), label: 'Chưa rõ chương trình nào', sub: s.groups.network === 'ok' ? 'kernel giữ, hoặc nằm ngoài tầm nhìn' : 'cần quyền root để biết ai mở', ink: 'none', severity: 'ok' });
     orphans.forEach((p, i) => portChip(p, y + i * STEP));
     y += Math.max(46, rows * STEP - 6) + GAP;
   }
-  for (const [k, name] of NAMES) {
-    const all = of(k).sort((a, b) => a.id.localeCompare(b.id)), first = (n: XNode) => Math.min(...(portsOf.get(n.id) ?? []).map(number), 1e6);
+  // The containers of pods stand together by namespace, the way people ask for them.
+  const teams = NAMES.flatMap(([k, name]): Team[] => (k === 'container'
+    ? [...spaces(s).map(x => [k, `namespace ${x.ns}`, x.pods.flatMap(p => p.list)] as Team), [k, name, of(k).filter(n => !inPod(n))]]
+    : [[k, name, of(k)]]));
+  for (const [k, name, team] of teams) {
+    const all = [...team].sort((a, b) => a.id.localeCompare(b.id)), first = (n: XNode) => Math.min(...(portsOf.get(n.id) ?? []).map(number), 1e6);
     // Those that nobody talks to and that have no problem need no more than their name.
     const main = all.filter(n => busy.has(n.id) || n.severity === 'crit' || n.severity === 'warn').sort((a, b) => first(a) - first(b) || kb(b) - kb(a)), quiet = all.filter(n => !main.includes(n)).sort((a, b) => kb(b) - kb(a));
     if (!all.length) continue;

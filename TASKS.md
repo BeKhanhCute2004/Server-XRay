@@ -23,9 +23,9 @@ Làm từ trên xuống. Một task chỉ được đánh dấu xong khi test, c
 - [x] K4. So hai máy: mẫu so sánh theo chủ đề, hai cột, mở tới đâu đọc tới đó, so được cả thư mục và từng dòng trong file
 
 ## L. Kubernetes
-- [ ] L1. Node: container gom theo pod và namespace, tên thật, trạng thái, log từng container
-- [ ] L2. Cụm: node, workload, service, sự kiện khi máy có `kubectl` dùng được
-- [ ] L3. Có mặt trong bản đồ và so sánh
+- [x] L1. Node: container gom theo pod và namespace, tên thật, trạng thái, log từng container, restart và terminal trong pod
+- [x] L2. Cụm: node, workload, service, sự kiện khi máy có `kubectl` dùng được. NodePort và địa chỉ Service chỉ ra pod phía sau
+- [x] L3. Có mặt trong bản đồ, so hai máy và so hai lần quét
 
 ## M. Windows Server
 - [ ] M1. Nhận ra Windows khi đăng nhập, quét bằng PowerShell đi qua stdin, không ghi file

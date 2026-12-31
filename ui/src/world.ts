@@ -1,5 +1,6 @@
 import { gb, rate } from './format';
 import { NET, byDrive, chat, drives, tip } from './names';
+import { type Pod, inPod, spaces } from './pods';
 import type { Chapter, Snapshot, XNode } from './types';
 
 /**
@@ -37,7 +38,7 @@ export type World = {
 /** How many live connections are drawn when nothing is chosen. The rest come with what they belong to. */
 export const MAX_LINKS = 10;
 /** Fixed parts of the machine stay visible; things that do not relate to the selection fade. */
-const fixed = (id?: string) => !id || /^(#|part:|nic:|disk:|os$|net$|cpu$|mem$)/.test(id);
+const fixed = (id?: string) => !id || /^(#|part:|nic:|disk:|os$|net$|cpu$|mem$|kube$)/.test(id);
 export const faded = (lit: Set<string> | null | undefined, id?: string) => !!lit && !fixed(id) && !lit.has(id!);
 /** From this many programs on, the quiet ones move together. */
 const MANY = 12;
@@ -75,6 +76,8 @@ export const shortAlert = (n: XNode): string => {
   if (n.kind === 'port') return d.waiting ? 'đầy hàng chờ' : 'mở ra mọi địa chỉ';
   if (n.kind === 'peer') return 'gọi mà không ai trả lời';
   if (d.status?.includes('(unhealthy)')) return 'báo không khỏe';
+  if (d.state === 'waiting') return 'chưa chạy được';
+  if (d.reason === 'OOMKilled') return 'chết vì vượt giới hạn RAM';
   if (d.state === 'exited') return 'đã dừng vì lỗi';
   return Number(d.restarts) > 0 ? `khởi động lại ${d.restarts} lần` : 'cần xem';
 };
@@ -97,25 +100,44 @@ export function build(s: Snapshot, beside?: Beside): World {
   const mat = (x: number, z: number, w: number, d: number, tone: Tone, id: string, y = 0) => boxes.push({ x, y, z, w, h: MAT, d, tone, id });
 
   // ---- Programs, on one shared kernel
-  type Tray = { item: XNode | XNode[]; w: number; d: number };
-  const tray = (n: XNode): Tray => {
+  /** `item`: one program, the quiet ones together, or a pod with several containers. */
+  type Tray = { item: XNode | XNode[] | { pod: Pod; cells: { item: XNode; w: number; d: number; x: number; z: number }[]; d: number }; w: number; d: number; label?: string };
+  const seat = (n: XNode, label: string, size: number, least: number) => {
     const count = Math.max(1, n.members.length), cols = Math.ceil(Math.sqrt(count)), rows = Math.ceil(count / cols);
-    return { item: n, w: Math.max(cols * CELL + 0.5, Math.min(textWidth(n.label, 0.5) + 0.5, 4.8), 2.2), d: rows * CELL + 1.3 };
+    return { item: n, w: Math.max(cols * CELL + 0.5, Math.min(textWidth(label, size) + 0.5, 4.8), least), d: rows * CELL + size + 0.8 };
+  };
+  const tray = (n: XNode): Tray => seat(n, n.label, 0.5, 2.2);
+  // What a pod has is one address for all its containers, so they stand in one case, each on a tray of its own.
+  const rack = (p: Pod): Tray => {
+    if (p.list.length === 1) return { ...seat(p.list[0], p.label, 0.5, 2.2), label: p.label };
+    const inside = shelf(p.list.map(n => seat(n, n.detail.container, 0.42, 1.8)), 8, 0.2);
+    return { item: { pod: p, cells: inside.cells, d: inside.d }, w: Math.max(inside.w + 0.4, Math.min(textWidth(p.label, 0.5) + 0.5, 4.8)), d: inside.d + 0.95 };
   };
   // Many programs do nothing wrong and nobody talks to them. They share one tray, a tile each, so that the others stand out.
   const linked = new Set(s.edges.flatMap(e => [e.from, e.to])), apps = kind('process', 'service', 'container'), heavy = h.mem_total_kb * 0.02;
   const still = (n: XNode) => apps.length > MANY && (beside ? !beside.apart.has(n.id) : !linked.has(n.id)) && (n.severity === 'ok' || n.severity === 'info') && sum(n.members.map(m => m.rss_kb)) < heavy && sum(n.members.map(m => m.cpu)) < 10;
-  const row = (k: XNode['kind'], name: string) => {
-    const all = kind(k), quiet = all.filter(still), loud = all.filter(n => !quiet.includes(n));
-    // A tray for two or three of them would save nothing.
-    if (quiet.length < 6) return { k, name, count: all.length, trays: all.map(tray) as Tray[] };
+  /** `quiet` share one tray, unless that would save nothing. */
+  const calm = (quiet: XNode[]): Tray[] => {
     const cols = Math.ceil(Math.sqrt(quiet.length * 2.6));
-    return { k, name, count: all.length, trays: [{ item: quiet, w: Math.max(cols * CELL + 0.5, 6), d: Math.ceil(quiet.length / cols) * CELL + 1.3 }, ...loud.map(tray)] as Tray[] };
+    return quiet.length ? [{ item: quiet, w: Math.max(cols * CELL + 0.5, 6), d: Math.ceil(quiet.length / cols) * CELL + 1.3 }] : [];
   };
-  const groups = [row('process', 'Tiến trình lẻ'), row('service', 'Service'), row('container', 'Container')].filter(g => g.count > 0);
-  const area = sum(groups.flatMap(g => g.trays.map(t => (t.w + 0.6) * (t.d + 0.6))));
-  const target = Math.max(17, Math.sqrt(area * 2.7));
-  const decks = groups.map(g => ({ ...g, ...shelf(g.trays, target, 0.6) }));
+  const row = (all: XNode[]): Tray[] => { const quiet = all.filter(still); return quiet.length < 6 ? all.map(tray) : [...calm(quiet), ...all.filter(n => !quiet.includes(n)).map(tray)]; };
+  const ground = (l: Tray[]) => sum(l.map(t => (t.w + 0.6) * (t.d + 0.6)));
+  // Each namespace of Kubernetes is a plot of its own.
+  const plots = spaces(s).map(({ ns, pods }) => {
+    const quiet = pods.filter(p => p.list.every(still)), few = quiet.length < 6, trays = [...calm(few ? [] : quiet.flatMap(p => p.list)), ...pods.filter(p => few || !quiet.includes(p)).map(rack)];
+    return { ns, count: pods.length, trays, area: ground(trays) };
+  });
+  const groups = ([['process', 'Tiến trình lẻ'], ['service', 'Service'], ['container', 'Container']] as const).map(([k, name]) => { const all = kind(k).filter(n => !inPod(n)); return { k: k as string, name: `${name} ${all.length}`, count: all.length, trays: row(all) }; }).filter(g => g.count > 0);
+  const area = sum([...groups.map(g => ground(g.trays)), ...plots.map(p => p.area * 1.25)]), target = Math.max(17, Math.sqrt(area * 2.7));
+  const PLOT = 0.95, field = shelf(plots.map(p => {
+    const inside = shelf(p.trays.map(t => ({ ...t, item: t })), plots.length > 1 ? Math.min(target - 1.6, Math.max(7, Math.sqrt(p.area * 2.2))) : target - 0.8, 0.5);
+    return { item: { ...p, cells: inside.cells }, w: Math.max(inside.w + 0.8, textWidth(`${p.ns} ${p.count} pod`, 0.62) + 0.8), d: inside.d + 0.4 + PLOT };
+  }), target, 0.5);
+  const decks = [
+    ...groups.map(g => { const l = shelf(g.trays.map(t => ({ ...t, item: t })), target, 0.6); return { ...g, w: l.w, d: l.d, cells: l.cells, plots: [] as typeof field.cells }; }),
+    ...(plots.length ? [{ k: 'kube', name: `Kubernetes ${sum(plots.map(p => p.count))} pod`, count: plots.length, cells: [] as Cell<Tray>[], plots: field.cells, w: field.w, d: field.d }] : []),
+  ];
   // A big server is seen from further away, so the names of its areas grow with it, as far as they fit.
   const big = Math.min(3, Math.max(1, target / 26)), title = (text: string, room: number, size = 0.84) => Math.max(size, Math.min(size * big, room / (text.length * 0.56)));
   const head = 0.62 + 0.84 * big, need = decks.map(d => d.d + 0.5 + head), deckW = Math.max(14, ...decks.map(d => d.w)) + 1.2;
@@ -132,51 +154,85 @@ export function build(s: Snapshot, beside?: Beside): World {
   boxes.push({ x: 0, y: 0, z: 0, w: W, h: KY, d: D, tone: 'kernel', id: 'os' });
   tips.set('os', `Nhân Linux ${h.kernel}\nbấm để xem hệ điều hành, đăng nhập, những gì vừa thay đổi`);
   decals.push({ text: `Linux ${h.kernel}`, x: -W / 2 + 0.6, y: KY / 2 - 0.02, z: D / 2, size: 0.52, face: 'front', max: W - 1.5, on: 'kernel', id: 'os' });
+  /** The processes of one program on its tray, whose top is at `y`. Gives how high they reach. */
+  const crowd = (n: XNode, x: number, y: number, z: number, w: number) => {
+    const cols = Math.min(Math.ceil(Math.sqrt(Math.max(1, n.members.length))), Math.max(1, Math.floor((w - 0.3) / CELL))), rows = Math.ceil(n.members.length / cols), pinsHere: Pin[] = [];
+    let tall = 0.9;
+    n.members.forEach((m, j) => {
+      const mx = x + ((j % cols) - (cols - 1) / 2) * CELL, mz = z + (Math.floor(j / cols) - (rows - 1) / 2) * CELL;
+      const mh = 0.3 + Math.min(2.6, Math.sqrt(m.rss_kb / 1048576) * 1.1);
+      tall = Math.max(tall, mh + 0.45);
+      boxes.push({ x: mx, y, z: mz, w: 0.8, h: mh, d: 0.8, tone: m.state === 'Z' ? 'crit' : 'metal', heat: m.state === 'Z' ? undefined : Math.min(1, m.cpu / 60), id: n.id, line: m.state === 'D' ? 'warn' : undefined });
+      pinsHere.push({ text: m.name, sub: gb(m.rss_kb), x: mx, y: y + mh, z: mz, tone: 'name', rank: 60 - j });
+    });
+    members.set(n.id, pinsHere);
+    return tall;
+  };
+  const edge = (n: XNode): Tone | undefined => (n.severity === 'crit' || n.severity === 'warn' ? n.severity : undefined);
+  /** Who the machine is working for: the larger, the sooner it is named. */
+  const credit = (n: XNode, x: number, y: number, z: number) => {
+    if (edge(n) || !n.members.length) return;
+    const kb = sum(n.members.map(m => m.rss_kb)), cpu = sum(n.members.map(m => m.cpu)), weight = Math.max(kb / Math.max(1, h.mem_total_kb), cpu / 100 / Math.max(1, h.cores));
+    pins.push({ text: cut(n.label), sub: `${gb(kb)}${cpu >= 1 ? `, CPU ${Math.round(cpu)}%` : ''}`, x, y, z, tone: 'plain', id: n.id, rank: 30 + Math.min(25, weight * 200) });
+  };
+  const stand = (c: Cell<Tray>, x: number, z: number, key: string) => {
+    const base = 0.24, { item: what, label } = c.item;
+    if (Array.isArray(what)) {
+      const tiles = what, cols = Math.floor((c.w - 0.5) / CELL + 1e-6), id = `quiet:${key}`;
+      tips.set(id, `${tiles.length} thứ yên ắng\nkhông ai nối tới, ít tốn CPU và RAM, không có vấn đề`);
+      boxes.push({ x, y: DY, z, w: c.w, h: base, d: c.d, tone: 'slab', id });
+      decals.push({ text: `${tiles.length} thứ yên ắng`, x: x - c.w / 2 + 0.25, y: DY + base, z: z + c.d / 2 - 0.42, size: 0.5, face: 'top', max: c.w - 0.4, on: 'slab', id });
+      tiles.forEach((n, j) => {
+        const tx = x + ((j % cols) - (cols - 1) / 2) * CELL, tz = z - 0.35 + (Math.floor(j / cols) - (Math.ceil(tiles.length / cols) - 1) / 2) * CELL, kb = sum(n.members.map(m => m.rss_kb)), th = 0.2 + Math.min(1.2, Math.sqrt(kb / 1048576));
+        boxes.push({ x: tx, y: DY + base, z: tz, w: 0.8, h: th, d: 0.8, tone: 'metal', heat: Math.min(1, sum(n.members.map(m => m.cpu)) / 60), id: n.id });
+        at.set(n.id, [tx, DY + base + th, tz]);
+        members.set(n.id, [{ text: n.label, x: tx, y: DY + base + th, z: tz, tone: 'name', rank: 60 }]);
+      });
+      return;
+    }
+    if ('pod' in what) {
+      const { pod, cells, d } = what, low = 0.1, top = DY + base + low, z1 = z - c.d / 2 + 0.2 + d / 2;
+      let tall = 0;
+      boxes.push({ x, y: DY, z, w: c.w, h: base, d: c.d, tone: 'container' });
+      decals.push({ text: pod.label, x: x - c.w / 2 + 0.25, y: DY + base, z: z + c.d / 2 - 0.36, size: 0.5, face: 'top', max: c.w - 0.4, on: 'container' });
+      for (const s of cells) {
+        const n = s.item, sx = x + s.x, sz = z1 + s.z;
+        boxes.push({ x: sx, y: DY + base, z: sz, w: s.w, h: low, d: s.d, tone: 'slab', id: n.id, line: edge(n) });
+        decals.push({ text: n.detail.container, x: sx - s.w / 2 + 0.2, y: top, z: sz + s.d / 2 - 0.36, size: 0.42, face: 'top', max: s.w - 0.3, on: 'slab', id: n.id });
+        const t = crowd(n, sx, top, sz - 0.3, s.w);
+        if (!n.members.length) boxes.push({ x: sx, y: top, z: sz - 0.3, w: s.w - 0.4, h: 0.6, d: s.d - 1, tone: 'crit', id: n.id, glass: true });
+        tall = Math.max(tall, t);
+        at.set(n.id, [sx, top + t, sz - 0.3]);
+        alert(n, sx, top + t, sz - 0.3);
+        credit(n, sx, top + t, sz - 0.3);
+      }
+      boxes.push({ x, y: DY + base, z: z1, w: c.w - 0.12, h: tall + low, d: d + 0.14, tone: 'store', glass: true });
+      return;
+    }
+    const n = what;
+    boxes.push({ x, y: DY, z, w: c.w, h: base, d: c.d, tone: n.kind as Tone, id: n.id, line: edge(n) });
+    decals.push({ text: label ?? n.label, x: x - c.w / 2 + 0.25, y: DY + base, z: z + c.d / 2 - 0.42, size: 0.5, face: 'top', max: c.w - 0.4, on: n.kind as Tone, id: n.id });
+    const tall = crowd(n, x, DY + base, z - 0.35, c.w), y = DY + base + tall;
+    // Containers are glass: isolated from each other, yet standing on the same kernel.
+    if (n.kind === 'container') boxes.push({ x, y: DY + base, z: z - 0.35, w: c.w - 0.12, h: tall, d: c.d - 0.85, tone: n.detail.state === 'waiting' ? 'warn' : 'store', id: n.id, glass: true });
+    else if (!n.members.length) boxes.push({ x, y: DY + base, z: z - 0.35, w: c.w - 0.5, h: 0.7, d: c.d - 1.2, tone: 'crit', id: n.id, glass: true });
+    at.set(n.id, [x, y, z - 0.35]);
+    alert(n, x, y, z - 0.35);
+    credit(n, x, y, z - 0.35);
+  };
   let z0 = -D / 2 + GAP;
   decks.forEach((deck, i) => {
-    const deep = need[i] + slack, dz = z0 + deep / 2;
+    const deep = need[i] + slack, dz = z0 + deep / 2, kube = deck.k === 'kube', id = kube ? 'kube' : '#app';
     z0 += deep + GAP;
-    mat(0, dz, deckW, deep, 'deck', '#app', KY);
-    decals.push({ text: `${deck.name} ${deck.count}`, x: -deckW / 2 + 0.6, y: DY, z: dz + deep / 2 - head / 2 + 0.04, size: 0.84 * big, face: 'top', max: deckW - 1, on: 'deck' });
-    for (const c of deck.cells) {
-      const x = c.x, z = dz + c.z - head / 2 + 0.22, base = 0.24;
-      if (Array.isArray(c.item)) {
-        const tiles = c.item, cols = Math.floor((c.w - 0.5) / CELL + 1e-6), id = `quiet:${deck.k}`;
-        tips.set(id, `${tiles.length} thứ yên ắng\nkhông ai nối tới, ít tốn CPU và RAM, không có vấn đề`);
-        boxes.push({ x, y: DY, z, w: c.w, h: base, d: c.d, tone: 'slab', id });
-        decals.push({ text: `${tiles.length} thứ yên ắng`, x: x - c.w / 2 + 0.25, y: DY + base, z: z + c.d / 2 - 0.42, size: 0.5, face: 'top', max: c.w - 0.4, on: 'slab', id });
-        tiles.forEach((n, j) => {
-          const tx = x + ((j % cols) - (cols - 1) / 2) * CELL, tz = z - 0.35 + (Math.floor(j / cols) - (Math.ceil(tiles.length / cols) - 1) / 2) * CELL, kb = sum(n.members.map(m => m.rss_kb)), th = 0.2 + Math.min(1.2, Math.sqrt(kb / 1048576));
-          boxes.push({ x: tx, y: DY + base, z: tz, w: 0.8, h: th, d: 0.8, tone: 'metal', heat: Math.min(1, sum(n.members.map(m => m.cpu)) / 60), id: n.id });
-          at.set(n.id, [tx, DY + base + th, tz]);
-          members.set(n.id, [{ text: n.label, x: tx, y: DY + base + th, z: tz, tone: 'name', rank: 60 }]);
-        });
-        continue;
-      }
-      const n = c.item, dead = n.members.length === 0, kb = sum(n.members.map(m => m.rss_kb)), cpu = sum(n.members.map(m => m.cpu));
-      boxes.push({ x, y: DY, z, w: c.w, h: base, d: c.d, tone: n.kind as Tone, id: n.id, line: n.severity === 'crit' ? 'crit' : n.severity === 'warn' ? 'warn' : undefined });
-      decals.push({ text: n.label, x: x - c.w / 2 + 0.25, y: DY + base, z: z + c.d / 2 - 0.42, size: 0.5, face: 'top', max: c.w - 0.4, on: n.kind as Tone, id: n.id });
-      const cols = Math.ceil(Math.sqrt(Math.max(1, n.members.length))), rows = Math.ceil(n.members.length / cols);
-      let tall = 0.9;
-      const pinsHere: Pin[] = [];
-      n.members.forEach((m, j) => {
-        const mx = x + ((j % cols) - (cols - 1) / 2) * CELL, mz = z - 0.35 + (Math.floor(j / cols) - (rows - 1) / 2) * CELL;
-        const mh = 0.3 + Math.min(2.6, Math.sqrt(m.rss_kb / 1048576) * 1.1);
-        tall = Math.max(tall, mh + 0.45);
-        boxes.push({ x: mx, y: DY + base, z: mz, w: 0.8, h: mh, d: 0.8, tone: m.state === 'Z' ? 'crit' : 'metal', heat: m.state === 'Z' ? undefined : Math.min(1, m.cpu / 60), id: n.id, line: m.state === 'D' ? 'warn' : undefined });
-        pinsHere.push({ text: m.name, sub: gb(m.rss_kb), x: mx, y: DY + base + mh, z: mz, tone: 'name', rank: 60 - j });
-      });
-      members.set(n.id, pinsHere);
-      // Containers are glass: isolated from each other, yet standing on the same kernel.
-      if (n.kind === 'container') boxes.push({ x, y: DY + base, z: z - 0.35, w: c.w - 0.12, h: tall, d: c.d - 0.85, tone: 'store', id: n.id, glass: true });
-      else if (dead) boxes.push({ x, y: DY + base, z: z - 0.35, w: c.w - 0.5, h: 0.7, d: c.d - 1.2, tone: 'crit', id: n.id, glass: true });
-      at.set(n.id, [x, DY + base + tall, z - 0.35]);
-      alert(n, x, DY + base + tall, z - 0.35);
-      // Who the machine is working for: the larger, the sooner it is named.
-      if (n.severity !== 'crit' && n.severity !== 'warn' && n.members.length) {
-        const weight = Math.max(kb / Math.max(1, h.mem_total_kb), cpu / 100 / Math.max(1, h.cores));
-        pins.push({ text: cut(n.label), sub: `${gb(kb)}${cpu >= 1 ? `, CPU ${Math.round(cpu)}%` : ''}`, x, y: DY + base + tall, z: z - 0.35, tone: 'plain', id: n.id, rank: 30 + Math.min(25, weight * 200) });
-      }
+    mat(0, dz, deckW, deep, 'deck', id, KY);
+    if (kube) { tips.set('kube', 'Kubernetes\nbấm để xem cả cụm: node, workload, Service, sự kiện, chứng chỉ'); at.set('kube', [0, DY, dz + deep / 2 - head]); }
+    decals.push({ text: deck.name, x: -deckW / 2 + 0.6, y: DY, z: dz + deep / 2 - head / 2 + 0.04, size: 0.84 * big, face: 'top', max: deckW - 1, on: 'deck', ...(kube ? { id } : {}) });
+    for (const c of deck.cells) stand(c, c.x, dz + c.z - head / 2 + 0.22, deck.k);
+    for (const p of deck.plots) {
+      const x = p.x, z = dz + p.z - head / 2 + 0.22;
+      mat(x, z, p.w, p.d, 'slab', id, DY - MAT + 0.03);
+      decals.push({ text: `${p.item.ns} ${p.item.count} pod`, x: x - p.w / 2 + 0.4, y: DY + 0.03, z: z + p.d / 2 - PLOT / 2 + 0.04, size: 0.62, face: 'top', max: p.w - 0.6, on: 'slab', id });
+      for (const c of p.item.cells) stand(c, x + c.x, z + c.z - PLOT / 2 + 0.2, `kube-${p.item.ns}`);
     }
   });
 

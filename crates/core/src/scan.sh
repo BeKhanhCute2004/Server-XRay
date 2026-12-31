@@ -56,9 +56,12 @@ has ss || socks 't ~ /tcp/ ? $4 ~ /01|0A/ : $4 == "07"'
 b talk
 C=$(grep -HoE '[0-9a-f]{64}' /proc/[0-9]*/cgroup 2>/dev/null | awk -F'[/:]' '!s[$NF]++ { print $3, $NF }' | head -n 300)
 N=$({ ls -i /proc/self/net/tcp; [ -z "$C" ] || ls -i $(printf '%s\n' "$C" | sed 's|^\([0-9]*\).*|/proc/\1/net/tcp|'); } 2>/dev/null)
-O=$({ printf '%s\n' "$C" "$N"; $LIM grep -HE '^ *[0-9]+: [0-9A-F]+:[0-9A-F]+ [0-9A-F]+:[0-9A-F]+ (01|02|06|0A) ' $(printf '%s\n' "$N" | awk '$2 && !s[$1]++ { print $2; print $2 "6" }' | head -n 122) 2>/dev/null 3>&-; } | awk '
+F=$(printf '%s\n' "$N" | awk '$2 && !s[$1]++ { print $2 }' | head -n 130)
+O=$({ printf '%s\n' "$C" "$N"; $LIM grep -HB1 '32 host LOCAL' $(printf '%s\n' "$F" | sed -n 's/tcp$/fib_trie/p' | grep -v self) /dev/null 2>/dev/null 3>&-
+  $LIM grep -HE '^ *[0-9]+: [0-9A-F]+:[0-9A-F]+ [0-9A-F]+:[0-9A-F]+ (01|02|06|0A) ' $(printf '%s\n' "$F" | sed 'p; s/$/6/') 2>/dev/null 3>&-; } | awk '
   NF == 2 && $2 !~ /^\// { id[$1] = substr($2, 1, 12); next }
   NF == 2 { split($2, a, "/"); p = a[3]; if (!($1 in net)) { net[$1] = p; who[p] = p == "self" ? "-" : id[p] } else if (net[$1] != "self") who[net[$1]] = who[net[$1]] "," id[p]; next }
+  NF == 3 && $3 !~ /^127\./ { split($1, a, "/"); p = a[3]; if (!((p, $3) in seen)) { seen[p, $3]; addr[++m] = p " " $3 } next }
   NF < 8 { next }
   { sub(/:/, " "); split($1, a, "/"); p = a[3]; split($3, h, ":"); split($4, t, ":") }
   $5 == "0A" { open[$1, h[2]]; next }
@@ -67,6 +70,7 @@ O=$({ printf '%s\n' "$C" "$N"; $LIM grep -HE '^ *[0-9]+: [0-9A-F]+:[0-9A-F]+ [0-
   # A visitor may outlive the program that let it in.
   { y = (($1, h[2]) in open) || (h[2] < "8000" && "8000" <= t[2]); c[who[p] " " $5 " " (y ? "in " h[1] " " h[2] : "out " h[1] " " t[2]) " " t[1]]++ }
   END { near = "(0A|A8C0|1[0-9A-F]AC)$|^......F[CD]"
+    for (r = 1; r <= m; r++) { split(addr[r], f, " "); print "ip", who[f[1]], f[2] }
     for (r = 1; r < 4; r++) for (k in c) { split(k, f, " "); if ((f[3] == "out" ? 1 : f[6] ~ near ? 2 : 3) == r && n++ < 1500) print c[k], k } }')
 [ -z "$O" ] || printf '%s\n' "$O"; e talk 0
 case "$O" in (*' - 02 '*) if has ss; then b wait; $T ss -tnp state syn-sent 2>/dev/null | head -n 300; e wait 0; fi;; esac
@@ -109,6 +113,19 @@ if [ -n "$D" ]; then
   if [ -n "$I" ]; then $T $D inspect --type container --format '{{.Id}}|{{.RestartCount}}{{range .NetworkSettings.Networks}} {{.IPAddress}}{{end}}|{{json .NetworkSettings.Ports}}|{{json .Mounts}}' $I 2>/dev/null; fi
   e ctrx $?
 else e ctrx 127; fi
+# On a Kubernetes node the names of the log files say which container is which, and everybody may list them. The rest is only told to root.
+b kube
+if [ -d /var/log/containers ] || [ -d /var/lib/kubelet ]; then
+  if cri; then
+    O=$(boxes ps -a); boxes pods; printf '%s\n' "$O"
+    I=$(printf '%s\n' "$O" | awk -F '|' '!s[$7, $8, $9]++ && $3 ~ /EXITED/ { print $2 }' | head -n 40); [ -z "$I" ] || ended $I
+    $T $CRI images 2>/dev/null | awk 'NR > 1 && NF > 2 { print "img|" $3 "|" $1 ":" $2 }'
+  else for f in /var/log/containers/*.log; do printf 'log|%s\n' "${f##*/}"; done | head -n 800; fi
+  ways
+  for f in /etc/kubernetes/pki/apiserver.crt /var/lib/kubelet/pki/kubelet-client-current.pem; do [ ! -r $f ] || echo "cert|$f|$($T openssl x509 -noout -enddate -in $f 2>/dev/null)"; done
+  [ ! -e /var/lib/kubelet/config.yaml ] || echo "kubelet|"
+  e kube 0
+else e kube 127; fi
 
 b log
 if has journalctl; then $T journalctl -p err --since -24h -n 200 --no-pager -o short-iso 2>&1; e log $?

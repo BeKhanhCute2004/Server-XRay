@@ -1,4 +1,5 @@
 use super::*;
+use crate::kube;
 use crate::parse::{pids, scope, socket, split_addr, Socket};
 use std::collections::BTreeMap;
 
@@ -178,6 +179,112 @@ fn rules_for(raw: &str, port: &str) -> Vec<Row> {
     out
 }
 
+/// Those who get what the kernel hands on. Whoever has the address is found out later, from the last scan.
+fn behind(d: &mut Detail, to: &[String], command: &str) {
+    let rows = to
+        .iter()
+        .map(|x| {
+            let ip = split_addr(x).map(|a| a.0).unwrap_or_default();
+            // Whose it is, the scan knows: see `name_containers`.
+            Row::new([x.clone(), String::new()]).link(format!("ctr:@{ip}"))
+        })
+        .collect();
+    d.table("behind", "Ai nhận ở phía sau", command.to_string(), GOT, &["Địa chỉ", "Là ai"], rows);
+}
+
+/// A port without any program listening on it, because the kernel hands whatever arrives there on to a container.
+fn handed_on(s: &Secs, (proto, port, want): (&str, &str, &str), d: &mut Detail) -> bool {
+    let ways: Vec<(&str, kube::Way)> = s.get("ways").lines().filter_map(kube::way).filter(|(_, w)| w.port == port && w.proto == proto).collect();
+    let way = ways.iter().find(|(k, _)| matches!(*k, "n" | "h")).or(ways.iter().find(|(k, w)| *k == "x" && w.ip.is_empty()));
+    // What kube-proxy wrote is how the port works, not somebody's decision about who may come in.
+    let rules: Vec<Row> = rules_for(s.get("fw"), port).into_iter().filter(|r| !r.cells[2].starts_with("KUBE-")).collect();
+    let mut to: Vec<String> = match way {
+        Some((_, w)) => w.to.clone(),
+        // Docker writes "-j DNAT --to-destination 172.17.0.2:80", and nft "dnat to 172.17.0.2:80".
+        None => rules
+            .iter()
+            .filter(|r| r.tag == "dnat" && r.cells[0].contains(proto))
+            .filter_map(|r| {
+                let after = ["--to-destination ", "dnat to ", "dnat ip to "].iter().find_map(|k| r.cells[0].split_once(k))?.1;
+                Some(after.split(' ').next()?.to_string()).filter(|x| split_addr(x).is_some())
+            })
+            .collect(),
+    };
+    to.dedup();
+    if way.is_none() && to.is_empty() {
+        return false;
+    }
+    match way {
+        Some(("h", _)) => {
+            d.fact("Của ai", "một pod giữ riêng port này trên node (hostPort)");
+        }
+        Some((_, w)) => {
+            d.fact("Của Service", w.name.clone()).link = Some("kube".into());
+            d.fact("Mở ở đâu", "mọi node của cụm, dù pod nằm ở node nào (NodePort)");
+        }
+        None => {
+            d.fact("Của ai", "một container, port được mở bằng luật của kernel");
+        }
+    }
+    d.fact(
+        "Ai vào được",
+        match want {
+            "public" => "mọi máy có đường mạng tới server, trừ khi firewall chặn",
+            "local" => "chỉ chương trình trên chính server này",
+            _ => "máy đi được tới địa chỉ này",
+        },
+    );
+    if to.is_empty() {
+        d.note(Crit, "behind", "Phía sau không có pod nào sẵn sàng, nên ai gọi vào port này cũng bị từ chối.");
+    } else {
+        d.fact("Phía sau có", format!("{} {}", to.len(), if way.is_some() { "pod" } else { "container" }));
+        d.note(Info, "", "Không chương trình nào nghe ở port này: kernel chuyển thẳng gói tin vào container, nên ss và netstat không thấy nó.");
+    }
+    let tool = if way.is_some() {
+        format!("iptables-save -t nat | grep -E 'dport {port}|KUBE-SEP'")
+    } else {
+        format!("iptables-save -t nat | grep 'dport {port}'")
+    };
+    behind(d, &to, &tool);
+
+    // The kernel remembers every connection that it hands on: who came, and who got it.
+    let mut by: BTreeMap<String, (usize, usize)> = BTreeMap::new();
+    let mut open = 0;
+    for l in s.get("track").lines().filter(|l| l.split_whitespace().any(|w| w == proto)) {
+        let first = |k: &str| l.split_whitespace().find_map(|w| w.strip_prefix(k)).unwrap_or("");
+        if first("dport=") != port {
+            continue;
+        }
+        let up = l.contains(" ESTABLISHED ") || proto == "udp";
+        let e = by.entry(first("src=").to_string()).or_default();
+        *e = (e.0 + 1, e.1 + usize::from(up));
+        open += usize::from(up);
+    }
+    let known = s.root && !s.get("track").is_empty();
+    if known {
+        d.fact("Đang nối", format!("{open} kết nối"));
+    }
+    let mut peers: Vec<Row> = by
+        .into_iter()
+        .map(|(ip, (n, up))| {
+            Row::new([ip.clone(), n.to_string(), up.to_string()])
+                .link(if is_self(&ip) { String::new() } else { format!("peer:{ip}") })
+                .weight(n as f64)
+        })
+        .collect();
+    peers.sort_by(|a, b| b.weight.total_cmp(&a.weight));
+    let status = if known || !peers.is_empty() {
+        GOT
+    } else if s.root {
+        GroupStatus::Missing
+    } else {
+        Denied
+    };
+    d.table("peers", "Ai đang nối vào", format!("grep dport={port} /proc/net/nf_conntrack"), status, &["Máy", "Kết nối", "Đang mở"], peers);
+    d.table("fw", "Luật firewall nhắc tới port này", format!("iptables-save | grep {port}"), s.st("fw"), &["Luật", "Làm gì", "Chuỗi"], rules);
+    true
+}
+
 pub fn port(s: &Secs, arg: &str, d: &mut Detail) {
     let mut a = arg.splitn(2, ':');
     let proto = a.next().unwrap_or("tcp");
@@ -195,6 +302,9 @@ pub fn port(s: &Secs, arg: &str, d: &mut Detail) {
     let mine: Vec<_> = listen.iter().filter(|x| scope(&x.2) == want).collect();
     let mine = if mine.is_empty() { listen.iter().collect() } else { mine };
     if mine.is_empty() {
+        if handed_on(s, (proto, port, want), d) {
+            return;
+        }
         d.found = s.st("listen") != GOT;
         if d.found {
             d.table("peers", "Ai đang nối vào", s.ss("ss -tnp"), s.st("listen"), &["Máy"], vec![]);
@@ -673,11 +783,28 @@ pub fn net(s: &Secs, d: &mut Detail) {
 pub fn peer(s: &Secs, ip: &str, d: &mut Detail) {
     let name = s.line("name").split_whitespace().nth(1).or(s.line("hosts").split_whitespace().nth(1)).unwrap_or("");
     d.title = if name.is_empty() { ip.into() } else { name.into() };
+    let ways: Vec<(&str, kube::Way)> = s.get("ways").lines().filter_map(kube::way).filter(|(_, w)| w.ip == ip).collect();
+    if let Some((_, w)) = ways.first() {
+        // No machine at all, but an address that the kernel of every node knows by heart
+        d.title = w.name.clone();
+        d.fact("Là gì", "địa chỉ của một Service trong cụm, không phải một máy");
+        d.fact("Service", w.name.clone()).link = Some("kube".into());
+    }
     d.some("Tên", name);
     d.fact("IP", ip);
+    if !ways.is_empty() {
+        d.fact("Port", ways.iter().map(|(_, w)| format!("{}/{}", w.port, w.proto)).collect::<Vec<_>>().join(", "));
+        let mut to: Vec<String> = ways.iter().flat_map(|(_, w)| w.to.clone()).collect();
+        to.sort();
+        to.dedup();
+        if to.is_empty() {
+            d.note(Crit, "behind", "Service này không có pod nào sẵn sàng ở phía sau, nên ai gọi vào cũng bị từ chối.");
+        }
+        behind(d, &to, &format!("iptables-save -t nat | grep {}", ways[0].1.name));
+    }
     let r: Vec<&str> = s.good("route").split_whitespace().collect();
     let after = |k: &str| r.iter().position(|x| *x == k).and_then(|i| r.get(i + 1)).copied().unwrap_or("");
-    if !after("dev").is_empty() {
+    if ways.is_empty() && !after("dev").is_empty() {
         d.fact(
             "Đi qua card",
             format!("{}{}", after("dev"), if after("via").is_empty() { ", cùng mạng".to_string() } else { format!(", cổng {}", after("via")) }),

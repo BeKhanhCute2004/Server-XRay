@@ -344,12 +344,33 @@ pub fn sock_state(s: &str) -> &'static str {
     }
 }
 
-fn procs_table(d: &mut Detail, command: String, st: GroupStatus, user: &str, mut rows: Vec<Row>) {
+/// What `room` in cg.sh tells of a control group: /sys/fs/cgroup/.../memory.current:123
+pub(super) struct Group<'a>(pub &'a str);
+impl Group<'_> {
+    pub fn get(&self, file: &str) -> String {
+        self.0.lines().find_map(|l| l.split_once(&format!("/{file}:"))).map(|x| x.1.trim().to_string()).unwrap_or_default()
+    }
+    pub fn of(&self, file: &str, key: &str) -> f64 {
+        self.0.lines().find_map(|l| l.split_once(&format!("/{file}:{key} "))).map(|x| num(x.1)).unwrap_or(0.0)
+    }
+    /// How many processors it may keep busy: "30000 100000". Without a limit the first is "max" or below zero.
+    pub fn cpus(&self) -> f64 {
+        let all = self.get("cpu.max");
+        let (quota, period) = all.split_once(' ').unwrap_or(("", ""));
+        if num(quota) > 0.0 && num(period) > 0.0 {
+            num(quota) / num(period)
+        } else {
+            0.0
+        }
+    }
+}
+
+pub(super) fn procs_table(d: &mut Detail, command: String, st: GroupStatus, user: &str, mut rows: Vec<Row>) {
     rows.sort_by(|a, b| b.weight.total_cmp(&a.weight));
     d.table("procs", "Tiến trình", command, st, &["Lệnh", "PID", user, "RAM", "CPU trung bình"], rows);
 }
 
-fn log_part(d: &mut Detail, title: &str, command: String, st: GroupStatus, body: &str) {
+pub(super) fn log_part(d: &mut Detail, title: &str, command: String, st: GroupStatus, body: &str) {
     let bad = body.lines().filter(|l| fs::level(l) == Crit).count();
     if bad > 0 {
         d.note(Warn, "log", format!("{bad} dòng báo lỗi trong {} dòng log gần nhất.", body.lines().count()));
@@ -613,9 +634,9 @@ pub fn ctr(s: &Secs, name: &str, d: &mut Detail) {
     d.some("Lệnh chạy", &redact::args(&format!("{} {}", list(&conf["Entrypoint"]), list(&conf["Cmd"]))));
     d.some("Thư mục làm việc", &t(&conf["WorkingDir"]));
     let (mem, cpu) = (hc["Memory"].as_f64().unwrap_or(0.0), hc["NanoCpus"].as_f64().unwrap_or(0.0));
-    let cg = |f: &str| s.get("cg").lines().find_map(|l| l.split_once(&format!("/{f}:"))).map(|x| x.1.to_string()).unwrap_or_default();
-    let ev = |f: &str, k: &str| s.get("cg").lines().find_map(|l| l.split_once(&format!("/{f}:{k} "))).map(|x| num(x.1)).unwrap_or(0.0);
-    let now = num(&cg("memory.current"));
+    let cg = Group(s.get("cg"));
+    let ev = |f: &str, k: &str| cg.of(f, k);
+    let now = num(&cg.get("memory.current"));
     d.fact(
         "RAM",
         format!(
@@ -833,7 +854,7 @@ pub fn ctr(s: &Secs, name: &str, d: &mut Detail) {
     let lim = [
         ("RAM", if mem > 0.0 { bytes(mem) } else { "không giới hạn".into() }),
         ("CPU", if cpu > 0.0 { format!("{:.1} nhân", cpu / 1e9) } else { "không giới hạn".into() }),
-        ("Số tiến trình", val(cg("pids.max"), "không giới hạn")),
+        ("Số tiến trình", val(cg.get("pids.max"), "không giới hạn")),
         ("Hệ thống file gốc", if hc["ReadonlyRootfs"].as_bool() == Some(true) { "chỉ đọc".into() } else { "ghi được".into() }),
         ("Quyền thêm (cap-add)", val(list(&hc["CapAdd"]), "không")),
         ("Kiểu mạng", t(&hc["NetworkMode"])),

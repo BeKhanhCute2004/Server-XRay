@@ -60,6 +60,35 @@ ctrs)
   b images; has $D && $T $D image ls --format '{{.Repository}}:{{.Tag}}|{{.ID}}|{{.Size}}' 2>/dev/null; e images 0
   b nets; has $D && $T $D network ls --format '{{.Name}}|{{.Driver}}' 2>/dev/null; e nets 0
   b vols; has $D && $T $D volume ls --format '{{.Name}}|{{.Driver}}' 2>/dev/null; e vols 0;;
+kube)
+  # The kubelet has a login of its own, which may ask about its own node and the pods on it.
+  K8=""; for x in /var/lib/kubelet /var/lib/rancher/k3s /var/lib/rancher/rke2 /var/snap/microk8s /var/lib/k0s; do [ ! -e $x ] || K8=1; done
+  b here; echo "$K8"; e here 0; [ -n "$K8" ] || exit 0
+  b version; for c in kubelet /var/lib/rancher/rke2/bin/kubelet k3s /snap/microk8s/current/kubelite k0s; do if has $c; then $T $c --version 2>&1 | head -n 1; break; fi; done; e version 0
+  b kubeadm; has kubeadm && $T kubeadm version -o short 2>/dev/null; e kubeadm 0
+  cri; b cri; echo "$CRI"; [ -z "$CRI" ] || $T $CRI version 2>&1; e cri 0
+  b cni; for d in /etc/cni/net.d /var/lib/rancher/k3s/agent/etc/cni/net.d; do for f in $d/*.conf $d/*.conflist; do [ -r "$f" ] && grep -m1 -hoE '"name": *"[^"]*"' "$f"; done; done 2>/dev/null; e cni 0
+  b conf; for f in /var/lib/kubelet/config.yaml /etc/rancher/k3s/config.yaml /etc/rancher/rke2/config.yaml; do if [ -e $f ]; then echo "$f"; cat $f 2>&1; e conf $?; break; fi; done
+  b args; P=$(grep -lxE 'kubelet|k3s|k3s-server|k3s-agent|rke2|kubelite|k0s' /proc/[0-9]*/comm 2>/dev/null | head -n 1); [ -z "$P" ] || tr '\0' '\n' < "${P%/comm}/cmdline" 2>/dev/null; e args 0
+  b files; { for f in /etc/kubernetes/manifests/* /etc/kubernetes/pki/ca.crt /etc/cni/net.d/* /etc/containerd/* /etc/containerd/certs.d/*/* /etc/crio/crio.conf /etc/crio/crio.conf.d/* /etc/crictl.yaml /etc/default/kubelet /etc/sysconfig/kubelet \
+    /var/lib/kubelet/kubeadm-flags.env /etc/systemd/system/kubelet.service /etc/systemd/system/kubelet.service.d/* /usr/lib/systemd/system/kubelet.service /usr/lib/systemd/system/kubelet.service.d/* \
+    /etc/rancher/*/*.yaml /var/lib/rancher/*/agent/etc/containerd/* /etc/systemd/system/k3s*.service /etc/systemd/system/rke2*.service; do case "$f" in *'*'*|*/k3s.yaml|*/rke2.yaml) ;; *) echo "$f";; esac; done; } | head -n 300 | sums; e files 0
+  b shut; for d in /etc/cni/net.d /etc/kubernetes/manifests; do if [ -d $d ] && ! [ -r $d ]; then echo $d; fi; done; e shut 0
+  b pods
+  if [ -n "$CRI" ]; then O=$(boxes ps -a); boxes pods; printf '%s\n' "$O"
+    I=$(printf '%s\n' "$O" | awk -F '|' '!s[$7, $8, $9]++ && $3 ~ /EXITED/ { print $2 }' | head -n 100); [ -z "$I" ] || ended $I
+    $T $CRI images 2>/dev/null | awk 'NR > 1 && NF > 3 { print "img|" $3 "|" $1 ":" $2; print "size|" $3 "|" $4 }'
+  else for f in /var/log/containers/*.log; do [ -L "$f" ] && echo "log|${f##*/}"; done | head -n 800; fi; e pods 0
+  # A node may go by another name than its host.
+  X=$(for f in /var/lib/kubelet/pki/kubelet-client-current.pem /var/lib/rancher/k3s/agent/client-kubelet.crt /var/lib/rancher/rke2/agent/client-kubelet.crt; do
+    [ -r $f ] && $T openssl x509 -noout -subject -in $f 2>/dev/null | sed -n 's/.*system:node:\([A-Za-z0-9.-]*\).*/\1/p'; done | head -n 1); X=${X:-$(uname -n | tr '[:upper:]' '[:lower:]')}
+  b name; echo "$X"; e name 0
+  K=""; for x in "/etc/kubernetes/kubelet.conf|kubectl" "/var/lib/rancher/k3s/agent/kubelet.kubeconfig|k3s kubectl" "/var/lib/rancher/rke2/agent/kubelet.kubeconfig|/var/lib/rancher/rke2/bin/kubectl" \
+    "/var/snap/microk8s/current/credentials/kubelet.config|/snap/microk8s/current/kubectl"; do
+    c=${x#*|}; if [ -r "${x%%|*}" ] && has "${c%% *}"; then K="$c --kubeconfig=${x%%|*} --cache-dir=/dev/null/x --request-timeout=4s"; break; fi; done
+  b keys; echo "$K"; e keys 0; [ -n "$K" ] || exit 0
+  b node; $T $K get node "$X" -o 'jsonpath={.metadata.labels}{"\n"}{.spec.taints}{"\n"}{.spec.unschedulable}{"\n"}{.spec.podCIDR}{"\n"}{.status.allocatable}{"\n"}' 2>&1; e node $?
+  b owners; $T $K get pods -A --field-selector "spec.nodeName=$X" -o 'jsonpath={range .items[*]}{.metadata.namespace}|{.metadata.name}|{.metadata.ownerReferences[0].kind}{"\n"}{end}' 2>&1; e owners $?;;
 cron)
   b cron; for f in /etc/crontab /etc/cron.d/* /var/spool/cron/crontabs/* /var/spool/cron/*; do [ -f "$f" ] && [ -r "$f" ] && grep -H -v -E '^[[:space:]]*(#|$)|^[A-Za-z_]+[[:space:]]*=' "$f"; done 2>/dev/null; e cron 0
   b daily; for d in hourly daily weekly monthly; do for f in /etc/cron.$d/*; do [ -f "$f" ] && echo "$d $f"; done; done; e daily 0

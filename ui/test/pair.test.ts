@@ -115,7 +115,10 @@ test('a place made for one server becomes something two can be compared by', () 
   expect(count(groups(c, closer(later)))).toBe(0);
   expect(closer(null)).toBe(null);
   const both = (link: string, tag = '') => deeper({ key: 'x', a: r('x', { link, tag }), b: r('x', { link, tag }), how: 'diff', cols: [1] });
-  expect([both('svc:a'), both('file:/etc/a', 'f'), both('file:/etc/a', 's'), both('dir:/etc'), both('port:tcp:public:80')]).toEqual(['svc:a', 'file:/etc/a', null, null, null]);
+  expect([both('svc:a'), both('file:/etc/a', 'f'), both('file:/etc/a', 's'), both('dir:/etc'), both('port:tcp:public:80')]).toEqual([['svc:a', 'svc:a'], ['file:/etc/a', 'file:/etc/a'], null, null, null]);
+  // Two copies of one pod go by names of their own; two different services do not become one.
+  const two = (x: string, y: string) => deeper({ key: 'x', a: r('x', { link: x }), b: r('x', { link: y }), how: 'diff', cols: [1] });
+  expect([two('ctr:shop/web-a/web', 'ctr:shop/web-b/web'), two('svc:a', 'svc:b'), two('ctr:web', 'ctr:api')]).toEqual([['ctr:shop/web-a/web', 'ctr:shop/web-b/web'], null, null]);
 });
 
 test('the differences go into a ticket as text', () => {

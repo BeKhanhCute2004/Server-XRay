@@ -1,6 +1,7 @@
-import { ago, bytes, day, dayNumber, value } from './format';
-import { Stage, bar, board, city, columns, compose, layers, tank, tiles, type Item, type Plot, type Section, type Seg } from './kit';
+import { ago, bytes, day, dayNumber, moment, value } from './format';
+import { Stage, bar, board, city, columns, compose, layers, racks, tank, tiles, type Item, type Plot, type Rack, type Section, type Seg } from './kit';
 import { clean, inside, nameOf, dead } from './names';
+import { inner, shortPod } from './pods';
 import type { Detail, Row, Severity, Snapshot } from './types';
 import { sum, type Tone, type World } from './world';
 
@@ -40,6 +41,7 @@ export const READ: Record<string, string> = {
   cpu: 'Mỗi ống là một nhân. Từ dưới lên: chương trình, kernel, chờ ổ đĩa, ngắt.',
   mem: 'Thanh lớn là RAM chia theo việc dùng. Trước mặt là từng service và container.',
   os: 'Mỗi cột là một ngày, càng cao càng nhiều thay đổi.',
+  kube: 'Mỗi khay là một node, mỗi khối là một pod. Đỏ, vàng là pod cần xem, xanh là pod của bạn, trắng là của hệ thống. Trái là Service, phải là ổ đĩa và chứng chỉ, trước mặt là workload.',
   dead: 'Mỗi khối là một tiến trình đang kẹt ở đây. Bấm vào để xem nó là ai.',
 };
 const rows = (d: Detail, id: string): Row[] => d.parts.find(p => p.id === id)?.table?.rows ?? [];
@@ -73,8 +75,16 @@ const log = (d: Detail, id = 'log', title = 'Log gần nhất'): Section | null 
   return board(title, lines, id);
 };
 /** Same rule as the reader in the Rust core. */
-export const level = (l: string): Severity =>
-  /\b(error|err|fatal|crit|critical|panic|failed|traceback|emerg|segfault)\b/i.test(l) || /[a-z](Error|Exception)\b/.test(l) ? 'crit' : /\b(warn|warning|deprecated|timeout)\b/i.test(l) ? 'warn' : 'ok';
+export function level(l: string): Severity {
+  const own = /(?:"level":|"severity":|level=|lvl=)[ "]*([a-z]{3})/i.exec(l)?.[1].toLowerCase() ?? /(?:^| )([IWEF])\d{4}(?= |$)/.exec(l)?.[1] ?? '';
+  if (/^(inf|deb|tra|not|I)$/.test(own)) return 'ok';
+  if (/^(war|W)$/.test(own)) return 'warn';
+  if (/^(err|fat|pan|cri|eme|ale|dpa|E|F)$/.test(own)) return 'crit';
+  return /\b(error|err|fatal|crit|critical|panic|failed|traceback|emerg|segfault)\b/i.test(l) || /[a-z](Error|Exception)\b/.test(l) ? 'crit' : /\b(warn|warning|deprecated|timeout)\b/i.test(l) ? 'warn' : 'ok';
+}
+
+/** Who gets what comes in through a port or an address that is nobody's own. */
+const pods = (d: Detail, severity?: Severity): Section | null => tiles('Ai nhận ở phía sau', rows(d, 'behind').map(r => ({ label: r.link?.startsWith('ctr:') ? shortPod(r.cells[1]) : r.cells[0], sub: r.link?.startsWith('ctr:') ? r.cells[0] : r.cells[1], id: r.link ?? `behind:${r.cells[0]}`, tone: r.link?.startsWith('ctr:') ? 'container' : 'metal', size: 0.25 })), { part: 'behind', maxW: 11, cap: 12, severity });
 
 function ram(d: Detail, whole: number): Section | null {
   const text = fact(d, 'RAM')?.value ?? '', now = value(text), limit = /giới hạn (.+)$/.exec(text)?.[1], max = limit ? value(limit) : null;
@@ -161,8 +171,8 @@ export function buildPlace(d: Detail, x: Extra, snap: Snapshot): World | null {
       mid,
       left: [tiles(box ? 'Mạng và port' : 'Port đang mở', ports, { part: box ? 'nets' : 'ports', maxW: 10 })],
       right: [tiles(box ? 'File và volume' : 'File liên quan', files, { part: box ? 'mounts' : 'conf', maxW: 11, severity: worst(d, 'mounts') })],
-      front: [ram(d, snap.host.mem_total_kb * 1024), tiles('Phụ thuộc', rows(d, 'deps').filter(r => r.link).map(r => known(r, 'service', { label: r.cells[0].replace('.service', ''), sub: r.cells[1], size: 0.1 })), { part: 'deps', cap: 6, maxW: 16 }), box && rows(d, 'diff').length ? tiles('Đã đổi so với image', rows(d, 'diff').filter(r => r.tag !== 'C').map(r => known(r, r.tag === 'D' ? 'warn' : 'conf', { sub: r.cells[1] })), { part: 'diff', cap: 5, maxW: 13 }) : null],
-      back: [log(d)],
+      front: [ram(d, snap.host.mem_total_kb * 1024), tiles('Cùng pod với nó', rows(d, 'mates').filter(r => r.link).map(r => known(r, 'container', { sub: r.cells[1], size: 0.1 })), { part: 'mates', cap: 6, maxW: 16 }), tiles('Phụ thuộc', rows(d, 'deps').filter(r => r.link).map(r => known(r, 'service', { label: r.cells[0].replace('.service', ''), sub: r.cells[1], size: 0.1 })), { part: 'deps', cap: 6, maxW: 16 }), box && rows(d, 'diff').length ? tiles('Đã đổi so với image', rows(d, 'diff').filter(r => r.tag !== 'C').map(r => known(r, r.tag === 'D' ? 'warn' : 'conf', { sub: r.cells[1] })), { part: 'diff', cap: 5, maxW: 13 }) : null],
+      back: [log(d) ?? log(d, 'prev', 'Log của lần chạy trước')],
     });
     for (const p of ports.slice(0, 6)) if (p.id && list[0]?.link) s.link(p.id, list[0].link, 1);
     return s.done();
@@ -190,7 +200,7 @@ export function buildPlace(d: Detail, x: Extra, snap: Snapshot): World | null {
   }
 
   if (d.kind === 'port') {
-    const peers = rows(d, 'peers'), most = Math.max(1, ...peers.map(r => r.weight ?? 0)), who = d.facts.filter(f => f.label === 'Chương trình đang nghe' || f.label === 'Thuộc về');
+    const peers = rows(d, 'peers'), most = Math.max(1, ...peers.map(r => r.weight ?? 0)), who = d.facts.filter(f => f.label === 'Chương trình đang nghe' || f.label === 'Thuộc về'), behind = rows(d, 'behind');
     const end = d.facts.find(f => f.label === 'Chứng chỉ hết hạn'), q = /(\d+) đang chờ, tối đa (\d+)/.exec(fact(d, 'Hàng chờ kết nối mới')?.value ?? '');
     const gate: Section = {
       w: 9, d: 8,
@@ -204,7 +214,7 @@ export function buildPlace(d: Detail, x: Extra, snap: Snapshot): World | null {
     compose(s, {
       mid: gate,
       left: [columns('Ai đang nối vào', peers.map(r => ({ label: r.cells[0], sub: many(r, r.cells[3]), id: r.link, tone: 'metal', size: 0.1 + ((r.weight ?? 0) / most) * 0.7, tip: `${r.cells[0]}\n${many(r, r.cells[3] && `trễ ${r.cells[3]}`)}${r.cells[4] ? `\nnhận ${r.cells[4]}, gửi ${r.cells[5]}` : ''}` })), { part: 'peers', none: none(d, 'peers', arg.startsWith('udp') ? 'UDP không giữ kết nối' : 'Không có máy nào'), maxW: 16, cap: 15 })],
-      right: [tiles('Chương trình nhận', who.map(f => ({ label: f.value, sub: f.label === 'Thuộc về' ? 'service hoặc container' : 'tiến trình', id: f.link, tone: f.link?.startsWith('ctr') ? 'container' : f.link?.startsWith('svc') ? 'service' : 'process', size: 0.2 })), { maxW: 10 })],
+      right: [pods(d, worst(d, 'behind')), tiles('Chương trình nhận', who.map(f => ({ label: f.value, sub: f.label === 'Thuộc về' ? 'service hoặc container' : 'tiến trình', id: f.link, tone: f.link?.startsWith('ctr') ? 'container' : f.link?.startsWith('svc') ? 'service' : 'process', size: 0.2 })), { maxW: 10 })],
       front: [
         tiles('Luật firewall nhắc tới port này', rows(d, 'fw').map(r => known(r, r.tag === 'drop' ? 'crit' : 'conf', { label: short(r.cells[0], 40), sub: `${r.cells[1]}, chuỗi ${r.cells[2]}`, size: 0.2 })), { part: 'fw', cap: 6, maxW: 24 }),
         end?.at ? tiles('Chứng chỉ TLS', [{ label: `Còn ${Math.floor((end.at - d.taken_at) / 86400)} ngày`, sub: `hết hạn ${day(end.at)}`, id: 'part:tls', tone: end.severity === 'crit' ? 'crit' : end.severity === 'warn' ? 'warn' : 'conf', size: 0.3 }], { part: 'tls' }) : null,
@@ -212,15 +222,18 @@ export function buildPlace(d: Detail, x: Extra, snap: Snapshot): World | null {
     });
     for (const r of peers) if (r.link) s.link(r.link, 'gate', Math.log2((r.weight ?? 0) + 1));
     for (const f of who) if (f.link) s.link('gate', f.link, 1);
+    for (const r of behind.slice(0, 12)) s.link('gate', r.link ?? `behind:${r.cells[0]}`, 1);
     return s.done();
   }
 
   if (d.kind === 'peer') {
-    const uses = rows(d, 'uses'), bad = rows(d, 'conns');
+    const uses = rows(d, 'uses'), bad = rows(d, 'conns'), behind = rows(d, 'behind'), virtual = d.parts.some(p => p.id === 'behind');
     const tower: Section = {
       w: 9, d: 8,
       draw(st, px, pz, w, z) {
-        const y = st.plate(d.title, px, pz, w, z), cz = pz - 0.5;
+        const y = st.plate(d.title, px, pz, w, z, undefined, worst(d, 'behind')), cz = pz - 0.5;
+        // The address of a Service is no machine, only a place where the ways part.
+        if (virtual) { st.box({ x: px, y, z: cz, w: 5.4, h: 0.7, d: 3.6, tone: 'chip', id: 'tower' }, d.title); st.text('Service', px - 2.3, y + 0.7, cz, 1.1, 5, { on: 'chip' }); return; }
         st.box({ x: px, y, z: cz, w: 2.6, h: 4.6, d: 3.6, tone: 'metal', id: 'tower' }, d.title);
         for (let i = 0; i < 4; i++) st.boxes.push({ x: px, y: y + 0.7 + i * 0.95, z: cz + 1.82, w: 2, h: 0.16, d: 0.06, tone: 'store', line: false });
       },
@@ -229,10 +242,11 @@ export function buildPlace(d: Detail, x: Extra, snap: Snapshot): World | null {
     for (const r of bad) if (r.link && !seen.has(r.link)) seen.set(r.link, r);
     compose(s, {
       mid: tower,
-      right: [tiles('Dùng để làm gì', uses.map((r, i) => known(r, 'chip', { sub: many(r, r.cells[2]), id: `use:${i}`, size: 0.1 })), { part: 'uses', maxW: 14 }), tiles('Tiến trình bên server', [...seen.values()].map(r => known(r, 'process', { label: r.cells[6], size: 0.1 })), { part: 'conns', maxW: 14, cap: 8 })],
+      right: [pods(d, worst(d, 'behind')), tiles('Dùng để làm gì', uses.map((r, i) => known(r, 'chip', { sub: many(r, r.cells[2]), id: `use:${i}`, size: 0.1 })), { part: 'uses', maxW: 14 }), tiles('Tiến trình bên server', [...seen.values()].map(r => known(r, 'process', { label: r.cells[6], size: 0.1 })), { part: 'conns', maxW: 14, cap: 8 })],
       back: [log(d, 'ssh', 'Log SSH từ máy này')],
     });
     uses.forEach((r, i) => s.link('tower', `use:${i}`, Math.log2((r.weight ?? 0) + 1)));
+    for (const r of behind.slice(0, 12)) s.link('tower', r.link ?? `behind:${r.cells[0]}`, 1);
     return s.done();
   }
 
@@ -333,6 +347,43 @@ export function buildPlace(d: Detail, x: Extra, snap: Snapshot): World | null {
         st ? tank('Swap', [{ label: 'Đã dùng', sub: bytes(su), v: su, tone: su > st * 0.5 ? 'warn' : 'store' }, { label: 'Trống', sub: bytes(st - su), v: st - su, tone: 'metal', glass: true }], st, 'sys') : null,
       ],
       back: [tiles('Bị kill vì hết RAM', rows(d, 'oom').map(r => known(r, 'crit', { sub: `${r.cells[1]}${r.at ? `, ${ago(r.at, d.taken_at)}` : ''}`, size: 0.25 })), { part: 'oom', maxW: 34, cap: 8 })],
+    });
+    return s.done();
+  }
+
+  if (d.kind === 'kube') {
+    const why = new Map(rows(d, 'sick').map(r => [r.cells[0], r])), all = rows(d, 'all'), here = rows(d, 'pods'), apart = (full: string): [string, string] => { const i = full.indexOf('/'); return [full.slice(0, i), full.slice(i + 1)]; };
+    // Beside the scene there is room for a few words: neither the name Kubernetes has for it nor that of the image.
+    const brief = (t: string) => t.replace(/^[A-Z]\w+: /, '').replace(/ registry\S+|( image) \S+(?=:)/, '$1').split(', Kubernetes')[0];
+    const block = (r: Row): Item => {
+      const [ns, pod] = apart(r.cells[0]), bad = why.get(r.cells[0]), done = r.tag === 'done';
+      return { label: shortPod(pod, r.cells[3]), sub: bad ? brief(bad.cells[1]) : r.cells[1], id: r.link ?? `pod:${r.cells[0]}`, tone: done ? 'local' : inner(ns) ? 'metal' : 'container', size: done ? 0.08 : 0.8, severity: bad?.severity ?? r.severity, tip: `${pod}\nnamespace ${ns}\n${bad ? bad.cells[1] : r.cells[1]}${r.cells[2] && !r.cells[2].startsWith('0 ') ? `, khởi động lại ${r.cells[2]}` : ''}` };
+    };
+    // Those in trouble first, then those of people, then those of the cluster itself.
+    const rank = (i: Item) => (i.severity === 'crit' ? 0 : i.severity === 'warn' ? 1 : i.tone === 'container' ? 2 : i.tone === 'metal' ? 3 : 4);
+    const crew = (list: Row[]) => list.map(block).sort((a, b) => rank(a) - rank(b)), nodes = rows(d, 'nodes');
+    const machines: Rack[] = nodes.length
+      ? nodes.slice(0, 30).map(r => ({ label: r.cells[0], sub: [r.severity === 'crit' || r.severity === 'warn' ? r.cells[1] : r.cells[2], r.cells[5]].filter(Boolean).join(', '), severity: r.severity, cubes: crew(all.filter(p => p.cells[3] === r.cells[0])).slice(0, 126) }))
+      : [{ label: snap.host.hostname, sub: `${here.length} pod trên máy này`, cubes: crew(here) }];
+    const waiting = all.filter(p => !p.cells[3]), lines = rows(d, 'events').slice(0, 7).reverse().map(r => ({ text: short(`${r.at ? `${moment(r.at).slice(11, 16)}  ` : ''}${r.cells[1]}: ${r.cells[0]}`, 110), severity: 'warn' as Severity }));
+    if (waiting.length) machines.push({ label: 'Chưa node nào nhận', sub: `${waiting.length} pod đang chờ`, bare: true, cubes: crew(waiting) });
+    const soon = rows(d, 'certs').filter((r, i) => i < 2 || r.severity === 'warn' || r.severity === 'crit').slice(0, 5);
+    compose(s, {
+      mid: racks(nodes.length ? `Cụm có ${nodes.length} node` : 'Pod trên máy này', machines, { part: nodes.length ? 'nodes' : 'pods', maxW: machines.length > 6 ? 48 : 34 }),
+      left: [
+        tiles('Service', rows(d, 'svcs').map(r => known(r, r.tag === 'public' ? 'chip' : 'local', { label: apart(r.cells[0])[1], sub: [r.cells[2].split(' ').slice(1).join(' '), r.severity === 'warn' ? 'không có ai phía sau' : r.cells[3]].filter(Boolean).join(', '), size: r.tag === 'public' ? 0.15 : 0.05, tip: `${r.cells[0]}\n${r.cells[1]} ${r.cells[2]}\n${r.cells[3]}` })), { part: 'svcs', maxW: 11, cap: 10 }),
+        tiles('Tên miền vào cụm', rows(d, 'ings').map(r => known(r, 'chip', { sub: r.cells[1], size: 0.1 })), { part: 'ings', maxW: 11, cap: 6 }),
+      ],
+      right: [
+        tiles('Ổ đĩa của pod', rows(d, 'pvcs').map(r => known(r, 'crate', { label: apart(r.cells[0])[1], sub: [r.cells[2], r.cells[1]].filter(Boolean).join(', '), size: 0.2 })), { part: 'pvcs', maxW: 10, cap: 8 }),
+        tiles('Chứng chỉ hết hạn sớm nhất', soon.map(r => known(r, 'conf', { label: base(r.cells[0]), sub: r.cells[1], size: 0.05, tip: `${r.cells[0]}\n${r.cells[1]}` })), { part: 'certs', maxW: 10 }),
+      ],
+      front: [
+        // Which pod it is and why is said by the pod itself, so there is no pin here.
+        tiles('Workload', rows(d, 'loads').map(r => ({ label: apart(r.cells[0])[1], sub: `${r.cells[1]} ${r.cells[2]}`, id: 'part:loads', tone: r.severity === 'crit' || r.severity === 'warn' ? 'warn' : 'service', size: Math.min(0.7, 0.06 + Math.log10((r.weight ?? 1) + 1) * 0.4), tip: 'Workload: bấm để xem đủ' })), { part: 'loads', maxW: 40, cap: 16 }),
+        tiles('Việc hẹn giờ', rows(d, 'crons').map(r => known(r, r.tag === 'off' ? 'local' : 'conf', { label: apart(r.cells[0])[1], sub: `${r.cells[1]}${r.tag === 'off' ? ', đang tắt' : ''}`, size: 0.05 })), { part: 'crons', maxW: 12, cap: 6 }),
+      ],
+      back: [board('Cảnh báo gần đây của cụm', lines, 'events', 34)],
     });
     return s.done();
   }

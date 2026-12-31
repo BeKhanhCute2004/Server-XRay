@@ -9,10 +9,6 @@ b history; [ -n "$I" ] && $T $D history --no-trunc --format '{{.CreatedAt}}|{{.S
 r logs $D logs --tail 300 --timestamps -- "$A"
 b diff; $T $D diff -- "$A" 2>&1 | head -n 400; e diff 0
 b top; case "$P" in ''|0) ;; *) $T $D top "$A" -eo pid,ppid,uid,stat,pcpu,rss,nlwp,args 2>&1 | tail -n +2;; esac; e top 0
-b cg
-case "$P" in ''|0) ;; *)
-  C=$(sed -n 's/^0:://p' "/proc/$P/cgroup" 2>/dev/null); C="/sys/fs/cgroup$C"
-  [ -f "$C/memory.current" ] && grep -H . "$C/memory.current" "$C/memory.max" "$C/memory.events" "$C/cpu.max" "$C/cpu.stat" "$C/pids.current" "$C/pids.max" 2>/dev/null;;
-esac; e cg 0
+b cg; case "$P" in ''|0) ;; *) room "$P";; esac; e cg 0
 # Open connections in there, as its own process sees them
 b net; case "$P" in ''|0) ;; *) cat "/proc/$P/net/tcp" "/proc/$P/net/tcp6" 2>/dev/null | awk '$4 == "01" { n++ } END { if (n) print n }';; esac; e net 0

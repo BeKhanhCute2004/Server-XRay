@@ -239,6 +239,7 @@ fn an_answer_cut_anywhere_never_panics() {
         "file:/x",
         "pid:1",
         "ctr:a",
+        "ctr:a/b/c",
         "port:tcp:public:1",
         "net",
         "cpu",
@@ -439,6 +440,7 @@ fn scripts_only_read() {
         "cpu",
         "mem",
         "os",
+        "kube",
         "cmp:os",
         "tree:/a",
     ];
@@ -510,4 +512,121 @@ fn an_answer_that_stops_half_way_says_why() {
     assert!(
         whole(b"abc\n@@xyz done\n\n@@xyz end done 0\n", "xyz") && !whole(b"abc\n@@xyz done\n\n@@xyz end done 2\n", "xyz") && !whole(b"abc", "xyz")
     );
+}
+
+/// Row by row, "first | second | ... [tag]"
+fn lines(d: &Detail, part: &str) -> Vec<String> {
+    rows(d, part).iter().map(|r| format!("{} [{}]", r.cells.join(" | "), r.tag)).collect()
+}
+
+#[test]
+fn a_cluster_says_what_is_wrong_and_why() {
+    let d = answer!("kube", "kube");
+    assert_eq!((fact(&d, "Phiên bản"), fact(&d, "Cụm có")), ("v1.34.0", "2 node, 22 pod, 3 namespace"));
+    assert_eq!((link(&d, "kubelet"), link(&d, "Hỏi cụm bằng")), (Some("svc:kubelet.service"), Some("file:/etc/kubernetes/admin.conf")));
+    assert!(d.notes[0].severity == Crit && says(&d, "shop/api, shop/report: cứ chạy lên rồi chết"), "{:?}", d.notes);
+    assert!(says(&d, "shop/train: Chưa node nào nhận: 2 node không còn đủ RAM."));
+    // What needs somebody comes first, and leads to its container when that is on this node.
+    let all = rows(&d, "all");
+    assert_eq!(
+        all.iter().take(4).map(|r| r.cells[1].as_str()).collect::<Vec<_>>(),
+        ["CrashLoopBackOff", "CrashLoopBackOff", "ImagePullBackOff", "Pending"]
+    );
+    let at = |pod: &str| all.iter().find(|r| r.cells[0].starts_with(pod)).unwrap().link.as_deref();
+    assert_eq!((at("shop/api-"), at("shop/pay-")), (Some("ctr:shop/api-7d68cdf879-7pvth/api"), Some("ctr:shop/pay-5f9f5998b6-pt2q2/")));
+    assert_eq!((at("shop/web-6b69889bd8-7dpvc"), at("shop/train-")), (None, None), "on the other node, or on none");
+    assert_eq!(rows(&d, "svcs")[0].cells.join(" "), "shop/pay ClusterIP 10.104.240.96 8000/TCP không có pod nào sẵn sàng");
+    let ways: Vec<_> = rows(&d, "svcs").iter().filter_map(|r| r.link.as_deref()).collect();
+    assert!(ways.contains(&"peer:10.104.240.96") && ways.contains(&"port:tcp:public:30080"), "{ways:?}");
+    let events = lines(&d, "events");
+    assert!(events.contains(&"Cứ chạy lên rồi chết, đang chờ để thử lại | shop/api-7d68cdf879-7pvth | BackOff | 289 lần []".into()), "{events:#?}");
+    assert!(events.contains(&"Không tải được image, đang chờ để thử lại | shop/pay-5f9f5998b6-pt2q2 | Failed | 288 lần []".into()));
+    assert!(!d.parts.iter().any(|p| p.id == "pods"), "the pods of this node are in the list of all pods already");
+}
+
+#[test]
+fn a_worker_only_knows_its_own_pods() {
+    let d = answer!("kubework", "kube");
+    assert!(fact(&d, "Vai trò của máy này").starts_with("worker") && says(&d, "Muốn xem toàn cụm thì mở server control plane"));
+    assert_eq!((rows(&d, "pods").len(), d.parts.iter().any(|p| p.id == "all")), (5, false));
+}
+
+#[test]
+fn a_pod_that_keeps_dying_shows_its_last_words() {
+    let d = answer!("pod", "ctr:shop/api-7d68cdf879-7pvth/api");
+    assert_eq!((fact(&d, "Namespace"), fact(&d, "Được tạo bởi")), ("shop", "Deployment api"));
+    assert!(d.notes[0].severity == Crit && says(&d, "đã 16 lần, mã thoát 1"), "{:?}", d.notes);
+    assert!(body(&d, "log").contains("FATAL: password authentication failed"));
+    assert_eq!(rows(&d, "kubelet")[0].cells[0], "Cứ chạy lên rồi chết, lần tới phải chờ 5 phút");
+    assert!(rows(&d, "env").iter().find(|r| r.cells[0] == "CACHE_PORT").is_some_and(|r| r.tag == "auto"), "Kubernetes adds these by itself");
+}
+
+#[test]
+fn an_address_of_the_cluster_leads_to_its_pods() {
+    let d = answer!("nodeport", "port:tcp:public:30080");
+    assert!(d.found && says(&d, "Không chương trình nào nghe ở port này"));
+    assert_eq!((fact(&d, "Của Service"), fact(&d, "Phía sau có")), ("shop/web", "3 pod"));
+    let names =
+        [("@10.244.0.42", "shop/web-6b69889bd8-fwx88/web", "web")].map(|(ip, id, label)| (ip.to_string(), (id.to_string(), label.to_string())));
+    let mut known = d.clone();
+    known.name_containers(&names.into_iter().collect());
+    let of = |d: &Detail| {
+        rows(d, "behind").iter().map(|r| format!("{} {} {}", r.cells[0], r.cells[1], r.link.as_deref().unwrap_or(""))).collect::<Vec<_>>()
+    };
+    assert_eq!(
+        of(&known),
+        [
+            "10.244.0.42:8080 web ctr:shop/web-6b69889bd8-fwx88/web",
+            "10.244.2.7:8080 ở máy khác peer:10.244.2.7",
+            "10.244.2.8:8080 ở máy khác peer:10.244.2.8"
+        ]
+    );
+    // Without a scan nobody can tell where they are.
+    let mut bare = d.clone();
+    bare.name_containers(&Default::default());
+    assert_eq!(of(&bare)[0], "10.244.0.42:8080  peer:10.244.0.42");
+
+    let d = answer!("clusterip", "peer:10.102.36.87");
+    assert_eq!((fact(&d, "Service"), fact(&d, "Port"), rows(&d, "behind").len()), ("shop/cache", "6379/tcp", 1));
+    let d = answer!("emptyip", "peer:10.104.240.96");
+    assert!(d.notes[0].severity == Crit && says(&d, "không có pod nào sẵn sàng ở phía sau") && rows(&d, "behind").is_empty());
+}
+
+#[test]
+fn a_node_says_what_every_node_should_have() {
+    let d = answer!("cmpkube", "cmp:kube");
+    let sys = lines(&d, "sys");
+    for x in ["Bản kubelet | v1.34.0 []", "Vai trò | control plane []", "Nhận pod mới | có []", "Dải địa chỉ của pod | 10.244.0.0/24 [own]"]
+    {
+        assert!(sys.iter().any(|l| l == x), "{x}: {sys:#?}");
+    }
+    let set = lines(&d, "kubelet");
+    for x in [
+        "authentication.anonymous.enabled | false []",
+        "clusterDNS | 10.96.0.10 []",
+        "evictionHard.nodefs.available | 0% []",
+        "--config | /var/lib/kubelet/config.yaml []",
+    ] {
+        assert!(set.iter().any(|l| l == x), "{x}: {set:#?}");
+    }
+    assert!(lines(&d, "node").contains(&"kubernetes.io/hostname | xk-node [own]".into()));
+    // Where the scheduler puts a pod is chance. What a DaemonSet or a file on the node starts is not.
+    let load = lines(&d, "load");
+    let tag = |pod: &str| {
+        load.iter().find(|l| l.starts_with(&format!("{pod} |"))).unwrap_or_else(|| panic!("{pod}: {load:#?}")).rsplit(' ').next().unwrap().to_string()
+    };
+    assert_eq!(
+        ["kube-system/kube-proxy", "kube-system/etcd", "kube-system/coredns", "shop/web", "shop/web/log-tail", "shop/pay"].map(tag),
+        ["[]", "[]", "[idle]", "[idle]", "[idle]", "[idle]"]
+    );
+    assert!(!load.iter().any(|l| l.contains("backup")), "jobs that are done do not run here any more");
+    assert!(lines(&d, "images").iter().any(|l| l.starts_with("registry.k8s.io/etcd:3.6.4-0 | e4af37c8f7 |")));
+
+    let none = read(
+        &Ask::new("cmp:kube"),
+        "xyz",
+        b"\n@@xyz who\n0\n1798724071 +0000\n7\n\n@@xyz end who 0\n\n@@xyz here\n\n\n@@xyz end here 0\n\n@@xyz done\n\n@@xyz end done 0",
+        5,
+    );
+    assert!(none.parts.iter().all(|p| p.status == GroupStatus::Missing) && none.notes.is_empty(), "{:?}", none.notes);
 }

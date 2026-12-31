@@ -102,6 +102,44 @@ export function columns(title: string, items: Item[], o: Opt & { tray?: Tone; gl
   };
 }
 
+export type Rack = { label: string; sub?: string; severity?: Severity; /** Not a machine, only a place to wait. */ bare?: boolean; cubes: Item[] };
+/**
+ * Machines with what runs on them. While there is room each block carries its name; when there are too many of them
+ * they become small cubes, so that a glance still tells how many there are and how many of them are red.
+ */
+export function racks(title: string, list: Rack[], o: { part?: string; maxW?: number; severity?: Severity } = {}): Section {
+  const named = sum(list.map(r => r.cubes.length)) <= 64, GAP_ = named ? 0.3 : 0.38, D = named ? 1.25 : 0.94;
+  const wide = (i: Item) => (named ? clamp(tw(i.label, 0.56) + 0.6, 2, 7) : D);
+  const trays = list.map(item => {
+    const n = item.cubes.length, area = sum(item.cubes.map(i => (wide(i) + GAP_) * (D + GAP_)));
+    const S = shelf(item.cubes.map(i => ({ item: i, w: wide(i), d: D })), Math.max(named ? 7.5 : 4, Math.sqrt(area * 2.2)), GAP_), w = Math.max(S.w, tw(item.label, 0.8), tw(item.sub ?? '', 0.54), 6) + 1;
+    return { item: { ...item, S }, w, d: (n ? S.d : 1) + 2.75 };
+  });
+  const L = shelf(trays, o.maxW ?? 30, 0.7), deep = new Map<number, number>();
+  // Trays of one row are equally deep, so that their names stand in one line.
+  for (const c of L.cells) deep.set(c.z, Math.max(deep.get(c.z) ?? 0, c.d));
+  return {
+    w: Math.max(L.w, tw(title, 0.8), 9) + SIDE * 2, d: L.d + HEAD + SIDE, wider: w => racks(title, list, { ...o, maxW: w - SIDE * 2 }),
+    draw(s, x, z, w, d) {
+      const top = s.plate(title, x, z, w, d, o.part, o.severity), x0 = x - w / 2 + SIDE + L.w / 2, z0 = z + d / 2 - HEAD - L.d / 2, part = o.part && `part:${o.part}`;
+      for (const c of L.cells) {
+        const i = c.item, h = i.bare ? 0.12 : 0.5, cx = x0 + c.x, cz = z0 + c.z, dd = deep.get(c.z)!, y = top + h, on: Tone = i.bare ? 'local' : 'deck', left = cx - c.w / 2 + 0.5;
+        s.boxes.push({ x: cx, y: top, z: cz, w: c.w, h, d: dd, tone: on, id: part, line: mark(i.severity) });
+        s.text(i.label, left, y, cz + dd / 2 - 1.5, 0.8, c.w - 0.9, { on });
+        if (i.sub) s.text(i.sub, left, y, cz + dd / 2 - 0.62, 0.54, c.w - 0.9, { on });
+        if (mark(i.severity)) s.pin(i.label, i.sub, cx, y, cz, i.severity as 'crit' | 'warn', i.severity === 'crit' ? 95 : 85, part);
+        for (const q of i.S.cells) {
+          const p = q.item, px = left + i.S.w / 2 + q.x, pz = cz - dd / 2 + 0.5 + i.S.d / 2 + q.z, high = 0.1 + (p.size ?? 0.8) * 0.94, tone = mark(p.severity) ?? p.tone ?? 'metal';
+          s.box({ x: px, y, z: pz, w: q.w, h: high, d: D, tone, id: p.id }, p.tip);
+          if (named) s.text(p.label, px - q.w / 2 + 0.28, y + high, pz, 0.56, q.w - 0.4, { on: tone, id: p.id });
+          if (mark(p.severity)) s.pin(p.label, p.sub, px, y + high, pz, p.severity as 'crit' | 'warn', p.severity === 'crit' ? 92 : 82, p.id);
+        }
+        if (!i.cubes.length) s.text('Không có gì ở đây', left, y, cz - dd / 2 + 0.95, 0.54, c.w - 0.9, { on });
+      }
+    },
+  };
+}
+
 export type Plot = { label: string; /** What tells it apart from its neighbours, for when the whole name does not fit. */ short?: string; sub?: string; id: string; tone: Tone; v: number; fresh: number; severity?: Severity; tip: string; kids: { label: string; id: string; v: number; tip: string }[] };
 
 type Cell<T> = { item: T; x: number; z: number; w: number; d: number };

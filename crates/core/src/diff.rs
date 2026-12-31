@@ -124,6 +124,11 @@ type Nodes<'a> = BTreeMap<&'a str, &'a Node>;
 fn of(s: &Snapshot, k: Kind) -> Nodes<'_> {
     s.nodes.iter().filter(|n| n.kind == k).map(|n| (n.id.as_str(), n)).collect()
 }
+/// What a container is called wherever its pod runs: "web", though it says "web 7v25x" next to another copy
+fn any_copy(n: &Node) -> &str {
+    let end = d(n, "pod").rsplit('-').next().filter(|e| !e.is_empty());
+    end.and_then(|e| n.label.strip_suffix(e)?.strip_suffix(' ')).unwrap_or(&n.label)
+}
 /// Who listens on a port, by name.
 fn owners(s: &Snapshot, port: &str) -> String {
     let mut v: Vec<&str> = s
@@ -131,9 +136,10 @@ fn owners(s: &Snapshot, port: &str) -> String {
         .iter()
         .filter(|e| e.from == port && e.kind == "listens")
         .filter_map(|e| s.nodes.iter().find(|n| n.id == e.to))
-        .map(|n| n.label.as_str())
+        .map(any_copy)
         .collect();
     v.sort();
+    v.dedup();
     v.join(", ")
 }
 /// Root (or somebody who can do as much) read this scan.
@@ -144,9 +150,53 @@ fn join(parts: &[&str]) -> String {
     parts.iter().filter(|p| !p.is_empty()).copied().collect::<Vec<_>>().join(", ")
 }
 
+/// The older scan, with every pod that was replaced since then called by the name of the one that took its place. Kubernetes makes up new names
+/// with each rollout, though they do the same as those before.
+fn renamed(a: &Snapshot, b: &Snapshot) -> Option<Snapshot> {
+    let pods = |s: &Snapshot| {
+        let mut m: BTreeMap<(String, String), BTreeSet<String>> = BTreeMap::new();
+        for n in s.nodes.iter().filter(|n| !d(n, "pod").is_empty()) {
+            m.entry((d(n, "namespace").into(), d(n, "app").into())).or_default().insert(d(n, "pod").into());
+        }
+        m
+    };
+    let (x, y) = (pods(a), pods(b));
+    let mut to: BTreeMap<String, String> = BTreeMap::new();
+    for ((ns, app), old) in &x {
+        let Some(new) = y.get(&(ns.clone(), app.clone())) else { continue };
+        to.extend(old.difference(new).zip(new.difference(old)).map(|(p, q)| (format!("ctr:{ns}/{p}/"), format!("ctr:{ns}/{q}/"))));
+    }
+    if to.is_empty() {
+        return None;
+    }
+    let call = |id: &mut String| {
+        let end = id.match_indices('/').nth(1).map_or(0, |x| x.0 + 1);
+        if let Some(new) = to.get(&id[..end]) {
+            *id = format!("{new}{}", &id[end..]);
+        }
+    };
+    let mut a = a.clone();
+    for f in &mut a.health.findings {
+        let Some(id) = &mut f.node else { continue };
+        let was = a.nodes.iter().find(|n| n.id == *id).map(|n| n.label.clone()).unwrap_or_default();
+        call(id);
+        if let Some(n) = b.nodes.iter().find(|n| n.id == *id && !was.is_empty()) {
+            f.title = f.title.replacen(&was, &n.label, 1);
+        }
+    }
+    a.nodes.iter_mut().for_each(|n| call(&mut n.id));
+    for e in &mut a.edges {
+        call(&mut e.from);
+        call(&mut e.to);
+    }
+    Some(a)
+}
+
 /// Compares two scans; the older one comes first whichever way they are given.
 pub fn diff(a: &Snapshot, b: &Snapshot) -> Diff {
     let (a, b) = if a.taken_at <= b.taken_at { (a, b) } else { (b, a) };
+    let settled = renamed(a, b);
+    let a = settled.as_ref().unwrap_or(a);
     let gap = b.taken_at - a.taken_at;
     let mut o = Out { list: vec![], notes: vec![] };
     if a.host.hostname != b.host.hostname && !a.host.addresses.iter().any(|x| b.host.addresses.contains(x)) {
@@ -346,37 +396,55 @@ fn containers(a: &Snapshot, b: &Snapshot, o: &mut Out) {
         "running" => "đang chạy".into(),
         "exited" => "đã dừng".into(),
         "paused" => "đang tạm dừng".into(),
+        "waiting" => "chưa chạy được".into(),
         s => s.to_string(),
     };
     let times = |n: &Node| d(n, "restarts").parse::<u64>().unwrap_or(0);
+    let name = |n: &Node| if d(n, "pod").is_empty() { n.label.clone() } else { format!("{} ({})", n.label, d(n, "namespace")) };
+    // The containers of a pod come and go together, so the pod says it for all of them.
+    let whole = |n: &Node| if d(n, "pod").is_empty() { n.label.clone() } else { format!("{} ({})", d(n, "app"), d(n, "namespace")) };
+    let mut told: BTreeSet<(String, String)> = BTreeSet::new();
+    let mut first = |n: &Node| d(n, "pod").is_empty() || told.insert((d(n, "namespace").into(), d(n, "pod").into()));
+    let swapped = |m: &Node, n: &Node| d(m, "image") != d(n, "image") && !(d(m, "image").is_empty() || d(n, "image").is_empty());
+    // Another image says more than another pod does.
+    y.iter().filter(|(id, n)| !d(n, "pod").is_empty() && x.get(*id).is_some_and(|m| swapped(m, n))).for_each(|(_, n)| {
+        first(n);
+    });
     for (id, n) in &y {
-        let g = Group::Container;
+        let (g, pod) = (Group::Container, !d(n, "pod").is_empty());
         let Some(m) = x.get(id) else {
-            o.add(Added, g, Info, Some(id), n.label.clone(), "", join(&["container mới", d(n, "image"), &state(n)]));
+            if first(n) {
+                let what = if pod { format!("pod mới {}", d(n, "pod")) } else { "container mới".into() };
+                o.add(Added, g, Info, Some(id), whole(n), "", join(&[&what, d(n, "image"), &state(n)]));
+            }
             continue;
         };
-        if d(m, "image") != d(n, "image") {
-            o.add(Changed, g, Info, Some(id), format!("{} đổi image", n.label), d(m, "image"), d(n, "image"));
-        } else if d(m, "id") != d(n, "id") && !d(m, "id").is_empty() {
-            o.add(Changed, g, Info, Some(id), format!("{} được tạo lại", n.label), d(m, "id"), d(n, "id"));
+        let new = d(m, "pod") != d(n, "pod");
+        if swapped(m, n) {
+            o.add(Changed, g, Info, Some(id), format!("{} đổi image", name(n)), d(m, "image"), d(n, "image"));
+        } else if new {
+            if first(n) {
+                o.add(Changed, g, Info, Some(id), format!("{} được thay bằng pod mới", whole(n)), d(m, "pod"), d(n, "pod"));
+            }
+        } else if d(m, "id") != d(n, "id") && !d(m, "id").is_empty() && !(pod && times(n) > times(m)) {
+            o.add(Changed, g, Info, Some(id), format!("{} được tạo lại", name(n)), d(m, "id"), d(n, "id"));
         }
-        if state(m) != state(n) {
+        // An account without rights only knows the names of what runs in a pod.
+        if state(m) != state(n) && !state(m).is_empty() && !state(n).is_empty() {
             let s = if state(n) == "đang chạy" { Info } else { Warn };
-            o.add(Changed, g, s, Some(id), n.label.clone(), state(m), state(n));
-        } else if times(n) > times(m) && d(m, "id") == d(n, "id") {
-            o.add(
-                Changed,
-                g,
-                Warn,
-                Some(id),
-                format!("{} khởi động lại thêm {} lần", n.label, times(n) - times(m)),
-                times(m).to_string(),
-                times(n).to_string(),
-            );
+            o.add(Changed, g, s, Some(id), name(n), state(m), state(n));
+        } else if times(n) > times(m) && (pod && !new || d(m, "id") == d(n, "id")) {
+            let title = format!("{} khởi động lại thêm {} lần", name(n), times(n) - times(m));
+            o.add(Changed, g, Warn, Some(id), title, times(m).to_string(), times(n).to_string());
         }
     }
     for (id, n) in x.iter().filter(|(id, _)| !y.contains_key(*id)) {
-        o.add(Removed, Group::Container, Warn, Some(id), n.label.clone(), join(&[d(n, "image"), &state(n)]), "đã bị gỡ");
+        if d(n, "pod").is_empty() {
+            o.add(Removed, Group::Container, Warn, Some(id), n.label.clone(), join(&[d(n, "image"), &state(n)]), "đã bị gỡ");
+        } else if first(n) {
+            // The scheduler moves pods from node to node as it sees fit.
+            o.add(Removed, Group::Container, Info, Some(id), whole(n), join(&[d(n, "pod"), &state(n)]), "không còn trên node này");
+        }
     }
 }
 
@@ -828,5 +896,45 @@ mod tests {
         let mut b = a.clone();
         b.health.findings[0].title = "RAM chỉ còn trống 8%".into();
         assert!(diff(&a, &b).changes.is_empty());
+    }
+
+    /// A rollout gives every pod a new name. That is one change, not a loss and a gain, and a problem that stays is no news.
+    #[test]
+    fn a_pod_is_replaced_and_not_lost() {
+        let raw = include_str!("../tests/distro/kube-root.txt");
+        let a = parse(raw, 1000);
+        let mut b = parse(&raw.replace("web-6b69889bd8-fwx88", "web-7c55d6bf4f-b7zkk").replace("api-7d68cdf879-7pvth", "api-6b8d9c7f5b-x2x4z"), 1600);
+        b.host.uptime_s += 600;
+        let said =
+            |b: &Snapshot| diff(&a, b).changes.iter().map(|c| format!("{:?} {}: {} > {}", c.how, c.title, c.before, c.after)).collect::<Vec<_>>();
+        assert_eq!(
+            said(&b),
+            [
+                "Changed api (shop) được thay bằng pod mới: api-7d68cdf879-7pvth > api-6b8d9c7f5b-x2x4z",
+                "Changed web (shop) được thay bằng pod mới: web-6b69889bd8-fwx88 > web-7c55d6bf4f-b7zkk",
+            ]
+        );
+        for n in b.nodes.iter_mut().filter(|n| n.id.ends_with("/web") || n.id.ends_with("/api")) {
+            n.detail.insert("image".into(), "x:2".into());
+        }
+        assert_eq!(said(&b), ["Changed api (shop) đổi image: alpine:3.20 > x:2", "Changed web (shop) đổi image: python:3.12-alpine > x:2"]);
+        // One copy more, one kind gone from this node: nobody has to be alarmed.
+        b.nodes.retain(|n| !n.id.starts_with("ctr:kube-system/coredns-66bc5c9577-2r9bb"));
+        let more = b.nodes.iter().filter(|n| n.id.contains("/web-")).cloned().map(|mut n| {
+            n.id = n.id.replace("b7zkk", "zzzzz");
+            n.detail.insert("pod".into(), "web-7c55d6bf4f-zzzzz".into());
+            n
+        });
+        let more: Vec<Node> = more.collect();
+        b.nodes.extend(more);
+        let d = diff(&a, &b);
+        let of = |how: How| {
+            d.changes
+                .iter()
+                .filter(|c| c.how == how && c.group == Group::Container)
+                .map(|c| format!("{:?} {}", c.severity, c.title))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!((of(How::Added), of(How::Removed)), (vec!["Info web (shop)".to_string()], vec!["Info coredns (kube-system)".to_string()]));
     }
 }

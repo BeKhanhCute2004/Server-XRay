@@ -105,6 +105,12 @@ pub struct Talk {
     pub past: usize,
     #[serde(default, skip_serializing_if = "none")]
     pub stuck: usize,
+    /// The address belongs to no machine: Kubernetes hands every call on to one of the pods of this Service, "shop/cache".
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub via: String,
+    /// Where such a call may end up: "10.244.2.3:6379"
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub to: Vec<String>,
 }
 fn none(n: &usize) -> bool {
     *n == 0

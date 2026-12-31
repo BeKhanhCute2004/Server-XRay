@@ -27,7 +27,7 @@ const USAGE: &str = "xray: soi một server Linux qua SSH
 SERVER là [user@]host[:port], một tên trong ~/.ssh/config, hoặc nguyên lệnh \"ssh -p 2222 user@host\"
 CHỖ là một trong: os net cpu mem disk:sda nic:eth0 mnt:/data dir:/etc file:/etc/hosts
   size:/var big:/ grep:/etc:6379 pid:1 svc:nginx.service ctr:TÊN port:tcp:public:443 peer:10.0.0.5
-  để so hai máy: cmp:os cmp:hw cmp:kernel cmp:pkgs cmp:units cmp:ctrs cmp:cron cmp:users cmp:ssh cmp:net cmp:fw tree:/etc
+  để so hai máy: cmp:os cmp:hw cmp:kernel cmp:pkgs cmp:units cmp:ctrs cmp:kube cmp:cron cmp:users cmp:ssh cmp:net cmp:fw tree:/etc
 
   -o FILE       ghi kết quả ra file thay vì in ra
   -i KHÓA       dùng khóa SSH này

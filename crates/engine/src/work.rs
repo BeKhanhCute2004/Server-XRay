@@ -63,11 +63,26 @@ pub async fn scan(c: &Conn, say: impl Fn(String)) -> Result<(String, Snapshot)> 
     Ok((raw, s))
 }
 
-/// Short container id to name, taken from the last scan.
-pub type Names = HashMap<String, String>;
+/// What the containers behind the short ids of the control groups are called, in an id of the screen and by people, taken from the last scan.
+/// The same behind the addresses they have, as "@10.244.0.12".
+pub type Names = HashMap<String, (String, String)>;
 
 pub fn names(s: &Snapshot) -> Names {
-    s.nodes.iter().filter(|n| n.kind == Kind::Container).filter_map(|n| Some((n.detail.get("id")?.clone(), n.label.clone()))).collect()
+    let mut out = Names::new();
+    // "web/log-tail" comes after "web", which speaks for the whole pod.
+    let mut list: Vec<_> = s.nodes.iter().filter(|n| n.kind == Kind::Container).collect();
+    list.sort_by_key(|n| n.label.contains('/'));
+    for n in list {
+        let (Some(id), Some(name)) = (n.detail.get("id"), n.id.strip_prefix("ctr:")) else { continue };
+        let is = (name.to_string(), n.label.clone());
+        // Several pods of one kind have the same short name; behind an address it matters which of them it is.
+        let whole = (is.0.clone(), n.detail.get("pod").cloned().unwrap_or_else(|| is.1.clone()));
+        for ip in n.detail.get("ip").into_iter().flat_map(|x| x.split(", ")) {
+            out.entry(format!("@{ip}")).or_insert_with(|| whole.clone());
+        }
+        out.insert(id.clone(), is);
+    }
+    out
 }
 
 pub async fn look(c: &Conn, ask: &Ask, names: &Names) -> Result<Detail> {
@@ -104,7 +119,7 @@ fn cap(kind: &str) -> usize {
         "size" => 40,
         "big" => 4,
         "peer" => 25,
-        "os" | "net" | "cpu" | "mem" => 1,
+        "os" | "net" | "cpu" | "mem" | "kube" => 1,
         _ => 60,
     }
 }
@@ -145,7 +160,7 @@ fn dull(path: &str) -> bool {
 fn rank(id: &str, depth: usize) -> i64 {
     let (kind, arg) = id.split_once(':').unwrap_or((id, ""));
     let base = match kind {
-        "os" | "net" | "cpu" | "mem" => 0,
+        "os" | "net" | "cpu" | "mem" | "kube" => 0,
         "mnt" | "disk" | "nic" | "svc" | "ctr" | "port" => 1,
         "peer" => 3,
         "pid" => 4,
@@ -191,6 +206,9 @@ pub async fn record(c: Arc<Conn>, extra: Vec<String>, only: bool, minutes: u64, 
     }
     for id in ["os", "net", "cpu", "mem", "dir:/", "size:/", "big:/"].into_iter().filter(|_| !only) {
         add(&mut heap, id.into(), 0, false)
+    }
+    if !only && snapshot.nodes.iter().any(|n| n.detail.contains_key("pod")) {
+        add(&mut heap, "kube".into(), 0, false)
     }
     for n in snapshot.nodes.iter().filter(|_| !only) {
         match n.kind {

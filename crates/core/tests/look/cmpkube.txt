@@ -1,0 +1,252 @@
+
+@@xyz who
+0
+1798724071 +0000
+28700
+
+@@xyz end who 0
+
+@@xyz here
+1
+
+@@xyz end here 0
+
+@@xyz version
+Kubernetes v1.34.0
+
+@@xyz end version 0
+
+@@xyz kubeadm
+v1.34.0
+
+@@xyz end kubeadm 0
+
+@@xyz cri
+crictl
+Version:  0.1.0
+RuntimeName:  containerd
+RuntimeVersion:  v2.1.3
+RuntimeApiVersion:  v1
+
+@@xyz end cri 0
+
+@@xyz cni
+"name": "kindnet"
+
+@@xyz end cni 0
+
+@@xyz conf
+/var/lib/kubelet/config.yaml
+apiVersion: kubelet.config.k8s.io/v1beta1
+authentication:
+  anonymous:
+    enabled: false
+  webhook:
+    cacheTTL: 0s
+    enabled: true
+  x509:
+    clientCAFile: /etc/kubernetes/pki/ca.crt
+authorization:
+  mode: Webhook
+  webhook:
+    cacheAuthorizedTTL: 0s
+    cacheUnauthorizedTTL: 0s
+cgroupDriver: systemd
+clusterDNS:
+- 10.96.0.10
+clusterDomain: cluster.local
+containerRuntimeEndpoint: unix:///var/run/containerd/containerd.sock
+cpuManagerReconcilePeriod: 0s
+crashLoopBackOff: {}
+evictionPressureTransitionPeriod: 0s
+fileCheckFrequency: 0s
+healthzBindAddress: 127.0.0.1
+healthzPort: 10248
+httpCheckFrequency: 0s
+imageMaximumGCAge: 0s
+imageMinimumGCAge: 0s
+kind: KubeletConfiguration
+logging:
+  flushFrequency: 0
+  options:
+    json:
+      infoBufferSize: "0"
+    text:
+      infoBufferSize: "0"
+  verbosity: 0
+memorySwap: {}
+nodeStatusReportFrequency: 0s
+nodeStatusUpdateFrequency: 0s
+rotateCertificates: true
+runtimeRequestTimeout: 0s
+shutdownGracePeriod: 0s
+shutdownGracePeriodCriticalPods: 0s
+staticPodPath: /etc/kubernetes/manifests
+streamingConnectionIdleTimeout: 0s
+syncFrequency: 0s
+volumeStatsAggPeriod: 0s
+evictionHard:
+  nodefs.available: "0%"
+  nodefs.inodesFree: "0%"
+  imagefs.available: "0%"
+imageGCHighThresholdPercent: 100
+
+@@xyz end conf 0
+
+@@xyz args
+/usr/bin/kubelet
+--bootstrap-kubeconfig=/etc/kubernetes/bootstrap-kubelet.conf
+--kubeconfig=/etc/kubernetes/kubelet.conf
+--config=/var/lib/kubelet/config.yaml
+--pod-infra-container-image=registry.k8s.io/pause:3.10.1
+--runtime-cgroups=/system.slice/containerd.service
+
+@@xyz end args 0
+
+@@xyz files
+2582|b3600f960ef10141|/etc/kubernetes/manifests/etcd.yaml
+3944|fca370443d7de5d1|/etc/kubernetes/manifests/kube-apiserver.yaml
+3458|882d93c260f223c3|/etc/kubernetes/manifests/kube-controller-manager.yaml
+1726|cf5e01dd23ade9cd|/etc/kubernetes/manifests/kube-scheduler.yaml
+1107|24475ca727fe40bf|/etc/kubernetes/pki/ca.crt
+409|effdf84a35f889af|/etc/cni/net.d/10-kindnet.conflist
+1738|9c91945e3d2c9770|/etc/containerd/config.toml
+3648|670d2b07e1e3dbf5|/etc/containerd/cri-base.json
+56|231011a922c4a5ae|/etc/crictl.yaml
+69|73c6188ecb0c616f|/etc/default/kubelet
+80|1a8916ad1b951905|/var/lib/kubelet/kubeadm-flags.env
+878|593c1cf45c662c63|/etc/systemd/system/kubelet.service
+1014|ba4f82b8246e064d|/etc/systemd/system/kubelet.service.d/10-kubeadm.conf
+791|0d0d3f70479370d6|/etc/systemd/system/kubelet.service.d/11-kind.conf
+
+@@xyz end files 0
+
+@@xyz shut
+
+@@xyz end shut 0
+
+@@xyz pods
+pods|e33cfd8ee2d98a053d3156188fcce93a8f4e23bc56aa94b36a54d2985975d5a2|SANDBOX_NOTREADY|1798724040|0||shop|backup-29978734-9z6l7|backup-29978734-9z6l7|
+pods|e36f937405a1593d105dd2d4fd87a45e4b79c21a4088d449ad3c477bd4395729|SANDBOX_NOTREADY|1798723920|0||shop|backup-29978732-t65gr|backup-29978732-t65gr|
+pods|ccc6b6636f8538113203edba04f958e3190e5580d4db222ae385c13d1df6dea1|SANDBOX_READY|1798723883|0||kube-system|kube-proxy-gsntb|kube-proxy-gsntb|
+pods|58599971297090a345581639d5782201106d7afd8e47aabfa605046340e5e7e0|SANDBOX_READY|1798723883|0||shop|web-6b69889bd8-fwx88|web-6b69889bd8-fwx88|
+pods|4a86f48f2f5e930d2e2ec8d77ad0429f059b5d3ef60a1839a6bcd75e27f1917e|SANDBOX_NOTREADY|1798723800|0||shop|backup-29978730-bsd6d|backup-29978730-bsd6d|
+pods|b639fca9eae57308381a02caa06d09483cfbe456e6443c084cebe9d8ff21b947|SANDBOX_NOTREADY|1798723680|0||shop|backup-29978728-s8qmp|backup-29978728-s8qmp|
+pods|df4672a7ced2f23df3a046c0b7f091ff620a85a58ddf3c9a94f020aea843795f|SANDBOX_READY|1798720252|0||local-path-storage|local-path-provisioner-7b8c8ddbd6-hn8zj|local-path-provisioner-7b8c8ddbd6-hn8zj|
+pods|b8421f5f5708c810c1a20d385e29f55c53a52b068a678302a6290f8a68de45ba|SANDBOX_READY|1798720252|0||kube-system|coredns-66bc5c9577-bh4l6|coredns-66bc5c9577-bh4l6|
+pods|154b5eb11cf5c615593b697e2fcd0186e85b4d87cd59d319202015fb6b392945|SANDBOX_READY|1798720252|0||shop|report-6ffc4cbbb5-p9nmj|report-6ffc4cbbb5-p9nmj|
+pods|1965c65c4d16ce4a1d7186bb8dfa953aa720b96295b5d97ae9d849742c9b7735|SANDBOX_READY|1798720252|0||kube-system|coredns-66bc5c9577-2r9bb|coredns-66bc5c9577-2r9bb|
+pods|6656fe1e6e3428aebc564e5bc565dbce0fc16f2443cdff53d9e5089795f03cbb|SANDBOX_READY|1798720252|0||shop|api-7d68cdf879-7pvth|api-7d68cdf879-7pvth|
+pods|3b212d51bc5d57b6326a9626beaf430dd06b179322f1869e885e95034f986a57|SANDBOX_READY|1798720252|0||shop|pay-5f9f5998b6-pt2q2|pay-5f9f5998b6-pt2q2|
+pods|3b6c95f6c57f2bf5e50340eeb6eed2bd0b48d03cad3921cbb791c6125e06a726|SANDBOX_READY|1798720118|0||kube-system|kindnet-kdb7h|kindnet-kdb7h|
+pods|cc8f340a2ef6f5e3d24e4c0410bf522d0c925338d71827043473b9f8c943be2d|SANDBOX_READY|1798719880|1||kube-system|kube-scheduler-xk-node|kube-scheduler-xk-node|
+pods|f520abf0b5e8c4be24ce8c7bce6fc81b8a211f1ed56949a440cf5051899a2efc|SANDBOX_READY|1798719880|1||kube-system|kube-controller-manager-xk-node|kube-controller-manager-xk-node|
+pods|b23cf06c61234fb7a15e2c2a5259ca06c60f8272e5cbb2661f41d709ce9699ce|SANDBOX_READY|1798719880|1||kube-system|kube-apiserver-xk-node|kube-apiserver-xk-node|
+pods|dd71eab017610d4dc7bc2e882d72334357e1f02bde10d000c89a94612e9c9283|SANDBOX_READY|1798719880|1||kube-system|etcd-xk-node|etcd-xk-node|
+pods|835f6384743c694f8a2f40566917462926f8149fcad22a72fcdb03957d673915|SANDBOX_NOTREADY|1798704831|0||kube-system|kube-scheduler-xk-node|kube-scheduler-xk-node|
+pods|532e2049d5009072cf054b8ffec6c0b77e8537d9953348661d49166f29353320|SANDBOX_NOTREADY|1798704820|0||kube-system|kube-controller-manager-xk-node|kube-controller-manager-xk-node|
+ps|0cd49e020e3630cd18318c5b1c5dfb19cd182cdedface111ae1641985c359e96|CONTAINER_EXITED|1798724040|0|e33cfd8ee2d98a053d3156188fcce93a8f4e23bc56aa94b36a54d2985975d5a2|shop|backup-29978734-9z6l7|backup|sha256:bf8527eb54c3680e728d5b4b383a8ba730d72dae7236fbc8dff97ed6b224a731
+ps|beb27bc83dbbff1f6b819ba4280c684694ef13197685d236bbdf210916872e78|CONTAINER_EXITED|1798723920|0|e36f937405a1593d105dd2d4fd87a45e4b79c21a4088d449ad3c477bd4395729|shop|backup-29978732-t65gr|backup|sha256:bf8527eb54c3680e728d5b4b383a8ba730d72dae7236fbc8dff97ed6b224a731
+ps|03c01c2d0249ca054de572d4e3390f731035e2789f61b35025a0f469181327fc|CONTAINER_RUNNING|1798723883|0|ccc6b6636f8538113203edba04f958e3190e5580d4db222ae385c13d1df6dea1|kube-system|kube-proxy-gsntb|kube-proxy|sha256:df0860106674df871eebbd01fede90c764bf472f5b97eca7e945761292e9b0ce
+ps|50b40eacab705ef69bf34151f0f9a8a0212bfad2e379d1a5a8145452f903cc82|CONTAINER_RUNNING|1798723883|0|58599971297090a345581639d5782201106d7afd8e47aabfa605046340e5e7e0|shop|web-6b69889bd8-fwx88|log-tail|sha256:bf8527eb54c3680e728d5b4b383a8ba730d72dae7236fbc8dff97ed6b224a731
+ps|7203955b71c81ce41c8284843d4a2969ae1934e6066ee511f703cf715680c21c|CONTAINER_RUNNING|1798723883|0|58599971297090a345581639d5782201106d7afd8e47aabfa605046340e5e7e0|shop|web-6b69889bd8-fwx88|web|sha256:89566be1960185b4cdb3d5c2173d134ad681de75909305f41d554cfeca76aa13
+ps|54bd92318435594f52aa74642c938e0f5371fc3f5ac9416699d39e6a37ed4a24|CONTAINER_EXITED|1798723823|16|154b5eb11cf5c615593b697e2fcd0186e85b4d87cd59d319202015fb6b392945|shop|report-6ffc4cbbb5-p9nmj|report|sha256:89566be1960185b4cdb3d5c2173d134ad681de75909305f41d554cfeca76aa13
+ps|b7e719b55e21a3a5f3ad6c1f2b0a653c185b4ab7840c2350f35179420f8f3476|CONTAINER_EXITED|1798723800|0|4a86f48f2f5e930d2e2ec8d77ad0429f059b5d3ef60a1839a6bcd75e27f1917e|shop|backup-29978730-bsd6d|backup|sha256:bf8527eb54c3680e728d5b4b383a8ba730d72dae7236fbc8dff97ed6b224a731
+ps|0f1ec3982c401806bbf133248b82c785e8a04b32bd78144db6e30e87d1e24e58|CONTAINER_EXITED|1798723796|16|6656fe1e6e3428aebc564e5bc565dbce0fc16f2443cdff53d9e5089795f03cbb|shop|api-7d68cdf879-7pvth|api|sha256:bf8527eb54c3680e728d5b4b383a8ba730d72dae7236fbc8dff97ed6b224a731
+ps|d947e0bd52c2e6037e1fc52a4998827111d2a8aba9839271a46dfb7ddf8d4cd1|CONTAINER_EXITED|1798723680|0|b639fca9eae57308381a02caa06d09483cfbe456e6443c084cebe9d8ff21b947|shop|backup-29978728-s8qmp|backup|sha256:bf8527eb54c3680e728d5b4b383a8ba730d72dae7236fbc8dff97ed6b224a731
+ps|da6b043a814dc6c45a0709b00b70616419190bd77d5366a0998bd680b2b530c1|CONTAINER_RUNNING|1798720334|0|df4672a7ced2f23df3a046c0b7f091ff620a85a58ddf3c9a94f020aea843795f|local-path-storage|local-path-provisioner-7b8c8ddbd6-hn8zj|local-path-provisioner|sha256:bbb6209cc873b9b4095bd014b4687512eea2bd7b246f9ec06f4f6f0be14d9fb6
+ps|d19175586a72f9711987531bc855508b5950cd4e3cb8e3200d500e43f4bc44ab|CONTAINER_RUNNING|1798720326|0|1965c65c4d16ce4a1d7186bb8dfa953aa720b96295b5d97ae9d849742c9b7735|kube-system|coredns-66bc5c9577-2r9bb|coredns|sha256:52546a367cc9e0d924aa3b190596a9167fa6e53245023b5b5baf0f07e5443969
+ps|5d32d0896273aa91b2882b4b2c872db02cfc44ce751bb263cda89d947e80aff7|CONTAINER_RUNNING|1798720324|0|b8421f5f5708c810c1a20d385e29f55c53a52b068a678302a6290f8a68de45ba|kube-system|coredns-66bc5c9577-bh4l6|coredns|sha256:52546a367cc9e0d924aa3b190596a9167fa6e53245023b5b5baf0f07e5443969
+ps|d5303311896d52eedc16bb41caf3d42c821f54a7dd7fc26f84af129b65689b0e|CONTAINER_RUNNING|1798720119|0|3b6c95f6c57f2bf5e50340eeb6eed2bd0b48d03cad3921cbb791c6125e06a726|kube-system|kindnet-kdb7h|kindnet-cni|sha256:409467f978b4a30fe717012736557d637f66371452c3b279c02b943b367a141c
+ps|3174c979c235e28bd9e7b390661753d9c46cd443f123bbf658f3645961a4ecb3|CONTAINER_RUNNING|1798720010|0|dd71eab017610d4dc7bc2e882d72334357e1f02bde10d000c89a94612e9c9283|kube-system|etcd-xk-node|etcd|sha256:e4af37c8f7b307c3c356f62246e0c9596eb7b804e29402d47d9d776c823fed28
+ps|4a771f39ee72af0ea46dbee371029dc823330299222f704ce503e953454cc9ed|CONTAINER_RUNNING|1798720010|9|b23cf06c61234fb7a15e2c2a5259ca06c60f8272e5cbb2661f41d709ce9699ce|kube-system|kube-apiserver-xk-node|kube-apiserver|sha256:90550c43ad2bcfd11fcd5fd27d2eac5a7ca823be1308884b33dd816ec169be90
+ps|0c9cc31c4c217a1091f6eca0c951e3c604103a3ed16ad39320d1d8511fbd2b41|CONTAINER_EXITED|1798719972|8|b23cf06c61234fb7a15e2c2a5259ca06c60f8272e5cbb2661f41d709ce9699ce|kube-system|kube-apiserver-xk-node|kube-apiserver|sha256:90550c43ad2bcfd11fcd5fd27d2eac5a7ca823be1308884b33dd816ec169be90
+ps|27fb44beebdd56347a2b5898892049eda323d19733c378a494b125122c8c9fe4|CONTAINER_RUNNING|1798719880|1|f520abf0b5e8c4be24ce8c7bce6fc81b8a211f1ed56949a440cf5051899a2efc|kube-system|kube-controller-manager-xk-node|kube-controller-manager|sha256:a0af72f2ec6d628152b015a46d4074df8f77d5b686978987c70f48b8c7660634
+ps|2a29d756f7d57adae3585078fdaeb248e4c25e307794dd0752ed9aaef1490cae|CONTAINER_RUNNING|1798719880|1|cc8f340a2ef6f5e3d24e4c0410bf522d0c925338d71827043473b9f8c943be2d|kube-system|kube-scheduler-xk-node|kube-scheduler|sha256:46169d968e9203e8b10debaf898210fe11c94b5864c351ea0f6fcf621f659bdc
+ps|aef06dcc5cf63b1c32ac4d59152f83f30f2c0334c9f403e1774f4a2165787df0|CONTAINER_EXITED|1798704831|0|835f6384743c694f8a2f40566917462926f8149fcad22a72fcdb03957d673915|kube-system|kube-scheduler-xk-node|kube-scheduler|sha256:46169d968e9203e8b10debaf898210fe11c94b5864c351ea0f6fcf621f659bdc
+ps|d7ad3030a7c653a39a9be92fcdc4ad5a450fb373176604e073f2cd3d6c689ce4|CONTAINER_EXITED|1798704820|0|532e2049d5009072cf054b8ffec6c0b77e8537d9953348661d49166f29353320|kube-system|kube-controller-manager-xk-node|kube-controller-manager|sha256:a0af72f2ec6d628152b015a46d4074df8f77d5b686978987c70f48b8c7660634
+end|0cd49e020e3630cd18318c5b1c5dfb19cd182cdedface111ae1641985c359e96|0|Completed|2026-12-31T13:34:05.7202557Z
+end|beb27bc83dbbff1f6b819ba4280c684694ef13197685d236bbdf210916872e78|0|Completed|2026-12-31T13:32:05.761028017Z
+end|54bd92318435594f52aa74642c938e0f5371fc3f5ac9416699d39e6a37ed4a24|137|OOMKilled|2026-12-31T13:30:26.437297205Z
+end|b7e719b55e21a3a5f3ad6c1f2b0a653c185b4ab7840c2350f35179420f8f3476|0|Completed|2026-12-31T13:30:05.810016103Z
+end|0f1ec3982c401806bbf133248b82c785e8a04b32bd78144db6e30e87d1e24e58|1|Error|2026-12-31T13:30:00.334578432Z
+end|d947e0bd52c2e6037e1fc52a4998827111d2a8aba9839271a46dfb7ddf8d4cd1|0|Completed|2026-12-31T13:28:05.792226984Z
+img|409467f978b4a|docker.io/kindest/kindnetd:v20250512-df8de77b
+size|409467f978b4a|44.4MB
+img|baa0d31514ee5|docker.io/kindest/local-path-helper:v20241212-8ac705d0
+size|baa0d31514ee5|3.08MB
+img|bbb6209cc873b|docker.io/kindest/local-path-provisioner:v20250214-acbabc1a
+size|bbb6209cc873b|22.5MB
+img|bf8527eb54c36|docker.io/library/alpine:3.20
+size|bf8527eb54c36|3.64MB
+img|89566be196018|docker.io/library/python:3.12-alpine
+size|89566be196018|18.1MB
+img|bb8953020f659|docker.io/library/redis:7-alpine
+size|bb8953020f659|16.4MB
+img|52546a367cc9e|registry.k8s.io/coredns/coredns:v1.12.1
+size|52546a367cc9e|22.4MB
+img|e4af37c8f7b30|registry.k8s.io/etcd:3.6.4-0
+size|e4af37c8f7b30|22.2MB
+img|90550c43ad2bc|registry.k8s.io/kube-apiserver-amd64:v1.34.0
+size|90550c43ad2bc|89MB
+img|90550c43ad2bc|registry.k8s.io/kube-apiserver:v1.34.0
+size|90550c43ad2bc|89MB
+img|a0af72f2ec6d6|registry.k8s.io/kube-controller-manager-amd64:v1.34.0
+size|a0af72f2ec6d6|76MB
+img|a0af72f2ec6d6|registry.k8s.io/kube-controller-manager:v1.34.0
+size|a0af72f2ec6d6|76MB
+img|df0860106674d|registry.k8s.io/kube-proxy-amd64:v1.34.0
+size|df0860106674d|73.1MB
+img|df0860106674d|registry.k8s.io/kube-proxy:v1.34.0
+size|df0860106674d|73.1MB
+img|46169d968e920|registry.k8s.io/kube-scheduler-amd64:v1.34.0
+size|46169d968e920|53.8MB
+img|46169d968e920|registry.k8s.io/kube-scheduler:v1.34.0
+size|46169d968e920|53.8MB
+img|873ed75102791|registry.k8s.io/pause:3.10
+size|873ed75102791|320kB
+
+@@xyz end pods 0
+
+@@xyz name
+xk-node
+
+@@xyz end name 0
+
+@@xyz keys
+kubectl --kubeconfig=/etc/kubernetes/kubelet.conf --cache-dir=/dev/null/x --request-timeout=4s
+
+@@xyz end keys 0
+
+@@xyz node
+{"beta.kubernetes.io/arch":"amd64","beta.kubernetes.io/os":"linux","kubernetes.io/arch":"amd64","kubernetes.io/hostname":"xk-node","kubernetes.io/os":"linux","node-role.kubernetes.io/control-plane":"","node.kubernetes.io/exclude-from-external-load-balancers":""}
+
+
+10.244.0.0/24
+{"cpu":"4","ephemeral-storage":"264212084Ki","hugepages-1Gi":"0","hugepages-2Mi":"0","memory":"16473216Ki","pods":"110"}
+
+@@xyz end node 0
+
+@@xyz owners
+kube-system|coredns-66bc5c9577-2r9bb|ReplicaSet
+kube-system|coredns-66bc5c9577-bh4l6|ReplicaSet
+kube-system|etcd-xk-node|Node
+kube-system|kindnet-kdb7h|DaemonSet
+kube-system|kube-apiserver-xk-node|Node
+kube-system|kube-controller-manager-xk-node|Node
+kube-system|kube-proxy-gsntb|DaemonSet
+kube-system|kube-scheduler-xk-node|Node
+local-path-storage|local-path-provisioner-7b8c8ddbd6-hn8zj|ReplicaSet
+shop|api-7d68cdf879-7pvth|ReplicaSet
+shop|backup-29978730-bsd6d|Job
+shop|backup-29978732-t65gr|Job
+shop|backup-29978734-9z6l7|Job
+shop|pay-5f9f5998b6-pt2q2|ReplicaSet
+shop|report-6ffc4cbbb5-p9nmj|ReplicaSet
+shop|web-6b69889bd8-fwx88|ReplicaSet
+
+@@xyz end owners 0
+
+@@xyz done
+
+@@xyz end done 0

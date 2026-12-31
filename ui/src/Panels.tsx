@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { gb, rate } from './format';
 import { room } from './names';
+import { pods } from './pods';
 import type { Chapter, Snapshot, XNode } from './types';
 
 const Bar = ({ v, tone = '' }: { v: number; tone?: string }) => <span className="bar"><i className={tone} style={{ width: `${Math.min(100, Math.max(1, v))}%` }} /></span>;
@@ -36,12 +37,12 @@ export function ChapterPanel({ id, s, jump }: { id: Chapter; s: Snapshot; jump: 
     </>
   );
   if (id === 'app') {
-    const kb = (n: XNode) => n.members.reduce((a, m) => a + m.rss_kb, 0), apps = of('service', 'container', 'process').filter(n => n.members.length).sort((a, b) => kb(b) - kb(a));
+    const kb = (n: XNode) => n.members.reduce((a, m) => a + m.rss_kb, 0), apps = of('service', 'container', 'process').filter(n => n.members.length).sort((a, b) => kb(b) - kb(a)), nr = pods(s).length;
     return (
       <>
         <h3>Tốn RAM nhất</h3>
         <ul className="rows">{apps.slice(0, 10).map(n => <Row key={n.id} name={n.label} note={`${n.detail.memory}, CPU ${n.detail.cpu}`} onClick={() => jump(n.id)}><Bar v={(kb(n) / h.mem_total_kb) * 100} /></Row>)}</ul>
-        <ul className="rows"><Row name="Hệ điều hành và lịch sử" note="vừa đổi gì, ai đã vào" onClick={() => jump('os')} /></ul>
+        <ul className="rows">{nr > 0 && <Row name="Cụm Kubernetes" note={`${nr} pod ở máy này`} onClick={() => jump('kube')} />}<Row name="Hệ điều hành và lịch sử" note="vừa đổi gì, ai đã vào" onClick={() => jump('os')} /></ul>
         <h3>{h.process_count} tiến trình, {h.threads} luồng</h3>
         <ul className="rows">{STATES.filter(([k]) => h.states[k]).map(([k, t]) => <Row key={k} name={t} note={String(h.states[k])} />)}</ul>
       </>

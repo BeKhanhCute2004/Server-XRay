@@ -16,7 +16,9 @@ const SENSITIVE_PORTS: [(&str, &str); 7] = [
 /// A container that keeps restarting looks healthy for a few seconds each time, so its state alone does not tell.
 pub(crate) fn looping(n: &Node) -> bool {
     let d = |k: &str| n.detail.get(k).map(String::as_str).unwrap_or("");
-    let fresh = d("status").starts_with("Up") && (d("status").contains("second") || d("status").contains("Less than"));
+    // Kubernetes waits up to five minutes before it tries again.
+    let few = |x: &str| x.strip_suffix(" minutes").and_then(|n| n.parse().ok()).is_some_and(|n: u32| n < 10) || x == "1 minute";
+    let fresh = d("status").strip_prefix("Up ").is_some_and(|x| x.contains("second") || x.contains("Less than") || !d("pod").is_empty() && few(x));
     d("state") == "restarting" || d("state") == "running" && fresh && d("restarts").parse::<u32>().is_ok_and(|r| r >= 5)
 }
 
@@ -73,14 +75,18 @@ pub fn score(host: &Host, nodes: &mut BTreeMap<String, Node>, groups: &BTreeMap<
             }
             Kind::Container => {
                 let r = p("restarts");
-                if looping(n) {
-                    add(Crit, 15, format!("Container {} khởi động lại liên tục ({r} lần)", n.label), Some(&n.id));
+                let name = if d("namespace").is_empty() { n.label.clone() } else { format!("{} ({})", n.label, d("namespace")) };
+                let why = if d("reason") == "OOMKilled" { ", lần cuối bị giết vì vượt giới hạn RAM" } else { "" };
+                if d("state") == "waiting" {
+                    add(Warn, 8, format!("Pod {name} được giao cho máy này nhưng chưa chạy được container nào"), Some(&n.id));
+                } else if looping(n) {
+                    add(Crit, 15, format!("Container {name} khởi động lại liên tục ({r} lần){why}"), Some(&n.id));
                 } else if d("status").contains("(unhealthy)") {
-                    add(Warn, 8, format!("Container {} báo unhealthy", n.label), Some(&n.id));
+                    add(Warn, 8, format!("Container {name} báo unhealthy"), Some(&n.id));
                 } else if d("state") == "exited" && !d("status").starts_with("Exited (0)") {
-                    add(Warn, 3, format!("Container {} đã dừng vì lỗi", n.label), Some(&n.id));
+                    add(Warn, 3, format!("Container {name} đã dừng vì lỗi"), Some(&n.id));
                 } else if r >= 5 {
-                    add(Warn, 5, format!("Container {} từng khởi động lại {r} lần", n.label), Some(&n.id));
+                    add(Warn, 5, format!("Container {name} từng khởi động lại {r} lần"), Some(&n.id));
                 }
             }
             Kind::Port if n.id.starts_with("port:tcp:public:") => {

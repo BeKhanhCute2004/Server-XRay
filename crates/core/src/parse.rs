@@ -1,7 +1,7 @@
 use crate::health;
 use crate::model::*;
-use crate::{redact, talk};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use crate::{kube, redact, talk};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 const MAX_PEERS: usize = 12;
 /// How many connections a scan takes along one by one; the rest are only counted.
@@ -362,6 +362,17 @@ impl Graph {
     }
 }
 
+/// Containers of one pod share a network. The one that only holds it open is the smallest and never the one that talks.
+fn who_talks<'a>(
+    by_id: &'a HashMap<String, String>,
+    g: &'a Graph,
+    usage: &'a BTreeMap<String, (u64, f64, usize)>,
+) -> impl Fn(&str) -> Option<String> + 'a {
+    let known = |id: &str| by_id.iter().find(|(k, _)| k.starts_with(id)).map(|(_, v)| v.clone());
+    let node = move |id: &str| known(id).or_else(|| Some(format!("ctr:{id}")).filter(|x| g.nodes.contains_key(x)));
+    move |ids: &str| ids.split(',').filter_map(&node).max_by_key(|id| usage.get(id).map_or(0, |u| u.0))
+}
+
 fn set(n: &mut Node, k: &str, v: impl ToString) {
     n.detail.insert(k.into(), v.to_string());
 }
@@ -522,15 +533,29 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
     let mut doors: HashMap<(String, String), String> = HashMap::new();
     let mut ips: HashMap<String, String> = HashMap::new();
     let mut sources: Vec<(String, String)> = Vec::new();
+    let mut pods = kube::read(body("kube"));
     if ctr_status == GroupStatus::Ok {
         for l in body("ctr").lines() {
             let f: Vec<&str> = l.splitn(5, '|').collect();
             if f.len() != 5 {
                 continue;
             }
+            // Older clusters still run their pods through Docker: k8s_CONTAINER_POD_NAMESPACE_UID_ATTEMPT
+            let pod: Vec<&str> = f[1].strip_prefix("k8s_").map(|x| x.split('_').collect()).filter(|x: &Vec<&str>| x.len() == 5).unwrap_or_default();
+            if pod.first() == Some(&"POD") {
+                pods.frames.insert(f[0].into());
+                continue;
+            }
             let id = format!("ctr:{}", f[1]);
             by_id.insert(f[0].into(), id.clone());
             let n = g.node(&id, Kind::Container, f[1]);
+            if let [name, pod, ns, ..] = pod[..] {
+                let app = kube::app(pod, &host.hostname).0;
+                n.label = if app == name { app.into() } else { format!("{app}/{name}") };
+                for (k, v) in [("pod", pod), ("namespace", ns), ("app", app), ("container", name)] {
+                    set(n, k, v);
+                }
+            }
             set(n, "id", f[0].get(..12).unwrap_or(f[0]));
             set(n, "image", f[2]);
             set(n, "state", f[3]);
@@ -587,6 +612,64 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
             ctr_status = GroupStatus::Partial;
         }
     }
+    // Containers of pods, which Docker knows nothing about
+    if status("kube") == GroupStatus::Ok {
+        // Without the runtime only the names are known, and what runs right now.
+        let alive: HashSet<&str> = if pods.heard { HashSet::new() } else { body("proc").lines().flat_map(container_ids).collect() };
+        let mut seen = HashSet::new();
+        let shown: Vec<&kube::Boxed> = pods
+            .boxes
+            .iter()
+            .filter(|b| if pods.heard { !b.done(host.now) } else { alive.contains(b.id.as_str()) })
+            .filter(|b| seen.insert((&b.ns, &b.pod, &b.name)))
+            .collect();
+        let names = kube::labels(&shown, &host.hostname);
+        for b in &shown {
+            let id = format!("ctr:{}/{}/{}", b.ns, b.pod, b.name);
+            by_id.insert(b.id.clone(), id.clone());
+            let n = g.node(&id, Kind::Container, &names[&(b.ns.clone(), b.pod.clone(), b.name.clone())]);
+            let app = kube::app(&b.pod, &host.hostname).0;
+            for (k, v) in [
+                ("id", b.id.get(..12).unwrap_or(&b.id)),
+                ("pod", &b.pod),
+                ("namespace", &b.ns),
+                ("app", app),
+                ("container", &b.name),
+                ("image", &b.image),
+            ] {
+                if !v.is_empty() {
+                    set(n, k, v);
+                }
+            }
+            if pods.heard {
+                let (state, status) = b.told(host.now);
+                set(n, "state", state);
+                set(n, "status", status);
+                set(n, "restarts", b.attempt);
+                if b.state == "exited" && !b.why.is_empty() {
+                    set(n, "reason", &b.why);
+                }
+            }
+        }
+        for (ns, pod, at) in pods.empty.iter().filter(|x| host.now - x.2 > 120) {
+            let app = kube::app(pod, &host.hostname).0;
+            let n = g.node(&format!("ctr:{ns}/{pod}/"), Kind::Container, app);
+            for (k, v) in [
+                ("pod", pod.as_str()),
+                ("namespace", ns),
+                ("app", app),
+                ("state", "waiting"),
+                ("status", &format!("Waiting {}", kube::since(host.now - at))),
+            ] {
+                set(n, k, v);
+            }
+        }
+        ctr_status = match ctr_status {
+            _ if !pods.heard => GroupStatus::Partial,
+            GroupStatus::Missing => GroupStatus::Ok,
+            s => s,
+        };
+    }
     groups.insert("containers".into(), ctr_status);
 
     // Services
@@ -638,6 +721,8 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
         let owner = if let Some(c) = container_ids(f[7]).find(|c| !own_box.contains(c)) {
             match by_id.get(c) {
                 Some(id) => id.clone(),
+                // It holds the network of a pod open and does nothing else.
+                None if pods.frames.contains(c) || f[7].contains("kubepods") && args == "/pause" => "ctr:frame".into(),
                 None => {
                     hidden = true;
                     let id = format!("ctr:{}", &c[..12]);
@@ -703,10 +788,25 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
     if proc_status == GroupStatus::Ok && !procs.contains_key(&1) && uid != "0" {
         proc_status = GroupStatus::Partial;
     }
+    if status("kube") == GroupStatus::Ok {
+        const KUBELET: [&str; 8] = ["kubelet", "k3s", "k3s-server", "k3s-agent", "rke2", "k0s", "kubelite", "hyperkube"];
+        let runs = members.values().flatten().any(|m| KUBELET.contains(&m.name.as_str()));
+        kube::findings(&pods, host.now, if runs || proc_status == GroupStatus::Ok { Some(runs) } else { None }, &mut findings);
+    }
     groups.insert("processes".into(), proc_status);
     if hidden && groups["containers"] == GroupStatus::Ok {
         groups.insert("containers".into(), GroupStatus::Partial);
     }
+
+    // The address of every container that has a network of its own
+    ips.extend({
+        let of = who_talks(&by_id, &g, &usage);
+        body("talk")
+            .lines()
+            .filter_map(|l| l.strip_prefix("ip ")?.split_once(' '))
+            .filter_map(|(ids, ip)| Some((ip.to_string(), of(ids)?)))
+            .collect::<Vec<_>>()
+    });
 
     let mut used: BTreeSet<String> = BTreeSet::new();
     // Listening ports
@@ -777,18 +877,32 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
             listening.entry(port).or_default().push((if sc == "public" { String::new() } else { sc }, id));
         }
     }
+    // The kernel may also hand a port on to pods.
+    for w in &pods.doors {
+        let sc = if w.ip.is_empty() { "public".to_string() } else { scope(&w.ip) };
+        let id = format!("port:{}:{sc}:{}", w.proto, w.port);
+        let n = g.node(&id, Kind::Port, &format!("{}/{}", w.port, w.proto));
+        set(n, "address", reach(&sc));
+        if !w.name.is_empty() {
+            set(n, "service", &w.name);
+        }
+        for (ip, port) in w.to.iter().filter_map(|x| split_addr(x)) {
+            if let Some(c) = ips.get(&ip) {
+                used.insert(c.clone());
+                g.edge(&id, c, "listens");
+                doors.entry((c.clone(), port)).or_insert(w.port.clone());
+            }
+        }
+        if w.proto == "tcp" {
+            listening.entry(w.port.clone()).or_default().push((if sc == "public" { String::new() } else { sc }, id));
+        }
+    }
     groups.insert("network".into(), listen_status);
 
     // Connections: who talks to whom
     let heard = {
-        // Containers of one pod share a network. The one that only holds it open is the smallest and never the one that talks.
-        let boxed = |ids: &str| {
-            let known = |id: &str| by_id.iter().find(|(k, _)| k.starts_with(id)).map(|(_, v)| v.clone());
-            let node = |id: &str| known(id).or_else(|| Some(format!("ctr:{id}")).filter(|x| g.nodes.contains_key(x)));
-            ids.split(',').filter_map(node).max_by_key(|id| usage.get(id).map_or(0, |u| u.0))
-        };
-        let known = talk::Known { own: &host.addresses, procs: &procs, listening: &listening, published: &doors, ips };
-        talk::read(body("conn"), body("wait"), body("talk"), known, boxed)
+        let known = talk::Known { own: &host.addresses, procs: &procs, listening: &listening, published: &doors, ways: &pods.services, ips };
+        talk::read(body("conn"), body("wait"), body("talk"), known, who_talks(&by_id, &g, &usage))
     };
     host.connection_count = heard.count;
     if let Some(n) = heard.crowd.filter(|n| *n > host.connection_count) {
@@ -822,7 +936,7 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
     let others = order.len().saturating_sub(MAX_PEERS);
     for t in talks.iter().filter(|t| t.out || t.open > 0) {
         let (id, label) = if order[t.ip.as_str()] < MAX_PEERS {
-            (format!("peer:{}", t.ip), t.ip.clone())
+            (format!("peer:{}", t.ip), if t.via.is_empty() { t.ip.clone() } else { t.via.clone() })
         } else {
             ("peer:others".into(), format!("{others} máy khác"))
         };
@@ -835,6 +949,9 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
         }
         if t.out {
             set(n, "remote_port", t.port);
+        }
+        if !t.via.is_empty() && id != "peer:others" {
+            set(n, "service", &t.via);
         }
         if !t.who.is_empty() {
             let (from, to) = if t.out { (&t.who, &id) } else { (&id, &t.who) };

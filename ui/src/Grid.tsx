@@ -48,7 +48,7 @@ export default function Grid({ table, now, go, can, only }: { table: Table; now:
               return (
                 <tr key={i} className={`${open ? 'go ' : ''}${r.severity === 'crit' || r.severity === 'warn' ? r.severity : ''}`} onClick={open ? () => go(open) : undefined}>
                   {r.cells.map((c, j) => (
-                    <td key={j}>
+                    <td key={j} className={j > 0 && !/\S{18}/.test(c) ? 'whole' : undefined}>
                       {j === 0 && r.tag && FAMILY[r.tag] && <i className={`fam ${r.tag}`} title={FAMILY[r.tag]} />}
                       {j === 0 && open ? <button className="cell" onClick={e => { e.stopPropagation(); go(open); }}>{clean(c)}</button> : clean(c)}
                       {j === wide && !!r.weight && <span className="bar"><i style={{ width: `${Math.max(1, (r.weight / big) * 100)}%` }} /></span>}

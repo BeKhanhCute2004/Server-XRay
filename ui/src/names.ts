@@ -3,7 +3,7 @@ import type { Detail, Snapshot, XNode } from './types';
 /** What each kind of place is called. Ids are "kind:argument". */
 export const PLACE: Record<string, string> = {
   dir: 'Thư mục', file: 'File', mnt: 'Phân vùng', svc: 'Service', ctr: 'Container', pid: 'Tiến trình', proc: 'Nhóm tiến trình', port: 'Port', peer: 'Máy kết nối',
-  grep: 'Tìm chữ', nic: 'Card mạng', net: 'Mạng', disk: 'Ổ đĩa', cpu: 'CPU', mem: 'RAM', os: 'Hệ điều hành', case: 'Điều tra', diff: 'So sánh',
+  grep: 'Tìm chữ', nic: 'Card mạng', net: 'Mạng', disk: 'Ổ đĩa', cpu: 'CPU', mem: 'RAM', os: 'Hệ điều hành', kube: 'Kubernetes', case: 'Điều tra', diff: 'So sánh',
 };
 export const split = (id: string): [string, string] => { const i = id.indexOf(':'); return i < 0 ? [id, ''] : [id.slice(0, i), id.slice(i + 1)]; };
 /** A search is "grep:<path>\n<text>". */
@@ -27,8 +27,13 @@ export function nameOf(id: string, s: Snapshot): string {
   if (k === 'pid') { const m = s.nodes.flatMap(n => n.members).find(m => String(m.pid) === a); return m ? `${m.name} (${a})` : `PID ${a}`; }
   if (k === 'port') { const [proto, , ...p] = a.split(':'); return `Port ${p.at(-1)}${proto === 'udp' ? ' udp' : ''}`; }
   if (k === 'svc') return a.replace(/\.service$/, '');
+  // The address of a Service says little, its name says all.
+  if (k === 'peer') return s.nodes.find(n => n.id === id)?.detail.service ?? a;
+  if (k === 'ctr' && a.includes('/')) return s.nodes.find(n => n.id === id)?.label ?? podName(a);
   return a || (PLACE[k] ?? id);
 }
+/** "shop/web-7dc654f49b-2xqnw/web" is a container of a pod: its own name, or that of the pod when it has none yet. */
+export const podName = (a: string) => { const [, pod, name] = a.split('/'); return name || pod; };
 
 /** Everything that was typed may stand for, the likeliest first, because that is what Enter opens. `hits` are the items of the scan that mention it. */
 export function meant(typed: string, hits: string[], live: boolean, read: (id: string) => boolean): string[] {
@@ -71,7 +76,7 @@ export function tip(n: XNode): string {
     port: [d.address && `nghe ở ${d.address}`, d.connections && `${d.connections} kết nối`, d.waiting && `hàng chờ ${d.waiting}`],
     peer: [chat(n)],
     service: [d.description, d.memory && `RAM ${d.memory}, CPU ${d.cpu}`],
-    container: [d.image, d.status, d.memory && `RAM ${d.memory}, CPU ${d.cpu}`],
+    container: [d.namespace && `namespace ${d.namespace}`, d.image, d.status, d.memory && `RAM ${d.memory}, CPU ${d.cpu}`],
     process: [d.memory && `RAM ${d.memory}, CPU ${d.cpu}`],
     volume: [d.path],
     mount: [isShare(n) && `ổ mạng ${d.device}`, d.problem || !d.size ? room(n) : `đã dùng ${d.used} của ${d.size}`, d.read_only === 'locked' ? 'bị khóa ghi' : d.read_only ? 'chỉ đọc' : ''],

@@ -1,5 +1,6 @@
 import { gb, span } from './format';
 import { type Line as Step, compare } from './lines';
+import { anyCopy, inPod, roams } from './pods';
 import type { Detail, Fact, Part, Row, Snapshot, Table, XNode } from './types';
 
 /**
@@ -15,6 +16,7 @@ export const TOPICS: Topic[] = [
   { id: 'pkgs', title: 'Phần mềm đã cài', hint: 'gói, snap, nguồn cài đặt, đồ cài tay', team: 'Phần mềm' },
   { id: 'units', title: 'Service', hint: 'có tự chạy không, đang chạy không', team: 'Phần mềm' },
   { id: 'ctrs', title: 'Container', hint: 'image, biến môi trường, volume, giới hạn', team: 'Phần mềm', without: 'không có Docker hay Podman' },
+  { id: 'kube', title: 'Kubernetes', hint: 'kubelet, nhãn và taint, pod trên node, image', team: 'Phần mềm', without: 'không phải node Kubernetes' },
   { id: 'cron', title: 'Lịch chạy', hint: 'cron và systemd timer', team: 'Phần mềm' },
   { id: 'ports', title: 'Port đang mở', hint: 'mở cho ai, chương trình nào', team: 'Mạng' },
   { id: 'net', title: 'Mạng và DNS', hint: 'đường đi, DNS, /etc/hosts, MTU', team: 'Mạng' },
@@ -24,14 +26,16 @@ export const TOPICS: Topic[] = [
   { id: 'tree', title: 'File và thư mục', hint: 'so từng file trong một thư mục', team: 'File' },
 ];
 export const topicOf = (id: string) => TOPICS.find(t => t.id === id);
+/** Nobody has to see the topic of Kubernetes between two machines that have nothing to do with it. */
+export const fits = (id: string, both: (Snapshot | null | undefined)[]) => id !== 'kube' || both.some(s => s?.nodes.some(inPod));
 
 /** Which topics answer one question, in the order they are worth looking at. */
 export type Kit = { id: string; title: string; hint: string; topics: string[]; folders: string[]; mine?: boolean };
 export const KITS: Kit[] = [
   { id: 'all', title: 'Mọi chủ đề', hint: 'tự chọn, mở tới đâu đọc tới đó', topics: TOPICS.map(t => t.id), folders: ['/etc'] },
-  { id: 'sick', title: 'Một máy chạy, một máy lỗi', hint: 'tìm chỗ khác nhau gây ra lỗi', topics: ['units', 'ports', 'ctrs', 'pkgs', 'tree', 'net', 'fw', 'os', 'kernel', 'hw'], folders: ['/etc'] },
+  { id: 'sick', title: 'Một máy chạy, một máy lỗi', hint: 'tìm chỗ khác nhau gây ra lỗi', topics: ['units', 'ports', 'ctrs', 'kube', 'pkgs', 'tree', 'net', 'fw', 'os', 'kernel', 'hw'], folders: ['/etc'] },
   { id: 'move', title: 'Chuyển sang máy mới', hint: 'máy mới còn thiếu gì so với máy cũ', topics: ['pkgs', 'units', 'ctrs', 'cron', 'users', 'hw', 'ports', 'net', 'fw', 'tree'], folders: ['/etc', '/usr/local', '/opt'] },
-  { id: 'twins', title: 'Hai máy phải giống nhau', hint: 'các node trong một cụm', topics: ['os', 'pkgs', 'units', 'ctrs', 'kernel', 'cron', 'ports', 'fw', 'users', 'ssh', 'tree', 'hw'], folders: ['/etc'] },
+  { id: 'twins', title: 'Hai máy phải giống nhau', hint: 'các node trong một cụm', topics: ['os', 'pkgs', 'units', 'ctrs', 'kube', 'kernel', 'cron', 'ports', 'fw', 'users', 'ssh', 'tree', 'hw'], folders: ['/etc'] },
   { id: 'safe', title: 'Bảo mật', hint: 'ai vào được, qua đâu, bằng cách nào', topics: ['users', 'ssh', 'fw', 'ports', 'cron', 'tree', 'pkgs'], folders: ['/etc/ssh', '/etc/sudoers.d'] },
 ];
 
@@ -57,18 +61,27 @@ const CALM = new Set(['own', 'live', 'auto']);
 /** `idle`: a unit that only waits for others. Whether it is there depends on the release, so it counts only where both have it. */
 const alone = (r: Row): boolean => CALM.has(r.tag ?? '') || r.tag === 'idle';
 
-function weigh(key: string, a: Row, b: Row): Line {
+/** How each of the two is called: by its name and its addresses. A setting in which each machine names itself says the same on both. */
+export type Selves = [RegExp | null, RegExp | null];
+export const selves = (a: Snapshot, b: Snapshot): Selves => [a, b].map(({ host: h }) => {
+  const all = [...new Set([h.hostname, h.hostname.split('.')[0], ...(h.addresses ?? [])])].filter(x => x.length > 1 && !/^(127\.|::1$|localhost$)/.test(x)).sort((x, y) => y.length - x.length);
+  return all.length ? new RegExp(`(?<![\\w.-])(?:${all.map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\w-]|\\.\\w)`, 'gi') : null;
+}) as Selves;
+const itself = (x: string, y: string, me?: Selves) => !!me?.[0] && !!me[1] && x.replace(me[0], '\0') === y.replace(me[1], '\0');
+
+function weigh(key: string, a: Row, b: Row, me?: Selves): Line {
   const n = Math.max(a.cells.length, b.cells.length), cols: number[] = [];
   let veiled = false;
   for (let i = 1; i < n; i++) {
     const x = a.cells[i] ?? '', y = b.cells[i] ?? '';
     if (x === UNREAD || y === UNREAD) veiled = true; else if (x !== y) cols.push(i); else if (x.includes(MASK)) veiled = true;
   }
-  return { key, a, b, cols, how: cols.length ? (CALM.has(a.tag ?? '') || CALM.has(b.tag ?? '') ? 'calm' : 'diff') : veiled ? 'veiled' : 'same' };
+  const calm = CALM.has(a.tag ?? '') || CALM.has(b.tag ?? '') || cols.every(i => itself(a.cells[i] ?? '', b.cells[i] ?? '', me));
+  return { key, a, b, cols, how: cols.length ? (calm ? 'calm' : 'diff') : veiled ? 'veiled' : 'same' };
 }
 
 /** Puts the rows of two tables next to each other by their first cell. The order is that of the first, with the others in between where they stood. */
-export function pairs(a: Table, b: Table): Line[] {
+export function pairs(a: Table, b: Table, me?: Selves): Line[] {
   const by = (t: Table) => { const m = new Map<string, Row[]>(); for (const r of t.rows) { const k = r.cells[0] ?? '', l = m.get(k); if (l) l.push(r); else m.set(k, [r]); } return m; };
   const x = by(a), y = by(b), after = new Map<string | null, string[]>();
   let last: string | null = null;
@@ -79,10 +92,10 @@ export function pairs(a: Table, b: Table): Line[] {
     if (p.length > 1 || q.length > 1) {
       // The same name several times: what is the same on both sides belongs together, the rest in the order it came.
       const rest: Row[] = [], left = [...q];
-      for (const r of p) { const i = left.findIndex(s => s.cells.join('\0') === r.cells.join('\0')); if (i >= 0) out.push(weigh(k, r, left.splice(i, 1)[0])); else rest.push(r); }
+      for (const r of p) { const i = left.findIndex(s => s.cells.join('\0') === r.cells.join('\0')); if (i >= 0) out.push(weigh(k, r, left.splice(i, 1)[0], me)); else rest.push(r); }
       p = rest; q = left;
     }
-    for (let i = 0; i < Math.max(p.length, q.length); i++) out.push(p[i] && q[i] ? weigh(k, p[i], q[i]) : { key: k, a: p[i], b: q[i], cols: [], how: alone(p[i] ?? q[i]) ? 'calm' : p[i] ? 'a' : 'b' });
+    for (let i = 0; i < Math.max(p.length, q.length); i++) out.push(p[i] && q[i] ? weigh(k, p[i], q[i], me) : { key: k, a: p[i], b: q[i], cols: [], how: alone(p[i] ?? q[i]) ? 'calm' : p[i] ? 'a' : 'b' });
   };
   (after.get(null) ?? []).forEach(add);
   for (const k of x.keys()) { add(k); (after.get(k) ?? []).forEach(add); }
@@ -151,7 +164,7 @@ function folded(base: string, lines: Line[]): Line[] {
 
 const NONE: Part = { id: '', title: '', status: 'missing', command: '' };
 /** Everything that was read on both sides, part by part. What only one side could read says so instead of looking like a difference. */
-export function groups(a: Detail | null, b: Detail | null): Group[] {
+export function groups(a: Detail | null, b: Detail | null, me?: Selves): Group[] {
   // What is not there at all has nothing in it, which is not the same as not being readable.
   const bare = (d: Detail | null) => (d && !d.found ? { ...d, parts: d.parts.map(p => ({ ...p, status: 'missing', table: p.table && { ...p.table, rows: [] }, text: undefined })) } : d), gone: [boolean, boolean] = [!!a && !a.found, !!b && !b.found];
   a = bare(a); b = bare(b);
@@ -168,7 +181,7 @@ export function groups(a: Detail | null, b: Detail | null): Group[] {
       s = { ...s, rows: s.rows.filter(r => r.cells[0] <= end) }; t = { ...t, rows: t.rows.filter(r => r.cells[0] <= end) };
       g.upto = end;
     }
-    return { ...g, lines: any.id === 'tree' ? folded((a ?? b)!.id.slice(5), pairs(s, t)) : pairs(s, t) };
+    return { ...g, lines: any.id === 'tree' ? folded((a ?? b)!.id.slice(5), pairs(s, t)) : pairs(s, t, me) };
   });
   // A container that only one of them has says so once, not again with each of its settings.
   const alone = new Set(out.find(g => g.id === 'ctrs')?.lines.filter(l => l.how === 'a' || l.how === 'b').map(l => l.key));
@@ -229,7 +242,8 @@ export function known(topic: string, s: Snapshot): Detail | null {
   }
   // Only what runs or has failed is in a scan, so a service that is missing may just not be running.
   if (topic === 'units') parts.push(part('units', 'Service đang chạy hoặc bị lỗi', ['Service', 'Bây giờ'], of('service').map(n => row([n.label, n.severity === 'crit' ? 'hỏng' : 'đang chạy'], n.id, bad(n))), s.groups.services === 'missing' ? 'missing' : 'ok'));
-  if (topic === 'ctrs') parts.push(part('ctrs', 'Container', ['Container', 'Image', 'Trạng thái'], of('container').map(n => row([n.label, n.detail.image, STATE[n.detail.state] ?? n.detail.state], n.id, bad(n))), s.groups.containers === 'partial' ? 'ok' : s.groups.containers));
+  if (topic === 'ctrs') parts.push(part('ctrs', 'Container', ['Container', 'Image', 'Trạng thái'], of('container').filter(n => !inPod(n)).map(n => row([n.label, n.detail.image, STATE[n.detail.state] ?? n.detail.state], n.id, bad(n))), s.groups.containers === 'partial' ? 'ok' : s.groups.containers));
+  if (topic === 'kube') parts.push(part('load', 'Pod đang chạy trên node', ['Pod', 'Image', 'Trạng thái'], of('container').filter(inPod).map(n => row([`${n.detail.namespace}/${anyCopy(n)}`, n.detail.image || UNREAD, n.detail.state === 'waiting' ? 'chưa chạy được container nào' : n.detail.state ? STATE[n.detail.state] ?? n.detail.state : UNREAD], n.id, { ...bad(n), tag: roams(n) ? 'idle' : '' })), s.nodes.some(inPod) ? 'ok' : 'missing'));
   if (topic === 'ports') parts.push(portsOf(s));
   if (topic === 'users' && s.marks) {
     parts.push(part('users', 'Tài khoản đăng nhập được', ['User', 'UID', 'Shell'], Object.entries(s.marks.users).map(([u, v]) => row([u, ...v.split(' ')]))));
@@ -242,8 +256,8 @@ export function known(topic: string, s: Snapshot): Detail | null {
 // ---- One thing closer: a service, a container or a file that both have
 
 /** What a process does right now says nothing about how two servers are set up. */
-const PASSING = new Set(['Tiến trình chính', 'RAM', 'RAM cao nhất', 'CPU đã dùng', 'Đã tự khởi động lại', 'Đã khởi động lại', 'Kết nối đang mở bên trong', 'File bên trong container', 'File log trên server', 'Lần lỗi gần nhất']);
-const LEFT_OUT = new Set(['procs', 'log', 'diff', 'top', 'stuck', 'why', 'writers', 'near']);
+const PASSING = new Set(['Pod', 'IP của pod', 'Tiến trình chính', 'RAM', 'RAM cao nhất', 'CPU đã dùng', 'Đã tự khởi động lại', 'Đã khởi động lại', 'Kết nối đang mở bên trong', 'File bên trong container', 'File log trên server', 'Lần lỗi gần nhất']);
+const LEFT_OUT = new Set(['procs', 'log', 'diff', 'top', 'stuck', 'why', 'writers', 'near', 'prev', 'kubelet', 'mates']);
 /** A view that was made for one server, as tables that two servers can be compared by. */
 export function closer(d: Detail | null): Detail | null {
   if (!d) return null;
@@ -253,12 +267,12 @@ export function closer(d: Detail | null): Detail | null {
   const parts = d.parts.filter(p => !LEFT_OUT.has(p.id)).map(p => (d.kind === 'ctr' && p.id === 'nets' && p.table ? { ...p, table: { columns: p.table.columns, rows: p.table.rows.map(r => (r.tag === 'net' ? { ...r, tag: 'live' } : r)) } } : p));
   return { ...d, parts: [facts, ...(d.kind === 'file' ? parts.filter(p => p.text) : parts)] };
 }
-/** What can be opened on both sides to see the difference inside it */
-export const deeper = (l: Line): string | null => {
-  const id = l.a?.link;
-  if (!id || !l.b?.link || id !== l.b.link || !/^(svc|ctr|file):/.test(id)) return null;
+/** What can be opened on both sides to see the difference inside it, by its name on each. The copies of one pod go by names of their own. */
+export const deeper = (l: Line): [string, string] | null => {
+  const x = l.a?.link, y = l.b?.link, pod = /^ctr:[^/]+\/[^/]+\/./;
+  if (!x || !y || !/^(svc|ctr|file):/.test(x) || (x !== y && !(pod.test(x) && pod.test(y)))) return null;
   // A folder, a pipe or a socket has no lines to compare.
-  return l.a!.tag && 'dps'.includes(l.a!.tag) && l.a!.tag.length === 1 ? null : id;
+  return l.a!.tag && 'dps'.includes(l.a!.tag) && l.a!.tag.length === 1 ? null : [x, y];
 };
 
 // ---- To take along: the differences as text for a ticket or a chat

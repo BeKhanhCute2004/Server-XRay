@@ -4,6 +4,7 @@ import { moment } from './format';
 import { CLOSING, hold } from './desktop';
 import { Confirm, Modal } from './Modal';
 import { Copy } from './Reader';
+import { podName, split } from './names';
 import type { Act, Action, Done, Info } from './types';
 
 /** What can be done to the server on screen. Null when there is none behind it. */
@@ -21,7 +22,7 @@ export const useOps = () => useContext(Context);
 
 /** The command the way it runs, sudo included. */
 export const typed = (info: Info, command: string) => `${info.root && info.user !== 'root' ? 'sudo ' : ''}${command}`;
-const nameOf = (id: string) => id.slice(id.indexOf(':') + 1).replace(/\.service$/, '');
+const nameOf = (id: string) => { const a = split(id)[1]; return id.startsWith('ctr:') && a.includes('/') ? podName(a) : a.replace(/\.service$/, ''); };
 
 function Clock() {
   const [s, set] = useState(0);

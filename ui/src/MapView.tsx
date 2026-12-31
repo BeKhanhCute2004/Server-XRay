@@ -83,7 +83,7 @@ function Chosen({ f, at, go, onOpen, onConnect, onAdd, onPair, clock }: Side) {
   return (
     <>
       <section className="first">
-        <p className="kind">{door ? `Port trên ${s.name}` : app ? `Chương trình trên ${s.name}` : s.m ? (s.m.past ? `Theo lần quét ${ago(s.m.past, clock)}` : 'Đang mở') : s.kind === 'lone' ? 'Máy chưa mở' : s.kind === 'crowd' ? 'Các máy chưa mở' : s.kind === 'in' ? 'Từ ngoài vào' : 'Từ trong ra'}</p>
+        <p className="kind">{door ? `Port trên ${s.name}` : app ? `Chương trình trên ${s.name}` : s.m ? (s.m.past ? `Theo lần quét ${ago(s.m.past, clock)}` : 'Đang mở') : s.kind === 'lone' ? 'Máy chưa mở' : s.kind === 'service' ? 'Service trong cụm Kubernetes' : s.kind === 'crowd' ? 'Các máy chưa mở' : s.kind === 'in' ? 'Từ ngoài vào' : 'Từ trong ra'}</p>
         <h2>{door ? door.port : app ? app.label : s.name}</h2>
         {!door && !app && s.m && s.sub && <p className="kind">{s.sub}</p>}
         <div className="btns">
@@ -101,7 +101,8 @@ function Chosen({ f, at, go, onOpen, onConnect, onAdd, onPair, clock }: Side) {
       {(into.length > 0 || out.length > 0) && <section><Lines title="Ai gọi tới" list={into} of="from" at={at} f={f} go={go} /><Lines title={s.kind === 'machine' ? 'Nó gọi ai' : 'Gọi vào đâu'} list={out} of="to" at={at} f={f} go={go} /></section>}
       {hurt.length > 0 && s.kind !== 'in' && <section><h3>Nếu {door ? 'port' : app ? 'chương trình' : 'máy'} này ngừng</h3><p className="hint">{hurt.length} nơi bị ảnh hưởng, trực tiếp hoặc gọi vòng qua máy khác: {hurt.map((x, i) => <span key={x.id}>{i > 0 && ', '}<button className="link" onClick={() => go(x.id)}>{x.name}{x.kind === 'crowd' ? ` ${x.sub}` : ''}</button></span>)}.</p></section>}
       {s.m && !door && !app && !into.length && !out.length && <section><p className="hint">Lúc quét, máy này không nối với máy nào khác. Kết nối ngắn hơn một phút trước thì vẫn thấy, lâu hơn thì không.</p></section>}
-      {!s.m && s.kind !== 'lone' && <section><h3>{n} địa chỉ</h3><ul className="rows tight">{[...new Set(s.ips)].slice(0, 200).map(ip => <li key={ip}>{isPrivate(ip) ? <button onClick={() => onAdd(ip)}><span>{ip}</span><small>mở máy này</small></button> : <p><span>{ip}</span></p>}</li>)}</ul></section>}
+      {s.kind === 'service' && <section><p className="hint">Đây là địa chỉ của Service ({s.ips[0]}), không phải một máy. Mở thêm các node của cụm thì bản đồ chỉ ra pod nào nhận và nằm ở node nào.</p></section>}
+      {!s.m && s.kind !== 'lone' && s.kind !== 'service' && <section><h3>{n} địa chỉ</h3><ul className="rows tight">{[...new Set(s.ips)].slice(0, 200).map(ip => <li key={ip}>{isPrivate(ip) ? <button onClick={() => onAdd(ip)}><span>{ip}</span><small>mở máy này</small></button> : <p><span>{ip}</span></p>}</li>)}</ul></section>}
       {s.kind === 'lone' && <section><p className="hint">Mới biết máy này qua những gì máy khác thấy. Mở nó ra thì bản đồ nối tiếp tới những máy phía sau nó.</p></section>}
     </>
   );
@@ -179,7 +180,7 @@ export function MapView({ active, live, targets, shut, scanning, onRescan, ...wa
       if (file) setSaid(`Đã lưu ${file}`);
     } catch (e) { setSaid(why(e)); }
   };
-  const open = f.spots.filter(s => s.m && !s.m.past).length, kept = f.spots.filter(s => s.m?.past).length, stuck = f.calls.filter(c => c.stuck), pairs = new Set(f.calls.filter(c => f.spots.find(s => s.id === c.from)!.m && f.spots.find(s => s.id === c.to)!.m).map(c => `${c.from}>${c.to}`)).size, stand = f.spots.filter(s => s.kind === 'lone' && f.calls.some(c => c.to === s.id));
+  const open = f.spots.filter(s => s.m && !s.m.past).length, kept = f.spots.filter(s => s.m?.past).length, stuck = f.calls.filter(c => c.stuck), pairs = new Set(f.calls.filter(c => f.spots.find(s => s.id === c.from)!.m && f.spots.find(s => s.id === c.to)!.m).map(c => [c.from, c.to].sort().join('>'))).size, stand = f.spots.filter(s => s.kind === 'lone' && f.calls.some(c => c.to === s.id));
   const loved = f.spots.map(s => ({ s, n: new Set([...reach(f, s.id).users].map(spotOf).filter(id => id !== s.id)).size })).filter(x => x.n > 0 && x.s.kind !== 'out').sort((a, b) => b.n - a.n).slice(0, 6);
   const tip = hovered && world.tips.get(hovered), panel = !!chosen || told, toggle = (k: string, on: boolean, set: (v: boolean) => void) => { set(on); remember(k, on ? '1' : '0'); };
 

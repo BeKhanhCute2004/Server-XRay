@@ -97,7 +97,9 @@ fn answers() -> Vec<(String, Vec<u8>)> {
     let here = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/");
     let of = |id: &str, f: &str| (id.to_string(), std::fs::read(format!("{here}{f}")).unwrap());
     let mut all = vec![of("", "scan.txt")];
-    for f in ["alpine-ops", "alpine-root", "centos7-ops", "centos7-root", "openrc-root", "share", "ubuntu1604-ops"] {
+    for f in
+        ["alpine-ops", "alpine-root", "centos7-ops", "centos7-root", "kube-ops", "kube-root", "kube-work", "openrc-root", "share", "ubuntu1604-ops"]
+    {
         all.push(of("", &format!("distro/{f}.txt")));
     }
     for (id, f) in [
@@ -116,6 +118,12 @@ fn answers() -> Vec<(String, Vec<u8>)> {
         ("peer:10.20.0.99", "peer"),
         ("pid:503", "pid"),
         ("port:tcp:public:443", "port"),
+        ("kube", "kube"),
+        ("kube", "kubework"),
+        ("ctr:shop/api-7d68cdf879-7pvth/api", "pod"),
+        ("port:tcp:public:30080", "nodeport"),
+        ("peer:10.102.36.87", "clusterip"),
+        ("cmp:kube", "cmpkube"),
     ] {
         all.push(of(id, &format!("look/{f}.txt")));
     }

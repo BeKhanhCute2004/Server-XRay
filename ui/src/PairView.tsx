@@ -8,8 +8,9 @@ import { Waiting } from './look';
 import { useOld } from './MapView';
 import { Menu } from './Menu';
 import { Modal } from './Modal';
-import { type Group, type How, KITS, type Kit, type Line, TOPICS, type Text, clocks, closer, copies, count, deeper, differs, groups, known, middle, newer, report, topicOf, UNREAD } from './pair';
+import { type Group, type How, KITS, type Kit, type Line, TOPICS, type Text, clocks, closer, copies, count, deeper, differs, fits, groups, known, middle, newer, report, selves, topicOf, UNREAD } from './pair';
 import { usePalette } from './palette';
+import { spoken } from './pods';
 import { copy } from './Reader';
 import { saveAs } from './save';
 import Scene, { type Api, type Entry, type Pose } from './Scene';
@@ -25,6 +26,8 @@ type Half = { it: Stand; /** What is known of it without asking: its scan. */ sn
 type Two<T> = [T, T];
 /** One line of the list on the left. `ask`: where a server answers it. */
 type Entry_ = { id: string; title: string; hint: string; team: string; ask: string | null };
+/** What is open. `other`: the second server calls it by another name, as every node does with its copy of a pod. */
+type Spot = { id: string; ask: string | null; other?: string; name?: string };
 type Cell = { d?: Detail; error?: string; busy?: boolean };
 
 /** Something of it could not be read, so nobody can say that it is alike. */
@@ -205,7 +208,7 @@ type Props = {
 };
 /** Two servers side by side: first as two models, then topic by topic. Only the topic that is open gets read. */
 export function PairView({ active, stands, targets, last, wish, onOpen, onConnect, onScan }: Props) {
-  const [who, setWho] = useState<Two<string | null>>([null, null]), [mine, setMine] = useState(own), [kitId, setKitId] = useState(() => recall('kit') ?? 'all'), [more, setMore] = useState<string[]>([]), [at, setAt] = useState('all'), [deep, setDeep] = useState<string | null>(null);
+  const [who, setWho] = useState<Two<string | null>>([null, null]), [mine, setMine] = useState(own), [kitId, setKitId] = useState(() => recall('kit') ?? 'all'), [more, setMore] = useState<string[]>([]), [at, setAt] = useState('all'), [deep, setDeep] = useState<Spot | null>(null);
   const [only, setOnly] = useState<Only>('any'), [query, setQuery] = useState(''), [form, setForm] = useState<Kit | null>(null), [said, setSaid] = useState(''), [sweep, setSweep] = useState<number | null>(null), [, tick] = useState(0), [path, setPath] = useState(''), [clock, setClock] = useState(() => Date.now() / 1000), [paper, setPaper] = useView();
   const cells = useRef(new Map<string, Cell>()), told = useRef(new WeakMap<Snapshot, Map<string, Detail | null>>()), made = useRef(new Map<string, { a: Detail | null; b: Detail | null; list: Group[] }>()), stop = useRef(false), body = useRef<HTMLDivElement>(null), box = useRef<HTMLInputElement>(null);
   useEffect(() => { if (active) setClock(Date.now() / 1000); }, [active, targets]);
@@ -237,7 +240,7 @@ export function PairView({ active, stands, targets, last, wish, onOpen, onConnec
   const swap = () => setWho(([x, y]) => [y, x]);
 
   // ---- What there is to compare, and what was read of it
-  const kits = [...KITS, ...mine], kit = kits.find(k => k.id === kitId) ?? KITS[0], entries = useMemo(() => entriesOf(kit, more), [kit, more]);
+  const kits = [...KITS, ...mine], kit = kits.find(k => k.id === kitId) ?? KITS[0], cluster = fits('kube', [a?.snap, b?.snap]), entries = useMemo(() => entriesOf(kit, more).filter(e => cluster || e.id !== 'kube'), [kit, more, cluster]);
   const takeKit = (k: Kit) => { setKitId(k.id); remember('kit', k.id); setMore([]); if (at !== 'all' && !entriesOf(k, []).some(e => e.id === at)) setAt('all'); setDeep(null); };
   const keep = (l: Kit[]) => { setMine(l); remember('kits', JSON.stringify(l)); };
   const key = (x: Half, id: string) => `${x.it.key ?? x.it.id}|${id}`;
@@ -247,39 +250,41 @@ export function PairView({ active, stands, targets, last, wish, onOpen, onConnec
     put({ d: was?.d, busy: true });
     try { put({ d: await x.it.src!.look(id, { fresh }) }); } catch (e) { put({ d: was?.d, error: why(e) }); }
   }, []);
-  const readBoth = (id: string, fresh = false) => Promise.all(h.map(x => (x?.it.src?.live ? read(x, id, fresh) : undefined)));
+  const readBoth = (e: Pick<Spot, 'ask' | 'other'>, fresh = false) => Promise.all(h.map((x, i) => (x?.it.src?.live && e.ask ? read(x, (i && e.other) || e.ask, fresh) : undefined)));
   const scanned = (topic: string, s: Snapshot) => { const m = told.current.get(s) ?? new Map<string, Detail | null>(); told.current.set(s, m); if (!m.has(topic)) m.set(topic, known(topic, s)); return m.get(topic) ?? undefined; };
+  const me = useMemo(() => (a?.snap && b?.snap ? selves(a.snap, b.snap) : undefined), [a?.snap, b?.snap]);
   /** What both sides say to one question */
-  const answer = (e: Entry_ | { ask: string; id: string }): { state: 'none' | 'busy' | 'bad' | 'ok' | 'far'; list: Group[]; errors: string[]; at?: number } => {
+  const answer = (e: Spot): { state: 'none' | 'busy' | 'bad' | 'ok' | 'far'; list: Group[]; errors: string[]; at?: number } => {
     if (!both) return { state: 'none', list: [], errors: [] };
-    const from = live && e.ask, c = SIDES.map(i => (from ? cells.current.get(key(h[i]!, e.ask!)) : { d: scanned(e.id.replace(/:.*/, ''), h[i]!.snap!) }) as Cell | undefined), errors = c.flatMap((x, i) => (x?.error ? [`${names[i]}: ${x.error}`] : []));
+    const from = live && e.ask, c = SIDES.map(i => (from ? cells.current.get(key(h[i]!, (i && e.other) || e.ask!)) : { d: scanned(e.id.replace(/:.*/, ''), h[i]!.snap!) }) as Cell | undefined), errors = c.flatMap((x, i) => (x?.error ? [`${names[i]}: ${x.error}`] : []));
     if (!from && !c[0]?.d && !c[1]?.d) return { state: 'far', list: [], errors };
     if (!c[0]?.d || !c[1]?.d) return { state: errors.length ? 'bad' : c.some(x => x?.busy) ? 'busy' : 'none', list: [], errors };
-    const k = `${key(h[0]!, e.id)}|${key(h[1]!, e.id)}`, was = made.current.get(k), da = c[0].d, db = c[1].d;
+    const k = `${key(h[0]!, e.id)}|${key(h[1]!, e.other ?? e.id)}`, was = made.current.get(k), da = c[0].d, db = c[1].d;
     if (was && was.a === da && was.b === db) return { state: 'ok', list: was.list, errors, at: Math.min(da.taken_at, db.taken_at) };
-    const inside = /^(svc|ctr|file):/.test(e.id), list = inside ? groups(closer(da), closer(db)) : groups(da, db);
+    const inside = /^(svc|ctr|file):/.test(e.id), list = inside ? groups(closer(da), closer(db), me) : groups(da, db, me);
     made.current.set(k, { a: da, b: db, list });
     return { state: 'ok', list, errors, at: Math.min(da.taken_at, db.taken_at) };
   };
-  const entry = entries.find(e => e.id === at) ?? null, spot = deep ? { id: deep, ask: deep } : entry, ready = active && live && spot?.ask ? `${key(a!, '')}${key(b!, '')}${spot.ask}` : '';
-  useEffect(() => { if (ready) void readBoth(spot!.ask!); }, [ready]); // eslint-disable-line
+  const entry = entries.find(e => e.id === at) ?? null, spot: Spot | null = deep ?? entry, ready = active && live && spot?.ask ? `${key(a!, '')}${key(b!, '')}${spot.ask}${spot.other ?? ''}` : '';
+  useEffect(() => { if (ready) void readBoth(spot!); }, [ready]); // eslint-disable-line
   useEffect(() => { setOnly('any'); setQuery(''); body.current?.scrollTo(0, 0); }, [at, deep]);
   const all = async () => {
     stop.current = false;
-    for (let i = 0; i < entries.length && !stop.current; i++) { setSweep(i); if (entries[i].ask) await readBoth(entries[i].ask!); }
+    for (let i = 0; i < entries.length && !stop.current; i++) { setSweep(i); await readBoth(entries[i]); }
     setSweep(null);
   };
   // Another server on one side: what was going to be read is no longer wanted.
   useEffect(() => { stop.current = true; }, [who]);
 
-  const pair = useMemo(() => (a?.snap && b?.snap ? twin(a.snap, b.snap) : null), [a?.snap, b?.snap]), marks = useMemo(() => pair?.marks ?? [], [pair]);
+  const pair = useMemo(() => (a?.snap && b?.snap ? twin(a.snap, b.snap) : null), [a?.snap, b?.snap]), marks = useMemo(() => pair?.marks ?? [], [pair]), real = (i: 0 | 1, id: string) => pair?.real[i].get(id) ?? id;
   const wide: Group[] = useMemo(() => [{
     id: 'marks', title: 'Toàn cảnh', columns: ['Cái gì', 'Ở đây'], command: '', lack: ['ok', 'ok'], notes: [[], []], gone: [false, false],
     lines: marks.map((m): Line => { const r = (i: 0 | 1): Row => ({ cells: [m.label, m.on === 'both' ? m.say[i] : m.say[i].replace(/^chỉ có ở đây(, )?/, '') || kin[m.kind] || 'có'], link: m.id, severity: m.crit[i] ? 'crit' : undefined }); return { key: m.label, a: m.on === 'b' ? undefined : r(0), b: m.on === 'a' ? undefined : r(1), how: m.on === 'both' ? 'diff' : m.on, cols: m.on === 'both' ? [1] : [] }; }),
   }], [marks]);
   const got = at === 'all' && !deep ? null : spot && answer(spot), list = got ? got.list : wide, tally = (how: How) => list.reduce((n, g) => n + (g.solo ? Number(g.solo === how) : (g.text ?? g.lines).filter(l => l.how === how).length), 0), n = { a: tally('a'), b: tally('b'), diff: tally('diff'), same: tally('same') }, sum = n.a + n.b + n.diff;
   const can = (l: Line) => !!(deeper(l) && live) || (!!(l.a ? !l.b : l.b) && !!(l.a ?? l.b)!.link && /^(svc|ctr|file|dir|port|mnt|vol|pid|os|cpu|mem|disk|nic):?/.test((l.a ?? l.b)!.link!));
-  const go = (l: Line) => { const id = live ? deeper(l) : null; if (id) setDeep(id); else { const i = l.a ? 0 : 1; onOpen(h[i]!.it, (l.a ?? l.b)!.link); } };
+  const dive = (x: string, y: string, name?: string) => { const [p, q] = [real(0, x), real(1, y)]; setDeep(p === q ? { id: p, ask: p } : { id: p, ask: p, other: q, name }); };
+  const go = (l: Line) => { const id = live ? deeper(l) : null; if (id) dive(...id, l.key); else { const i = l.a ? 0 : 1; onOpen(h[i]!.it, real(i, (l.a ?? l.b)!.link!)); } };
 
   // ---- Out of here
   const take = (): string => report(`So ${names[0]} với ${names[1]}`, [`${names[0]}${a?.past ? ` (lần quét ${moment(a.past)})` : ''}`, `${names[1]}${b?.past ? ` (lần quét ${moment(b.past)})` : ''}`], [{ title: 'Toàn cảnh', list: wide }, ...entries.flatMap(e => { const x = answer(e); return x.state === 'ok' ? [{ title: e.title, list: x.list }] : []; })]);
@@ -304,10 +309,10 @@ export function PairView({ active, stands, targets, last, wish, onOpen, onConnec
 
   const say = (s: Stand) => { if (s.state === 'wait') return 'đang kết nối'; if (s.src) return s.src.live ? '' : `quét ${ago(s.src.snapshot.taken_at, clock)}`; const t = targets.find(x => x.target === s.target); return t ? ago(t.last.taken, clock) : s.state === 'bad' ? 'không vào được' : ''; };
   const under = (x: Half) => (x.it.state === 'wait' ? 'đang kết nối...' : x.it.error ? 'chưa vào được, đang xem lần quét cũ' : x.past ? `theo lần quét ${ago(x.past, clock)}` : x.snap?.host.os ?? '');
-  const title = deep ? deep.slice(deep.indexOf(':') + 1) : entry?.title ?? 'Toàn cảnh', warn = [...(got && !deep ? copies(got.list) : []), ...(both && !deep && (!got || at === 'os') ? [clocks(a!.snap!, b!.snap!)] : [])].filter(t => t !== null), asked = live && !!spot?.ask;
+  const title = deep ? deep.name ?? deep.id.slice(deep.id.indexOf(':') + 1) : entry?.title ?? 'Toàn cảnh', warn = [...(got && !deep ? copies(got.list) : []), ...(both && !deep && (!got || at === 'os') ? [clocks(a!.snap!, b!.snap!)] : [])].filter(t => t !== null), asked = live && !!spot?.ask;
   const words = plain(query).split(/\s+/).filter(Boolean);
   const chips: [Only, string, number][] = [['any', 'Chỗ khác nhau', sum], ['a', `Chỉ có ở ${names[0]}`, n.a], ['b', `Chỉ có ở ${names[1]}`, n.b], ['diff', 'Cùng có nhưng khác', n.diff], ['all', 'Cả chỗ giống', sum + n.same + tally('calm') + tally('veiled')]];
-  const reread = () => { if (asked) void readBoth(spot!.ask!, true); else onScan(h.flatMap(x => (x?.it.src?.live ? [x.it] : []))); }, scanning = h.some(x => x?.it.busy), reading = asked ? SIDES.some(i => h[i] && cells.current.get(key(h[i]!, spot!.ask!))?.busy) : scanning;
+  const reread = () => { if (asked) void readBoth(spot!, true); else onScan(h.flatMap(x => (x?.it.src?.live ? [x.it] : []))); }, scanning = h.some(x => x?.it.busy), reading = asked ? SIDES.some(i => h[i] && cells.current.get(key(h[i]!, (i && spot!.other) || spot!.ask!))?.busy) : scanning;
   const teams = kit.id === 'all' || kit.mine ? [...new Set(entries.map(e => e.team))] : [''], addFolder = () => { const f = folder(path); if (!f || f === '/') return setSaid('Chọn một thư mục cụ thể, ví dụ /opt/app.'); if (!kit.folders.includes(f)) setMore(l => [...new Set([...l, f])]); setAt(`tree:${f}`); setDeep(null); setPath(''); };
 
   return (
@@ -353,7 +358,7 @@ export function PairView({ active, stands, targets, last, wish, onOpen, onConnec
             : h[i]!.snap ? <><h2>{h[i]!.it.name}</h2><p className="kind">{under(h[i]!)}</p></>
             : <><h2>{h[i]!.it.name}</h2><p className="kind">{h[i]!.it.state === 'wait' ? 'Đang kết nối và đọc máy này...' : old.error ? old.error : h[i]!.it.error ? h[i]!.it.error : h[i]!.it.state === 'bad' ? 'Chưa vào được máy này.' : old.left ? 'Đang nạp lần quét cũ...' : 'Máy này chưa mở lần nào nên chưa có gì để so.'}</p>{h[i]!.it.state !== 'wait' && !old.left && <div className="btns"><button className="main" onClick={() => onConnect(h[i]!.it)}>Kết nối</button></div>}</>}</div>
         ))}</div> : <>
-          {!got && pair && <Models key={`${who.join('|')}`} active={active} pair={pair} names={names} tag={who.join('|')} paper={paper} setPaper={setPaper} go={id => { const l = wide[0].lines.find(x => (x.a ?? x.b)!.link === id); if (l && can(l)) go(l); else if (!l && live && /^(svc|ctr):/.test(id)) setDeep(id); }}>
+          {!got && pair && <Models key={`${who.join('|')}`} active={active} pair={pair} names={names} tag={who.join('|')} paper={paper} setPaper={setPaper} go={id => { const l = wide[0].lines.find(x => (x.a ?? x.b)!.link === id); if (l && can(l)) go(l); else if (!l && live && /^(svc|ctr):/.test(id)) dive(id, id, spoken(id)); }}>
             {over => <div className="under pairs">{tools()}<div className="scroll" ref={body}>{warn.map(t => <p key={t} className="note warn">{t}</p>)}{marks.length ? <Compared plainly list={wide} names={names} roots={[true, true]} only={only} words={words} go={go} can={can} onHover={over} /> : <p className="none">Theo lần quét thì hai máy chạy cùng những thứ như nhau. Mở từng chủ đề bên trái để so kỹ hơn.</p>}</div></div>}
           </Models>}
           {got && <div className="part pairs">
@@ -361,9 +366,9 @@ export function PairView({ active, stands, targets, last, wish, onOpen, onConnec
             <div className="scroll" ref={body}>
               {warn.map(t => <p key={t} className="note warn">{t}</p>)}
               {got.errors.map(t => <p key={t} className="note crit" role="alert">{t}</p>)}
-              {got.state === 'ok' ? <Guard on={got.list}>{!sum && !words.length && !got.list.some(blind) && <p className="lead">{got.list.every(g => !g.lines.length && !g.text?.length) ? 'Cả hai máy đều không có phần này.' : 'Hai máy giống nhau ở phần này.'}</p>}<Compared key={at + deep} list={got.list} names={names} without={deep ? undefined : topicOf(at)?.without} roots={[!!a!.it.src?.info?.root, !!b!.it.src?.info?.root]} only={only} words={words} go={go} can={can} /></Guard>
+              {got.state === 'ok' ? <Guard on={got.list}>{!sum && !words.length && !got.list.some(blind) && <p className="lead">{got.list.every(g => !g.lines.length && !g.text?.length) ? 'Cả hai máy đều không có phần này.' : 'Hai máy giống nhau ở phần này.'}</p>}<Compared key={at + deep?.id} list={got.list} names={names} without={deep ? undefined : topicOf(at)?.without} roots={[!!a!.it.src?.info?.root, !!b!.it.src?.info?.root]} only={only} words={words} go={go} can={can} /></Guard>
                 : got.state === 'far' ? <div className="note">Lần quét không giữ phần này. {h.filter(x => x && !x.it.src?.live).map(x => <button key={x!.it.id} className="link" onClick={() => onConnect(x!.it)}>Kết nối vào {x!.it.name}</button>).flatMap((x, i) => (i ? [' và ', x] : [x]))} để so.</div>
-                : got.state === 'bad' ? <div className="btns"><button onClick={() => void readBoth(spot!.ask!, true)}>Thử lại</button></div> : <Waiting what={`${title} trên cả hai máy`} />}
+                : got.state === 'bad' ? <div className="btns"><button onClick={() => void readBoth(spot!, true)}>Thử lại</button></div> : <Waiting what={`${title} trên cả hai máy`} />}
             </div>
           </div>}
         </>}
@@ -382,7 +387,7 @@ export function PairView({ active, stands, targets, last, wish, onOpen, onConnec
         <div className="ways">{sum + n.same > 0 && chips.filter(([id, , c]) => id === 'any' || (id === 'all' ? got && c > sum : c > 0 && c < sum)).map(([id, text, c]) => <button key={id} aria-pressed={only === id} onClick={() => setOnly(id)}>{text}<small>{c}</small></button>)}</div>
         <span className="hands">
         <input ref={box} type="search" value={query} placeholder="Lọc" aria-label="Lọc trong chủ đề này" onChange={e => setQuery(e.target.value)} />
-        {deep && SIDES.map(i => <button key={i} onClick={() => onOpen(h[i]!.it, deep)}>Xem ở {names[i]}</button>)}
+        {deep && SIDES.map(i => <button key={i} onClick={() => onOpen(h[i]!.it, (i && deep.other) || deep.id)}>Xem ở {names[i]}</button>)}
         {(live || h.some(x => x?.it.src?.live)) && <button disabled={reading} title={got?.at ? `Đọc lúc ${moment(got.at)}` : undefined} onClick={reread}>{reading ? 'Đang đọc...' : asked ? 'Đọc lại' : live ? 'Quét lại hai máy' : `Quét lại ${names[a?.it.src?.live ? 0 : 1]}`}</button>}
         <Menu end label={<Icon is="dots" />} name="Việc khác"><button onClick={() => void save('copy')}>Chép những chỗ khác nhau</button><button onClick={() => void save('file')}>Lưu ra file<small>Markdown</small></button>{!got && WEBGL && <><hr /><button onClick={() => setPaper(!paper)}>{paper ? 'Hiện hai mô hình 3D' : 'Ẩn hai mô hình 3D'}</button></>}</Menu>
         </span>

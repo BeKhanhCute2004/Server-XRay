@@ -55,12 +55,18 @@ function Doing({ d }: { d: Detail }) {
       <div className="btns">
         {edit && <button onClick={() => ops.edit(arg)}>Sửa file</button>}
         {d.acts?.map(a => <button key={a.verb} className={a.danger ? 'risky' : undefined} title={a.command} onClick={() => ops.press(d.id, a)}>{a.label}</button>)}
-        {enter && <button onClick={() => ops.shell({ inside: d.title })}>Vào trong container</button>}
+        {enter && <button onClick={() => ops.shell({ inside: arg })}>Vào trong container</button>}
         {folder && <button onClick={() => ops.shell({ folder })}>Terminal ở đây</button>}
       </div>
       {!ops.info.operate && <p className="hint">Đang Chỉ xem, bấm một nút thì app hỏi trước đã.</p>}
     </>
   );
+}
+
+/** The command line of a Java program can fill the whole panel, so only its beginning stands there. */
+function Long({ text }: { text: string }) {
+  const [all, setAll] = useState(false);
+  return text.length <= 220 ? <>{text}</> : <>{all ? text : `${text.slice(0, 150).trimEnd()}…`} <button onClick={() => setAll(!all)}>{all ? 'thu gọn' : 'hiện đủ'}</button></>;
 }
 
 /** The panel beside a place: what is wrong, what it is, and where it leads. */
@@ -69,7 +75,7 @@ export function PlaceSide({ d, src, go, can, again, follow, onShow }: { d: Detai
   // Waits for each answer before asking again, so a slow server is never asked twice at once.
   useEffect(() => { if (!auto || !again) return; const t = setTimeout(() => { if (!document.hidden) again(); }, 5000); return () => clearTimeout(t); }, [auto, d]); // eslint-disable-line
   const [kind, arg] = split(d.id), s = src.snapshot, path = ['dir', 'file', 'mnt'].includes(kind);
-  const past = path ? [...src.kept.keys()].filter(k => k.startsWith(`grep:${arg}\n`)) : [], search = path && arg !== '/' && !dead(d) && (src.live || past.length > 0), type = (kind === 'mnt' || dead(d)) && isShare(s.nodes.find(n => n.id === `mnt:${arg}`)) ? 'Ổ mạng' : path && dead(d) ? 'Đường dẫn' : PLACE[kind] ?? kind;
+  const past = path ? [...src.kept.keys()].filter(k => k.startsWith(`grep:${arg}\n`)) : [], search = path && arg !== '/' && !dead(d) && (src.live || past.length > 0), type = (kind === 'mnt' || dead(d)) && isShare(s.nodes.find(n => n.id === `mnt:${arg}`)) ? 'Ổ mạng' : path && dead(d) ? 'Đường dẫn' : kind === 'peer' && d.parts.some(p => p.id === 'behind') ? 'Service trong cụm' : PLACE[kind] ?? kind;
   const up = path && kind !== 'mnt' && arg !== '/' && arg !== inside(arg, s)?.top ? `dir:${arg.replace(/\/$/, '').replace(/\/[^/]*$/, '') || '/'}` : null;
   return (
     <section className="first">
@@ -85,7 +91,7 @@ export function PlaceSide({ d, src, go, can, again, follow, onShow }: { d: Detai
       <dl>{d.facts.map(f => (
         <div key={f.label + f.value} className={f.severity ?? ''}>
           <dt>{f.label}</dt>
-          <dd>{f.link && can(f.link) ? <button onClick={() => go(f.link!)}>{clean(f.value)}</button> : clean(f.value)}{f.at ? <>{moment(f.at)} <small>{f.at > d.taken_at + 90 ? `còn ${span(f.at - d.taken_at)}` : ago(f.at, d.taken_at)}</small></> : ''}</dd>
+          <dd>{f.link && can(f.link) ? <button onClick={() => go(f.link!)}>{clean(f.value)}</button> : <Long text={clean(f.value)} />}{f.at ? <>{moment(f.at)} <small>{f.at > d.taken_at + 90 ? `còn ${span(f.at - d.taken_at)}` : ago(f.at, d.taken_at)}</small></> : ''}</dd>
         </div>
       ))}</dl>
       {search && <>

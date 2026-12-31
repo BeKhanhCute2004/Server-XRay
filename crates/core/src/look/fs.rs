@@ -759,6 +759,16 @@ pub fn grep(s: &Secs, (path, text): (&str, &str), raw: bool, d: &mut Detail) {
 /// How bad a log line sounds.
 pub fn level(l: &str) -> Severity {
     let low = l.to_ascii_lowercase();
+    // Many programs say themselves how bad it is: "level":"info", level=warn, and Kubernetes with the first letter, as in E1231 12:48:20.
+    let own = ["\"level\":", "\"severity\":", "level=", "lvl="].iter().find_map(|k| low.split_once(k)).map(|x| x.1.trim_start_matches([' ', '"']));
+    let klog =
+        l.split(' ').find(|w| w.len() == 5 && w.starts_with(['I', 'W', 'E', 'F']) && w[1..].bytes().all(|b| b.is_ascii_digit())).map(|w| &w[..1]);
+    match own.and_then(|w| w.get(..3)).or(klog) {
+        Some("inf" | "deb" | "tra" | "not" | "I") => return FINE,
+        Some("war" | "W") => return Warn,
+        Some("err" | "fat" | "pan" | "cri" | "eme" | "ale" | "dpa" | "E" | "F") => return Crit,
+        _ => {}
+    }
     let word = |w: &str| {
         low.match_indices(w).any(|(i, _)| {
             let edge = |c: Option<char>| c.is_none_or(|c| !c.is_ascii_alphanumeric() && c != '_');
@@ -920,6 +930,17 @@ mod tests {
         assert_eq!(base64("aGkK\nAP8="), b"hi\n\0\xff");
         assert_eq!(level("sshd: error: x"), Crit);
         assert_eq!(level("mirrored terrors"), FINE);
+        for (l, want) in [
+            (r#"{"level":"info","msg":"client-cert-auth","error":""}"#, FINE),
+            (r#"{"level": "WARN","msg":"apply took too long"}"#, Warn),
+            (r#"time="2026-12-31T12:00:00Z" level=error msg="x""#, Crit),
+            (r#"2026-12-31T12:48:20+00:00 I1231 12:48:20.1 1 log.go:1] "Failed to do it, trying again""#, FINE),
+            (r#"2026-12-31T12:48:20+00:00 E1231 12:48:20.1 1 log.go:1] "Unhandled""#, Crit),
+            ("E1 failed", Crit),
+            ("level=", FINE),
+        ] {
+            assert_eq!(level(l), want, "{l}");
+        }
     }
 
     #[test]

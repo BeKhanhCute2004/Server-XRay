@@ -14,8 +14,8 @@ export type Door = { id: string; port: number; /** Its node in the scan of that 
 export type App = { id: string; node: string; label: string; kind: XNode['kind']; deep: number };
 export type Spot = {
   id: string;
-  /** A scanned machine, an address, many addresses of one network, or the internet on either side. */
-  kind: 'machine' | 'lone' | 'crowd' | 'in' | 'out';
+  /** A scanned machine, an address, many addresses of one network, a Service whose pods nobody has found yet, or the internet on either side. */
+  kind: 'machine' | 'lone' | 'crowd' | 'service' | 'in' | 'out';
   name: string; sub: string; m?: Machine; ips: string[]; severity: Severity; doors: Door[]; apps: App[];
 };
 /** From one machine to one port of another. `by` are the programs that call, `told` which side it was seen from. */
@@ -49,28 +49,43 @@ type Draft = { from: string; to: string; port: number; node?: string; by: Set<st
 
 export function fleet(machines: Machine[]): Fleet {
   const home = new Map<string, Machine[]>(), inner = new Map<string, [Machine, string][]>(), put = <V,>(m: Map<string, V[]>, k: string, v: V) => { const l = m.get(k); if (!l) m.set(k, [v]); else if (!l.includes(v)) l.push(v); };
-  const own = new Map<Machine, Set<string>>();
+  const own = new Map<Machine, Set<string>>(), bridges = new Map<string, Machine[]>();
   for (const m of machines) {
     // Only addresses of real cards: every Docker host has the same 172.17.0.1.
     const mine = new Set([...m.snapshot.host.nics.flatMap(n => n.addresses), ...m.at].filter(a => !nowhere(a)));
     own.set(m, mine);
     mine.forEach(a => put(home, a, m));
     for (const n of m.snapshot.nodes) if (n.kind === 'container') for (const a of (n.detail.ip ?? '').split(', ')) if (a) put(inner, a, [m, n.id]);
+    // The side of a bridge that faces its containers. What a node hands on to a pod of another node comes from there.
+    for (const a of new Set(m.snapshot.host.addresses)) if (!mine.has(a) && !nowhere(a)) put(bridges, a, m);
   }
+  const holds = (m: Machine, ip: string) => own.get(m)!.has(ip) || !!inner.get(ip)?.some(x => x[0] === m) || !!bridges.get(ip)?.includes(m);
   /** The machine behind an address: null when it is this one, undefined when nobody knows. */
   const find = (t: Talk, me: Machine): { m: Machine; node?: string } | null | undefined => {
     const all = home.get(t.ip) ?? [];
     if (all.includes(me)) return null;
     if (all.length === 1) return { m: all[0] };
     // The same private address in two places. The right one is the one that says the same from its side.
-    const sure = all.filter(m => talksOf(m.snapshot).some(x => x.out !== t.out && x.port === t.port && own.get(me)!.has(x.ip)));
+    const sure = all.filter(m => talksOf(m.snapshot).some(x => x.out !== t.out && x.port === t.port && holds(me, x.ip)));
     if (all.length) return sure.length === 1 ? { m: sure[0] } : undefined;
     const pod = inner.get(t.ip)?.filter(x => x[0] !== me) ?? [];
-    return pod.length === 1 ? { m: pod[0][0], node: pod[0][1] } : undefined;
+    // The containers of one pod share its address, and only one of them answers on this port.
+    if (pod.length > 1 && pod.every(x => x[0] === pod[0][0])) return { m: pod[0][0], node: (pod.find(x => talksOf(x[0].snapshot).some(y => !y.out && y.port === t.port && y.who === x[1])) ?? pod[0])[1] };
+    if (pod.length) return pod.length === 1 ? { m: pod[0][0], node: pod[0][1] } : undefined;
+    const gate = bridges.get(t.ip)?.filter(m => m !== me) ?? [];
+    return gate.length === 1 && !bridges.get(t.ip)!.includes(me) ? { m: gate[0] } : undefined;
+  };
+  /** A Service is no machine, its calls end up at a pod behind it: the one that says the same from its side, or the only one there is. */
+  const through = (t: Talk, me: Machine): { m: Machine; node?: string; t: Talk }[] => {
+    const all = (t.to ?? []).flatMap(x => { const i = x.lastIndexOf(':'), half = { ...t, ip: x.slice(0, i).replace(/^\[|\]$/g, ''), port: Number(x.slice(i + 1)) }, far = find(half, me); return far ? [{ ...far, t: half }] : []; });
+    const sure = all.flatMap(f => { const n = talksOf(f.m.snapshot).reduce((a, x) => a + (!x.out && x.port === f.t.port && holds(me, x.ip) && (!f.node || x.who === f.node) ? (x.open ?? 0) + (x.past ?? 0) : 0), 0); return n ? [{ ...f, n }] : []; });
+    // Told by several, each gets its own part of the calls.
+    if (sure.length) return sure.length === 1 ? sure : sure.map(f => ({ ...f, t: { ...f.t, open: Math.min(t.open ?? 0, f.n) } }));
+    return all.length === t.to?.length && new Set(all.map(f => f.m)).size === 1 ? all.slice(0, 1) : [];
   };
 
   // ---- Every talk becomes half a call; both halves meet when both machines are known
-  const drafts = new Map<string, Draft>(), strangers = new Map<string, { ips: Set<string>; called: boolean; n: number }>();
+  const drafts = new Map<string, Draft>(), strangers = new Map<string, { ips: Set<string>; called: boolean; n: number; via?: string }>();
   const note = (from: string, to: string, t: Talk, node: string | undefined, by: string | undefined) => {
     const k = `${from}>${to}|${t.port}`, d = drafts.get(k) ?? { from, to, port: t.port, by: new Set(), out: { open: 0, past: 0, stuck: 0 }, in: { open: 0, past: 0, stuck: 0 }, told: new Set() }, half = t.out ? d.out : d.in;
     drafts.set(k, d);
@@ -85,10 +100,17 @@ export function fleet(machines: Machine[]): Fleet {
     for (const t of talksOf(m.snapshot)) {
       // The visit of this very app is no news.
       if (nowhere(t.ip) || (!t.out && t.ip === m.snapshot.host.visitor && ssh(t))) continue;
-      const far = find(t, m), who = t.who && by.has(t.who) ? t.who : undefined;
+      const who = t.who && by.has(t.who) ? t.who : undefined, mine = who && `${me}|${who}`;
+      if (t.via) {
+        const ends = through(t, m);
+        for (const e of ends) note(me, `m:${e.m.key}`, e.t, e.node, mine);
+        if (!ends.length) { const it = stranger(`svc:${t.ip} ${t.via}`, t.ip, true, t.open ?? 0); strangers.get(it)!.via = t.via; note(me, it, t, undefined, mine); }
+        continue;
+      }
+      const far = find(t, m);
       if (far === null) continue;
       const it = far ? `m:${far.m.key}` : isPrivate(t.ip) ? stranger(`ip:${t.ip}`, t.ip, t.out, t.open ?? 0) : stranger(t.out ? 'out' : 'in', t.ip, t.out, t.open ?? 0);
-      if (t.out) note(me, it, t, far?.node, who && `${me}|${who}`); else note(it, me, t, who, far?.node && `${it}|${far.node}`);
+      if (t.out) note(me, it, t, far?.node, mine); else note(it, me, t, who, far?.node && `${it}|${far.node}`);
     }
   }
 
@@ -114,8 +136,8 @@ export function fleet(machines: Machine[]): Fleet {
   for (const [id, s] of strangers) {
     const at = seat(id), have = spots.get(at);
     if (have) { have.ips.push(...s.ips); continue; }
-    const kind = at === 'in' || at === 'out' ? at : at.startsWith('net:') ? 'crowd' : 'lone';
-    spots.set(at, { id: at, kind, name: '', sub: '', ips: [...s.ips], severity: 'ok', doors: [], apps: [] });
+    const kind = at === 'in' || at === 'out' ? at : at.startsWith('net:') ? 'crowd' : s.via ? 'service' : 'lone';
+    spots.set(at, { id: at, kind, name: s.via ?? '', sub: s.via ? 'Service trong cụm' : '', ips: [...s.ips], severity: 'ok', doors: [], apps: [] });
   }
   for (const s of spots.values()) {
     const n = new Set(s.ips).size;

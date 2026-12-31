@@ -33,7 +33,7 @@ import { build, stress } from './world';
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Parts of a scene that open the tab holding the same data. */
-const ALIAS: Record<string, string> = { core: 'cores', use: 'uses', gate: 'conns', tower: 'conns', card: 'raw', platter: 'parts' };
+const ALIAS: Record<string, string> = { core: 'cores', use: 'uses', gate: 'conns', tower: 'conns', card: 'raw', platter: 'parts', pod: 'all', behind: 'behind' };
 
 /** What each chapter is about, for the drawing, where everything is on one sheet. */
 const ZONE: Record<Chapter, string[]> = { all: [], net: ['peer', 'port'], app: ['service', 'container', 'process'], hw: [], disk: ['volume', 'mount'] };
@@ -80,7 +80,7 @@ export default function App({ own, active, first, onChange, onInfo, onOpen, orde
   const [kind, arg] = split(place ?? '');
 
   const toastTimer = useRef(0);
-  const say = useCallback((t: string) => { setToast(t); clearTimeout(toastTimer.current); toastTimer.current = window.setTimeout(() => setToast(''), 6000); }, []);
+  const say = useCallback((t: string) => { setToast(t); clearTimeout(toastTimer.current); toastTimer.current = window.setTimeout(() => setToast(''), Math.max(6000, t.length * 55)); }, []);
   useEffect(() => { if (first.said) say(first.said); return () => clearTimeout(toastTimer.current); }, [first, say]);
 
   // ---- Now and then
@@ -292,8 +292,13 @@ export default function App({ own, active, first, onChange, onInfo, onOpen, orde
     if (id.startsWith('diff:')) return cmp.v ? `So với ${moment(cmp.v.taken).slice(0, 16)}` : 'So sánh';
     const [k, a] = split(id), before = split(trail[i - 1] ?? '')[1];
     // Going down a tree, only the new part of the path is worth repeating.
-    return (k === 'dir' || k === 'file') && before.startsWith('/') && a.startsWith(before === '/' ? '/' : `${before}/`) ? clean(a.slice(before === '/' ? 1 : before.length + 1)) : nameOf(id, s);
+    if ((k === 'dir' || k === 'file') && before.startsWith('/') && a.startsWith(before === '/' ? '/' : `${before}/`)) return clean(a.slice(before === '/' ? 1 : before.length + 1));
+    const name = nameOf(id, s);
+    // Of a long path it is the end that says what this is.
+    return name.startsWith('/') && name.length > 32 ? name.slice(name.lastIndexOf('/') + 1) : name;
   };
+  // A long way in: the last steps are what a person goes back to, the first ones wait behind "…".
+  const far = trail.length > 3 ? trail.length - 2 : 0;
   const tip = hovered && (world.tips.get(hovered) ?? (hovered[0] === '#' ? CHAPTERS.find(c => c.id === hovered.slice(1))?.name : undefined));
   const present = folder && d ? LEGEND.map(l => ({ ...l, n: entries?.filter(r => l.tags.includes(r.tag ?? '')).length ?? 0 })).filter(l => l.n) : [];
   const measure = part?.id === 'sizes' ? { look: size, id: sizeId, text: 'Đo dung lượng từng thư mục phải đi qua mọi file bên dưới.' } : { look: big, id: bigId, text: 'Tìm file nặng phải đi qua mọi file bên dưới.' };
@@ -308,7 +313,8 @@ export default function App({ own, active, first, onChange, onInfo, onOpen, orde
           <div className="trail" aria-label="Đang ở đâu">
             <button className="up" onClick={() => up(trail.length - 1)} aria-label="Quay lại một bước" title="Quay lại một bước (Esc)"><Icon is="back" /></button>
             <button onClick={() => up(0)}>{h.hostname}</button>
-            {trail.map((id, i) => <span key={id}><i aria-hidden>/</i>{i === trail.length - 1 ? <b>{crumb(id, i)}</b> : <button onClick={() => up(i + 1)}>{crumb(id, i)}</button>}</span>)}
+            {far > 0 && <span><i aria-hidden>/</i><button className="dots" onClick={() => up(far)} aria-label={`Về ${crumb(trail[far - 1], far - 1)}`} title={trail.slice(0, far).map(crumb).join(' / ')}>…</button></span>}
+            {trail.map((id, i) => i >= far && <span key={id}><i aria-hidden>/</i>{i === trail.length - 1 ? <b title={nameOf(id, s)}>{crumb(id, i)}</b> : <button onClick={() => up(i + 1)}>{crumb(id, i)}</button>}</span>)}
           </div>
         ) : <h1>{heavy ? 'Cảnh thử tải' : h.hostname}</h1>}
         <span className="tags">{info && <Tags production={info.production} root={info.root} />}{!src.live && !heavy && <em className="tag">{src.sample ? 'máy ảo mẫu' : `lưu lúc ${moment(now)}`}</em>}</span>

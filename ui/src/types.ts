@@ -17,7 +17,8 @@ export type Host = {
 export type FileMark = { mtime: number; size: number; mode: string; owner: string; sum: number | null };
 export type Marks = { files: Record<string, FileMark>; users: Record<string, string>; groups: Record<string, string[]> };
 /** Talks with one far address about one port, the one that answers. `out`: this machine called. */
-export type Talk = { ip: string; port: number; out: boolean; /** The program that called, or what was called here. */ who?: string; open?: number; /** Ended within the last minute. */ past?: number; /** Asked for, and nobody answers. */ stuck?: number };
+export type Talk = { ip: string; port: number; out: boolean; /** The program that called, or what was called here. */ who?: string; open?: number; /** Ended within the last minute. */ past?: number; /** Asked for, and nobody answers. */ stuck?: number;
+  /** The address is that of a Service of Kubernetes, "shop/cache", and leads to one of these: "10.244.2.3:6379". */ via?: string; to?: string[] };
 export type Snapshot = {
   schema: number; taken_at: number; host: Host; groups: Record<string, string>; reasons?: Record<string, string>; nodes: XNode[]; edges: XEdge[]; talks?: Talk[];
   health: { score: number; findings: Finding[]; not_assessed: string[] }; marks?: Marks;

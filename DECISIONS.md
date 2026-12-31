@@ -170,3 +170,21 @@ Khi chương trình không nhận kết nối nữa, kernel giữ người gọi
 - Bên nào không đọc được thì ghi là chưa đọc được, không tính là khác. Bí mật bị che ở cả hai bên thì nói là không so được, không nói là giống.
 - File so bằng `sha256sum` chạy trên server, không tải nội dung về. Chỉ khi mở một file mới đọc nội dung của nó. Thư mục chỉ một máy có thì hiện một dòng kèm số mục bên trong.
 - Server chưa mở vẫn so được theo lần quét cũ, phần nào lần quét không giữ thì mời nối vào ngay tại đó.
+
+## Kubernetes: đọc từ chính node, không cần quyền của cụm
+Người trực thường có root trên node hơn là có file cấu hình của cụm, và lúc API server chết thì `kubectl` cũng im theo. Nên app hỏi thẳng bộ chạy container (`crictl`), thư mục `/proc` và các luật NAT mà kube-proxy đã viết cho kernel. Có `kubectl` và chìa khóa dùng được thì mới đọc thêm cả cụm: node, workload, Service, sự kiện.
+- Chìa khóa thử theo thứ tự: của chính tài khoản đang dùng, của cụm (`admin.conf`, k3s, rke2), rồi tới chìa của kubelet, thứ này chỉ thấy được node của nó và pod trên đó. Màn cụm ghi rõ đang hỏi bằng chìa nào. `kubectl` được dặn không ghi bộ nhớ tạm ra đĩa.
+- Tên hiện ra là tên người ta đặt: `web`, không phải `web-6b69889bd8-fwx88`. Phần đuôi do Kubernetes tự đặt không bao giờ có nguyên âm, nên phân biệt được với tên thật. Tên đầy đủ vẫn nằm trong khung đọc và ô tìm nhận cả `namespace/pod` lẫn `pod/tên` như `kubectl` in ra.
+- NodePort và địa chỉ Service không có chương trình nào nghe, `ss` không thấy gì. App đọc luật NAT rồi nói thẳng port đó của Service nào và những pod nào nhận ở phía sau. Service không có pod nào thì báo ngay từ lần quét.
+- Cuộc gọi tới địa chỉ Service được đi theo tới đúng pod nhận nó, kể cả khi pod nằm ở node khác đang mở.
+- Không đọc được kube-proxy chạy kiểu IPVS và Cilium dùng eBPF, vì hai kiểu đó không để lại luật NAT.
+
+## Restart trong Kubernetes là dừng container đó, kubelet tự dựng lại
+`crictl stop -t 30`, cho chương trình 30 giây để dọn dẹp; không ghi `-t` thì crictl giết luôn. Pod không đổi chỗ, không đổi tên, và làm được cả khi API server chết. App chỉ dừng đúng container đang nhìn thấy: nếu nó vừa bị thay bằng cái khác thì không đụng gì. Kubelet chờ lâu dần giữa hai lần dựng lại, nên chưa thấy cái mới sau 15 giây thì nói đúng như vậy chứ không báo hỏng.
+
+## Pod bị thay không phải là pod bị mất
+Cập nhật phiên bản hay xóa pod thì Kubernetes dựng pod mới với tên khác. So hai lần quét theo tên sẽ ra "mất 3 container, thêm 3 container, port đổi chủ", toàn báo động giả. App ghép pod cũ với pod thay nó (cùng namespace, cùng workload) rồi mới so: "web được thay bằng pod mới", "đổi image", "được tạo lại".
+
+## So hai node: pod nào nằm đâu là chuyện của bộ xếp lịch
+Pod của Deployment nằm ở node này mà không nằm ở node kia không phải là khác cấu hình, nên không tính là chỗ khác nhau. DaemonSet và pod tĩnh thì tính, vì đáng ra phải có mặt. Chủ đề Kubernetes so phiên bản, cấu hình kubelet, nhãn và taint, mạng của pod, image cùng tên nhưng khác nội dung.
+Một máy tự ghi tên hay địa chỉ của chính nó vào cấu hình (`--hostname-override`, `advertise-address`) cũng không phải là khác nhau, áp dụng cho mọi chủ đề.

@@ -1,10 +1,12 @@
 //! A closer look at one thing: a folder, a file, a process, a container, a port...
 //! `plan` writes the read-only script for it, `read` turns the answer into a [`Detail`].
 
+mod cluster;
 mod cmp;
 mod fs;
 mod host;
 mod net;
+mod pod;
 mod rights;
 mod run;
 pub use cmp::TOPICS;
@@ -199,6 +201,12 @@ pub(crate) fn named(kind: &str, arg: &str) -> bool {
     };
     match kind {
         "svc" => word("@._:\\-"),
+        // NAMESPACE/POD/CONTAINER, where a pod that has no container yet ends in the second stroke
+        "ctr" if arg.contains('/') => {
+            let f: Vec<&str> = arg.split('/').collect();
+            let ok = |x: &str| x.len() < 254 && !x.starts_with(['-', '.']) && x.chars().all(|c| c.is_ascii_alphanumeric() || "_.-".contains(c));
+            f.len() == 3 && f.iter().all(|x| ok(x)) && !f[0].is_empty() && !f[1].is_empty()
+        }
         "ctr" => word("_.-"),
         "nic" => word("_.@:-") && !arg.contains(".."),
         "disk" => word("_-!"),
@@ -222,6 +230,17 @@ pub(crate) fn script<S: AsRef<str>>(vars: &[(&str, S)], parts: &[&str]) -> Vec<u
 }
 
 const HEAD: &str = concat!(include_str!("../ps.sh"), include_str!("../shares.sh"), include_str!("../socks.sh"), include_str!("head.sh"));
+
+/// Finds out how to get inside the container of a pod, NAMESPACE/POD/CONTAINER.
+pub fn way_in(name: &str, nonce: &str) -> Option<Vec<u8>> {
+    named("ctr", name).then(|| script(&[("N", nonce), ("A", name)], &[include_str!("../kube.sh"), include_str!("into.sh")]))
+}
+/// The command that asks the container runtime, and the id of the container that runs there right now. Nothing without the right to ask.
+pub fn way_in_read(nonce: &str, out: &[u8]) -> Option<(String, String)> {
+    let s = Secs::new(&decode(out), nonce);
+    let (tool, id) = (s.line("cri").to_string(), s.line("id").to_string());
+    (crate::act::runtimes().any(|r| r == tool) && id.len() > 12 && id.bytes().all(|b| b.is_ascii_hexdigit())).then_some((tool, id))
+}
 
 /// These walk through many files, so they give way to everything else that runs on the server. The others are over in a moment and would only
 /// starve at the back of the queue, just when a busy server is the reason to look.
@@ -251,16 +270,18 @@ fn body(kind: &str) -> Option<&'static str> {
         "mnt" => include_str!("mnt.sh"),
         "pid" => include_str!("pid.sh"),
         "svc" => include_str!("svc.sh"),
-        "ctr" => include_str!("ctr.sh"),
-        "port" => include_str!("port.sh"),
+        "ctr" => concat!(include_str!("cg.sh"), include_str!("ctr.sh")),
+        "pod" => concat!(include_str!("../kube.sh"), include_str!("cg.sh"), include_str!("pod.sh")),
+        "kube" => concat!(include_str!("../kube.sh"), include_str!("cluster.sh")),
+        "port" => concat!(include_str!("../kube.sh"), include_str!("port.sh")),
         "nic" => include_str!("nic.sh"),
         "net" => include_str!("net.sh"),
-        "peer" => concat!(include_str!("came.sh"), include_str!("peer.sh")),
+        "peer" => concat!(include_str!("../kube.sh"), include_str!("came.sh"), include_str!("peer.sh")),
         "disk" => include_str!("disk.sh"),
         "cpu" => include_str!("cpu.sh"),
         "mem" => include_str!("mem.sh"),
         "os" => concat!(include_str!("came.sh"), include_str!("os.sh")),
-        "cmp" => include_str!("cmp.sh"),
+        "cmp" => concat!(include_str!("../kube.sh"), include_str!("cmp.sh")),
         "tree" => include_str!("tree.sh"),
         _ => return None,
     })
@@ -269,7 +290,9 @@ fn body(kind: &str) -> Option<&'static str> {
 /// The exact bytes to send to `sh -s`, or why this request makes no sense.
 pub fn plan(ask: &Ask, nonce: &str) -> Result<Vec<u8>, String> {
     let (kind, arg) = ask.split();
-    let script = body(kind).ok_or_else(|| format!("không có loại '{kind}'"))?;
+    // Whatever the container of a pod is asked goes through the runtime of the node, and knows nothing of Docker.
+    let script = body(if kind == "ctr" && arg.contains('/') { "pod" } else { kind }).filter(|_| kind != "pod");
+    let script = script.ok_or_else(|| format!("không có loại '{kind}'"))?;
     let mut vars: Vec<(&str, String)> = vec![("N", nonce.into())];
     let mut arg = arg;
     // Too wide to go through file by file, or no real files at all
@@ -349,7 +372,9 @@ pub fn read(ask: &Ask, nonce: &str, out: &[u8], took_ms: u64) -> Detail {
         "mnt" => fs::mnt(&s, arg, &mut d),
         "pid" => run::pid(&s, arg, &mut d),
         "svc" => run::svc(&s, arg, &mut d),
+        "ctr" if arg.contains('/') => pod::pod(&s, arg, &mut d),
         "ctr" => run::ctr(&s, arg, &mut d),
+        "kube" => cluster::cluster(&s, &mut d),
         "port" => net::port(&s, arg, &mut d),
         "nic" => net::nic(&s, arg, &mut d),
         "net" => net::net(&s, &mut d),
@@ -535,11 +560,11 @@ impl Detail {
         self.notes.sort_by_key(|n| std::cmp::Reverse(n.severity));
     }
     /// Control groups name a container by its id. Puts the name people know in its place.
-    pub fn name_containers(&mut self, names: &HashMap<String, String>) {
+    pub fn name_containers(&mut self, names: &HashMap<String, (String, String)>) {
         let fix = |l: &mut Option<String>, text: &mut String| {
             let Some(id) = l.as_deref().and_then(|l| l.strip_prefix("ctr:")).map(String::from) else { return };
-            if let Some(n) = names.get(&id) {
-                *text = text.replace(&format!("container {id}"), n);
+            if let Some((n, name)) = names.get(&id) {
+                *text = text.replace(&format!("container {id}"), name);
                 *l = Some(format!("ctr:{n}"));
             }
         };
@@ -547,14 +572,25 @@ impl Detail {
             fix(&mut f.link, &mut f.value)
         }
         for n in &mut self.notes {
-            for (id, name) in names {
+            for (id, (_, name)) in names {
                 n.text = n.text.replace(&format!("container {id}"), name)
             }
         }
         for r in self.parts.iter_mut().filter_map(|p| p.table.as_mut()).flat_map(|t| &mut t.rows) {
             let mut link = r.link.take();
+            // "@10.244.0.12" is whoever has this address. Without a container of this server there it is another machine.
+            if let Some(ip) = link.as_deref().and_then(|l| l.strip_prefix("ctr:@")).map(String::from) {
+                if let (Some((_, name)), Some(c)) = (names.get(&format!("@{ip}")), r.cells.get_mut(1)) {
+                    *c = name.clone();
+                } else {
+                    link = Some(format!("peer:{ip}"));
+                    if let Some(c) = r.cells.get_mut(1).filter(|_| names.keys().any(|k| k.starts_with('@'))) {
+                        *c = "ở máy khác".into();
+                    }
+                }
+            }
             for c in &mut r.cells {
-                for (id, name) in names {
+                for (id, (_, name)) in names {
                     if c.contains(id.as_str()) {
                         *c = c.replace(&format!("container {id}"), name)
                     }
@@ -673,7 +709,7 @@ fn days(y: i64, m: i64, d: i64) -> i64 {
 }
 
 /// "2026-12-29T08:36:57+07:00", or +0700, at the start of a log line.
-fn iso(l: &str) -> Option<i64> {
+pub(crate) fn iso(l: &str) -> Option<i64> {
     let n = |a: usize, b: usize| l.get(a..b)?.parse::<i64>().ok();
     if l.as_bytes().get(10) != Some(&b'T') {
         return None;
@@ -713,7 +749,7 @@ pub fn stamp(at: i64, zone: i64) -> String {
 }
 
 /// "Jan  7 08:28:35 2027 GMT", as certificates write it.
-fn gmt(s: &str) -> Option<i64> {
+pub(crate) fn gmt(s: &str) -> Option<i64> {
     let f: Vec<&str> = s.split_whitespace().collect();
     let m =
         ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].iter().position(|m| Some(m) == f.first())? as i64 + 1;

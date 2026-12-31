@@ -1,0 +1,1751 @@
+
+@@xyz who
+0
+1798724071 +0000
+28414
+
+@@xyz end who 0
+
+@@xyz cri
+crictl
+
+@@xyz end cri 0
+
+@@xyz all
+pods|6656fe1e6e3428aebc564e5bc565dbce0fc16f2443cdff53d9e5089795f03cbb|SANDBOX_READY|1798720252|0||shop|api-7d68cdf879-7pvth|api-7d68cdf879-7pvth|
+ps|0f1ec3982c401806bbf133248b82c785e8a04b32bd78144db6e30e87d1e24e58|CONTAINER_EXITED|1798723796|16|6656fe1e6e3428aebc564e5bc565dbce0fc16f2443cdff53d9e5089795f03cbb|shop|api-7d68cdf879-7pvth|api|sha256:bf8527eb54c3680e728d5b4b383a8ba730d72dae7236fbc8dff97ed6b224a731
+
+@@xyz end all 0
+
+@@xyz id
+0f1ec3982c401806bbf133248b82c785e8a04b32bd78144db6e30e87d1e24e58
+
+@@xyz end id 0
+
+@@xyz inspect
+{
+  "info": {
+    "config": {
+      "annotations": {
+        "io.kubernetes.container.hash": "91357fb5",
+        "io.kubernetes.container.restartCount": "16",
+        "io.kubernetes.container.terminationMessagePath": "/dev/termination-log",
+        "io.kubernetes.container.terminationMessagePolicy": "File",
+        "io.kubernetes.pod.terminationGracePeriod": "30"
+      },
+      "command": [
+        "sh",
+        "-c",
+        "echo 'api 2.14 starting'; sleep 4; echo 'FATAL: password authentication failed for user \"shop\"' \u003e\u00262; exit 1"
+      ],
+      "envs": [
+        {
+          "key": "CACHE_PORT_6379_TCP_PORT",
+          "value": "6379"
+        },
+        {
+          "key": "PAY_PORT_8000_TCP_ADDR",
+          "value": "10.104.240.96"
+        },
+        {
+          "key": "WEB_SERVICE_HOST",
+          "value": "10.102.4.124"
+        },
+        {
+          "key": "WEB_SERVICE_PORT",
+          "value": "80"
+        },
+        {
+          "key": "WEB_SERVICE_PORT_HTTP",
+          "value": "80"
+        },
+        {
+          "key": "WEB_PORT",
+          "value": "tcp://10.102.4.124:80"
+        },
+        {
+          "key": "KUBERNETES_PORT_443_TCP",
+          "value": "tcp://10.96.0.1:443"
+        },
+        {
+          "key": "WEB_PORT_80_TCP_PORT",
+          "value": "80"
+        },
+        {
+          "key": "KUBERNETES_PORT_443_TCP_PORT",
+          "value": "443"
+        },
+        {
+          "key": "PAY_PORT_8000_TCP_PORT",
+          "value": "8000"
+        },
+        {
+          "key": "PAY_SERVICE_HOST",
+          "value": "10.104.240.96"
+        },
+        {
+          "key": "PAY_PORT_8000_TCP_PROTO",
+          "value": "tcp"
+        },
+        {
+          "key": "KUBERNETES_PORT_443_TCP_PROTO",
+          "value": "tcp"
+        },
+        {
+          "key": "KUBERNETES_SERVICE_PORT",
+          "value": "443"
+        },
+        {
+          "key": "KUBERNETES_SERVICE_PORT_HTTPS",
+          "value": "443"
+        },
+        {
+          "key": "KUBERNETES_PORT_443_TCP_ADDR",
+          "value": "10.96.0.1"
+        },
+        {
+          "key": "CACHE_PORT_6379_TCP_PROTO",
+          "value": "tcp"
+        },
+        {
+          "key": "WEB_PORT_80_TCP",
+          "value": "tcp://10.102.4.124:80"
+        },
+        {
+          "key": "KUBERNETES_PORT",
+          "value": "tcp://10.96.0.1:443"
+        },
+        {
+          "key": "CACHE_SERVICE_HOST",
+          "value": "10.102.36.87"
+        },
+        {
+          "key": "KUBERNETES_SERVICE_HOST",
+          "value": "10.96.0.1"
+        },
+        {
+          "key": "CACHE_PORT_6379_TCP",
+          "value": "tcp://10.102.36.87:6379"
+        },
+        {
+          "key": "PAY_PORT",
+          "value": "tcp://10.104.240.96:8000"
+        },
+        {
+          "key": "PAY_PORT_8000_TCP",
+          "value": "tcp://10.104.240.96:8000"
+        },
+        {
+          "key": "CACHE_SERVICE_PORT",
+          "value": "6379"
+        },
+        {
+          "key": "CACHE_PORT",
+          "value": "tcp://10.102.36.87:6379"
+        },
+        {
+          "key": "CACHE_PORT_6379_TCP_ADDR",
+          "value": "10.102.36.87"
+        },
+        {
+          "key": "PAY_SERVICE_PORT",
+          "value": "8000"
+        },
+        {
+          "key": "WEB_PORT_80_TCP_PROTO",
+          "value": "tcp"
+        },
+        {
+          "key": "WEB_PORT_80_TCP_ADDR",
+          "value": "10.102.4.124"
+        }
+      ],
+      "image": {
+        "image": "sha256:bf8527eb54c3680e728d5b4b383a8ba730d72dae7236fbc8dff97ed6b224a731",
+        "user_specified_image": "alpine:3.20"
+      },
+      "labels": {
+        "io.kubernetes.container.name": "api",
+        "io.kubernetes.pod.name": "api-7d68cdf879-7pvth",
+        "io.kubernetes.pod.namespace": "shop",
+        "io.kubernetes.pod.uid": "db801e32-4087-440b-b2b1-3b5e3c6182f0"
+      },
+      "linux": {
+        "resources": {
+          "cpu_period": 100000,
+          "cpu_shares": 2,
+          "hugepage_limits": [
+            {
+              "page_size": "2MB"
+            },
+            {
+              "page_size": "1GB"
+            }
+          ],
+          "oom_score_adj": 1000
+        },
+        "security_context": {
+          "masked_paths": [
+            "/proc/asound",
+            "/proc/acpi",
+            "/proc/interrupts",
+            "/proc/kcore",
+            "/proc/keys",
+            "/proc/latency_stats",
+            "/proc/timer_list",
+            "/proc/timer_stats",
+            "/proc/sched_debug",
+            "/proc/scsi",
+            "/sys/firmware",
+            "/sys/devices/virtual/powercap"
+          ],
+          "namespace_options": {
+            "pid": 1,
+            "userns_options": {
+              "mode": 2
+            }
+          },
+          "readonly_paths": [
+            "/proc/bus",
+            "/proc/fs",
+            "/proc/irq",
+            "/proc/sys",
+            "/proc/sysrq-trigger"
+          ],
+          "run_as_user": {},
+          "seccomp": {
+            "profile_type": 1
+          }
+        }
+      },
+      "log_path": "api/16.log",
+      "metadata": {
+        "attempt": 16,
+        "name": "api"
+      },
+      "mounts": [
+        {
+          "container_path": "/var/run/secrets/kubernetes.io/serviceaccount",
+          "host_path": "/var/lib/kubelet/pods/db801e32-4087-440b-b2b1-3b5e3c6182f0/volumes/kubernetes.io~projected/kube-api-access-hl2qz",
+          "readonly": true
+        },
+        {
+          "container_path": "/etc/hosts",
+          "host_path": "/var/lib/kubelet/pods/db801e32-4087-440b-b2b1-3b5e3c6182f0/etc-hosts"
+        },
+        {
+          "container_path": "/dev/termination-log",
+          "host_path": "/var/lib/kubelet/pods/db801e32-4087-440b-b2b1-3b5e3c6182f0/containers/api/24238a76"
+        }
+      ]
+    },
+    "pid": 0,
+    "removing": false,
+    "runtimeOptions": {
+      "systemd_cgroup": true
+    },
+    "runtimeSpec": {
+      "annotations": {
+        "io.kubernetes.cri.container-name": "api",
+        "io.kubernetes.cri.container-type": "container",
+        "io.kubernetes.cri.image-name": "alpine:3.20",
+        "io.kubernetes.cri.sandbox-id": "6656fe1e6e3428aebc564e5bc565dbce0fc16f2443cdff53d9e5089795f03cbb",
+        "io.kubernetes.cri.sandbox-name": "api-7d68cdf879-7pvth",
+        "io.kubernetes.cri.sandbox-namespace": "shop",
+        "io.kubernetes.cri.sandbox-uid": "db801e32-4087-440b-b2b1-3b5e3c6182f0"
+      },
+      "hooks": {
+        "createContainer": [
+          {
+            "path": "/kind/bin/mount-product-files.sh"
+          }
+        ]
+      },
+      "linux": {
+        "cgroupsPath": "kubepods-besteffort-poddb801e32_4087_440b_b2b1_3b5e3c6182f0.slice:cri-containerd:0f1ec3982c401806bbf133248b82c785e8a04b32bd78144db6e30e87d1e24e58",
+        "maskedPaths": [
+          "/proc/asound",
+          "/proc/acpi",
+          "/proc/interrupts",
+          "/proc/kcore",
+          "/proc/keys",
+          "/proc/latency_stats",
+          "/proc/timer_list",
+          "/proc/timer_stats",
+          "/proc/sched_debug",
+          "/proc/scsi",
+          "/sys/firmware",
+          "/sys/devices/virtual/powercap"
+        ],
+        "namespaces": [
+          {
+            "type": "pid"
+          },
+          {
+            "path": "/proc/3021/ns/ipc",
+            "type": "ipc"
+          },
+          {
+            "path": "/proc/3021/ns/uts",
+            "type": "uts"
+          },
+          {
+            "type": "mount"
+          },
+          {
+            "path": "/proc/3021/ns/net",
+            "type": "network"
+          }
+        ],
+        "readonlyPaths": [
+          "/proc/bus",
+          "/proc/fs",
+          "/proc/irq",
+          "/proc/sys",
+          "/proc/sysrq-trigger"
+        ],
+        "resources": {
+          "cpu": {
+            "period": 100000,
+            "shares": 2
+          },
+          "devices": [
+            {
+              "access": "rwm",
+              "allow": false
+            }
+          ],
+          "memory": {}
+        }
+      },
+      "mounts": [
+        {
+          "destination": "/proc",
+          "options": [
+            "nosuid",
+            "noexec",
+            "nodev"
+          ],
+          "source": "proc",
+          "type": "proc"
+        },
+        {
+          "destination": "/dev",
+          "options": [
+            "nosuid",
+            "strictatime",
+            "mode=755",
+            "size=65536k"
+          ],
+          "source": "tmpfs",
+          "type": "tmpfs"
+        },
+        {
+          "destination": "/dev/pts",
+          "options": [
+            "nosuid",
+            "noexec",
+            "newinstance",
+            "ptmxmode=0666",
+            "mode=0620",
+            "gid=5"
+          ],
+          "source": "devpts",
+          "type": "devpts"
+        },
+        {
+          "destination": "/dev/mqueue",
+          "options": [
+            "nosuid",
+            "noexec",
+            "nodev"
+          ],
+          "source": "mqueue",
+          "type": "mqueue"
+        },
+        {
+          "destination": "/sys",
+          "options": [
+            "nosuid",
+            "noexec",
+            "nodev",
+            "ro"
+          ],
+          "source": "sysfs",
+          "type": "sysfs"
+        },
+        {
+          "destination": "/sys/fs/cgroup",
+          "options": [
+            "nosuid",
+            "noexec",
+            "nodev",
+            "relatime",
+            "ro"
+          ],
+          "source": "cgroup",
+          "type": "cgroup"
+        },
+        {
+          "destination": "/etc/hosts",
+          "options": [
+            "rbind",
+            "rprivate",
+            "rw"
+          ],
+          "source": "/var/lib/kubelet/pods/db801e32-4087-440b-b2b1-3b5e3c6182f0/etc-hosts",
+          "type": "bind"
+        },
+        {
+          "destination": "/dev/termination-log",
+          "options": [
+            "rbind",
+            "rprivate",
+            "rw"
+          ],
+          "source": "/var/lib/kubelet/pods/db801e32-4087-440b-b2b1-3b5e3c6182f0/containers/api/24238a76",
+          "type": "bind"
+        },
+        {
+          "destination": "/etc/hostname",
+          "options": [
+            "rbind",
+            "rprivate",
+            "rw"
+          ],
+          "source": "/var/lib/containerd/io.containerd.grpc.v1.cri/sandboxes/6656fe1e6e3428aebc564e5bc565dbce0fc16f2443cdff53d9e5089795f03cbb/hostname",
+          "type": "bind"
+        },
+        {
+          "destination": "/etc/resolv.conf",
+          "options": [
+            "rbind",
+            "rprivate",
+            "rw"
+          ],
+          "source": "/var/lib/containerd/io.containerd.grpc.v1.cri/sandboxes/6656fe1e6e3428aebc564e5bc565dbce0fc16f2443cdff53d9e5089795f03cbb/resolv.conf",
+          "type": "bind"
+        },
+        {
+          "destination": "/dev/shm",
+          "options": [
+            "rbind",
+            "rprivate",
+            "rw"
+          ],
+          "source": "/run/containerd/io.containerd.grpc.v1.cri/sandboxes/6656fe1e6e3428aebc564e5bc565dbce0fc16f2443cdff53d9e5089795f03cbb/shm",
+          "type": "bind"
+        },
+        {
+          "destination": "/var/run/secrets/kubernetes.io/serviceaccount",
+          "options": [
+            "rbind",
+            "rprivate",
+            "ro"
+          ],
+          "source": "/var/lib/kubelet/pods/db801e32-4087-440b-b2b1-3b5e3c6182f0/volumes/kubernetes.io~projected/kube-api-access-hl2qz",
+          "type": "bind"
+        }
+      ],
+      "ociVersion": "1.2.1",
+      "process": {
+        "args": [
+          "sh",
+          "-c",
+          "echo 'api 2.14 starting'; sleep 4; echo 'FATAL: password authentication failed for user \"shop\"' \u003e\u00262; exit 1"
+        ],
+        "capabilities": {
+          "bounding": [
+            "CAP_CHOWN",
+            "CAP_DAC_OVERRIDE",
+            "CAP_FSETID",
+            "CAP_FOWNER",
+            "CAP_MKNOD",
+            "CAP_NET_RAW",
+            "CAP_SETGID",
+            "CAP_SETUID",
+            "CAP_SETFCAP",
+            "CAP_SETPCAP",
+            "CAP_NET_BIND_SERVICE",
+            "CAP_SYS_CHROOT",
+            "CAP_KILL",
+            "CAP_AUDIT_WRITE"
+          ],
+          "effective": [
+            "CAP_CHOWN",
+            "CAP_DAC_OVERRIDE",
+            "CAP_FSETID",
+            "CAP_FOWNER",
+            "CAP_MKNOD",
+            "CAP_NET_RAW",
+            "CAP_SETGID",
+            "CAP_SETUID",
+            "CAP_SETFCAP",
+            "CAP_SETPCAP",
+            "CAP_NET_BIND_SERVICE",
+            "CAP_SYS_CHROOT",
+            "CAP_KILL",
+            "CAP_AUDIT_WRITE"
+          ],
+          "permitted": [
+            "CAP_CHOWN",
+            "CAP_DAC_OVERRIDE",
+            "CAP_FSETID",
+            "CAP_FOWNER",
+            "CAP_MKNOD",
+            "CAP_NET_RAW",
+            "CAP_SETGID",
+            "CAP_SETUID",
+            "CAP_SETFCAP",
+            "CAP_SETPCAP",
+            "CAP_NET_BIND_SERVICE",
+            "CAP_SYS_CHROOT",
+            "CAP_KILL",
+            "CAP_AUDIT_WRITE"
+          ]
+        },
+        "cwd": "/",
+        "env": [
+          "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+          "HOSTNAME=api-7d68cdf879-7pvth",
+          "CACHE_PORT_6379_TCP_PORT=6379",
+          "PAY_PORT_8000_TCP_ADDR=10.104.240.96",
+          "WEB_SERVICE_HOST=10.102.4.124",
+          "WEB_SERVICE_PORT=80",
+          "WEB_SERVICE_PORT_HTTP=80",
+          "WEB_PORT=tcp://10.102.4.124:80",
+          "KUBERNETES_PORT_443_TCP=tcp://10.96.0.1:443",
+          "WEB_PORT_80_TCP_PORT=80",
+          "KUBERNETES_PORT_443_TCP_PORT=443",
+          "PAY_PORT_8000_TCP_PORT=8000",
+          "PAY_SERVICE_HOST=10.104.240.96",
+          "PAY_PORT_8000_TCP_PROTO=tcp",
+          "KUBERNETES_PORT_443_TCP_PROTO=tcp",
+          "KUBERNETES_SERVICE_PORT=443",
+          "KUBERNETES_SERVICE_PORT_HTTPS=443",
+          "KUBERNETES_PORT_443_TCP_ADDR=10.96.0.1",
+          "CACHE_PORT_6379_TCP_PROTO=tcp",
+          "WEB_PORT_80_TCP=tcp://10.102.4.124:80",
+          "KUBERNETES_PORT=tcp://10.96.0.1:443",
+          "CACHE_SERVICE_HOST=10.102.36.87",
+          "KUBERNETES_SERVICE_HOST=10.96.0.1",
+          "CACHE_PORT_6379_TCP=tcp://10.102.36.87:6379",
+          "PAY_PORT=tcp://10.104.240.96:8000",
+          "PAY_PORT_8000_TCP=tcp://10.104.240.96:8000",
+          "CACHE_SERVICE_PORT=6379",
+          "CACHE_PORT=tcp://10.102.36.87:6379",
+          "CACHE_PORT_6379_TCP_ADDR=10.102.36.87",
+          "PAY_SERVICE_PORT=8000",
+          "WEB_PORT_80_TCP_PROTO=tcp",
+          "WEB_PORT_80_TCP_ADDR=10.102.4.124"
+        ],
+        "oomScoreAdj": 1000,
+        "user": {
+          "additionalGids": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            6,
+            10,
+            11,
+            20,
+            26,
+            27
+          ],
+          "gid": 0,
+          "uid": 0
+        }
+      },
+      "root": {
+        "path": "rootfs"
+      }
+    },
+    "runtimeType": "io.containerd.runc.v2",
+    "sandboxID": "6656fe1e6e3428aebc564e5bc565dbce0fc16f2443cdff53d9e5089795f03cbb",
+    "snapshotKey": "0f1ec3982c401806bbf133248b82c785e8a04b32bd78144db6e30e87d1e24e58",
+    "snapshotter": "overlayfs"
+  },
+  "status": {
+    "annotations": {
+      "io.kubernetes.container.hash": "91357fb5",
+      "io.kubernetes.container.restartCount": "16",
+      "io.kubernetes.container.terminationMessagePath": "/dev/termination-log",
+      "io.kubernetes.container.terminationMessagePolicy": "File",
+      "io.kubernetes.pod.terminationGracePeriod": "30"
+    },
+    "createdAt": "2026-12-31T13:29:56.201640974Z",
+    "exitCode": 1,
+    "finishedAt": "2026-12-31T13:30:00.334578432Z",
+    "id": "0f1ec3982c401806bbf133248b82c785e8a04b32bd78144db6e30e87d1e24e58",
+    "image": {
+      "annotations": {},
+      "image": "docker.io/library/alpine:3.20",
+      "runtimeHandler": "",
+      "userSpecifiedImage": ""
+    },
+    "imageId": "",
+    "imageRef": "sha256:bf8527eb54c3680e728d5b4b383a8ba730d72dae7236fbc8dff97ed6b224a731",
+    "labels": {
+      "io.kubernetes.container.name": "api",
+      "io.kubernetes.pod.name": "api-7d68cdf879-7pvth",
+      "io.kubernetes.pod.namespace": "shop",
+      "io.kubernetes.pod.uid": "db801e32-4087-440b-b2b1-3b5e3c6182f0"
+    },
+    "logPath": "/var/log/pods/shop_api-7d68cdf879-7pvth_db801e32-4087-440b-b2b1-3b5e3c6182f0/api/16.log",
+    "message": "",
+    "metadata": {
+      "attempt": 16,
+      "name": "api"
+    },
+    "mounts": [
+      {
+        "containerPath": "/var/run/secrets/kubernetes.io/serviceaccount",
+        "gidMappings": [],
+        "hostPath": "/var/lib/kubelet/pods/db801e32-4087-440b-b2b1-3b5e3c6182f0/volumes/kubernetes.io~projected/kube-api-access-hl2qz",
+        "imageSubPath": "",
+        "propagation": "PROPAGATION_PRIVATE",
+        "readonly": true,
+        "recursiveReadOnly": false,
+        "selinuxRelabel": false,
+        "uidMappings": []
+      },
+      {
+        "containerPath": "/etc/hosts",
+        "gidMappings": [],
+        "hostPath": "/var/lib/kubelet/pods/db801e32-4087-440b-b2b1-3b5e3c6182f0/etc-hosts",
+        "imageSubPath": "",
+        "propagation": "PROPAGATION_PRIVATE",
+        "readonly": false,
+        "recursiveReadOnly": false,
+        "selinuxRelabel": false,
+        "uidMappings": []
+      },
+      {
+        "containerPath": "/dev/termination-log",
+        "gidMappings": [],
+        "hostPath": "/var/lib/kubelet/pods/db801e32-4087-440b-b2b1-3b5e3c6182f0/containers/api/24238a76",
+        "imageSubPath": "",
+        "propagation": "PROPAGATION_PRIVATE",
+        "readonly": false,
+        "recursiveReadOnly": false,
+        "selinuxRelabel": false,
+        "uidMappings": []
+      }
+    ],
+    "reason": "Error",
+    "resources": {
+      "linux": {
+        "cpuPeriod": "100000",
+        "cpuQuota": "0",
+        "cpuShares": "2",
+        "cpusetCpus": "",
+        "cpusetMems": "",
+        "hugepageLimits": [],
+        "memoryLimitInBytes": "0",
+        "memorySwapLimitInBytes": "0",
+        "oomScoreAdj": "1000",
+        "unified": {}
+      }
+    },
+    "startedAt": "2026-12-31T13:29:56.327844169Z",
+    "state": "CONTAINER_EXITED",
+    "stopSignal": "RUNTIME_DEFAULT",
+    "user": {
+      "linux": {
+        "gid": "0",
+        "supplementalGroups": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "6",
+          "10",
+          "11",
+          "20",
+          "26",
+          "27"
+        ],
+        "uid": "0"
+      }
+    }
+  }
+}
+
+@@xyz end inspect 0
+
+@@xyz ended
+end|0f1ec3982c401806bbf133248b82c785e8a04b32bd78144db6e30e87d1e24e58|1|Error|2026-12-31T13:30:00.334578432Z
+
+@@xyz end ended 0
+
+@@xyz logs
+2026-12-31T13:29:56.327691878Z stdout F api 2.14 starting
+2026-12-31T13:30:00.329402171Z stderr F FATAL: password authentication failed for user "shop"
+
+@@xyz end logs 0
+
+@@xyz pod
+{
+  "info": {
+    "cniResult": {
+      "DNS": [
+        {},
+        {}
+      ],
+      "Interfaces": {
+        "eth0": {
+          "IPConfigs": [
+            {
+              "Gateway": "10.244.0.1",
+              "IP": "10.244.0.9"
+            }
+          ],
+          "Mac": "12:f5:d7:fd:de:be",
+          "PciID": "",
+          "Sandbox": "/var/run/netns/cni-fa7fc414-06a9-9112-b26f-b55c0948956d",
+          "SocketPath": ""
+        },
+        "lo": {
+          "IPConfigs": [
+            {
+              "Gateway": "",
+              "IP": "127.0.0.1"
+            }
+          ],
+          "Mac": "00:00:00:00:00:00",
+          "PciID": "",
+          "Sandbox": "/var/run/netns/cni-fa7fc414-06a9-9112-b26f-b55c0948956d",
+          "SocketPath": ""
+        },
+        "vethaf7558a6": {
+          "IPConfigs": null,
+          "Mac": "4e:9e:58:d3:80:af",
+          "PciID": "",
+          "Sandbox": "",
+          "SocketPath": ""
+        }
+      },
+      "Routes": [
+        {
+          "dst": "0.0.0.0/0"
+        }
+      ]
+    },
+    "config": {
+      "annotations": {
+        "kubernetes.io/config.seen": "2026-12-31T12:30:51.126884035Z",
+        "kubernetes.io/config.source": "api"
+      },
+      "dns_config": {
+        "options": [
+          "ndots:5"
+        ],
+        "searches": [
+          "shop.svc.cluster.local",
+          "svc.cluster.local",
+          "cluster.local"
+        ],
+        "servers": [
+          "10.96.0.10"
+        ]
+      },
+      "hostname": "api-7d68cdf879-7pvth",
+      "labels": {
+        "app": "api",
+        "io.kubernetes.pod.name": "api-7d68cdf879-7pvth",
+        "io.kubernetes.pod.namespace": "shop",
+        "io.kubernetes.pod.uid": "db801e32-4087-440b-b2b1-3b5e3c6182f0",
+        "pod-template-hash": "7d68cdf879"
+      },
+      "linux": {
+        "cgroup_parent": "/kubepods.slice/kubepods-besteffort.slice/kubepods-besteffort-poddb801e32_4087_440b_b2b1_3b5e3c6182f0.slice",
+        "overhead": {},
+        "resources": {
+          "cpu_period": 100000,
+          "cpu_shares": 2
+        },
+        "security_context": {
+          "namespace_options": {
+            "pid": 1,
+            "userns_options": {
+              "mode": 2
+            }
+          },
+          "seccomp": {}
+        }
+      },
+      "log_directory": "/var/log/pods/shop_api-7d68cdf879-7pvth_db801e32-4087-440b-b2b1-3b5e3c6182f0",
+      "metadata": {
+        "name": "api-7d68cdf879-7pvth",
+        "namespace": "shop",
+        "uid": "db801e32-4087-440b-b2b1-3b5e3c6182f0"
+      }
+    },
+    "image": "registry.k8s.io/pause:3.10",
+    "netNamespaceClosed": false,
+    "pid": 3021,
+    "processStatus": "running",
+    "runtimeOptions": {
+      "systemd_cgroup": true
+    },
+    "runtimeSpec": {
+      "annotations": {
+        "io.kubernetes.cri.container-type": "sandbox",
+        "io.kubernetes.cri.podsandbox.image-name": "registry.k8s.io/pause:3.10",
+        "io.kubernetes.cri.sandbox-cpu-period": "100000",
+        "io.kubernetes.cri.sandbox-cpu-quota": "0",
+        "io.kubernetes.cri.sandbox-cpu-shares": "2",
+        "io.kubernetes.cri.sandbox-id": "6656fe1e6e3428aebc564e5bc565dbce0fc16f2443cdff53d9e5089795f03cbb",
+        "io.kubernetes.cri.sandbox-log-directory": "/var/log/pods/shop_api-7d68cdf879-7pvth_db801e32-4087-440b-b2b1-3b5e3c6182f0",
+        "io.kubernetes.cri.sandbox-memory": "0",
+        "io.kubernetes.cri.sandbox-name": "api-7d68cdf879-7pvth",
+        "io.kubernetes.cri.sandbox-namespace": "shop",
+        "io.kubernetes.cri.sandbox-uid": "db801e32-4087-440b-b2b1-3b5e3c6182f0"
+      },
+      "hostname": "api-7d68cdf879-7pvth",
+      "linux": {
+        "cgroupsPath": "kubepods-besteffort-poddb801e32_4087_440b_b2b1_3b5e3c6182f0.slice:cri-containerd:6656fe1e6e3428aebc564e5bc565dbce0fc16f2443cdff53d9e5089795f03cbb",
+        "maskedPaths": [
+          "/proc/acpi",
+          "/proc/asound",
+          "/proc/kcore",
+          "/proc/keys",
+          "/proc/latency_stats",
+          "/proc/timer_list",
+          "/proc/timer_stats",
+          "/proc/sched_debug",
+          "/sys/firmware",
+          "/sys/devices/virtual/powercap",
+          "/proc/scsi"
+        ],
+        "namespaces": [
+          {
+            "type": "pid"
+          },
+          {
+            "type": "ipc"
+          },
+          {
+            "type": "uts"
+          },
+          {
+            "type": "mount"
+          },
+          {
+            "path": "/var/run/netns/cni-fa7fc414-06a9-9112-b26f-b55c0948956d",
+            "type": "network"
+          }
+        ],
+        "readonlyPaths": [
+          "/proc/bus",
+          "/proc/fs",
+          "/proc/irq",
+          "/proc/sys",
+          "/proc/sysrq-trigger"
+        ],
+        "resources": {
+          "cpu": {
+            "shares": 2
+          },
+          "devices": [
+            {
+              "access": "rwm",
+              "allow": false
+            }
+          ]
+        },
+        "seccomp": {
+          "architectures": [
+            "SCMP_ARCH_X86_64",
+            "SCMP_ARCH_X86",
+            "SCMP_ARCH_X32"
+          ],
+          "defaultAction": "SCMP_ACT_ERRNO",
+          "syscalls": [
+            {
+              "action": "SCMP_ACT_ALLOW",
+              "names": [
+                "accept",
+                "accept4",
+                "access",
+                "adjtimex",
+                "alarm",
+                "bind",
+                "brk",
+                "cachestat",
+                "capget",
+                "capset",
+                "chdir",
+                "chmod",
+                "chown",
+                "chown32",
+                "clock_adjtime",
+                "clock_adjtime64",
+                "clock_getres",
+                "clock_getres_time64",
+                "clock_gettime",
+                "clock_gettime64",
+                "clock_nanosleep",
+                "clock_nanosleep_time64",
+                "close",
+                "close_range",
+                "connect",
+                "copy_file_range",
+                "creat",
+                "dup",
+                "dup2",
+                "dup3",
+                "epoll_create",
+                "epoll_create1",
+                "epoll_ctl",
+                "epoll_ctl_old",
+                "epoll_pwait",
+                "epoll_pwait2",
+                "epoll_wait",
+                "epoll_wait_old",
+                "eventfd",
+                "eventfd2",
+                "execve",
+                "execveat",
+                "exit",
+                "exit_group",
+                "faccessat",
+                "faccessat2",
+                "fadvise64",
+                "fadvise64_64",
+                "fallocate",
+                "fanotify_mark",
+                "fchdir",
+                "fchmod",
+                "fchmodat",
+                "fchmodat2",
+                "fchown",
+                "fchown32",
+                "fchownat",
+                "fcntl",
+                "fcntl64",
+                "fdatasync",
+                "fgetxattr",
+                "flistxattr",
+                "flock",
+                "fork",
+                "fremovexattr",
+                "fsetxattr",
+                "fstat",
+                "fstat64",
+                "fstatat64",
+                "fstatfs",
+                "fstatfs64",
+                "fsync",
+                "ftruncate",
+                "ftruncate64",
+                "futex",
+                "futex_requeue",
+                "futex_time64",
+                "futex_wait",
+                "futex_waitv",
+                "futex_wake",
+                "futimesat",
+                "getcpu",
+                "getcwd",
+                "getdents",
+                "getdents64",
+                "getegid",
+                "getegid32",
+                "geteuid",
+                "geteuid32",
+                "getgid",
+                "getgid32",
+                "getgroups",
+                "getgroups32",
+                "getitimer",
+                "getpeername",
+                "getpgid",
+                "getpgrp",
+                "getpid",
+                "getppid",
+                "getpriority",
+                "getrandom",
+                "getresgid",
+                "getresgid32",
+                "getresuid",
+                "getresuid32",
+                "getrlimit",
+                "get_robust_list",
+                "getrusage",
+                "getsid",
+                "getsockname",
+                "getsockopt",
+                "get_thread_area",
+                "gettid",
+                "gettimeofday",
+                "getuid",
+                "getuid32",
+                "getxattr",
+                "inotify_add_watch",
+                "inotify_init",
+                "inotify_init1",
+                "inotify_rm_watch",
+                "io_cancel",
+                "ioctl",
+                "io_destroy",
+                "io_getevents",
+                "io_pgetevents",
+                "io_pgetevents_time64",
+                "ioprio_get",
+                "ioprio_set",
+                "io_setup",
+                "io_submit",
+                "ipc",
+                "kill",
+                "landlock_add_rule",
+                "landlock_create_ruleset",
+                "landlock_restrict_self",
+                "lchown",
+                "lchown32",
+                "lgetxattr",
+                "link",
+                "linkat",
+                "listen",
+                "listxattr",
+                "llistxattr",
+                "_llseek",
+                "lremovexattr",
+                "lseek",
+                "lsetxattr",
+                "lstat",
+                "lstat64",
+                "madvise",
+                "membarrier",
+                "memfd_create",
+                "memfd_secret",
+                "mincore",
+                "mkdir",
+                "mkdirat",
+                "mknod",
+                "mknodat",
+                "mlock",
+                "mlock2",
+                "mlockall",
+                "map_shadow_stack",
+                "mmap",
+                "mmap2",
+                "mprotect",
+                "mq_getsetattr",
+                "mq_notify",
+                "mq_open",
+                "mq_timedreceive",
+                "mq_timedreceive_time64",
+                "mq_timedsend",
+                "mq_timedsend_time64",
+                "mq_unlink",
+                "mremap",
+                "msgctl",
+                "msgget",
+                "msgrcv",
+                "msgsnd",
+                "msync",
+                "munlock",
+                "munlockall",
+                "munmap",
+                "name_to_handle_at",
+                "nanosleep",
+                "newfstatat",
+                "_newselect",
+                "open",
+                "openat",
+                "openat2",
+                "pause",
+                "pidfd_open",
+                "pidfd_send_signal",
+                "pipe",
+                "pipe2",
+                "pkey_alloc",
+                "pkey_free",
+                "pkey_mprotect",
+                "poll",
+                "ppoll",
+                "ppoll_time64",
+                "prctl",
+                "pread64",
+                "preadv",
+                "preadv2",
+                "prlimit64",
+                "process_mrelease",
+                "pselect6",
+                "pselect6_time64",
+                "pwrite64",
+                "pwritev",
+                "pwritev2",
+                "read",
+                "readahead",
+                "readlink",
+                "readlinkat",
+                "readv",
+                "recv",
+                "recvfrom",
+                "recvmmsg",
+                "recvmmsg_time64",
+                "recvmsg",
+                "remap_file_pages",
+                "removexattr",
+                "rename",
+                "renameat",
+                "renameat2",
+                "restart_syscall",
+                "rmdir",
+                "rseq",
+                "rt_sigaction",
+                "rt_sigpending",
+                "rt_sigprocmask",
+                "rt_sigqueueinfo",
+                "rt_sigreturn",
+                "rt_sigsuspend",
+                "rt_sigtimedwait",
+                "rt_sigtimedwait_time64",
+                "rt_tgsigqueueinfo",
+                "sched_getaffinity",
+                "sched_getattr",
+                "sched_getparam",
+                "sched_get_priority_max",
+                "sched_get_priority_min",
+                "sched_getscheduler",
+                "sched_rr_get_interval",
+                "sched_rr_get_interval_time64",
+                "sched_setaffinity",
+                "sched_setattr",
+                "sched_setparam",
+                "sched_setscheduler",
+                "sched_yield",
+                "seccomp",
+                "select",
+                "semctl",
+                "semget",
+                "semop",
+                "semtimedop",
+                "semtimedop_time64",
+                "send",
+                "sendfile",
+                "sendfile64",
+                "sendmmsg",
+                "sendmsg",
+                "sendto",
+                "setfsgid",
+                "setfsgid32",
+                "setfsuid",
+                "setfsuid32",
+                "setgid",
+                "setgid32",
+                "setgroups",
+                "setgroups32",
+                "setitimer",
+                "setpgid",
+                "setpriority",
+                "setregid",
+                "setregid32",
+                "setresgid",
+                "setresgid32",
+                "setresuid",
+                "setresuid32",
+                "setreuid",
+                "setreuid32",
+                "setrlimit",
+                "set_robust_list",
+                "setsid",
+                "setsockopt",
+                "set_thread_area",
+                "set_tid_address",
+                "setuid",
+                "setuid32",
+                "setxattr",
+                "shmat",
+                "shmctl",
+                "shmdt",
+                "shmget",
+                "shutdown",
+                "sigaltstack",
+                "signalfd",
+                "signalfd4",
+                "sigprocmask",
+                "sigreturn",
+                "socketcall",
+                "socketpair",
+                "splice",
+                "stat",
+                "stat64",
+                "statfs",
+                "statfs64",
+                "statx",
+                "symlink",
+                "symlinkat",
+                "sync",
+                "sync_file_range",
+                "syncfs",
+                "sysinfo",
+                "tee",
+                "tgkill",
+                "time",
+                "timer_create",
+                "timer_delete",
+                "timer_getoverrun",
+                "timer_gettime",
+                "timer_gettime64",
+                "timer_settime",
+                "timer_settime64",
+                "timerfd_create",
+                "timerfd_gettime",
+                "timerfd_gettime64",
+                "timerfd_settime",
+                "timerfd_settime64",
+                "times",
+                "tkill",
+                "truncate",
+                "truncate64",
+                "ugetrlimit",
+                "umask",
+                "uname",
+                "unlink",
+                "unlinkat",
+                "utime",
+                "utimensat",
+                "utimensat_time64",
+                "utimes",
+                "vfork",
+                "vmsplice",
+                "wait4",
+                "waitid",
+                "waitpid",
+                "write",
+                "writev"
+              ]
+            },
+            {
+              "action": "SCMP_ACT_ALLOW",
+              "args": [
+                {
+                  "index": 0,
+                  "op": "SCMP_CMP_NE",
+                  "value": 40
+                }
+              ],
+              "names": [
+                "socket"
+              ]
+            },
+            {
+              "action": "SCMP_ACT_ALLOW",
+              "args": [
+                {
+                  "index": 0,
+                  "op": "SCMP_CMP_EQ",
+                  "value": 0
+                }
+              ],
+              "names": [
+                "personality"
+              ]
+            },
+            {
+              "action": "SCMP_ACT_ALLOW",
+              "args": [
+                {
+                  "index": 0,
+                  "op": "SCMP_CMP_EQ",
+                  "value": 8
+                }
+              ],
+              "names": [
+                "personality"
+              ]
+            },
+            {
+              "action": "SCMP_ACT_ALLOW",
+              "args": [
+                {
+                  "index": 0,
+                  "op": "SCMP_CMP_EQ",
+                  "value": 131072
+                }
+              ],
+              "names": [
+                "personality"
+              ]
+            },
+            {
+              "action": "SCMP_ACT_ALLOW",
+              "args": [
+                {
+                  "index": 0,
+                  "op": "SCMP_CMP_EQ",
+                  "value": 131080
+                }
+              ],
+              "names": [
+                "personality"
+              ]
+            },
+            {
+              "action": "SCMP_ACT_ALLOW",
+              "args": [
+                {
+                  "index": 0,
+                  "op": "SCMP_CMP_EQ",
+                  "value": 4294967295
+                }
+              ],
+              "names": [
+                "personality"
+              ]
+            },
+            {
+              "action": "SCMP_ACT_ALLOW",
+              "names": [
+                "process_vm_readv",
+                "process_vm_writev",
+                "ptrace"
+              ]
+            },
+            {
+              "action": "SCMP_ACT_ALLOW",
+              "names": [
+                "arch_prctl",
+                "modify_ldt"
+              ]
+            },
+            {
+              "action": "SCMP_ACT_ALLOW",
+              "names": [
+                "chroot"
+              ]
+            },
+            {
+              "action": "SCMP_ACT_ALLOW",
+              "args": [
+                {
+                  "index": 0,
+                  "op": "SCMP_CMP_MASKED_EQ",
+                  "value": 2114060288
+                }
+              ],
+              "names": [
+                "clone"
+              ]
+            },
+            {
+              "action": "SCMP_ACT_ERRNO",
+              "errnoRet": 38,
+              "names": [
+                "clone3"
+              ]
+            }
+          ]
+        },
+        "sysctl": {
+          "net.ipv4.ip_unprivileged_port_start": "0",
+          "net.ipv4.ping_group_range": "0 2147483647"
+        }
+      },
+      "mounts": [
+        {
+          "destination": "/proc",
+          "options": [
+            "nosuid",
+            "noexec",
+            "nodev"
+          ],
+          "source": "proc",
+          "type": "proc"
+        },
+        {
+          "destination": "/dev",
+          "options": [
+            "nosuid",
+            "strictatime",
+            "mode=755",
+            "size=65536k"
+          ],
+          "source": "tmpfs",
+          "type": "tmpfs"
+        },
+        {
+          "destination": "/dev/pts",
+          "options": [
+            "nosuid",
+            "noexec",
+            "newinstance",
+            "ptmxmode=0666",
+            "mode=0620",
+            "gid=5"
+          ],
+          "source": "devpts",
+          "type": "devpts"
+        },
+        {
+          "destination": "/dev/mqueue",
+          "options": [
+            "nosuid",
+            "noexec",
+            "nodev"
+          ],
+          "source": "mqueue",
+          "type": "mqueue"
+        },
+        {
+          "destination": "/sys",
+          "options": [
+            "nosuid",
+            "noexec",
+            "nodev",
+            "ro"
+          ],
+          "source": "sysfs",
+          "type": "sysfs"
+        },
+        {
+          "destination": "/dev/shm",
+          "options": [
+            "rbind",
+            "ro",
+            "nosuid",
+            "nodev",
+            "noexec"
+          ],
+          "source": "/run/containerd/io.containerd.grpc.v1.cri/sandboxes/6656fe1e6e3428aebc564e5bc565dbce0fc16f2443cdff53d9e5089795f03cbb/shm",
+          "type": "bind"
+        },
+        {
+          "destination": "/etc/resolv.conf",
+          "options": [
+            "rbind",
+            "ro",
+            "nosuid",
+            "nodev",
+            "noexec"
+          ],
+          "source": "/var/lib/containerd/io.containerd.grpc.v1.cri/sandboxes/6656fe1e6e3428aebc564e5bc565dbce0fc16f2443cdff53d9e5089795f03cbb/resolv.conf",
+          "type": "bind"
+        }
+      ],
+      "ociVersion": "1.2.1",
+      "process": {
+        "args": [
+          "/pause"
+        ],
+        "capabilities": {
+          "bounding": [
+            "CAP_CHOWN",
+            "CAP_DAC_OVERRIDE",
+            "CAP_FSETID",
+            "CAP_FOWNER",
+            "CAP_MKNOD",
+            "CAP_NET_RAW",
+            "CAP_SETGID",
+            "CAP_SETUID",
+            "CAP_SETFCAP",
+            "CAP_SETPCAP",
+            "CAP_NET_BIND_SERVICE",
+            "CAP_SYS_CHROOT",
+            "CAP_KILL",
+            "CAP_AUDIT_WRITE"
+          ],
+          "effective": [
+            "CAP_CHOWN",
+            "CAP_DAC_OVERRIDE",
+            "CAP_FSETID",
+            "CAP_FOWNER",
+            "CAP_MKNOD",
+            "CAP_NET_RAW",
+            "CAP_SETGID",
+            "CAP_SETUID",
+            "CAP_SETFCAP",
+            "CAP_SETPCAP",
+            "CAP_NET_BIND_SERVICE",
+            "CAP_SYS_CHROOT",
+            "CAP_KILL",
+            "CAP_AUDIT_WRITE"
+          ],
+          "permitted": [
+            "CAP_CHOWN",
+            "CAP_DAC_OVERRIDE",
+            "CAP_FSETID",
+            "CAP_FOWNER",
+            "CAP_MKNOD",
+            "CAP_NET_RAW",
+            "CAP_SETGID",
+            "CAP_SETUID",
+            "CAP_SETFCAP",
+            "CAP_SETPCAP",
+            "CAP_NET_BIND_SERVICE",
+            "CAP_SYS_CHROOT",
+            "CAP_KILL",
+            "CAP_AUDIT_WRITE"
+          ]
+        },
+        "cwd": "/",
+        "env": [
+          "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+        ],
+        "noNewPrivileges": true,
+        "oomScoreAdj": 0,
+        "user": {
+          "additionalGids": [
+            65535
+          ],
+          "gid": 65535,
+          "uid": 65535
+        }
+      },
+      "root": {
+        "path": "rootfs",
+        "readonly": true
+      }
+    },
+    "runtimeType": "io.containerd.runc.v2",
+    "sandboxMetadata": {
+      "Metadata": {
+        "AdditionalIPs": null,
+        "CNIResult": {
+          "DNS": [
+            {},
+            {}
+          ],
+          "Interfaces": {
+            "eth0": {
+              "IPConfigs": [
+                {
+                  "Gateway": "10.244.0.1",
+                  "IP": "10.244.0.9"
+                }
+              ],
+              "Mac": "12:f5:d7:fd:de:be",
+              "PciID": "",
+              "Sandbox": "/var/run/netns/cni-fa7fc414-06a9-9112-b26f-b55c0948956d",
+              "SocketPath": ""
+            },
+            "lo": {
+              "IPConfigs": [
+                {
+                  "Gateway": "",
+                  "IP": "127.0.0.1"
+                }
+              ],
+              "Mac": "00:00:00:00:00:00",
+              "PciID": "",
+              "Sandbox": "/var/run/netns/cni-fa7fc414-06a9-9112-b26f-b55c0948956d",
+              "SocketPath": ""
+            },
+            "vethaf7558a6": {
+              "IPConfigs": null,
+              "Mac": "4e:9e:58:d3:80:af",
+              "PciID": "",
+              "Sandbox": "",
+              "SocketPath": ""
+            }
+          },
+          "Routes": [
+            {
+              "dst": "0.0.0.0/0"
+            }
+          ]
+        },
+        "Config": {
+          "annotations": {
+            "kubernetes.io/config.seen": "2026-12-31T12:30:51.126884035Z",
+            "kubernetes.io/config.source": "api"
+          },
+          "dns_config": {
+            "options": [
+              "ndots:5"
+            ],
+            "searches": [
+              "shop.svc.cluster.local",
+              "svc.cluster.local",
+              "cluster.local"
+            ],
+            "servers": [
+              "10.96.0.10"
+            ]
+          },
+          "hostname": "api-7d68cdf879-7pvth",
+          "labels": {
+            "app": "api",
+            "io.kubernetes.pod.name": "api-7d68cdf879-7pvth",
+            "io.kubernetes.pod.namespace": "shop",
+            "io.kubernetes.pod.uid": "db801e32-4087-440b-b2b1-3b5e3c6182f0",
+            "pod-template-hash": "7d68cdf879"
+          },
+          "linux": {
+            "cgroup_parent": "/kubepods.slice/kubepods-besteffort.slice/kubepods-besteffort-poddb801e32_4087_440b_b2b1_3b5e3c6182f0.slice",
+            "overhead": {},
+            "resources": {
+              "cpu_period": 100000,
+              "cpu_shares": 2
+            },
+            "security_context": {
+              "namespace_options": {
+                "pid": 1,
+                "userns_options": {
+                  "mode": 2
+                }
+              },
+              "seccomp": {}
+            }
+          },
+          "log_directory": "/var/log/pods/shop_api-7d68cdf879-7pvth_db801e32-4087-440b-b2b1-3b5e3c6182f0",
+          "metadata": {
+            "name": "api-7d68cdf879-7pvth",
+            "namespace": "shop",
+            "uid": "db801e32-4087-440b-b2b1-3b5e3c6182f0"
+          }
+        },
+        "ID": "6656fe1e6e3428aebc564e5bc565dbce0fc16f2443cdff53d9e5089795f03cbb",
+        "IP": "10.244.0.9",
+        "Name": "api-7d68cdf879-7pvth_shop_db801e32-4087-440b-b2b1-3b5e3c6182f0_0",
+        "NetNSPath": "/var/run/netns/cni-fa7fc414-06a9-9112-b26f-b55c0948956d",
+        "ProcessLabel": "",
+        "RuntimeHandler": ""
+      },
+      "Version": "v1"
+    },
+    "snapshotKey": "6656fe1e6e3428aebc564e5bc565dbce0fc16f2443cdff53d9e5089795f03cbb",
+    "snapshotter": "overlayfs"
+  },
+  "status": {
+    "annotations": {
+      "kubernetes.io/config.seen": "2026-12-31T12:30:51.126884035Z",
+      "kubernetes.io/config.source": "api"
+    },
+    "createdAt": "2026-12-31T12:30:52.093640688Z",
+    "id": "6656fe1e6e3428aebc564e5bc565dbce0fc16f2443cdff53d9e5089795f03cbb",
+    "labels": {
+      "app": "api",
+      "io.kubernetes.pod.name": "api-7d68cdf879-7pvth",
+      "io.kubernetes.pod.namespace": "shop",
+      "io.kubernetes.pod.uid": "db801e32-4087-440b-b2b1-3b5e3c6182f0",
+      "pod-template-hash": "7d68cdf879"
+    },
+    "linux": {
+      "namespaces": {
+        "options": {
+          "ipc": "POD",
+          "network": "POD",
+          "pid": "CONTAINER",
+          "targetId": "",
+          "usernsOptions": {
+            "gids": [],
+            "mode": "NODE",
+            "uids": []
+          }
+        }
+      }
+    },
+    "metadata": {
+      "attempt": 0,
+      "name": "api-7d68cdf879-7pvth",
+      "namespace": "shop",
+      "uid": "db801e32-4087-440b-b2b1-3b5e3c6182f0"
+    },
+    "network": {
+      "additionalIps": [],
+      "ip": "10.244.0.9"
+    },
+    "runtimeHandler": "",
+    "state": "SANDBOX_READY"
+  }
+}
+
+@@xyz end pod 0
+
+@@xyz mine
+
+@@xyz end mine 0
+
+@@xyz ps
+      1       1       0 root                             Ss    0.2 14532    1 /sbin/init
+    142     142       1 root                             Ss    0.0 26800    1 /lib/systemd/systemd-journald
+    158     158       1 root                             Ssl   1.1 74588   11 /usr/local/bin/containerd
+    158     263       1 root                             Sl    0.0 11744   12 /usr/local/bin/containerd-shim-runc-v2 -namespace k8s.io -id dd71eab017610d4dc7bc2e882d72334357e1f02bde10d000c89a94612e9c9283 -address /run/containerd/containerd.sock
+    158     269       1 root                             Sl    0.0 11964   12 /usr/local/bin/containerd-shim-runc-v2 -namespace k8s.io -id b23cf06c61234fb7a15e2c2a5259ca06c60f8272e5cbb2661f41d709ce9699ce -address /run/containerd/containerd.sock
+    158     302       1 root                             Sl    0.0 11876   12 /usr/local/bin/containerd-shim-runc-v2 -namespace k8s.io -id cc8f340a2ef6f5e3d24e4c0410bf522d0c925338d71827043473b9f8c943be2d -address /run/containerd/containerd.sock
+    158     322       1 root                             Sl    0.0 11880   12 /usr/local/bin/containerd-shim-runc-v2 -namespace k8s.io -id f520abf0b5e8c4be24ce8c7bce6fc81b8a211f1ed56949a440cf5051899a2efc -address /run/containerd/containerd.sock
+    373     373     269 65535                            Ss    0.0   608    1 /pause
+    383     383     263 65535                            Ss    0.0   616    1 /pause
+    390     390     302 65535                            Ss    0.0   620    1 /pause
+    398     398     322 65535                            Ss    0.0   616    1 /pause
+    474     474     322 root                             Ssl   2.1 121704   7 kube-controller-manager --allocate-node-cidrs=true --authentication-kubeconfig=/etc/kubernetes/controller-manager.conf --authorization-kubeconfig=/etc/kubernetes/controller-manager.conf --bind-address=127.0.0.1 --client-ca-file=/etc/kubernetes/pki/ca.crt --cluster-cidr=10.244.0.0/16 --cluster-name=kubernetes --cluster-signing-cert-file=/etc/kubernetes/pki/ca.crt --cluster-signing-key-file=/etc/kubernetes/pki/ca.key --controllers=*,bootstrapsigner,tokencleaner --kubeconfig=/etc/kubernetes/controller-manager.conf --leader-elect=true --requestheader-client-ca-file=/etc/kubernetes/pki/front-proxy-ca.crt --root-ca-file=/etc/kubernetes/pki/ca.crt --service-account-private-key-file=/etc/kubernetes/pki/sa.key --service-cluster-ip-range=10.96.0.0/12 --use-service-account-credentials=true
+    488     488     302 root                             Ssl   0.7 61076   11 kube-scheduler --authentication-kubeconfig=/etc/kubernetes/scheduler.conf --authorization-kubeconfig=/etc/kubernetes/scheduler.conf --bind-address=127.0.0.1 --kubeconfig=/etc/kubernetes/scheduler.conf --leader-elect=true
+   1102    1102     269 root                             Ssl   4.6 313268  12 kube-apiserver --advertise-address=10.77.0.60 --allow-privileged=true --authorization-mode=Node,RBAC --client-ca-file=/etc/kubernetes/pki/ca.crt --enable-admission-plugins=NodeRestriction --enable-bootstrap-token-auth=true --etcd-cafile=/etc/kubernetes/pki/etcd/ca.crt --etcd-certfile=/etc/kubernetes/pki/apiserver-etcd-client.crt --etcd-keyfile=/etc/kubernetes/pki/apiserver-etcd-client.key --etcd-servers=https://127.0.0.1:2379 --kubelet-client-certificate=/etc/kubernetes/pki/apiserver-kubelet-client.crt --kubelet-client-key=/etc/kubernetes/pki/apiserver-kubelet-client.key --kubelet-preferred-address-types=InternalIP,ExternalIP,Hostname --proxy-client-cert-file=/etc/kubernetes/pki/front-proxy-client.crt --proxy-client-key-file=/etc/kubernetes/pki/front-proxy-client.key --requestheader-allowed-names=front-proxy-client --requestheader-client-ca-file=/etc/kubernetes/pki/front-proxy-ca.crt --requestheader-extra-headers-prefix=X-Remote-Extra- --requestheader-group-headers=X-Remote-Group --requestheader-username-headers=X-Remote-User --secure-port=6443 --service-account-issuer=https://kubernetes.default.svc.cluster.local --service-account-key-file=/etc/kubernetes/pki/sa.pub --service-account-signing-key-file=/etc/kubernetes/pki/sa.key --service-cluster-ip-range=10.96.0.0/12 --tls-cert-file=/etc/kubernetes/pki/apiserver.crt --tls-private-key-file=/etc/kubernetes/pki/apiserver.key
+   1110    1110     263 root                             Ssl   2.6 73028   11 etcd --advertise-client-urls=https://10.77.0.60:2379 --cert-file=/etc/kubernetes/pki/etcd/server.crt --client-cert-auth=true --data-dir=/var/lib/etcd --feature-gates=InitialCorruptCheck=true --initial-advertise-peer-urls=https://10.77.0.60:2380 --initial-cluster=xk-node=https://10.77.0.60:2380 --key-file=/etc/kubernetes/pki/etcd/server.key --listen-client-urls=https://127.0.0.1:2379,https://10.77.0.60:2379 --listen-metrics-urls=http://127.0.0.1:2381 --listen-peer-urls=https://10.77.0.60:2380 --name=xk-node --peer-cert-file=/etc/kubernetes/pki/etcd/peer.crt --peer-client-cert-auth=true --peer-key-file=/etc/kubernetes/pki/etcd/peer.key --peer-trusted-ca-file=/etc/kubernetes/pki/etcd/ca.crt --snapshot-count=10000 --trusted-ca-file=/etc/kubernetes/pki/etcd/ca.crt --watch-progress-notify-interval=5s
+    158    2020       1 root                             Sl    0.0 12244   12 /usr/local/bin/containerd-shim-runc-v2 -namespace k8s.io -id 3b6c95f6c57f2bf5e50340eeb6eed2bd0b48d03cad3921cbb791c6125e06a726 -address /run/containerd/containerd.sock
+   2045    2045    2020 65535                            Ss    0.0   624    1 /pause
+   2072    2072    2020 root                             Ssl   0.0 48232   10 /bin/kindnetd
+   2243    2243       1 ops                              Ssl   0.0 10312    4 /usr/bin/python3 /srv/app/app.py --name shop --db-password=Bi-mat-dong-lenh-99
+   2255    2255       1 root                             Ss    0.0  4428    1 /xsshd/lib/ld-linux-x86-64.so.2
+   2257    2257       1 root                             Ss    0.0  3032    1 /xsshd/lib/ld-linux-x86-64.so.2
+   2354    2354       1 root                             Ssl   4.5 92880   17 /usr/bin/kubelet --bootstrap-kubeconfig=/etc/kubernetes/bootstrap-kubelet.conf --kubeconfig=/etc/kubernetes/kubelet.conf --config=/var/lib/kubelet/config.yaml --pod-infra-container-image=registry.k8s.io/pause:3.10.1 --runtime-cgroups=/system.slice/containerd.service
+    158    2687       1 root                             Sl    0.0 10784   12 /usr/local/bin/containerd-shim-runc-v2 -namespace k8s.io -id 3b212d51bc5d57b6326a9626beaf430dd06b179322f1869e885e95034f986a57 -address /run/containerd/containerd.sock
+    158    2727       1 root                             Sl    0.0 11920   13 /usr/local/bin/containerd-shim-runc-v2 -namespace k8s.io -id 6656fe1e6e3428aebc564e5bc565dbce0fc16f2443cdff53d9e5089795f03cbb -address /run/containerd/containerd.sock
+    158    2793       1 root                             Sl    0.0 11768   12 /usr/local/bin/containerd-shim-runc-v2 -namespace k8s.io -id b8421f5f5708c810c1a20d385e29f55c53a52b068a678302a6290f8a68de45ba -address /run/containerd/containerd.sock
+    158    2798       1 root                             Sl    0.0 11936   12 /usr/local/bin/containerd-shim-runc-v2 -namespace k8s.io -id 154b5eb11cf5c615593b697e2fcd0186e85b4d87cd59d319202015fb6b392945 -address /run/containerd/containerd.sock
+    158    2829       1 root                             Sl    0.0 11744   12 /usr/local/bin/containerd-shim-runc-v2 -namespace k8s.io -id 1965c65c4d16ce4a1d7186bb8dfa953aa720b96295b5d97ae9d849742c9b7735 -address /run/containerd/containerd.sock
+    158    2856       1 root                             Sl    0.0 11732   12 /usr/local/bin/containerd-shim-runc-v2 -namespace k8s.io -id df4672a7ced2f23df3a046c0b7f091ff620a85a58ddf3c9a94f020aea843795f -address /run/containerd/containerd.sock
+   2928    2928    2687 65535                            Ss    0.0   616    1 /pause
+   2957    2957    2798 65535                            Ss    0.0   616    1 /pause
+   2977    2977    2793 65535                            Ss    0.0   616    1 /pause
+   3009    3009    2856 65535                            Ss    0.0   620    1 /pause
+   3021    3021    2727 65535                            Ss    0.0   620    1 /pause
+   3032    3032    2829 65535                            Ss    0.0   616    1 /pause
+   3536    3536    2793 65532                            Ssl   0.1 63908   10 /coredns -conf /etc/coredns/Corefile
+   3618    3618    2829 65532                            Ssl   0.1 63312   10 /coredns -conf /etc/coredns/Corefile
+   4035    4035    2856 root                             Ssl   0.0 35784    9 local-path-provisioner --debug start --helper-image docker.io/kindest/local-path-helper:v20241212-8ac705d0 --config /etc/config/config.json
+    158   25668       1 root                             Sl    0.0 12084   12 /usr/local/bin/containerd-shim-runc-v2 -namespace k8s.io -id 58599971297090a345581639d5782201106d7afd8e47aabfa605046340e5e7e0 -address /run/containerd/containerd.sock
+  25707   25707   25668 65535                            Ss    0.0   620    1 /pause
+  25735   25735   25668 root                             Ssl   0.2 19064    2 python -u -c import http.server, socket, threading, time def cache():   while True:     try:       s = socket.create_connection(("cache.shop", 6379), 5); print("cache: connected", flush=True)       while True: s.sendall(b"PING\r\n"); s.recv(64); time.sleep(5)     except Exception as e: print("ERROR cache:", e, flush=True); time.sleep(3) threading.Thread(target=cache, daemon=True).start() http.server.test(http.server.SimpleHTTPRequestHandler, port=8080, bind="0.0.0.0") 
+  25767   25767   25668 root                             Ss    0.0   952    1 sh -c while true; do echo "$(date) still here"; sleep 20; done
+    158   25783       1 root                             Sl    0.0 11648   12 /usr/local/bin/containerd-shim-runc-v2 -namespace k8s.io -id ccc6b6636f8538113203edba04f958e3190e5580d4db222ae385c13d1df6dea1 -address /run/containerd/containerd.sock
+  25815   25815   25783 65535                            Ss    0.0   620    1 /pause
+  25842   25842   25783 root                             Ssl   0.1 46944    7 /usr/local/bin/kube-proxy --config=/var/lib/kube-proxy/config.conf --hostname-override=xk-node
+  25767   27671   25767 root                             S     0.0   756    1 sleep 20
+  28414   28414       0 root                             Ss    0.0  1856    1 sh -s
+  28427   28427       0 root                             Rs    4.1  1864    1 sh -s
+  28414   28658   28414 root                             S     0.0  1520    1 timeout -k 1 5 ps -e -o sid= -o pid= -o ppid= -o user:32= -o stat= -o pcpu= -o rss= -o nlwp= -o args=
+  28414   28660   28658 root                             R     0.0  4360    1 ps -e -o sid= -o pid= -o ppid= -o user:32= -o stat= -o pcpu= -o rss= -o nlwp= -o args=
+
+@@xyz end ps 0
+
+@@xyz cg
+
+@@xyz end cg 0
+
+@@xyz net
+
+@@xyz end net 0
+
+@@xyz ways
+x|shop/pay|10.104.240.96/32|tcp|8000|
+n|shop/web:http||tcp|30080|10.244.0.42:8080 10.244.2.7:8080 10.244.2.8:8080
+s|kube-system/kube-dns:metrics|10.96.0.10/32|tcp|9153|10.244.0.10:9153 10.244.0.7:9153
+s|shop/cache|10.102.36.87/32|tcp|6379|10.244.2.6:6379
+s|shop/web:http|10.102.4.124/32|tcp|80|10.244.0.42:8080 10.244.2.7:8080 10.244.2.8:8080
+s|default/kubernetes:https|10.96.0.1/32|tcp|443|10.77.0.60:6443
+s|kube-system/kube-dns:dns|10.96.0.10/32|udp|53|10.244.0.10:53 10.244.0.7:53
+s|kube-system/kube-dns:dns-tcp|10.96.0.10/32|tcp|53|10.244.0.10:53 10.244.0.7:53
+
+@@xyz end ways 0
+
+@@xyz kubelet
+2026-12-31T12:30:51+0000 xk-node kubelet[2354]: I1231 12:30:51.252091    2354 reconciler_common.go:251] "operationExecutor.VerifyControllerAttachedVolume started for volume \"kube-api-access-hl2qz\" (UniqueName: \"kubernetes.io/projected/db801e32-4087-440b-b2b1-3b5e3c6182f0-kube-api-access-hl2qz\") pod \"api-7d68cdf879-7pvth\" (UID: \"db801e32-4087-440b-b2b1-3b5e3c6182f0\") " pod="shop/api-7d68cdf879-7pvth"
+2026-12-31T12:31:29+0000 xk-node kubelet[2354]: E1231 12:31:29.188937    2354 kuberuntime_manager.go:1449] "Unhandled Error" err="container api start failed in pod api-7d68cdf879-7pvth_shop(db801e32-4087-440b-b2b1-3b5e3c6182f0): ErrImagePull: failed to pull and unpack image \"docker.io/library/alpine:3.20\": failed to resolve reference \"docker.io/library/alpine:3.20\": failed to do request: Head \"https://registry-1.docker.io/v2/library/alpine/manifests/3.20\": tls: failed to verify certificate: x509: certificate signed by unknown authority" logger="UnhandledError"
+2026-12-31T12:31:29+0000 xk-node kubelet[2354]: E1231 12:31:29.188980    2354 pod_workers.go:1324] "Error syncing pod, skipping" err="failed to \"StartContainer\" for \"api\" with ErrImagePull: \"failed to pull and unpack image \\\"docker.io/library/alpine:3.20\\\": failed to resolve reference \\\"docker.io/library/alpine:3.20\\\": failed to do request: Head \\\"https://registry-1.docker.io/v2/library/alpine/manifests/3.20\\\": tls: failed to verify certificate: x509: certificate signed by unknown authority\"" pod="shop/api-7d68cdf879-7pvth" podUID="db801e32-4087-440b-b2b1-3b5e3c6182f0"
+2026-12-31T12:31:54+0000 xk-node kubelet[2354]: E1231 12:31:54.158540    2354 pod_workers.go:1324] "Error syncing pod, skipping" err="failed to \"StartContainer\" for \"api\" with ImagePullBackOff: \"Back-off pulling image \\\"alpine:3.20\\\": ErrImagePull: failed to pull and unpack image \\\"docker.io/library/alpine:3.20\\\": failed to resolve reference \\\"docker.io/library/alpine:3.20\\\": failed to do request: Head \\\"https://registry-1.docker.io/v2/library/alpine/manifests/3.20\\\": tls: failed to verify certificate: x509: certificate signed by unknown authority\"" pod="shop/api-7d68cdf879-7pvth" podUID="db801e32-4087-440b-b2b1-3b5e3c6182f0"
+2026-12-31T12:33:36+0000 xk-node kubelet[2354]: E1231 12:33:36.157723    2354 pod_workers.go:1324] "Error syncing pod, skipping" err="failed to \"StartContainer\" for \"api\" with CrashLoopBackOff: \"back-off 40s restarting failed container=api pod=api-7d68cdf879-7pvth_shop(db801e32-4087-440b-b2b1-3b5e3c6182f0)\"" pod="shop/api-7d68cdf879-7pvth" podUID="db801e32-4087-440b-b2b1-3b5e3c6182f0"
+2026-12-31T12:59:18+0000 xk-node kubelet[2354]: E1231 12:59:18.159281    2354 pod_workers.go:1324] "Error syncing pod, skipping" err="failed to \"StartContainer\" for \"api\" with CrashLoopBackOff: \"back-off 5m0s restarting failed container=api pod=api-7d68cdf879-7pvth_shop(db801e32-4087-440b-b2b1-3b5e3c6182f0)\"" pod="shop/api-7d68cdf879-7pvth" podUID="db801e32-4087-440b-b2b1-3b5e3c6182f0"
+
+@@xyz end kubelet 0
+
+@@xyz done
+
+@@xyz end done 0

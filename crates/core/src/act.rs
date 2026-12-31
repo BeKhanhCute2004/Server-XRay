@@ -80,8 +80,22 @@ pub(crate) fn word(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\\''"))
 }
 
+/// The ways to ask the container runtime of a Kubernetes node, as `cri` in kube.sh finds them.
+pub(crate) fn runtimes() -> impl Iterator<Item = String> {
+    const TOOLS: [&str; 4] = ["crictl", "k3s crictl", "/var/lib/rancher/rke2/bin/crictl", "/home/kubernetes/bin/crictl"];
+    const SOCKETS: [&str; 6] = [
+        "/run/k3s/containerd/containerd.sock",
+        "/run/crio/crio.sock",
+        "/run/cri-dockerd.sock",
+        "/run/k0s/containerd.sock",
+        "/var/snap/microk8s/common/run/containerd.sock",
+        "/run/containerd/containerd.sock",
+    ];
+    TOOLS.iter().flat_map(|t| std::iter::once(t.to_string()).chain(SOCKETS.iter().map(move |s| format!("{t} -r unix://{s}"))))
+}
+
 /// The ways to write it: for systemd and for OpenRC, for Docker and for Podman. Empty when it cannot be done.
-fn commands(id: &str, verb: &str) -> Vec<String> {
+fn commands(id: &str, verb: &str, guard: &str) -> Vec<String> {
     let (kind, name) = id.split_once(':').unwrap_or((id, ""));
     if !named(kind, name) {
         return vec![];
@@ -95,6 +109,14 @@ fn commands(id: &str, verb: &str) -> Vec<String> {
         ("svc", "enable") => vec![format!("systemctl enable {}", word(name)), format!("rc-update add {} default", word(unit))],
         ("svc", "disable") => vec![format!("systemctl disable {}", word(name)), format!("rc-update del {}", word(unit))],
         ("svc", "reset-failed") => vec![format!("systemctl reset-failed {}", word(name)), format!("rc-service {} zap", word(unit))],
+        // A container of a pod is only ever stopped: the kubelet makes a new one in its place. Told nothing, crictl does not wait at all.
+        ("ctr", "restart") if name.contains('/') => {
+            if guard.len() < 13 || !guard.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return vec![];
+            }
+            runtimes().map(|r| format!("{r} stop -t 30 {}", &guard[..13])).collect()
+        }
+        ("ctr", _) if name.contains('/') => vec![],
         ("ctr", "start" | "stop" | "restart" | "pause" | "unpause" | "kill") => {
             vec![format!("docker {verb} {name}"), format!("podman {verb} {name}")]
         }
@@ -128,7 +150,7 @@ pub fn label(id: &str, verb: &str) -> &'static str {
 }
 
 fn act(id: &str, manager: usize, verb: &'static str, danger: u8) -> Option<Act> {
-    Some(Act { verb, label: label(id, verb), danger, command: commands(id, verb).into_iter().nth(manager)?, ..Default::default() })
+    Some(Act { verb, label: label(id, verb), danger, command: commands(id, verb, "").into_iter().nth(manager)?, ..Default::default() })
 }
 
 /// What else suffers, and how much it matters.
@@ -230,6 +252,19 @@ pub(crate) fn of_container(id: &str, manager: &str, status: &str, boss: &str) ->
     list.iter().filter_map(|&(verb, danger)| act(id, n, verb, danger)).map(|a| Act { warn: warn.clone(), ..a }).collect()
 }
 
+/// `runtime` is the command that asks the container runtime, `container` its long id, `kind` what made the pod.
+pub(crate) fn of_pod(id: &str, runtime: &str, container: &str, kind: &str) -> Vec<Act> {
+    let Some(command) = commands(id, "restart", container).into_iter().find(|c| c.starts_with(&format!("{runtime} stop "))) else { return vec![] };
+    let (danger, more) = match kind {
+        "pod tĩnh" => (2, " Đây là một phần của chính cụm Kubernetes, nên cụm sẽ khựng một lúc."),
+        "Job" => (1, " Pod này thuộc một Job, nên lần chạy này có thể bị tính là hỏng."),
+        "DaemonSet" => (1, " Pod này lo việc cho cả node, nên các pod khác trên node có thể bị ảnh hưởng một lúc."),
+        _ => (1, ""),
+    };
+    let warn = format!("Lệnh này dừng container, rồi kubelet tự tạo cái mới thay vào. File ghi bên trong mà không nằm ở volume sẽ mất.{more}");
+    vec![Act { verb: "restart", label: label(id, "restart"), command, danger, warn, guard: container.into(), ..Default::default() }]
+}
+
 /// `began` is field 22 of /proc/PID/stat. `mine`: it carries the connection of whoever is looking.
 pub(crate) fn of_process(id: &str, began: &str, mine: bool, owner: &str) -> Vec<Act> {
     let warn = if mine {
@@ -263,19 +298,24 @@ fn before(id: &str, verb: &str) -> Option<&'static Check> {
 
 /// The script for one press of a button. `command` has to be what was shown, and that has to be one this file writes.
 pub fn plan(id: &str, verb: &str, command: &str, guard: &str, nonce: &str) -> Result<Vec<u8>, String> {
-    let manager = commands(id, verb).iter().position(|c| c == command).ok_or_else(|| format!("không làm được '{verb}' với '{id}'"))?;
+    let manager = commands(id, verb, guard).iter().position(|c| c == command).ok_or_else(|| format!("không làm được '{verb}' với '{id}'"))?;
     let (kind, name) = id.split_once(':').unwrap_or((id, ""));
+    let kind = if kind == "ctr" && name.contains('/') { "pod" } else { kind };
     if kind == "pid" && (guard.is_empty() || !guard.bytes().all(|b| b.is_ascii_digit())) {
         return Err("thiếu lúc bắt đầu của tiến trình".into());
     }
-    let manager = if kind == "ctr" { ["docker", "podman"][manager].to_string() } else { manager.to_string() };
+    let manager = match kind {
+        "ctr" => ["docker", "podman"][manager].to_string(),
+        "pod" => runtimes().nth(manager).unwrap_or_default(),
+        _ => manager.to_string(),
+    };
     let check = before(id, verb)
         .map(|c| format!("  if {}; then b check; $L {} </dev/null 2>&1; C=$?; e check $C; [ $C = 0 ] || return 0; fi\n", c.possible(), c.command))
         .unwrap_or_default();
     // Nothing runs before the last line has arrived: a line cut short could mean something else.
     // What gets started may stay for years, and must not hold on to the third way out, or this visit would wait for it to end.
     let work = format!(
-        "main() {{\n  if [ \"$K\" = pid ] && [ -z \"$(now)\" ]; then b gone; e gone 0; return 0; fi\n{check}  b run; {command} </dev/null 2>&1 3>&-; e run $?\n  after\n}}\nmain\n"
+        "main() {{\n  case \"$K\" in pid|pod) case \"$(now)\" in *there*) ;; *) b gone; e gone 0; return 0;; esac;; esac\n{check}  b run; {command} </dev/null 2>&1 3>&-; e run $?\n  after\n}}\nmain\n"
     );
     Ok(script(&[("N", nonce), ("K", kind), ("A", name), ("M", &manager), ("G", guard)], &[include_str!("act.sh"), &work]))
 }
@@ -294,6 +334,13 @@ pub fn read(id: &str, verb: &str, nonce: &str, out: &[u8]) -> Done {
     let name = name.trim_end_matches(".service");
     let said = |n: &str| crate::redact::text(s.get(n).trim()).0;
     let no = |text: String, said: String| Done { ok: false, denied: denied(&said), text, said };
+    let pod = kind == "ctr" && name.contains('/');
+    if s.code("gone").is_some() && pod {
+        return no(
+            "Container bạn thấy lúc nãy không còn chạy nữa, có khi đã được thay bằng cái mới, nên không đụng gì cả. Hãy đọc lại.".into(),
+            String::new(),
+        );
+    }
     if s.code("gone").is_some() {
         return no(format!("PID {name} không còn là tiến trình bạn thấy lúc nãy, nên không gửi gì cả."), String::new());
     }
@@ -355,6 +402,17 @@ pub fn read(id: &str, verb: &str, nonce: &str, out: &[u8]) -> Done {
         ("svc", "disable") => yes(format!("{name} không còn tự chạy khi bật máy. Lúc này nó vẫn như cũ.")),
         ("svc", "daemon-reload") => yes("systemd đã đọc lại các file unit. Khởi động lại service để dùng bản mới.".into()),
         ("svc", _) => yes("Đã xóa dấu lỗi.".into()),
+        ("ctr", _) if pod => {
+            let name = name.rsplit('/').next().unwrap_or(name);
+            if after.contains("new ") {
+                yes(format!("{name} đã được thay bằng container mới và đang chạy."))
+            } else if after.contains("there") {
+                no(format!("{name} vẫn chưa dừng."), said("run"))
+            } else {
+                // What was asked for is done, and stopping it once more would change nothing: the rest is up to the kubelet.
+                yes(format!("Container cũ của {name} đã dừng, sau 15 giây kubelet chưa dựng cái mới. Container nào vừa dừng nhiều lần liền nhau thì kubelet chờ lâu dần: 10, 20, 40 giây, tối đa 5 phút."))
+            }
+        }
         ("ctr", _) => {
             let (status, exit) = after.split_once(' ').unwrap_or((after, ""));
             let want = match verb {
@@ -412,6 +470,20 @@ mod tests {
         ] {
             assert!(!ok(id, verb, command), "{id} {verb} {command}");
         }
+        let long = "77c7ab92ff7e8c152206ca0981045685f4be2dee9980eb2223ca6507e88cb5db";
+        let pod = |id, verb, command: &str, guard| plan(id, verb, command, guard, "n").is_ok();
+        assert!(pod("ctr:shop/web-1/web", "restart", "crictl stop -t 30 77c7ab92ff7e8", long));
+        assert!(pod("ctr:shop/web-1/web", "restart", "k3s crictl -r unix:///run/k3s/containerd/containerd.sock stop -t 30 77c7ab92ff7e8", long));
+        for (id, verb, command, guard) in [
+            ("ctr:shop/web-1/web", "restart", "crictl stop -t 30 77c7ab92ff7e9", long),
+            ("ctr:shop/web-1/web", "restart", "crictl -r unix:///tmp/x stop -t 30 77c7ab92ff7e8", long),
+            ("ctr:shop/web-1/web", "restart", "crictl stop -t 30 ; reboot #   ", "; reboot #   "),
+            ("ctr:shop/web-1/web", "stop", "docker stop shop/web-1/web", long),
+            ("ctr:shop/web-1", "restart", "crictl stop -t 30 77c7ab92ff7e8", long),
+            ("ctr:shop/../web", "restart", "crictl stop -t 30 77c7ab92ff7e8", long),
+        ] {
+            assert!(!pod(id, verb, command, guard), "{id} {verb} {command}");
+        }
         assert!(plan("pid:812", "KILL", "kill -KILL 812", "", "n").is_err() && plan("pid:812", "KILL", "kill -KILL 812", "$(x)", "n").is_err());
     }
 
@@ -461,6 +533,13 @@ mod tests {
             say("pid:9", "TERM", "~run\n~end run 0\n~after\n~end after 0\n").ok
                 && !say("pid:9", "TERM", "~run\n~end run 0\n~after\nthere\n~end after 0\n").ok
         );
+        assert!(
+            say("ctr:s/p/web", "restart", "~run\na\n~end run 0\n~after\nnew 12ab\n~end after 0\n").ok
+                && !say("ctr:s/p/web", "restart", "~run\na\n~end run 0\n~after\nthere\n~end after 0\n").ok
+                && say("ctr:s/p/web", "restart", "~gone\n~end gone 0\n").text.contains("không đụng gì cả")
+        );
+        let d = say("ctr:s/p/web", "restart", "~run\na\n~end run 0\n~after\n~end after 0\n");
+        assert!(d.ok && d.text.contains("kubelet chờ lâu dần"), "{d:?}");
         assert!(
             say("ctr:a", "stop", "~run\na\n~end run 0\n~after\nexited 0\n~end after 0\n").ok
                 && !say("ctr:a", "start", "~run\na\n~end run 0\n~after\nexited 1\n~end after 0\n").ok

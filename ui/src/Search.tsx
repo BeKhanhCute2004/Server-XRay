@@ -2,6 +2,7 @@ import { type RefObject, useMemo, useState } from 'react';
 import { Icon } from './icons';
 import { type Go, kindName } from './Side';
 import { PLACE, clean, meant, nameOf, split } from './names';
+import { inPod } from './pods';
 import { type Source } from './source';
 import { type Topic, topics } from './topics';
 import type { Snapshot, XNode } from './types';
@@ -14,7 +15,9 @@ export function useFind(query: string, src: Source, shown: Snapshot, can: (id: s
   const q = query.trim().toLowerCase(), s = src.snapshot;
   // The name itself comes before a name that starts with it, contains it, or only mentions it.
   const hits = useMemo(() => {
-    const near = (n: XNode) => { const l = n.label.toLowerCase(); return l === q ? 0 : l.startsWith(q) ? 1 : l.includes(q) ? 2 : Object.values(n.detail).join(' ').toLowerCase().includes(q) ? 3 : 4; };
+    // A pod goes by "namespace/pod" too, and the way kubectl prints it: "pod/name".
+    const pod = q.replace(/^pods?\//, '');
+    const near = (n: XNode) => { const l = n.label.toLowerCase(); return l === q ? 0 : l.startsWith(q) ? 1 : l.includes(q) ? 2 : Object.values(n.detail).join(' ').toLowerCase().includes(q) || inPod(n) && n.id.slice(4).includes(pod) ? 3 : 4; };
     return q ? shown.nodes.map(n => ({ n, k: near(n) })).filter(x => x.k < 4).sort((a, b) => a.k - b.k).map(x => x.n) : [];
   }, [q, shown]);
   // Whoever types "cron" means the service of that name first, then what runs on a schedule, then whatever else mentions it.

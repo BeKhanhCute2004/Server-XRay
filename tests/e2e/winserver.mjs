@@ -1,6 +1,6 @@
 // The whole program against the Windows Server it runs on: signing in, the scan, every place with every part, buttons, editing, the terminal, comparing.
 //   pwsh tests/e2e/winserver.ps1 ; node tests/e2e/winserver.mjs      only on a machine that is thrown away afterwards
-import { execFileSync, spawn } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { connect, createServer } from 'node:net';
@@ -53,10 +53,12 @@ try {
 
   stage('Quét');
   const scan = async s => { const t = Date.now(), x = await call('scan', { session: s.id }); return { ...x.snapshot, info: x.session, ms: Date.now() - t }; };
-  const A = await scan(a), B = await scan(b), again = await scan(a), told = x => Object.entries(x.groups).filter(g => g[1] !== 'ok').map(g => g.join(' ')).join(', ') || 'đủ cả';
+  // Nobody was ever on this machine with this account, so Windows makes a folder for it before any session starts, half a minute at worst. A plain ssh that only wants to leave again shows when that is over.
+  const since = Date.now(), made = new Promise(ok => execFile('ssh', ['-i', key, '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=NUL', `quantri@${HOST}`, 'exit'], e => ok(e ? 0 : Date.now() - since)));
+  const A = await scan(a), folder = await made, B = await scan(b), again = await scan(a), told = x => Object.entries(x.groups).filter(g => g[1] !== 'ok').map(g => g.join(' ')).join(', ') || 'đủ cả';
   check(A.host.system === 'windows' && A.nodes.length > 30 && Object.entries(A.groups).every(([k, g]) => g === 'ok' || k === 'containers'), `quản trị (${A.info?.root}): ${A.ms} ms, lần sau ${again.ms} ms, ${A.nodes.length} chỗ, ${told(A)}`);
   // On a machine nobody has asked anything since it started, WMI alone would take longer than this to find its counters.
-  check(A.ms < 20000, `chưa ai hỏi gì máy này từ lúc bật mà vẫn quét xong ngay lần đầu: ${A.ms} ms`);
+  check(folder && A.ms - folder < 15000, `chưa ai hỏi gì máy này từ lúc bật mà vẫn quét xong ngay lần đầu: Windows mất ${folder} ms để tạo thư mục cho tài khoản mới, app mất thêm ${A.ms - folder} ms`);
   for (const [k, h] of Object.entries({ 'lần đầu': A.host, 'lần sau': again.host })) check(h.cpu_pct !== null && h.core_pct.length === h.cores && h.mem_free_kb > 0 && h.mem_cache_kb > 0 && h.disks.length > 0, `${k} có đủ số đo: CPU ${h.cpu_pct}%, ${h.core_pct.length} trên ${h.cores} nhân, RAM trống ${h.mem_free_kb >> 10} MB, cache ${h.mem_cache_kb >> 10} MB, ${h.disks.length} ổ`);
   check(B.nodes.length > 10 && Object.values(B.groups).every(g => !/failed|timeout/.test(g)), `thường: ${B.ms} ms, ${B.nodes.length} chỗ, ${told(B)}`);
   // A disk at work has to look like one: the same four megabytes again and again, straight to the disk, in a file that goes away by itself.

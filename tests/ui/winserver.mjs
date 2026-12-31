@@ -30,7 +30,7 @@ const PROMPT = '\x1b]133;D;0\x07\x1b]7;file://WEB01/C:/inetpub\x07\x1b]133;A\x07
 const typed = (text, shell, say) => { for (const c of text) if (c === '\r') { const l = shell.line; shell.line = ''; say(`\r\n\x1b]133;C\x07${l === 'dir' ? 'C:\\inetpub\\wwwroot\r\n' : ''}${PROMPT}`); } else { shell.line += c; say(c); } };
 
 const b = await browser(), p = await page(b, { viewport: { width: 1430, height: 895 }, colorScheme: process.env.SCHEME ?? 'light', acceptDownloads: true });
-const run = await stand(p, { 'web-01': { session: one, group: 'Kế toán', prompt: PROMPT, typed }, 'web-02': { session: two, group: 'Kế toán' } });
+const both = { 'web-01': { session: one, group: 'Kế toán', prompt: PROMPT, typed }, 'web-02': { session: two, group: 'Kế toán', slow: 10500 } }, run = await stand(p, both);
 const click = name => visible(p.getByRole('button', { name, exact: true })).click({ timeout: 8000 });
 const until = async (f, t = 6000) => { for (const end = Date.now() + t; Date.now() < end; await sleep(80)) if (await f().catch(() => false)) return true; return false; };
 const see = async (text, what, t = 8000) => check(await visible(p.getByText(text)).waitFor({ timeout: t }).then(() => true, () => false), what);
@@ -44,6 +44,9 @@ const topic = async name => { await visible(duo().locator('.items').getByRole('b
 try {
   console.log('Toàn cảnh');
   await p.goto(run.url); await see('Kế toán', 'có danh sách server');
+  // An account that was never on the machine waits for Windows, and is told so.
+  await row('web-02').locator('.go').click(); await see('Windows phải tạo thư mục người dùng', 'lần đầu vào máy phải chờ lâu thì nói vì sao', 10400); await p.shot('win-0'); both['web-02'].slow = 0;
+  await until(async () => /open/.test(await row('web-02').getAttribute('class')));
   for (const n of ['web-02', 'web-01']) { await row(n).locator('.go').click(); await until(async () => /open/.test(await row(n).getAttribute('class'))); }
   await see('Windows Server 2022 Datacenter 21H2', 'biết là Windows Server bản nào'); await see('quyền quản trị', 'biết đang có quyền quản trị');
   await until(async () => (await pins(p)).length > 5); const said = await pins(p);

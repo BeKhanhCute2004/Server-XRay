@@ -5,7 +5,7 @@ import { gunzipSync } from 'node:zlib';
 const file = path => new URL(`../../${path}`, import.meta.url);
 export const recorded = name => JSON.parse(gunzipSync(readFileSync(file(`samples/${name}.json.gz`))).toString());
 
-/** `servers`: { NAME: { session, group, production } }. `asked` fills with what the page wanted, so that a test can look at it. */
+/** `servers`: { NAME: { session, group, production, slow } }, the last in ms for every scan. `asked` fills with what the page wanted, so that a test can look at it. */
 export async function stand(p, servers) {
   const html = readFileSync(file('ui/dist/index.html'), 'utf8').replace('<html ', '<html data-xray="web" ');
   const asked = [], names = Object.keys(servers), live = {}, shells = {}, waiting = new Set();
@@ -23,7 +23,7 @@ export async function stand(p, servers) {
       profiles: names.map((name, i) => ({ id: i + 1, name, host: servers[name].session.target.split('@')[1], user: servers[name].session.target.split('@')[0], port: null, key: null, jump: null, sudo: false, production: !!servers[name].production, group: servers[name].group ?? '', note: '', used: 0, target: servers[name].session.target })) }),
     targets: () => [], history: () => [], journal: () => [],
     connect: a => ({ session: info(names[a.profile - 1]), sudo_trouble: null }),
-    scan: a => ({ id: asked.length, trouble: null, target: servers[a.session].session.target, snapshot: servers[a.session].session.snapshot, replaced: null, session: info(a.session) }),
+    scan: async a => { await new Promise(ok => setTimeout(ok, servers[a.session].slow ?? 0)); return { id: asked.length, trouble: null, target: servers[a.session].session.target, snapshot: servers[a.session].session.snapshot, replaced: null, session: info(a.session) }; },
     // Who asks for a file and names a folder is told so.
     look: a => { const d = servers[a.session].session.details, other = a.id.replace(/^file:/, 'dir:'); return d[a.id] ?? (d[other] ? { ...d[other], moved: other } : fail('unread', `Bản ghi không có ${a.id}`)); },
     operate: a => { info(a.session).operate = a.on; return { session: info(a.session) }; },

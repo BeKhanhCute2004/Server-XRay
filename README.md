@@ -122,7 +122,7 @@ Có một ngoại lệ: server đang gắn một ổ sshfs, rclone hay s3fs mà 
 ## Giới hạn đã biết
 
 - **Linux** phải có `sh`, `awk`, `sed`. Đã thử trên Ubuntu 16.04 tới 26.04, Debian 10 tới 13, Rocky 8 tới 10, CentOS 7, Amazon Linux 2023, openSUSE Leap 15.6 và 16.0, Alpine 3.20 và 3.25.
-- **Windows Server** đã thử thật trên bản 2022 và 2025. Bản 2016 và 2019 cũng có PowerShell 5.1 nhưng chưa thử. Lần đọc đầu tiên sau khi máy vừa khởi động có thể mất hơn nửa phút vì Windows còn nạp những thứ nó cần. Container trên Windows chỉ xem được danh sách.
+- **Windows Server** đã thử thật trên bản 2022 và 2025. Bản 2016 và 2019 cũng có PowerShell 5.1 nhưng chưa thử. Máy vừa khởi động thì lần quét đầu mất khoảng 8 giây, các lần sau hơn 2 giây. Tài khoản chưa từng vào máy đó thì lần đầu còn phải chờ Windows tạo thư mục người dùng, có khi nửa phút. Container trên Windows chỉ xem được danh sách.
 - **Thiết bị mạng** (switch, router, firewall) chưa hỗ trợ.
 - **Kubernetes**: đường đi của Service đọc từ iptables và nftables, chưa đọc được kube-proxy ở chế độ IPVS hay mạng Cilium chạy bằng eBPF. MicroK8s không có `crictl` nên thiếu phần container.
 - Tài khoản thường vẫn dùng được, nhưng thiếu log, chủ của port và container. Chỗ nào không đọc được đều ghi rõ.

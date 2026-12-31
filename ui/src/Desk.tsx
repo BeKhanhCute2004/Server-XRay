@@ -19,7 +19,7 @@ import { narrow, onNarrow, recall, remember } from './view';
 /** One server on the desk. `id` is its line in the list, `n` changes when something else is shown in its place. */
 type Open = { key: string; id: string; n: number; src: Source; order?: Order };
 /** A server on its way: logging in, being read for the first time, or stuck on the way. */
-type Wait = { key: string; id: string; name: string; args: object; scanning: boolean; error: string; off: AbortController };
+type Wait = { key: string; id: string; name: string; args: object; scanning: boolean; windows?: boolean; error: string; off: AbortController };
 
 function Arriving({ w, onStop, onAgain, onEdit }: { w: Wait; onStop: () => void; onAgain: () => void; onEdit?: () => void }) {
   const [s, set] = useState(0);
@@ -35,7 +35,8 @@ function Arriving({ w, onStop, onAgain, onEdit }: { w: Wait; onStop: () => void;
         <div className="btns"><button className="main" onClick={onAgain}>Thử lại</button>{onEdit && <button onClick={onEdit}>Sửa địa chỉ</button>}<button onClick={onStop}>Bỏ qua</button></div>
       </> : <>
         <p role="status">{w.scanning ? 'Đang quét' : 'Đang đăng nhập'}{s > 1 && `, ${s} giây`}...</p>
-        {s > 9 && <p className="hint">Server trả lời rất chậm, app vẫn đang chờ. Thường là máy quá tải, hoặc DNS, domain, LDAP trên đó trục trặc.</p>}
+        {/* Windows lets nobody start anything before it has made a folder for an account it never saw. */}
+        {s > 9 && <p className="hint">{w.scanning && w.windows ? 'Tài khoản này vào máy đó lần đầu thì Windows phải tạo thư mục người dùng cho nó trước, có khi mất hơn nửa phút. App vẫn đang chờ.' : 'Server trả lời rất chậm, app vẫn đang chờ. Thường là máy quá tải, hoặc DNS, domain, LDAP trên đó trục trặc.'}</p>}
         <div className="btns"><button onClick={onStop}>Hủy</button></div>
       </>}
     </div>
@@ -65,7 +66,7 @@ export default function Desk() {
     if (!instead || now.current.view === instead) go(key);
   }, [go]);
   const connect = useCallback((who: { id: string; name: string }, args: object, back?: Info) => {
-    const was = now.current.waits.find(w => w.id === who.id), key = was?.key ?? `w:${++count.current}`, off = new AbortController(), w: Wait = { key, ...who, args, scanning: !!back, error: '', off };
+    const was = now.current.waits.find(w => w.id === who.id), key = was?.key ?? `w:${++count.current}`, off = new AbortController(), w: Wait = { key, ...who, args, scanning: !!back, windows: back?.windows, error: '', off };
     if (was && !was.error) return go(key);
     setWaits(l => (was ? l.map(x => (x.key === key ? w : x)) : [...l, w])); go(key);
     const put = (x: Partial<Wait>) => setWaits(l => l.map(y => (y.key === key ? { ...y, ...x } : y)));
@@ -76,7 +77,7 @@ export default function Desk() {
         let trouble: string | null = null;
         if (!session) ({ session, sudo_trouble: trouble } = await talk<{ session: Info; sudo_trouble: string | null }>('connect', args, off.signal));
         if (off.signal.aborted) return drop();
-        put({ scanning: true });
+        put({ scanning: true, windows: session.windows });
         const s = live(await call('scan', { session: session.id }));
         if (off.signal.aborted) return drop();
         place(trouble ? { ...s, said: `Chưa dùng được sudo: ${trouble}` } : s, who.id, key);

@@ -439,6 +439,8 @@ fn scripts_only_read() {
         "cpu",
         "mem",
         "os",
+        "cmp:os",
+        "tree:/a",
     ];
     let looks = ids.map(|id| (id, String::from_utf8(plan(&Ask::new(id), "xyz").unwrap()).unwrap()));
     for (id, s) in looks.iter().map(|(a, b)| (*a, b.as_str())).chain([("scan", xray_core::SCAN_SCRIPT.as_str())]) {
@@ -470,6 +472,8 @@ fn no_script_carries_a_windows_line_end() {
         "net",
         "peer:10.0.0.1",
         "disk:sda",
+        "cmp:os",
+        "tree:/a",
         "cpu",
         "mem",
         "os",

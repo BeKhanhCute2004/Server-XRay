@@ -1,11 +1,13 @@
 //! A closer look at one thing: a folder, a file, a process, a container, a port...
 //! `plan` writes the read-only script for it, `read` turns the answer into a [`Detail`].
 
+mod cmp;
 mod fs;
 mod host;
 mod net;
 mod rights;
 mod run;
+pub use cmp::TOPICS;
 pub(crate) use fs::base64;
 
 use crate::act::Act;
@@ -224,7 +226,7 @@ const HEAD: &str = concat!(include_str!("../ps.sh"), include_str!("../shares.sh"
 /// These walk through many files, so they give way to everything else that runs on the server. The others are over in a moment and would only
 /// starve at the back of the queue, just when a busy server is the reason to look.
 pub fn heavy(ask: &Ask) -> bool {
-    matches!(ask.split().0, "size" | "big" | "grep")
+    matches!(ask.split().0, "size" | "big" | "grep" | "tree")
 }
 
 /// Whether the script came to its own end. If not, the shell stumbled over something or the line was cut.
@@ -258,6 +260,8 @@ fn body(kind: &str) -> Option<&'static str> {
         "cpu" => include_str!("cpu.sh"),
         "mem" => include_str!("mem.sh"),
         "os" => concat!(include_str!("came.sh"), include_str!("os.sh")),
+        "cmp" => include_str!("cmp.sh"),
+        "tree" => include_str!("tree.sh"),
         _ => return None,
     })
 }
@@ -268,21 +272,30 @@ pub fn plan(ask: &Ask, nonce: &str) -> Result<Vec<u8>, String> {
     let script = body(kind).ok_or_else(|| format!("không có loại '{kind}'"))?;
     let mut vars: Vec<(&str, String)> = vec![("N", nonce.into())];
     let mut arg = arg;
+    // Too wide to go through file by file, or no real files at all
+    let far = |path: &str| {
+        path.trim_end_matches('/').is_empty()
+            || ["/proc", "/sys", "/dev"].iter().any(|p| path == *p || path.starts_with(&format!("{p}/"))) && !path.contains("/root/")
+    };
+    const WIDE: &str = "chỗ này quá rộng hoặc không phải file thật, hãy chọn một thư mục cụ thể";
+    if kind == "tree" && far(arg) {
+        return Err(WIDE.into());
+    }
     if kind == "grep" {
         let (path, text) = needle(arg);
-        let far = ["/proc", "/sys", "/dev"].iter().any(|p| path == *p || path.starts_with(&format!("{p}/"))) && !path.contains("/root/");
         if text.is_empty() || text.len() > 300 || text.contains('\0') {
             return Err("cần có chữ để tìm, tối đa 300 ký tự".into());
         }
-        if path.trim_end_matches('/').is_empty() || far {
-            return Err("chỗ này quá rộng hoặc không phải file thật, hãy chọn một thư mục cụ thể".into());
+        if far(path) {
+            return Err(WIDE.into());
         }
         vars.push(("S", text.into()));
         arg = path;
     }
     let ok = match kind {
-        "dir" | "size" | "big" | "file" | "grep" | "mnt" => arg.starts_with('/') && arg.len() <= 4096 && !arg.contains('\0'),
+        "dir" | "size" | "big" | "file" | "grep" | "mnt" | "tree" => arg.starts_with('/') && arg.len() <= 4096 && !arg.contains('\0'),
         "pid" | "svc" | "ctr" | "nic" | "disk" => named(kind, arg),
+        "cmp" => arg != "tree" && TOPICS.iter().any(|t| t.0 == arg),
         "peer" => arg.parse().map(|ip| vars.push(("HEX", crate::parse::kernel_ip(ip)))).is_ok(),
         "port" => {
             // tcp:public:443, udp:local:53, tcp:10.0.0.5:5432, tcp:fe80::1:22
@@ -327,6 +340,7 @@ pub fn read(ask: &Ask, nonce: &str, out: &[u8], took_ms: u64) -> Detail {
         "grep" if fs::blocked(&s, "hits", "Dòng khớp", format!("grep -rniF -e '...' {path}"), &mut d) => {
             d.title = format!("\"{}\"", needle(arg).1)
         }
+        "tree" if fs::blocked(&s, "tree", "File và thư mục", format!("find {path} -xdev -type f"), &mut d) => {}
         "dir" => fs::dir(&s, arg, &mut d),
         "size" => fs::size(&s, arg, &mut d),
         "big" => fs::big(&s, arg, &mut d),
@@ -344,10 +358,12 @@ pub fn read(ask: &Ask, nonce: &str, out: &[u8], took_ms: u64) -> Detail {
         "cpu" => host::cpu(&s, &mut d),
         "mem" => host::mem(&s, &mut d),
         "os" => host::os(&s, &mut d),
+        "cmp" => cmp::cmp(&s, arg, &mut d),
+        "tree" => cmp::tree(&s, arg, &mut d),
         _ => d.found = false,
     }
-    // These three walk through many files, and say themselves where they stopped.
-    if s.late() && !matches!(kind, "size" | "big" | "grep") {
+    // These walk through many files, and say themselves where they stopped.
+    if s.late() && !heavy(ask) {
         d.note(
             Severity::Warn,
             "",

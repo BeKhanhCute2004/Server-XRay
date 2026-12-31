@@ -160,3 +160,13 @@ Trên bản 2D dây đi vòng qua khe giữa các máy, vì dây chui sau lưng 
 
 ## Port đầy hàng chờ là lỗi nặng
 Khi chương trình không nhận kết nối nữa, kernel giữ người gọi trong hàng chờ, đầy thì bỏ luôn. Port vẫn mở, `systemctl` vẫn báo đang chạy, chỉ có người gọi là treo. `ss` có đủ số để biết nên app nói thẳng ra. Bảng của kernel (khi không có `ss`) không ghi hàng chờ dài bao nhiêu, nên khi đó chỉ ghi số đang chờ.
+
+## So hai máy: mở chủ đề nào mới đọc chủ đề đó
+Đọc hết mọi thứ của hai máy rồi mới so thì vừa lâu vừa nặng, mà phần lớn không ai xem. Nên chia thành 13 chủ đề (gói cài đặt, service, tham số kernel, người dùng, SSH, tường lửa, thư mục...), bấm vào chủ đề nào mới hỏi đúng chủ đề đó, hai máy cùng lúc, giữ lại để quay về không phải hỏi lần nữa. Mẫu so sánh chỉ là danh sách chủ đề theo thứ tự nên xem trước, cho từng câu hỏi: một máy chạy một máy lỗi, chuyển sang máy mới, hai máy phải giống nhau, bảo mật. Tự tạo mẫu riêng được.
+- Mở đầu là hai mô hình 3D cùng hình dạng, dựng từ hai lần quét đã có nên hiện ngay: thứ gì đứng ở đâu bên này thì đứng đúng chỗ đó bên kia, chỗ giống nhau mờ đi, thứ một bên không có thì để lại ô trống viền xanh. Xoay một bên thì bên kia xoay theo.
+- Mỗi dòng chạy ngang qua cả hai khung nên hai bên luôn thẳng hàng, như WinMerge. Màu xanh là khác nhau. Màu đỏ vẫn chỉ dành cho lỗi.
+- Khác nhau chưa chắc là đáng xem. Tên máy, địa chỉ, machine-id, khóa của máy, RAM đang dùng thì vốn phải khác: gom vào một dòng, bấm mới hiện. Unit chỉ nằm chờ unit khác gọi cũng vậy, vì có hay không là do bản hệ điều hành.
+- Ngược lại, thứ đáng ra phải khác mà lại giống thì nói ra: hai máy trùng machine-id hay trùng khóa SSH thường là do nhân bản máy ảo.
+- Bên nào không đọc được thì ghi là chưa đọc được, không tính là khác. Bí mật bị che ở cả hai bên thì nói là không so được, không nói là giống.
+- File so bằng `sha256sum` chạy trên server, không tải nội dung về. Chỉ khi mở một file mới đọc nội dung của nó. Thư mục chỉ một máy có thì hiện một dòng kèm số mục bên trong.
+- Server chưa mở vẫn so được theo lần quét cũ, phần nào lần quét không giữ thì mời nối vào ngay tại đó.

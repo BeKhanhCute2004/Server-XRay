@@ -90,19 +90,19 @@ fn locked(options: &str) -> bool {
     options.split(',').any(|o| matches!(o, "emergency_ro" | "shutdown"))
 }
 
-struct Item<'a> {
-    kind: &'a str,
-    target: &'a str,
-    mode: &'a str,
-    owner: String,
-    size: f64,
-    mtime: i64,
-    name: &'a str,
-    to: &'a str,
+pub(super) struct Item<'a> {
+    pub kind: &'a str,
+    pub target: &'a str,
+    pub mode: &'a str,
+    pub owner: String,
+    pub size: f64,
+    pub mtime: i64,
+    pub name: &'a str,
+    pub to: &'a str,
 }
 
 /// What could not even be listed: "find: '/mnt/data': Stale file handle" -> ("data", "Stale file handle")
-fn unlisted(raw: &str) -> Vec<(&str, &str)> {
+pub(super) fn unlisted(raw: &str) -> Vec<(&str, &str)> {
     let named = |l| -> Option<(&str, &str)> {
         let l: &str = l;
         let (place, why) = l.strip_prefix("find: ").or(l.strip_prefix("stat: "))?.rsplit_once(": ")?;
@@ -112,7 +112,7 @@ fn unlisted(raw: &str) -> Vec<(&str, &str)> {
     raw.split(['\0', '\n']).filter_map(named).filter(|(n, _)| !n.is_empty()).collect()
 }
 
-fn items(raw: &str) -> Vec<Item<'_>> {
+pub(super) fn items(raw: &str) -> Vec<Item<'_>> {
     fn item<'a>(f: &[&'a str], name: &'a str, to: &'a str) -> Option<Item<'a>> {
         let kind = match f[0] {
             "directory" => "d",

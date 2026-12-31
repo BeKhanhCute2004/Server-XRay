@@ -326,7 +326,7 @@ pub fn pid(s: &Secs, arg: &str, d: &mut Detail) {
     }
 }
 
-fn secret_row(k: &str, v: &str) -> Row {
+pub(super) fn secret_row(k: &str, v: &str) -> Row {
     let (shown, hidden) = redact::pair(k, v);
     Row::new([k.to_string(), shown]).tag(if hidden { "secret" } else { "" })
 }

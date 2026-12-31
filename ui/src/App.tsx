@@ -44,11 +44,13 @@ type Props = {
   first: Source; onChange: (s: Source) => void; onInfo: (i: Info) => void; onOpen: (s: Source) => void;
   /** What another view asks of this one: go to a place, or read the server again. */
   order?: Order; onBusy?: (busy: boolean) => void;
+  /** Puts this server next to another one. */
+  onPair?: () => void;
 };
 export type Order = { n: number; to?: string; scan?: boolean };
 
 /** Everything about one server: the whole of it in 3D, and every place inside it. */
-export default function App({ own, active, first, onChange, onInfo, onOpen, order, onBusy }: Props) {
+export default function App({ own, active, first, onChange, onInfo, onOpen, order, onBusy, onPair }: Props) {
   const [src, setSrc] = useState(first), [heavy, setHeavy] = useState(false), [bench, setBench] = useState<string | null>(null), [error, setError] = useState('');
   const [trail, setTrail] = useState<string[]>([]), [entry, setEntry] = useState<Entry>({ from: null }), [tabs, setTabs] = useState<Record<string, string>>({});
   const [rounds, setRounds] = useState<Record<string, number>>({}), [asked, setAsked] = useState<string[]>([]), [only, setOnly] = useState<string | null>(null);
@@ -318,6 +320,7 @@ export default function App({ own, active, first, onChange, onInfo, onOpen, orde
         {ops && <button id={active ? 'term' : undefined} aria-pressed={term} title="Ctrl+`" onClick={() => { if (terms) setTerm(!term); else ops.shell(); }}>Terminal{terms > 0 && <small>{terms}</small>}</button>}
         {!heavy && <Menu end label={<Icon is="dots" />} name="Việc khác">
           {(src.scan || src.before) && versus === null && <button onClick={() => go(`diff:${last?.entry.id ?? 0}`)}>Lịch sử các lần quét</button>}
+          {onPair && <button onClick={onPair}>So với máy khác</button>}
           <button onClick={() => setOut(true)}>Xuất file</button>
           {ops && <button onClick={() => setDid(true)}>Nhật ký thao tác</button>}
           {src.live && info && (info.root && info.user !== 'root' ? <button disabled={scanning} onClick={() => void rights('lower')}>Thôi dùng sudo</button> : !info.root && <button disabled={scanning} onClick={() => void rights('elevate')}>Đọc bằng sudo</button>)}

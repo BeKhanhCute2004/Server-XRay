@@ -22,7 +22,7 @@ export type V3 = [number, number, number];
 /** `fade`: that end comes out of nowhere. */
 export type Link = { a: V3; b: V3; from: string; to: string; flow: number; tone: Tone; flat?: boolean; fade?: 'a' | 'b' };
 /** `from`: the side it is best seen from. */
-export type Zone = { x: number; y: number; z: number; w: number; d: number; from?: V3 };
+export type Zone = { x: number; y: number; z: number; w: number; d: number; /** Where it is seen from; a window that is taller than wide has its own way, unless `fixed`. */ from?: V3; fixed?: boolean };
 export type World = {
   boxes: Box[]; cyls: Cyl[]; decals: Decal[]; pins: Pin[]; links: Link[];
   at: Map<string, V3>; members: Map<string, Pin[]>; zones: Partial<Record<Chapter, Zone>> & { all: Zone };
@@ -82,7 +82,9 @@ export const shortAlert = (n: XNode): string => {
 /** What the scene says about the machine as a whole: read by the callouts beside it. */
 const share = (kb: number, total: number) => `${Math.round((kb / Math.max(1, total)) * 100)}%`;
 
-export function build(s: Snapshot): World {
+/** `beside`: it stands next to the model of another machine, so both keep room for whatever either of them has, and `apart` are the programs that must not be lost among the quiet ones. */
+export type Beside = { cores: number; nics: number; mem_kb: number; apart: Set<string> };
+export function build(s: Snapshot, beside?: Beside): World {
   const boxes: Box[] = [], cyls: Cyl[] = [], decals: Decal[] = [], pins: Pin[] = [], links: Link[] = [];
   const at = new Map<string, V3>(), members = new Map<string, Pin[]>(), tips = new Map(s.nodes.map(n => [n.id, tip(n)]));
   const h = s.host, cost = new Map((s.health.findings ?? []).map(f => [f.node, f.penalty]));
@@ -102,7 +104,7 @@ export function build(s: Snapshot): World {
   };
   // Many programs do nothing wrong and nobody talks to them. They share one tray, a tile each, so that the others stand out.
   const linked = new Set(s.edges.flatMap(e => [e.from, e.to])), apps = kind('process', 'service', 'container'), heavy = h.mem_total_kb * 0.02;
-  const still = (n: XNode) => apps.length > MANY && !linked.has(n.id) && (n.severity === 'ok' || n.severity === 'info') && sum(n.members.map(m => m.rss_kb)) < heavy && sum(n.members.map(m => m.cpu)) < 10;
+  const still = (n: XNode) => apps.length > MANY && (beside ? !beside.apart.has(n.id) : !linked.has(n.id)) && (n.severity === 'ok' || n.severity === 'info') && sum(n.members.map(m => m.rss_kb)) < heavy && sum(n.members.map(m => m.cpu)) < 10;
   const row = (k: XNode['kind'], name: string) => {
     const all = kind(k), quiet = all.filter(still), loud = all.filter(n => !quiet.includes(n));
     // A tray for two or three of them would save nothing.
@@ -251,9 +253,9 @@ export function build(s: Snapshot): World {
   for (const p of plates) for (const m of p.shared.filter(m => at.has(m.id))) links.push({ a: at.get(m.id)!, b: at.get(`disk:${p.name}`)!, from: m.id, to: `disk:${p.name}`, flow: 0, tone: 'store' });
 
   // ---- In front: network cards, CPU and RAM, the parts one could take in the hand
-  const nCores = Math.max(1, h.core_pct.length || h.cores), cs = nCores > 32 ? 0.75 : 1.15;
-  const cc = Math.ceil(Math.sqrt(nCores * 1.5)), cr = Math.ceil(nCores / cc), CW = cc * cs + 0.9, CD = Math.max(cr * cs + 0.9, 3);
-  const nics = h.nics.slice(0, 4), BD = Math.max(CD + 0.9 + head, nics.length * 2.3 + 0.7), BZ = D / 2 + GAP + BD / 2, x1 = SX + SW / 2, BW = x1 + W / 2, BX = (x1 - W / 2) / 2, bt = BZ + BD / 2 - head / 2;
+  const nCores = Math.max(1, h.core_pct.length || h.cores), seats = Math.max(nCores, beside?.cores ?? 0), cs = seats > 32 ? 0.75 : 1.15;
+  const cc = Math.ceil(Math.sqrt(seats * 1.5)), cr = Math.ceil(seats / cc), CW = cc * cs + 0.9, CD = Math.max(cr * cs + 0.9, 3);
+  const nics = h.nics.slice(0, 4), BD = Math.max(CD + 0.9 + head, Math.max(nics.length, Math.min(4, beside?.nics ?? 0)) * 2.3 + 0.7), BZ = D / 2 + GAP + BD / 2, x1 = SX + SW / 2, BW = x1 + W / 2, BX = (x1 - W / 2) / 2, bt = BZ + BD / 2 - head / 2;
   mat(BX, BZ, BW, BD, 'slab', '#hw');
   const cx = BX - BW / 2 + 0.9 + CW / 2, cz = BZ - BD / 2 + 0.55 + CD / 2;
   boxes.push({ x: cx, y: MAT, z: cz, w: CW, h: 0.42, d: CD, tone: 'chip', id: 'cpu' });
@@ -266,7 +268,7 @@ export function build(s: Snapshot): World {
   if (h.cpu_pct !== null) pins.push({ text: `CPU ${Math.round(h.cpu_pct)}%`, sub: `${nCores} nhân, tải ${h.load1}`, id: 'cpu', x: cx, y: MAT + 0.6 + h.cpu_pct * 0.022, z: cz, tone: h.cpu_pct > 90 ? 'crit' : 'plain', rank: h.cpu_pct > 90 ? 94 : 72 });
 
   // RAM as one long module, cut into who holds it
-  const rx0 = cx + CW / 2 + 1.3, RW = x1 - 0.9 - rx0, rz = cz, total = Math.max(1, h.mem_total_kb);
+  const rx0 = cx + CW / 2 + 1.3, rz = cz, total = Math.max(1, h.mem_total_kb), RW = (x1 - 0.9 - rx0) * Math.min(1, total / Math.max(1, beside?.mem_kb ?? 0));
   const used = Math.max(0, total - h.mem_free_kb - h.mem_cache_kb);
   const owners = s.nodes.filter(n => n.members.length).map(n => ({ n, kb: sum(n.members.map(m => m.rss_kb)) })).sort((a, b) => b.kb - a.kb || a.n.id.localeCompare(b.n.id));
   // Processes share pages, so their sizes can add up to more than what is really in use.

@@ -28,6 +28,8 @@ type Props = {
   onLost: () => void;
   /** Drawing takes so long that moving around is no fun; told once, with frames per second. */
   onSlow: (fps: number) => void;
+  /** The view has moved, so another scene may want to follow. */
+  onPose?: () => void;
 };
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -199,7 +201,7 @@ function Links({ world, palette, lit, way, selected, playing, tide }: Pick<Props
 /** Below this many frames a second, turning the scene feels stuck. */
 const SLOW = 12;
 
-function Rig({ world, api, entry, tag, chapter, above: up, focus, playing, onLost, onSlow, tide }: Pick<Props, 'world' | 'api' | 'entry' | 'tag' | 'chapter' | 'above' | 'focus' | 'playing' | 'onLost' | 'onSlow'> & { tide: Tide }) {
+function Rig({ world, api, entry, tag, chapter, above: up, focus, playing, onLost, onSlow, onPose, tide }: Pick<Props, 'world' | 'api' | 'entry' | 'tag' | 'chapter' | 'above' | 'focus' | 'playing' | 'onLost' | 'onSlow' | 'onPose'> & { tide: Tide }) {
   const { camera, gl, invalidate, size, advance } = useThree();
   const cam = camera as THREE.PerspectiveCamera;
   const controls = useRef<OrbitControls>(null!);
@@ -217,7 +219,7 @@ function Rig({ world, api, entry, tag, chapter, above: up, focus, playing, onLos
   };
   /** Fits a floor area in view from the front right, like an isometric drawing, or from straight above, like a map. */
   const frame = (z: Zone, now = false, above = false) => {
-    const dir = (above ? new THREE.Vector3(0, 1, 0.001) : size.width < size.height ? new THREE.Vector3(1.3, 1.15, 0.6) : new THREE.Vector3(...(z.from ?? [0.62, 0.95, 1]))).normalize(), target = new THREE.Vector3(z.x, z.y, z.z);
+    const dir = (above ? new THREE.Vector3(0, 1, 0.001) : size.width < size.height && !z.fixed ? new THREE.Vector3(1.3, 1.15, 0.6) : new THREE.Vector3(...(z.from ?? [0.62, 0.95, 1]))).normalize(), target = new THREE.Vector3(z.x, z.y, z.z);
     const right = new THREE.Vector3().crossVectors(UP, dir).normalize(), up = new THREE.Vector3().crossVectors(dir, right);
     const pts = world.boxes.filter(b => Math.abs(b.x - z.x) <= z.w / 2 && Math.abs(b.z - z.z) <= z.d / 2)
       .flatMap(b => CORNERS.map(k => new THREE.Vector3(b.x + (k[0] - 0.5) * b.w, b.y + k[1] * b.h, b.z + (k[2] - 0.5) * b.d)));
@@ -240,8 +242,10 @@ function Rig({ world, api, entry, tag, chapter, above: up, focus, playing, onLos
     }
     move(target.clone().add(dir.multiplyScalar(dist)), target, now);
   };
+  const told = useRef(onPose);
+  told.current = onPose;
   useLayoutEffect(() => {
-    const c = (controls.current = new OrbitControls(cam, gl.domElement)), f = () => invalidate(), hold = () => { held.current = true; };
+    const c = (controls.current = new OrbitControls(cam, gl.domElement)), f = () => { invalidate(); told.current?.(); }, hold = () => { held.current = true; };
     c.enableDamping = false; c.maxPolarAngle = Math.PI * 0.49; c.minDistance = 8; c.maxDistance = 900;
     c.addEventListener('change', f); c.addEventListener('start', hold);
     return () => { c.removeEventListener('change', f); c.removeEventListener('start', hold); c.dispose(); };
@@ -384,7 +388,7 @@ export default function Scene(p: Props) {
       <Decals world={p.world} palette={p.palette} lit={p.lit} tide={tide} />
       <Links world={p.world} palette={p.palette} lit={p.lit} way={p.way} selected={p.selected} playing={p.playing} tide={tide} />
       {glass.length > 0 && <Boxes key={`g${glass.length}`} items={glass} palette={p.palette} lit={p.lit} glass {...up} {...touch} />}
-      <Rig world={p.world} api={p.api} entry={p.entry} tag={p.tag} chapter={p.chapter} above={p.above} focus={p.focus} playing={p.playing} onLost={p.onLost} onSlow={p.onSlow} tide={tide} />
+      <Rig world={p.world} api={p.api} entry={p.entry} tag={p.tag} chapter={p.chapter} above={p.above} focus={p.focus} playing={p.playing} onLost={p.onLost} onSlow={p.onSlow} onPose={p.onPose} tide={tide} />
       {p.labels && <Callouts world={p.world} lit={p.lit} selected={p.selected} chapter={p.chapter} host={p.labels} tide={tide} {...touch} />}
     </Canvas>
   );

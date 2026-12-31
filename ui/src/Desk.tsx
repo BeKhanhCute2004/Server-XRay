@@ -8,6 +8,7 @@ import { CLOSING, hold } from './desktop';
 import { Icon } from './icons';
 import { Confirm, Modal, Questions } from './Modal';
 import type { Machine } from './fleet';
+import { PairView, type Stand } from './PairView';
 import { type Item, Rail, grouped, items, own } from './Rail';
 import { type Source, live, openFile, past, recorded, unpack } from './source';
 import type { Info } from './types';
@@ -180,18 +181,33 @@ export default function Desk() {
     return targets.filter(t => !on.has(t.target)).map(t => { const p = hello?.profiles.find(x => x.target === t.target), h = hello?.hosts.find(x => x.target === t.target); return { target: t.target, name: p?.name ?? h?.name ?? (t.last.hostname || t.target), group: p?.group ?? '' }; });
   }, [opens, targets, hello]);
   const order = (key: string, x: Omit<Order, 'n'>) => setOpens(l => l.map(o => (o.key === key ? { ...o, order: { ...x, n: ++count.current } } : o)));
-  const visit = (m: Machine, to?: string) => {
+  const visit = (m: Pick<Machine, 'key'>, to?: string) => {
     if (!m.key.startsWith('t:')) { if (to) order(m.key, { to }); return go(m.key); }
     const target = m.key.slice(2), t = targets.find(x => x.target === target);
     if (t) void call('snapshot', { id: t.last.id }).then(x => place(past(x.entry, x.target, x.snapshot), `past:${target}`, undefined, to), e => setFatal(why(e)));
   };
   /** A server known from an old scan: straight in when it is on the list, otherwise its address is filled in. */
-  const dial = (m: Machine) => {
+  const dial = (m: Pick<Machine, 'key'>) => {
     const target = m.key.startsWith('t:') ? m.key.slice(2) : opens.find(o => o.key === m.key)?.src.target ?? '', p = hello?.profiles.find(x => x.target === target), h = hello?.hosts.find(x => x.target === target), x = known.find(y => (p ? y.profile === p.id : h ? y.id === `h:${h.name}` : false));
     if (x) return pick(x);
     const [to, jump = ''] = target.split(/ qua (.*)/), user = targets.find(t => t.target === target)?.last.user;
     edit({ ...BLANK, to: user ? `${user}@${to}` : to, jump: jump.split(' qua ').reverse().join(',') });
   };
+
+  // ---- Two of them side by side
+  const [paired, setPaired] = useState(false), [wish, setWish] = useState<{ n: number; a?: string; b?: string }>({ n: 0 }), last = useRef<string | null>(null);
+  if (view === 'pair' && !paired) setPaired(true);
+  { const o = opens.find(x => x.key === view); if (o) last.current = o.id; }
+  const compare = (a?: string, b?: string) => { if (a) setWish({ n: ++count.current, a, b }); go('pair'); };
+  const stands = useMemo((): Stand[] => {
+    const list = known.map((x): Stand => {
+      const o = opens.find(y => y.key === x.key), src = o && (o.src.now ?? o.src);
+      return { id: x.id, name: x.name, group: own(x.group) ? '' : x.group, state: src || x.state !== 'open' ? x.state : 'shut', key: x.key, src, busy: !!x.key && busy[x.key], error: waits.find(w => w.key === x.key)?.error || undefined, target: src?.target ?? hello?.profiles.find(p => p.id === x.profile)?.target ?? hello?.hosts.find(h => `h:${h.name}` === x.id)?.target ?? undefined };
+    }), has = new Set(list.map(x => x.target));
+    return [...list, ...closed.filter(c => !has.has(c.target)).map((c): Stand => ({ id: `old:${c.target}`, name: c.name, group: c.group, state: 'shut', target: c.target }))];
+  }, [known, opens, waits, busy, hello, closed]);
+  /** Opens a server while the comparison stays on screen, unless its address has to be looked at first. */
+  const join = (s: Stand) => { const x = known.find(y => y.id === s.id), w = waits.find(y => y.id === s.id && y.error); if (w) connect(w, w.args); else if (x) pick(x); else dial({ key: `t:${s.target}` }); setView(v => (v === 'door' ? v : 'pair')); };
 
   // Terminals that no page shows any more still run something.
   const other = (hello?.sessions ?? []).filter(s => s.shells > 0 && !opens.some(o => o.key === `s:${s.id}` && o.src.live)), away = other.reduce((n, s) => n + s.shells, 0), where = other.map(s => s.name).join(', ');
@@ -205,19 +221,22 @@ export default function Desk() {
       <Questions />
       {ask && <Confirm title={ask.title} yes={ask.yes} danger onYes={ask.act} onClose={() => setAsk(null)}><p>{ask.text}</p></Confirm>}
       {team && <Team {...team} teams={teams} onClose={() => setTeam(null)} onYes={async name => { for (const p of (hello?.profiles ?? []).filter(x => team.ids.includes(x.id))) await call('profile_save', { ...p, group: name }); await refresh(); }} />}
-      {side && <><Rail all={known} at={view} onPick={served(pick)} onNew={served(() => { setForm(BLANK); go('door'); })} onMap={served(() => go('map'))} onPair={served(() => go('pair'))} onHide={() => railed(false)} menu={menu} onGroup={group} /><button className="veil" tabIndex={-1} aria-label="Đóng danh sách server" onClick={() => railed(false)} /></>}
+      {side && <><Rail all={known} at={view} onPick={served(pick)} onNew={served(() => { setForm(BLANK); go('door'); })} onMap={served(() => go('map'))} onPair={served(() => compare())} onHide={() => railed(false)} menu={menu} onGroup={group} /><button className="veil" tabIndex={-1} aria-label="Đóng danh sách server" onClick={() => railed(false)} /></>}
       <div className="views">
         {!side && MODE !== 'page' && <button className="unrail" aria-label="Hiện danh sách server" title="Hiện danh sách server" onClick={() => railed(true)}><Icon is="rail" /></button>}
         {opens.map(o => (
           <div key={o.key} className="seat" hidden={view !== o.key}>
-            <App key={o.n} own={o.key} active={view === o.key} first={o.src} order={o.order} onBusy={on => setBusy(b => (!!b[o.key] === on ? b : { ...b, [o.key]: on }))}
+            <App key={o.n} own={o.key} active={view === o.key} first={o.src} order={o.order} onPair={MODE === 'page' ? undefined : () => compare(o.id)} onBusy={on => setBusy(b => (!!b[o.key] === on ? b : { ...b, [o.key]: on }))}
               onChange={src => change(o.key, x => ({ ...x, src }))} onInfo={info => change(o.key, x => ({ ...x, src: { ...x.src, info } }))}
               onOpen={src => { change(o.key, x => ({ ...x, src, order: undefined, n: ++count.current })); if (MODE !== 'page') void refresh().catch(() => {}); }} />
           </div>
         ))}
         {mapped && <div className="seat" hidden={view !== 'map'}>
           <MapView active={view === 'map'} live={machines} targets={targets} shut={closed} scanning={opens.filter(o => busy[o.key]).length} onRescan={() => opens.filter(o => o.src.live && !busy[o.key]).forEach(o => order(o.key, { scan: true }))}
-            onOpen={visit} onConnect={dial} onAdd={ip => edit({ ...BLANK, to: ip })} onPair={() => go('pair')} />
+            onOpen={visit} onConnect={dial} onAdd={ip => edit({ ...BLANK, to: ip })} onPair={(a, b) => { const of = (m?: Machine) => m && stands.find(s => (m.key.startsWith('t:') ? s.target === m.key.slice(2) : s.key === m.key))?.id; compare(of(a), of(b)); }} />
+        </div>}
+        {paired && <div className="seat" hidden={view !== 'pair'}>
+          <PairView active={view === 'pair'} stands={stands} targets={targets} last={last.current} wish={wish} onConnect={join} onOpen={(s, to) => visit({ key: s.src && s.key ? s.key : `t:${s.target}` }, to)} onScan={l => l.forEach(s => { if (s.key && !s.busy) order(s.key, { scan: true }); })} />
         </div>}
         {waiting && <Arriving key={waiting.key} w={waiting} onStop={() => stop(waiting)} onAgain={() => connect(waiting, waiting.args)} onEdit={waiting.id.startsWith('p:') || waiting.id.startsWith('t:') ? () => { const p = hello?.profiles.find(y => `p:${y.id}` === waiting.id); setWaits(l => l.filter(x => x !== waiting)); edit(p ? formOf(p) : { ...BLANK, to: waiting.name }); } : undefined} />}
         {view === 'door' && hello && <Door key={form.id} hello={hello} targets={targets} groups={teams} form={form} setForm={setForm} onSaved={async () => { await refresh(); }}

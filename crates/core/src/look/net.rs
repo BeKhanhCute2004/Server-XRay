@@ -408,7 +408,7 @@ fn neighbours(raw: &str) -> Vec<Row> {
         .collect()
 }
 
-fn routes(raw: &str, dev: Option<&str>) -> Vec<Row> {
+pub(super) fn routes(raw: &str, dev: Option<&str>) -> Vec<Row> {
     raw.lines()
         .filter(|l| !l.contains(" table local") && !l.starts_with("multicast") && !l.starts_with("fe80::") && !l.trim().is_empty())
         .map(|l| {

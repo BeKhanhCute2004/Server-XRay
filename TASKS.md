@@ -20,7 +20,7 @@ Làm từ trên xuống. Một task chỉ được đánh dấu xong khi test, c
 - [x] K1. Mở nhiều server cùng lúc, đổi qua lại không mất chỗ đang xem
 - [x] K2. Danh sách bên cạnh: chia nhóm, tìm, trạng thái
 - [x] K3. Bản đồ nhiều server: máy nào gọi máy nào, qua port nào, chương trình nào ở hai đầu, chỗ nào gọi mà không ai trả lời, máy nào ngừng thì ảnh hưởng tới đâu
-- [ ] K4. So hai máy: mẫu so sánh theo chủ đề, hai cột, mở tới đâu đọc tới đó, so được cả thư mục và file
+- [x] K4. So hai máy: mẫu so sánh theo chủ đề, hai cột, mở tới đâu đọc tới đó, so được cả thư mục và từng dòng trong file
 
 ## L. Kubernetes
 - [ ] L1. Node: container gom theo pod và namespace, tên thật, trạng thái, log từng container

@@ -2,8 +2,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { CASES, judge } from '../src/cases';
 import { buildPlace } from '../src/place';
+import { plan } from '../src/plan';
 import { type Box, type World, MAX_LINKS, build, stress } from '../src/world';
-import type { Detail } from '../src/types';
+import type { Detail, Part } from '../src/types';
 import { lack } from '../src/words';
 import { session, shares } from './sample';
 
@@ -41,6 +42,16 @@ test('every recorded place can be drawn', () => {
     expect(numbers(w).every(Number.isFinite), d.id).toBe(true);
   }
   expect(drawn).toBeGreaterThan(40);
+});
+test('an empty plate says whether anybody could look', () => {
+  const port = Object.values(session.details!).find(d => d.kind === 'port' && d.id.startsWith('port:tcp'))!;
+  const said = (id: string, change: (p: Part) => Partial<Part> | null) => buildPlace({ ...port, id, parts: port.parts.flatMap(p => { const c = p.id === 'peers' ? change(p) : {}; return c ? [{ ...p, ...c }] : []; }) }, {}, s)!.decals.map(d => d.text);
+  const nobody = (p: Part) => ({ table: { ...p.table!, rows: [] } });
+  expect(said(port.id, nobody)).toContain('Không có máy nào');
+  expect(said(port.id, p => ({ ...nobody(p), status: 'missing' }))).toContain('Chưa đọc được');
+  expect(said('port:udp:public:53', () => null)).toContain('UDP không giữ kết nối');
+  expect(plan({ ...s, nodes: s.nodes.filter(n => n.kind !== 'peer') }, false).words.map(w => w.text)).toContain('Không có kết nối');
+  expect(plan({ ...s, nodes: s.nodes.filter(n => n.kind !== 'peer'), groups: { ...s.groups, connections: 'missing' } }, false).words.map(w => w.text)).toContain('Chưa đọc được');
 });
 test('investigations ask for real places and read them without falling over', () => {
   for (const c of CASES) for (const st of c.steps) {

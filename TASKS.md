@@ -55,3 +55,5 @@ Làm từ trên xuống. Một task chỉ được đánh dấu xong khi test, c
 - [x] H6. Server không còn lệnh `last`, sshd ghi log bằng tên khác, `sudo` viết lại: vẫn trả lời đúng ai đã vào máy, ai dò mật khẩu
 - [x] H7. Bảy bài điều tra: bước nào chưa đọc được thì nói là chưa biết chắc và vì sao, không nói là không có gì
 - [x] H8. Ai có quyền cao: đọc luật của sudo (cả `/etc/sudoers.d`), không chỉ nhìn nhóm
+- [x] H9. Server không có lệnh `ss`: bấm vào port, máy bên ngoài, service, tiến trình hay card mạng vẫn có câu trả lời, đọc từ bảng của kernel
+- [x] H10. Ô tìm: gõ số rồi Enter là mở port, không mở nhầm tiến trình trùng số. Phần nào chưa đọc được thì ghi "?", không ghi 0

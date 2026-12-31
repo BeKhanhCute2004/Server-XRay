@@ -105,10 +105,15 @@ await part('Terminal bằng bàn phím và chuột thật', async () => {
 await part('Đóng khi còn việc dở', async () => {
   if (!await screen('#', 500)) await terminal();
   const old = await w.pid();
+  // Half a command waits at the prompt. The Enter that answers the question must not get there.
+  await w.front('*server-xray'); await w.run(`() => document.querySelector('.screen .xterm-helper-textarea').focus()`); await w.write('echo chay-$((6*7))');
+  check(await screen('$((6*7))'), 'gõ dở một lệnh');
   await w.keys('alt+F4');
   check(await w.sees('Đóng server-xray?') && await w.sees('Đang mở 1 terminal'), 'còn terminal thì hỏi lại');
-  await sleep(900); await w.shot('desktop-3'); await w.keys('Return'); await sleep(600);
-  check(await w.pid() === old && shells() === others + 1 && !await dialog(), 'bấm Enter bừa thì ở lại, terminal vẫn sống');
+  await sleep(900); await w.shot('desktop-3'); await w.keys('Return');
+  const gone = await until(async () => !await dialog()); await sleep(600);
+  const still = [gone, await w.pid() === old, await until(() => shells() === others + 1, 3000), !await screen('chay-42', 1)];
+  check(still.every(Boolean), `bấm Enter bừa thì ở lại, terminal vẫn sống, lệnh gõ dở không tự chạy${still.every(Boolean) ? '' : `: ${still}, ${shells() - others} shell`}`);
   await w.keys('alt+F4'); await w.sees('Đóng server-xray?'); await w.keys('alt+F4');
   check(await window('Đóng server-xray?'), 'đóng lần hai thì hệ điều hành hỏi, phòng khi trang bị đơ');
   await sleep(500); await w.keys('Escape'); await sleep(500);

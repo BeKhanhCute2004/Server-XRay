@@ -87,64 +87,76 @@ pub(crate) fn pids(s: &str) -> Vec<u32> {
     s.split(mark).skip(1).filter_map(|r| r.split(|c: char| !c.is_ascii_digit()).next()?.parse().ok()).collect()
 }
 
-/// "0100007F:1F90" -> ("127.0.0.1", 8080). The kernel prints each group of four bytes in the machine's own order.
-fn kernel_addr(s: &str) -> Option<(String, u16)> {
-    let (a, p) = s.split_once(':')?;
-    let words: Vec<u32> = a.as_bytes().chunks(8).map(|c| u32::from_str_radix(std::str::from_utf8(c).ok()?, 16).ok()).collect::<Option<_>>()?;
-    let ip = match words[..] {
-        [w] => std::net::Ipv4Addr::from(w.swap_bytes()).to_string(),
-        [a, b, c, d] => {
-            let v6 = std::net::Ipv6Addr::from([a, b, c, d].iter().fold(0u128, |n, w| n << 32 | w.swap_bytes() as u128));
-            v6.to_ipv4_mapped().map(|v4| v4.to_string()).unwrap_or_else(|| v6.to_string())
-        }
-        _ => return None,
-    };
-    Some((ip, u16::from_str_radix(p, 16).ok()?))
+/// One line of `ss`. Which columns it starts with depends on what was asked, but the two queues always stand right before the two addresses.
+pub(crate) struct Socket<'a> {
+    pub proto: &'a str,
+    pub state: &'a str,
+    pub queue: (f64, f64),
+    pub here: &'a str,
+    pub there: &'a str,
 }
 
-/// Writes /proc/net/tcp and friends the way ss would, so everything after this reads one format. Returns (listening, connected).
-fn from_kernel(sock: &str) -> (String, String) {
-    let (tables, fds) = sock.split_once("@fd").unwrap_or((sock, ""));
-    let (mut pid, mut owner) = ("", HashMap::<&str, Vec<&str>>::new());
-    for l in fds.lines() {
-        match l.split_once(' ') {
-            Some(("p", p)) => pid = p,
-            Some(("s", inode)) => owner.entry(inode).or_default().push(pid),
-            _ => {}
-        }
+pub(crate) fn socket(l: &str) -> Option<Socket<'_>> {
+    let f: Vec<&str> = l.split_whitespace().collect();
+    let count = |x: &str| x.bytes().all(|b| b.is_ascii_digit()).then(|| float(x)).flatten();
+    let (i, queue) = f.windows(4).enumerate().filter(|(_, w)| w[2].contains(':')).find_map(|(i, w)| Some((i, (count(w[0])?, count(w[1])?))))?;
+    let before = |n: usize| i.checked_sub(n).map_or("", |k| f[k]);
+    Some(Socket { proto: before(2), state: before(1), queue, here: f[i + 2], there: f[i + 3] })
+}
+
+/// The kernel prints each group of four bytes in the machine's own order.
+pub(crate) fn kernel_ip(ip: std::net::IpAddr) -> String {
+    let words = |b: &[u8]| b.chunks(4).map(|c| c.iter().rev().map(|x| format!("{x:02X}")).collect::<String>()).collect();
+    match ip {
+        std::net::IpAddr::V4(x) => words(&x.octets()),
+        std::net::IpAddr::V6(x) => words(&x.octets()),
     }
-    let (mut proto, mut listen, mut conn) = ("", String::new(), String::new());
-    // Connections in this table so far, those of the tables before, and whether one of them was cut
-    let (mut here, mut before, mut cut) = (0, 0, false);
-    for l in tables.lines() {
-        if let Some(p) = l.strip_prefix('@') {
-            proto = p.trim_end_matches('6');
-            before += std::mem::take(&mut here);
-            continue;
+}
+
+/// "0100007F:1F90" -> "127.0.0.1:8080"
+fn kernel_addr(s: &str) -> Option<String> {
+    let (a, p) = s.split_once(':')?;
+    let port = u16::from_str_radix(p, 16).ok()?;
+    let words: Vec<u32> = a.as_bytes().chunks(8).map(|c| u32::from_str_radix(std::str::from_utf8(c).ok()?, 16).ok()).collect::<Option<_>>()?;
+    match words[..] {
+        [w] => Some(format!("{}:{port}", std::net::Ipv4Addr::from(w.swap_bytes()))),
+        [a, b, c, d] => {
+            let v6 = std::net::Ipv6Addr::from([a, b, c, d].iter().fold(0u128, |n, w| n << 32 | w.swap_bytes() as u128));
+            Some(v6.to_ipv4_mapped().map_or_else(|| format!("[{v6}]:{port}"), |v4| format!("{v4}:{port}")))
         }
-        if let Some(n) = l.strip_prefix("total ").filter(|_| proto == "tcp").and_then(|n| n.parse::<usize>().ok()) {
-            (here, cut) = (n, true);
-            continue;
-        }
-        let f: Vec<&str> = l.split_whitespace().collect();
-        let (Some(at), Some(there)) = (f.get(1).and_then(|x| kernel_addr(x)), f.get(2).and_then(|x| kernel_addr(x))) else { continue };
-        let show = |(ip, port): &(String, u16)| if ip.contains(':') { format!("[{ip}]:{port}") } else { format!("{ip}:{port}") };
-        let who: Vec<String> = f.get(9).and_then(|i| owner.get(i)).into_iter().flatten().map(|p| format!("(\"\",pid={p},fd=0)")).collect();
-        let who = if who.is_empty() { String::new() } else { format!("users:({})", who.join(",")) };
-        match (proto, f.get(3).map_or("", |state| *state)) {
-            ("tcp", "0A") => listen.push_str(&format!("tcp LISTEN 0 0 {} *:* {who}\n", show(&at))),
-            ("udp", "07") if there.1 == 0 => listen.push_str(&format!("udp UNCONN 0 0 {} *:* {who}\n", show(&at))),
-            ("tcp", "01") => {
-                here += 1;
-                conn.push_str(&format!("0 0 {} {} {who}\n", show(&at), show(&there)));
-            }
-            _ => {}
-        }
+        _ => None,
     }
-    if cut {
-        conn.push_str(&format!("total {}\n", before + here));
-    }
-    (listen, conn)
+}
+
+/// Writes what socks.sh found in the kernel's own tables the way `ss -tunap` would, so everything after this reads one format.
+/// Nothing at all when none of the tables could be read.
+pub(crate) fn from_kernel(sock: &str) -> Option<String> {
+    let state = |hex: &str| match hex {
+        "01" => "ESTAB",
+        "02" => "SYN-SENT",
+        "03" | "0C" => "SYN-RECV",
+        "04" => "FIN-WAIT-1",
+        "05" => "FIN-WAIT-2",
+        "06" => "TIME-WAIT",
+        "07" => "UNCONN",
+        "08" => "CLOSE-WAIT",
+        "09" => "LAST-ACK",
+        "0A" => "LISTEN",
+        "0B" => "CLOSING",
+        _ => "UNKNOWN",
+    };
+    let line = |l: &str| {
+        let mut f = l.splitn(6, ' ');
+        let (table, st) = (f.next()?, state(f.next()?));
+        if table == "total" {
+            return Some(format!("total {st} {}\n", f.next()?));
+        }
+        let (sent, got) = f.next()?.split_once(':')?;
+        let queue = |x| u32::from_str_radix(x, 16).ok();
+        let (here, there) = (kernel_addr(f.next()?)?, kernel_addr(f.next()?)?);
+        Some(format!("{} {st} {} {} {here} {there} {}\n", table.trim_end_matches('6'), queue(got)?, queue(sent)?, f.next().unwrap_or("")))
+    };
+    sock.lines().any(|l| l.starts_with('@')).then(|| sock.lines().filter_map(line).collect())
 }
 
 pub(crate) fn container_ids(cgroup: &str) -> impl Iterator<Item = &str> {
@@ -374,10 +386,10 @@ pub fn other_system(raw: &str) -> Option<&str> {
 
 pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
     let mut secs = sections(raw);
-    if let Some(s) = secs.get("sock").filter(|s| !s.body.trim().is_empty()) {
-        let (listen, conn) = from_kernel(&s.body);
-        secs.insert("listen".into(), Section { body: listen, code: Some(0) });
-        secs.insert("conn".into(), Section { body: conn, code: Some(0) });
+    if let Some((body, code)) = secs.get("sock").and_then(|s| Some((from_kernel(&s.body)?, s.code))) {
+        for n in ["listen", "conn"] {
+            secs.insert(n.into(), Section { body: body.clone(), code });
+        }
     }
     let body = |n: &str| secs.get(n).map(|s| s.body.as_str()).unwrap_or("");
     let mut g = Graph::default();
@@ -674,12 +686,9 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
     let mut listening: HashMap<String, Vec<(String, String)>> = HashMap::new();
     let mut listen_status = status(secs.get("listen"));
     for l in body("listen").lines() {
-        let f: Vec<&str> = l.split_whitespace().collect();
-        if f.len() < 6 || f[0] == "Netid" {
-            continue;
-        }
-        let Some((addr, port)) = split_addr(f[4]) else { continue };
-        let (proto, sc) = (f[0], scope(&addr));
+        let Some(x) = socket(l).filter(|x| matches!(x.state, "LISTEN" | "UNCONN")) else { continue };
+        let Some((addr, port)) = split_addr(x.here) else { continue };
+        let (proto, sc) = (x.proto, scope(&addr));
         let id = format!("port:{proto}:{sc}:{port}");
         let owners: BTreeSet<String> = match published.get(&(proto.into(), port.clone())) {
             Some(c) => [c.clone()].into(),
@@ -725,14 +734,11 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
     let mut per_port: BTreeMap<String, usize> = BTreeMap::new();
     let mut crowd = None;
     for l in body("conn").lines() {
-        let f: Vec<&str> = l.split_whitespace().collect();
-        if let ["total", n] = f[..] {
+        if let Some(n) = l.strip_prefix("total ESTAB ") {
             crowd = n.parse().ok();
         }
-        if f.len() < 4 || f[0] == "Recv-Q" {
-            continue;
-        }
-        let (Some((la, lp)), Some((pa, pp))) = (split_addr(f[2]), split_addr(f[3])) else { continue };
+        let Some(x) = socket(l).filter(|x| matches!(x.state, "" | "ESTAB")) else { continue };
+        let (Some((la, lp)), Some((pa, pp))) = (split_addr(x.here), split_addr(x.there)) else { continue };
         host.connection_count += 1;
         let target = |port: &str, addr: &str| {
             listening
@@ -755,7 +761,7 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
             remote.entry(pa).or_default().push((owner, false, pp));
         }
     }
-    if let Some(n) = crowd {
+    if let Some(n) = crowd.filter(|n| *n > host.connection_count) {
         let title =
             format!("Đang có {n} kết nối cùng lúc. Cảnh chỉ vẽ theo {} cái đầu, nên số của từng máy và từng port còn thiếu", host.connection_count);
         findings.push(Finding { severity: Severity::Info, penalty: 0, title, node: None });
@@ -967,22 +973,47 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
 
 #[cfg(test)]
 mod tests {
-    use super::{from_kernel, kernel_addr, pids, share_host, share_source, whole_disk, Below};
+    use super::{from_kernel, kernel_addr, kernel_ip, pids, share_host, share_source, socket, whole_disk, Below};
     #[test]
     fn reads_the_kernel_tables_without_ss() {
-        assert_eq!(kernel_addr("0100007F:1F90"), Some(("127.0.0.1".into(), 8080)));
-        assert_eq!(kernel_addr("00000000000000000000000001000000:0050"), Some(("::1".into(), 80)));
-        assert_eq!(kernel_addr("0000000000000000FFFF00000100000A:0050"), Some(("10.0.0.1".into(), 80)));
-        let (listen, conn) = from_kernel(
-            "@tcp\n sl local\n 0: 00000000:0050 00000000:0000 0A 0:0 0:0 0 0 0 77 1\n 1: 0100007F:0050 0100007F:C000 01 0:0 0:0 0 0 0 78 1\n@udp\n 9: 00000000:0035 00000000:0000 07 0:0 0:0 0 0 0 79 1\n@fd\np 12\ns 77\ns 78\n",
+        for (hex, there) in [
+            ("0100007F:1F90", "127.0.0.1:8080"),
+            ("00000000000000000000000001000000:0050", "[::1]:80"),
+            ("0000000000000000FFFF00000100000A:0050", "10.0.0.1:80"),
+        ] {
+            assert_eq!(kernel_addr(hex).as_deref(), Some(there));
+        }
+        for (ip, hex) in [("10.77.0.1", "01004D0A"), ("fd00::5", "000000FD000000000000000005000000")] {
+            assert_eq!(kernel_ip(ip.parse().unwrap()), hex);
+        }
+        let own = "users:((\"nginx\",pid=12,fd=6))";
+        let sock = format!(
+            "@tcp\ntcp 0A 00000000:00000003 00000000:0050 00000000:0000 {own}\ntcp 06 00000000:00000000 0100007F:0050 0100007F:C000 \n\
+             @udp6\nudp6 07 00000000:00000000 00000000000000000000000001000000:0035 00000000000000000000000000000000:0000 \ntotal 0A 1\n"
         );
-        assert_eq!(listen, "tcp LISTEN 0 0 0.0.0.0:80 *:* users:((\"\",pid=12,fd=0))\nudp UNCONN 0 0 0.0.0.0:53 *:* \n");
-        assert_eq!(conn, "0 0 127.0.0.1:80 127.0.0.1:49152 users:((\"\",pid=12,fd=0))\n");
-        // A table that was cut says how many connections it holds; the others are counted here.
-        let one = " 1: 0100007F:0050 0100007F:C000 01 0:0 0:0 0 0 0 78 1\n";
-        let (_, conn) = from_kernel(&format!("@tcp\n{one}{one}total 9000\n@tcp6\n{one}@udp\n{one}total 0\n@fd\n"));
-        assert_eq!((conn.lines().count(), conn.lines().last()), (4, Some("total 9001")));
-        assert_eq!((pids("users:((\"a\",pid=5,fd=1),(\"b\",pid=6,fd=1))"), pids("users:((\"a\",5,1),(\"b\",6,1))")), (vec![5, 6], vec![5, 6]));
+        assert_eq!(
+            from_kernel(&sock).unwrap(),
+            format!("tcp LISTEN 3 0 0.0.0.0:80 0.0.0.0:0 {own}\ntcp TIME-WAIT 0 0 127.0.0.1:80 127.0.0.1:49152 \nudp UNCONN 0 0 [::1]:53 [::]:0 \ntotal LISTEN 1\n")
+        );
+        // An empty table is an answer, no table is none.
+        assert_eq!((from_kernel("@tcp\n"), from_kernel("")), (Some(String::new()), None));
+    }
+    /// ss leaves out the columns that were asked for.
+    #[test]
+    fn every_form_of_ss() {
+        for (l, proto, state) in [
+            ("udp   UNCONN 0      7      127.0.0.1%lo:53   0.0.0.0:*    users:((\"a\",pid=5,fd=1),(\"b\",pid=6,fd=1))", "udp", "UNCONN"),
+            ("LISTEN 0 7 127.0.0.1%lo:53 *:* users:((\"a\",5,1),(\"b\",6,1)) uid:101 ino:12 sk:3 cgroup:/x", "", "LISTEN"),
+            ("0 7 127.0.0.1%lo:53 10.0.0.9:4000", "", ""),
+        ] {
+            let x = socket(l).unwrap();
+            assert_eq!((x.proto, x.state, x.queue, x.here), (proto, state, (0.0, 7.0), "127.0.0.1%lo:53"));
+            assert_eq!(pids(l).len(), if l.contains("users") { 2 } else { 0 });
+        }
+        for l in ["", "total ESTAB 9000", "State Recv-Q Send-Q Local Address:Port Peer Address:Port", "\t cubic rto:204 rtt:1.5/0.7 mss:1448 cwnd:10"]
+        {
+            assert!(socket(l).is_none(), "{l}");
+        }
     }
     #[test]
     fn who_holds_a_share() {

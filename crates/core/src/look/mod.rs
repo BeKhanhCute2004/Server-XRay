@@ -219,7 +219,7 @@ pub(crate) fn script<S: AsRef<str>>(vars: &[(&str, S)], parts: &[&str]) -> Vec<u
     out
 }
 
-const HEAD: &str = concat!(include_str!("../ps.sh"), include_str!("../shares.sh"), include_str!("head.sh"));
+const HEAD: &str = concat!(include_str!("../ps.sh"), include_str!("../shares.sh"), include_str!("../socks.sh"), include_str!("head.sh"));
 
 fn body(kind: &str) -> Option<&'static str> {
     Some(match kind {
@@ -265,7 +265,7 @@ pub fn plan(ask: &Ask, nonce: &str) -> Result<Vec<u8>, String> {
     let ok = match kind {
         "dir" | "size" | "big" | "file" | "grep" | "mnt" => arg.starts_with('/') && arg.len() <= 4096 && !arg.contains('\0'),
         "pid" | "svc" | "ctr" | "nic" | "disk" => named(kind, arg),
-        "peer" => arg.parse::<std::net::IpAddr>().is_ok(),
+        "peer" => arg.parse().map(|ip| vars.push(("HEX", crate::parse::kernel_ip(ip)))).is_ok(),
         "port" => {
             // tcp:public:443, udp:local:53, tcp:10.0.0.5:5432, tcp:fe80::1:22
             let (proto, rest) = arg.split_once(':').unwrap_or(("", ""));
@@ -389,6 +389,12 @@ impl Secs {
                 *body = body.trim_start_matches('\n').split_once('\n').map(|x| x.1.to_string()).unwrap_or_default();
             }
         }
+        // Where ss is missing one section holds the kernel's own tables, and each view finds its lines in there by their state.
+        if let Some((body, code)) = map.get("sock").and_then(|x| Some((crate::parse::from_kernel(&x.0)?, x.1))) {
+            for n in ["listen", "conns", "net"] {
+                map.insert(n.into(), (body.clone(), code));
+            }
+        }
         // The log says so in a hint above its lines. That is about rights, not something the server logged.
         let mut short = Vec::new();
         for (n, (body, _)) in map.iter_mut().filter(|x| x.1 .0.contains("not seeing messages from other users")) {
@@ -418,6 +424,14 @@ impl Secs {
     }
     pub fn has(&self, n: &str) -> bool {
         self.map.contains_key(n)
+    }
+    /// Where the sockets were read: from the command given, or without ss from the kernel's own tables.
+    fn ss(&self, command: impl Into<String>) -> String {
+        if self.has("sock") {
+            "cat /proc/net/tcp".into()
+        } else {
+            command.into()
+        }
     }
     pub fn line(&self, n: &str) -> &str {
         self.get(n).lines().next().unwrap_or("").trim()

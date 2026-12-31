@@ -123,3 +123,7 @@ Log bị cắt theo ngày nên có thể thiếu lần cũ, và user thường k
 Bảy bài điều tra trả lời bằng cách đọc nhiều chỗ. Khi một chỗ bị thiếu quyền, hết giờ hoặc bị cắt mà câu trả lời vẫn là "không thấy gì lạ" thì người ta tin nhầm đúng lúc cần biết nhất.
 Mỗi bước vì vậy khai báo nó dựa vào phần nào. Phần nào chưa đọc hết thì bước đó ghi "Chưa biết chắc" kèm lý do, và kết luận của cả bài cũng nói theo. Tìm thấy vấn đề thì vẫn báo như thường, kèm chữ "có thể còn nữa".
 Log của sshd còn có một phép thử riêng: nó phải ghi ít nhất một lần đăng nhập, là lần của chính app. Không có dòng nào thì log đó không chứng minh được gì, dù đọc bằng root.
+
+## Không có `ss` thì đọc bảng của kernel
+`/proc/net/tcp` kể cùng một chuyện với `ss`, chỉ thiếu độ trễ, lượng dữ liệu và sức chứa của hàng chờ, và đọc chậm hơn khi server có rất nhiều kết nối. Vì vậy `ss` vẫn được hỏi trước.
+Server chỉ gửi về những dòng thuộc về chỗ đang xem. App viết lại chúng đúng kiểu của `ss`, nên phần còn lại chỉ phải hiểu một định dạng. Cột nào không biết thì để trống, không ghi số 0.

@@ -299,7 +299,7 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
             {scene3 && <button aria-pressed={!flat} onClick={() => setTabs(t => ({ ...t, [place]: '3d' }))}>Cảnh 3D</button>}
             {parts.filter(p => (p.status === 'ask' ? src.live : filled(p) || p.status !== 'ok')).map(p => (
               <button key={p.id} aria-pressed={tab === p.id} onClick={() => setTabs(t => ({ ...t, [place]: p.id }))}>
-                {worst(d, p.id) && <i className={worst(d, p.id)} />}{p.title}{p.table && <small>{p.table.rows.length}</small>}
+                {worst(d, p.id) && <i className={worst(d, p.id)} />}{p.title}{p.table && <small>{filled(p) || p.status === 'ok' ? p.table.rows.length : '?'}</small>}
               </button>
             ))}
           </>
@@ -347,7 +347,7 @@ export default function App({ first, onChange, onOpen, onLeave }: Props) {
 
       <aside ref={side}>
         <label htmlFor="q">Tìm tên, port, đường dẫn, PID, IP</label>
-        <input id="q" ref={search} type="search" value={query} placeholder="nginx, 5432, /etc/nginx" onChange={e => setQuery(e.target.value)} onKeyDown={e => { const first = found.typed[0] ?? found.hits[0]?.id; if (e.key === 'Enter' && first) { e.currentTarget.blur(); go(first); } }} />
+        <input id="q" ref={search} type="search" value={query} placeholder="nginx, 5432, /etc/nginx" onChange={e => setQuery(e.target.value)} onKeyDown={e => { const first = found.list[0]; if (e.key === 'Enter' && first) { e.currentTarget.blur(); go(first); } }} />
         <Guard on={`${found.q}|${versus}|${theCase?.id}|${place}|${s.taken_at}`}>
         {found.q ? <Results found={found} src={src} go={go} />
           : versus !== null ? <CompareSide key={versus} src={src} v={cmp.v} error={cmp.error} list={since.list} go={go} can={can} reload={since.reload}

@@ -138,7 +138,7 @@ fn time_that_ran_out_behind_a_pipe_is_not_taken_for_nothing_there() {
 #[test]
 fn a_crowd_is_counted_in_full() {
     let few = parse(RAW, 0);
-    let mut many = parse(&RAW.replace("\n@@END conn 0", "\ntotal 23456\n\n@@END conn 0"), 1);
+    let mut many = parse(&RAW.replace("\n@@END conn 0", "\ntotal ESTAB 23456\n\n@@END conn 0"), 1);
     assert_eq!(many.host.connection_count, 23456);
     assert!(many.health.findings.iter().any(|f| f.title.contains("23456") && f.title.contains(&few.host.connection_count.to_string())));
     assert_eq!(few.health.score, many.health.score, "being busy is no fault");

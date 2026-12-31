@@ -2,7 +2,7 @@ case "$K" in udp) O="-unlpe";; *) O="-tnlpe";; esac
 if has ss; then
   b listen; $T ss $O "sport = :$P" 2>&1; e listen $?
   b conns; [ "$K" = udp ] || $T ss -tanpi "sport = :$P" 2>/dev/null | crowd; e conns 0
-else b listen; e listen 127; fi
+else socks 't ~ /^'"$K"'/ && $2 ~ /:'"$(printf %04X "$P")"'$/'; fi
 b limits; cat /proc/sys/net/core/somaxconn; cat /proc/net/netstat; e limits 0
 b fw
 if [ "$(id -u)" != 0 ]; then echo "Permission denied"; e fw 1

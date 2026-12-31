@@ -1,6 +1,6 @@
 use super::*;
 use crate::act;
-use crate::parse::{container_id, pids, scope, service_name, split_addr};
+use crate::parse::{container_id, pids, scope, service_name, socket, split_addr, Socket};
 use crate::redact;
 use serde_json::Value;
 
@@ -160,11 +160,7 @@ pub fn pid(s: &Secs, arg: &str, d: &mut Detail) {
     let mut socks: HashMap<String, (String, Option<String>)> = HashMap::new();
     let mut net = Vec::new();
     for l in s.get("net").lines() {
-        let f: Vec<&str> = l.split_whitespace().collect();
-        if f.len() < 6 {
-            continue;
-        }
-        let (proto, st, local, peer) = (f[0], f[1], f[4], f[5]);
+        let Some(Socket { proto, state: st, here: local, there: peer, .. }) = socket(l) else { continue };
         let listening = matches!(st, "LISTEN" | "UNCONN");
         let link = if listening {
             split_addr(local).map(|(a, p)| port_id(proto, &a, &p))
@@ -229,7 +225,7 @@ pub fn pid(s: &Secs, arg: &str, d: &mut Detail) {
     d.table(
         "net",
         "Kết nối mạng",
-        format!("ss -tunap | grep pid={me},"),
+        s.ss(format!("ss -tunap | grep pid={me},")),
         if s.root || !net.is_empty() { s.st("net") } else { Partial },
         &["Địa chỉ", "Giao thức", "Trạng thái"],
         net,
@@ -493,16 +489,16 @@ pub fn svc(s: &Secs, name: &str, d: &mut Detail) {
         .lines()
         .filter(|l| pids(l).iter().any(|p| mine.contains(p)))
         .filter_map(|l| {
-            let f: Vec<&str> = l.split_whitespace().collect();
-            let (a, p) = split_addr(f.get(4)?)?;
-            Some(Row::new([format!("{p}/{}", f[0]), f[4].to_string()]).link(port_id(f[0], &a, &p)).tag(if scope(&a) == "local" {
+            let Socket { proto, here, .. } = socket(l)?;
+            let (a, p) = split_addr(here)?;
+            Some(Row::new([format!("{p}/{proto}"), here.to_string()]).link(port_id(proto, &a, &p)).tag(if scope(&a) == "local" {
                 "local"
             } else {
                 "public"
             }))
         })
         .collect();
-    d.table("ports", "Port đang mở", "ss -tunlp", if s.root { s.st("listen") } else { Partial }, &["Port", "Địa chỉ"], ports);
+    d.table("ports", "Port đang mở", s.ss("ss -tunlp"), if s.root { s.st("listen") } else { Partial }, &["Port", "Địa chỉ"], ports);
 
     log_part(d, "Log", format!("journalctl -u {name} -n 300"), s.st("log"), s.get("log"));
     d.text("unit", "File unit", format!("systemctl cat {name}"), s.st("unit"), "conf", s.get("unit"));
@@ -771,10 +767,7 @@ pub fn ctr(s: &Secs, name: &str, d: &mut Detail) {
             nets.push(Row::new([format!("port {inner}"), String::new(), "chỉ trong mạng container".into()]).tag("local"));
         }
     }
-    let conns = s.good("net").lines().filter(|l| l.contains("ESTAB")).count();
-    if conns > 0 {
-        d.fact("Kết nối đang mở bên trong", conns.to_string());
-    }
+    d.some("Kết nối đang mở bên trong", s.line("net"));
     d.table("nets", "Mạng", format!("docker port {name}"), GOT, &["Mạng hoặc port", "Địa chỉ", "Ghi chú"], nets);
 
     let layers: Vec<Row> = s

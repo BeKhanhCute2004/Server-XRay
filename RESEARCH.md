@@ -20,6 +20,7 @@ Chỉ ghi thứ dùng được ngay. Cột cuối trỏ tới task trong `TASKS.
 | Thử thật: Ubuntu có luật `%admin` trong sudoers dù không có nhóm đó, openSUSE cho mọi tài khoản dùng sudo nhưng phải gõ mật khẩu của root (`targetpw`) và để file ở `/usr/etc`; sudo bỏ qua file có dấu chấm trong tên. Nhìn nhóm `sudo`, `wheel` thì sót người được cấp quyền bằng file riêng, là cách cloud-init vẫn làm | Đọc luật của sudo đúng như sudo đọc, kèm ai nằm trong nhóm nào; chỉ tính là quyền cao khi luật thật sự cho vào | H7 |
 | Từ Ubuntu 22.10, `ssh.socket` làm cho systemd (PID 1) cùng giữ port 22 với sshd | Port có chủ khác thì không tính PID 1 | B5 |
 | systemd 259 của Ubuntu 26.04 không chạy trên cgroup v1 nữa ([Ubuntu](https://documentation.ubuntu.com/release-notes/26.04/summary-for-lts-users/)) | Container test của bản này được gắn cây cgroup v2 | B5 |
+| Kernel từ 4.1 mới đếm byte của từng kết nối ([tcp.h 4.0](https://github.com/torvalds/linux/blob/v4.0/include/uapi/linux/tcp.h), [tcp.h 4.1](https://github.com/torvalds/linux/blob/v4.1/include/uapi/linux/tcp.h)), còn `ss` thì không in những số bằng 0. `/proc/net/tcp` không có byte lẫn độ trễ | Server không cho biết thì để trống, không ghi 0 | H9 |
 
 ## 2. SSH, terminal, đồ họa, đóng gói
 

@@ -14,5 +14,5 @@ case "$P" in ''|0) ;; *)
   C=$(sed -n 's/^0:://p' "/proc/$P/cgroup" 2>/dev/null); C="/sys/fs/cgroup$C"
   [ -f "$C/memory.current" ] && grep -H . "$C/memory.current" "$C/memory.max" "$C/memory.events" "$C/cpu.max" "$C/cpu.stat" "$C/pids.current" "$C/pids.max" 2>/dev/null;;
 esac; e cg 0
-# Joins only the network view of the container; nothing runs from its image.
-b net; case "$P" in ''|0) e net 0;; *) if has nsenter && has ss; then $T nsenter -t "$P" -n ss -tuna 2>&1; e net $?; else e net 127; fi;; esac
+# Open connections in there, as its own process sees them
+b net; case "$P" in ''|0) ;; *) cat "/proc/$P/net/tcp" "/proc/$P/net/tcp6" 2>/dev/null | awk '$4 == "01" { n++ } END { if (n) print n }';; esac; e net 0

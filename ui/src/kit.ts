@@ -73,7 +73,7 @@ export function tiles(title: string, items: Item[], o: Opt = {}): Section | null
 }
 
 /** Processes: a column each, taller with more RAM and redder with more CPU. */
-export function columns(title: string, items: Item[], o: Opt & { tone?: Tone; glass?: boolean; lift?: number } = {}): Section {
+export function columns(title: string, items: Item[], o: Opt & { tone?: Tone; glass?: boolean; lift?: number; none?: string } = {}): Section {
   const cap = o.cap ?? 24, shown = items.slice(0, cap), more = (o.total ?? items.length) - shown.length, tone = o.tone ?? 'slab', y0 = o.lift ?? 0;
   if (more > 0) shown.push({ label: `và ${more} nữa`, id: o.part && `part:${o.part}` });
   const L = shelf(shown.map(item => ({ item, w: clamp(Math.max(tw(item.label, 0.52), tw(item.sub ?? '', 0.46)) + 0.4, 2.1, 6), d: 3.1 })), o.maxW ?? 17, 0.5);
@@ -83,7 +83,7 @@ export function columns(title: string, items: Item[], o: Opt & { tone?: Tone; gl
     draw(s, x, z) {
       s.box({ x, y: y0, z, w, h: BASE, d, tone, id: o.part && `part:${o.part}`, line: mark(o.severity) }, `${title}: bấm để xem đủ`);
       s.text(title, x - w / 2 + 0.5, y0 + BASE, z + d / 2 - 0.75, 0.8, w - 0.8, { on: tone });
-      if (!shown.length) s.text('Không có tiến trình nào', x - w / 2 + 0.7, y0 + BASE, z - 0.6, 0.6, w - 1, { on: tone });
+      if (!shown.length) s.text(o.none ?? 'Không có tiến trình nào', x - w / 2 + 0.7, y0 + BASE, z - 0.6, 0.6, w - 1, { on: tone });
       for (const c of L.cells) {
         const i = c.item, h = 0.4 + (i.size ?? 0) * 4.4, cx = x + c.x, cz = z - 0.7 + c.z;
         s.box({ x: cx - c.w / 2 + 0.75, y: y0 + BASE, z: cz - 0.55, w: 1.2, h, d: 1.2, tone: i.tone ?? 'metal', heat: i.heat, id: i.id, line: mark(i.severity) }, i.tip ?? [i.label, i.sub].filter(Boolean).join(', '));

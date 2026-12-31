@@ -9,6 +9,15 @@ const pick = process.argv.slice(2), secrets = /Bi-mat|Mat-khau/;
 const PLACES = ['os', 'net', 'cpu', 'mem', 'disk:vda', 'nic:eth0', 'mnt:/', 'dir:/etc', 'dir:/', 'file:/etc/passwd', 'file:/srv/app/.env', 'file:/etc/app.conf', 'file:/srv/app/wp-config.php', 'file:/etc/wireguard/wg0.conf', 'file:/etc/cron.daily/backup-db', 'file:/srv/app/deploy.yaml', 'file:/srv/app/secrets/db', 'file:/srv/app/.pgpass',
   'size:/etc', 'big:/', 'grep:/etc:root', 'grep:/srv/app:define', 'grep:/srv/app:db', 'grep:/etc:mysqldump', 'grep:/srv/app/deploy.yaml:value', 'pid:1', 'svc:shop-api.service', 'svc:backup.service', 'port:tcp:public:8080', 'peer:10.77.0.1'];
 
+// This very visit is a connection, so whoever says there is none has not looked. Cards need ip, which is missing in the image of Amazon.
+const fact = (d, label) => d.facts.find(f => f.label === label)?.value ?? '', cells = (d, id) => d.parts.find(p => p.id === id)?.table?.rows.map(r => r.cells) ?? [];
+const SEEN = {
+  'peer:10.77.0.1': d => /^[1-9]\d* kết nối$/.test(fact(d, 'Đang nối')) && cells(d, 'uses').some(c => c[0] === 'gọi vào port 22'),
+  'port:tcp:public:8080': (d, user) => (user === 'root' ? /^\S+ \(\d+/ : /\(\d+|không đủ quyền/).test(fact(d, 'Chương trình đang nghe')) && /^\d+ kết nối$/.test(fact(d, 'Đang nối')),
+  'nic:eth0': d => d.parts.find(p => p.id === 'peers').status === 'missing' || cells(d, 'peers').some(c => c[0] === '10.77.0.1' && /vào 22/.test(c[2])),
+  net: d => cells(d, 'states').some(c => c[2] === 'ESTAB'),
+};
+
 // What gets trusted here is of no use to the person who runs this.
 const HOME = `${OUT}/matrix`, env = { ...process.env, HOME, XDG_DATA_HOME: `${HOME}/data` };
 rmSync(HOME, { recursive: true, force: true }); mkdirSync(`${HOME}/.ssh`, { recursive: true });
@@ -64,6 +73,7 @@ async function one(name) {
     check(!secrets.test(r.out), `${user} ${p}: bí mật lọt ra`);
     for (const x of d.parts) if (x.status === 'failed') places.push(`${user} ${p} ${x.id}`);
     if (!d.found && !(name === 'alpine' && p.startsWith('svc:'))) places.push(`${user} ${p} không thấy`);
+    check(!SEEN[p] || SEEN[p](d, user), `${user} ${p}: ${JSON.stringify([d.facts.map(f => `${f.label}: ${f.value}`), d.parts.map(p => `${p.id} ${p.status}`)])}`);
     // deploy may use sudo by a file of its own, without being in any group.
     const may = p === 'os' && d.parts.find(x => x.id === 'sudoers');
     if (may) check(user === 'root' ? may.status === 'ok' && may.table.rows.some(r => r.cells[0] === 'deploy' && r.cells[1] === 'mọi lệnh' && r.cells[3] === '/etc/sudoers.d/deploy') : may.status !== 'ok', `${user}: ai được dùng sudo: ${may.status} ${JSON.stringify(may.table?.rows.map(r => r.cells))}`);

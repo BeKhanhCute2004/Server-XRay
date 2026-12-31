@@ -47,6 +47,10 @@ const fact = (d: Detail, label: string) => d.facts.find(f => f.label === label);
 const worst = (d: Detail, part: string): Severity | undefined => d.notes.find(n => n.part === part)?.severity;
 const short = (s: string, n = 26) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const base = (p: string) => p.replace(/\/$/, '').split('/').pop() || p;
+/** "3 kết nối, 12 ms". Not every server tells how fast one is, or how much went through. */
+const many = (r: Row, more?: string) => [`${r.cells[1]} kết nối`, more].filter(Boolean).join(', ');
+/** What an empty plate says. That nobody could look is not the same as nobody being there. */
+const none = (d: Detail, part: string, text = 'Không có tiến trình nào') => ((d.parts.find(p => p.id === part)?.status ?? 'ok') === 'ok' ? text : 'Chưa đọc được');
 /** "/usr/bin/python3 /opt/a/worker.py --x" is best known as "worker.py". */
 export const program = (cmd: string) => {
   const [first = '', ...rest] = cmd.replace(/^\[|\]$/g, '').split(/\s+/), name = base(first.replace(/:$/, ''));
@@ -142,11 +146,11 @@ export function buildPlace(d: Detail, x: Extra, snap: Snapshot): World | null {
 
   if (d.kind === 'ctr' || d.kind === 'svc' || d.kind === 'proc') {
     const box = d.kind === 'ctr', list = rows(d, 'procs');
-    const inner = columns(d.title, procs(list, 3, 4), { part: 'procs', tone: box ? 'container' : d.kind === 'svc' ? 'service' : 'process', glass: box, maxW: 15, severity: d.notes[0]?.severity });
+    const inner = columns(d.title, procs(list, 3, 4), { part: 'procs', none: none(d, 'procs'), tone: box ? 'container' : d.kind === 'svc' ? 'service' : 'process', glass: box, maxW: 15, severity: d.notes[0]?.severity });
     const image = rows(d, 'layers').filter(r => (r.weight ?? 0) > 1000).reverse().map(r => ({ label: short(r.cells[0], 60), sub: r.cells[1], v: r.weight ?? 0 }));
     const stack = image.length ? layers(image, inner.w, inner.d) : null;
     // The container stands on the layers of its image; its processes run inside the glass.
-    const mid: Section = stack ? { w: inner.w + 0.7, d: inner.d + 0.7, draw: (st, px, pz) => { stack.draw(st, px, pz); columns(d.title, procs(list, 3, 4), { part: 'procs', tone: 'container', glass: true, maxW: 15, lift: stack.h, severity: d.notes[0]?.severity }).draw(st, px, pz); } } : inner;
+    const mid: Section = stack ? { w: inner.w + 0.7, d: inner.d + 0.7, draw: (st, px, pz) => { stack.draw(st, px, pz); columns(d.title, procs(list, 3, 4), { part: 'procs', none: none(d, 'procs'), tone: 'container', glass: true, maxW: 15, lift: stack.h, severity: d.notes[0]?.severity }).draw(st, px, pz); } } : inner;
     const ports = rows(d, box ? 'nets' : 'ports').map(r => known(r, r.tag === 'public' ? 'net' : 'local', { sub: r.cells[1] || r.cells[2], size: r.tag === 'public' ? 0.3 : 0.1 }));
     const files = box
       ? rows(d, 'mounts').map(r => known(r, 'crate', { sub: short(r.cells[1], 30), size: 0.35 }))
@@ -199,7 +203,7 @@ export function buildPlace(d: Detail, x: Extra, snap: Snapshot): World | null {
     };
     compose(s, {
       mid: gate,
-      left: [columns('Ai đang nối vào', peers.map(r => ({ label: r.cells[0], sub: `${r.cells[1]} kết nối, ${r.cells[3] || '?'}`, id: r.link, tone: 'metal', size: 0.1 + ((r.weight ?? 0) / most) * 0.7, tip: `${r.cells[0]}\n${r.cells[1]} kết nối, trễ ${r.cells[3] || '?'}\nnhận ${r.cells[4]}, gửi ${r.cells[5]}` })), { part: 'peers', maxW: 16, cap: 15 })],
+      left: [columns('Ai đang nối vào', peers.map(r => ({ label: r.cells[0], sub: many(r, r.cells[3]), id: r.link, tone: 'metal', size: 0.1 + ((r.weight ?? 0) / most) * 0.7, tip: `${r.cells[0]}\n${many(r, r.cells[3] && `trễ ${r.cells[3]}`)}${r.cells[4] ? `\nnhận ${r.cells[4]}, gửi ${r.cells[5]}` : ''}` })), { part: 'peers', none: none(d, 'peers', arg.startsWith('udp') ? 'UDP không giữ kết nối' : 'Không có máy nào'), maxW: 16, cap: 15 })],
       right: [tiles('Chương trình nhận', who.map(f => ({ label: f.value, sub: f.label === 'Thuộc về' ? 'service hoặc container' : 'tiến trình', id: f.link, tone: f.link?.startsWith('ctr') ? 'container' : f.link?.startsWith('svc') ? 'service' : 'process', size: 0.4 })), { maxW: 10 })],
       front: [
         tiles('Luật firewall nhắc tới port này', rows(d, 'fw').map(r => known(r, r.tag === 'drop' ? 'crit' : 'conf', { label: short(r.cells[0], 40), sub: `${r.cells[1]}, chuỗi ${r.cells[2]}`, size: 0.2 })), { part: 'fw', cap: 6, maxW: 24 }),
@@ -225,7 +229,7 @@ export function buildPlace(d: Detail, x: Extra, snap: Snapshot): World | null {
     for (const r of bad) if (r.link && !seen.has(r.link)) seen.set(r.link, r);
     compose(s, {
       mid: tower,
-      right: [tiles('Dùng để làm gì', uses.map((r, i) => known(r, 'net', { sub: `${r.cells[1]} kết nối, ${r.cells[2]}`, id: `use:${i}`, size: 0.25 })), { part: 'uses', maxW: 14 }), tiles('Tiến trình bên server', [...seen.values()].map(r => known(r, 'process', { label: r.cells[6], size: 0.2 })), { part: 'conns', maxW: 14, cap: 8 })],
+      right: [tiles('Dùng để làm gì', uses.map((r, i) => known(r, 'net', { sub: many(r, r.cells[2]), id: `use:${i}`, size: 0.25 })), { part: 'uses', maxW: 14 }), tiles('Tiến trình bên server', [...seen.values()].map(r => known(r, 'process', { label: r.cells[6], size: 0.2 })), { part: 'conns', maxW: 14, cap: 8 })],
       back: [log(d, 'ssh', 'Log SSH từ máy này')],
     });
     uses.forEach((r, i) => s.link('tower', `use:${i}`, Math.log2((r.weight ?? 0) + 1)));
@@ -248,7 +252,7 @@ export function buildPlace(d: Detail, x: Extra, snap: Snapshot): World | null {
         },
       };
       const peers = rows(d, 'peers'), most = Math.max(1, ...peers.map(r => r.weight ?? 0));
-      compose(s, { mid: card, left: [columns('Máy đang nối qua card này', peers.map(r => ({ label: r.cells[0], sub: r.cells[2], id: r.link, size: 0.1 + ((r.weight ?? 0) / most) * 0.6, tip: `${r.cells[0]}\n${r.cells[1]} kết nối: ${r.cells[2]}` })), { part: 'peers', maxW: 16, cap: 15 })], right: [routes], front: [near('neigh', 'Máy cùng mạng', { maxW: 26 })] });
+      compose(s, { mid: card, left: [columns('Máy đang nối qua card này', peers.map(r => ({ label: r.cells[0], sub: r.cells[2], id: r.link, size: 0.1 + ((r.weight ?? 0) / most) * 0.6, tip: `${r.cells[0]}\n${r.cells[1]} kết nối: ${r.cells[2]}` })), { part: 'peers', none: none(d, 'peers', 'Không có máy nào'), maxW: 16, cap: 15 })], right: [routes], front: [near('neigh', 'Máy cùng mạng', { maxW: 26 })] });
       for (const r of peers) if (r.link) s.link(r.link, 'card', Math.log2((r.weight ?? 0) + 1));
       return s.done();
     }
@@ -279,7 +283,7 @@ export function buildPlace(d: Detail, x: Extra, snap: Snapshot): World | null {
     const io = rows(d, 'io'), now = io.filter(r => r.tag === 'now');
     compose(s, {
       mid: platter,
-      left: [columns('Ai đang đọc ghi', (now.length ? now : io).slice(0, 12).map(r => ({ label: r.cells[0], sub: now.length ? `ghi ${r.cells[3]}` : `tổng ${r.cells[4]}`, id: r.link, size: 0.1 + (now.length ? scale(r.weight ?? 0, Math.max(...now.map(n => n.weight ?? 0))) * 0.6 : 0), tip: `${r.cells[0]} (${r.cells[1]})\nđọc ${r.cells[2]}, ghi ${r.cells[3]}\ntừ lúc chạy ${r.cells[4]}` })), { part: 'io', maxW: 15, total: io.length })],
+      left: [columns('Ai đang đọc ghi', (now.length ? now : io).slice(0, 12).map(r => ({ label: r.cells[0], sub: now.length ? `ghi ${r.cells[3]}` : `tổng ${r.cells[4]}`, id: r.link, size: 0.1 + (now.length ? scale(r.weight ?? 0, Math.max(...now.map(n => n.weight ?? 0))) * 0.6 : 0), tip: `${r.cells[0]} (${r.cells[1]})\nđọc ${r.cells[2]}, ghi ${r.cells[3]}\ntừ lúc chạy ${r.cells[4]}` })), { part: 'io', none: none(d, 'io'), maxW: 15, total: io.length })],
       front: [bar('Chia thành', leaf.map((r): Seg => ({ label: r.cells[4] || r.cells[0].trim(), sub: `${r.cells[2]}${r.cells[5] ? `, dùng ${r.cells[5]}` : ''}`, v: r.weight ?? 0, tone: r.severity === 'crit' ? 'crit' : r.severity === 'warn' ? 'warn' : 'store', id: r.link })), Math.max(total, sum(leaf.map(r => r.weight ?? 0))), { w: 30, part: 'parts', d: 3 })],
       back: [log(d, 'kernel', 'Kernel nói gì về ổ này')],
     });

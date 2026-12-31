@@ -1,5 +1,5 @@
 use super::*;
-use crate::parse::{pids, scope, split_addr};
+use crate::parse::{pids, scope, socket, split_addr, Socket};
 use std::collections::BTreeMap;
 
 const DB_PORTS: [(&str, &str); 8] = [
@@ -19,9 +19,9 @@ struct Conn {
     there: (String, String),
     who: Option<(String, u32)>,
     rtt: f64,
-    lost: f64,
-    sent: f64,
-    got: f64,
+    /// Packets sent again, and bytes received and sent. Not every kernel tells.
+    lost: Option<f64>,
+    data: Option<(f64, f64)>,
 }
 
 fn is_self(a: &str) -> bool {
@@ -34,32 +34,39 @@ fn conns(raw: &str) -> Vec<Conn> {
     for l in raw.lines() {
         if l.starts_with(char::is_whitespace) {
             let Some(c) = out.last_mut() else { continue };
+            c.lost.get_or_insert(0.0);
             for t in l.split_whitespace() {
                 match t.split_once(':') {
                     Some(("rtt", v)) => c.rtt = num(v.split('/').next().unwrap_or("")),
-                    Some(("retrans", v)) => c.lost = num(v.rsplit('/').next().unwrap_or("")),
-                    Some(("bytes_sent" | "bytes_acked", v)) => c.sent = c.sent.max(num(v)),
-                    Some(("bytes_received", v)) => c.got = num(v),
+                    Some(("retrans", v)) => c.lost = Some(num(v.rsplit('/').next().unwrap_or(""))),
+                    Some(("bytes_sent" | "bytes_acked", v)) => {
+                        let data = c.data.get_or_insert_default();
+                        data.1 = data.1.max(num(v));
+                    }
+                    Some(("bytes_received", v)) => c.data.get_or_insert_default().0 = num(v),
+                    // A kernel that counts these counts bytes too, and ss leaves out what is zero.
+                    Some(("segs_in" | "segs_out", _)) => _ = c.data.get_or_insert_default(),
                     _ => {}
                 }
             }
             continue;
         }
-        let f: Vec<&str> = l.split_whitespace().collect();
-        if f.len() < 5 {
-            continue;
-        }
-        let (Some(here), Some(there)) = (split_addr(f[3]), split_addr(f[4])) else { continue };
+        let Some(x) = socket(l) else { continue };
+        let (Some(here), Some(there)) = (split_addr(x.here), split_addr(x.there)) else { continue };
         let who = l.split_once("users:((\"").and_then(|x| Some((x.1.split('"').next()?.to_string(), *pids(l).first()?)));
-        out.push(Conn { state: f[0].into(), here, there, who, rtt: 0.0, lost: 0.0, sent: 0.0, got: 0.0 });
+        out.push(Conn { state: x.state.into(), here, there, who, rtt: 0.0, lost: None, data: None });
     }
     out
 }
 
+/// What the server has counted itself, by state.
+fn totals(raw: &str) -> BTreeMap<String, usize> {
+    raw.lines().filter_map(|l| l.strip_prefix("total ")?.split_once(' ')).filter_map(|(k, n)| Some((k.to_string(), n.parse().ok()?))).collect()
+}
+
 /// How many connections there are in each state. When there were too many to send, the server has counted them all, whatever address they use.
 fn states(raw: &str, all: &[Conn], live: &[&Conn], d: &mut Detail) -> BTreeMap<String, usize> {
-    let mut sum: BTreeMap<String, usize> =
-        raw.lines().filter_map(|l| l.strip_prefix("total ")?.split_once(' ')).filter_map(|(k, n)| Some((k.to_string(), n.parse().ok()?))).collect();
+    let mut sum = totals(raw);
     let n = sum.values().fold(0usize, |a, n| a.saturating_add(*n));
     if n > all.len() {
         d.note(
@@ -87,11 +94,27 @@ fn ms(x: f64) -> String {
     }
 }
 
-fn states_table(d: &mut Detail, command: &str, count: BTreeMap<String, usize>) {
+/// How many are open right now. Nobody could look, or did not see all of it: then no number is given as if it were the whole truth.
+fn open_now(s: &Secs, n: usize) -> String {
+    match s.st("conns") {
+        GOT => format!("{n} kết nối"),
+        _ if n > 0 => format!("ít nhất {n} kết nối"),
+        _ => "chưa đọc được".into(),
+    }
+}
+
+/// Bytes received and sent, packets sent again: together, or nothing where the server does not tell.
+fn traffic<'a>(all: impl Iterator<Item = &'a Conn> + Clone) -> [String; 3] {
+    let data = all.clone().filter_map(|c| c.data).reduce(|a, b| (a.0 + b.0, a.1 + b.1));
+    let lost = all.filter_map(|c| c.lost).reduce(|a, b| a + b);
+    [data.map(|x| bytes(x.0)), data.map(|x| bytes(x.1)), lost.map(|x| (x as u64).to_string())].map(Option::unwrap_or_default)
+}
+
+fn states_table(s: &Secs, d: &mut Detail, command: &str, count: BTreeMap<String, usize>) {
     let mut rows: Vec<Row> =
         count.into_iter().map(|(k, n)| Row::new([run::sock_state(&k).to_string(), n.to_string(), k.clone()]).weight(n as f64).tag(&k)).collect();
     rows.sort_by(|a, b| b.weight.total_cmp(&a.weight));
-    d.table("states", "Kết nối theo trạng thái", command, GOT, &["Trạng thái", "Số lượng", "Tên gốc"], rows);
+    d.table("states", "Kết nối theo trạng thái", s.ss(command), s.st("conns"), &["Trạng thái", "Số lượng", "Tên gốc"], rows);
 }
 
 /// Pairs of "Name: a b c" / "Name: 1 2 3" lines, as in /proc/net/snmp.
@@ -160,12 +183,13 @@ pub fn port(s: &Secs, arg: &str, d: &mut Detail) {
     let proto = a.next().unwrap_or("tcp");
     let (want, port) = a.next().and_then(|x| x.rsplit_once(':')).unwrap_or(("", ""));
     d.title = format!("Port {port}");
-    let listen: Vec<(&str, Vec<&str>, String)> = s
+    let listen: Vec<(&str, Socket, String)> = s
         .get("listen")
         .lines()
         .filter_map(|l| {
-            let f: Vec<&str> = l.split_whitespace().collect();
-            Some((l, f.clone(), split_addr(f.get(3)?)?.0))
+            let x = socket(l).filter(|x| matches!(x.state, "LISTEN" | "UNCONN"))?;
+            let ip = split_addr(x.here)?.0;
+            Some((l, x, ip))
         })
         .collect();
     let mine: Vec<_> = listen.iter().filter(|x| scope(&x.2) == want).collect();
@@ -173,7 +197,7 @@ pub fn port(s: &Secs, arg: &str, d: &mut Detail) {
     if mine.is_empty() {
         d.found = s.st("listen") != GOT;
         if d.found {
-            d.table("peers", "Ai đang nối vào", "ss -tnp", s.st("listen"), &["Máy"], vec![]);
+            d.table("peers", "Ai đang nối vào", s.ss("ss -tnp"), s.st("listen"), &["Máy"], vec![]);
         }
         return;
     }
@@ -202,7 +226,7 @@ pub fn port(s: &Secs, arg: &str, d: &mut Detail) {
     if seen.is_empty() && !s.root {
         d.fact("Chương trình đang nghe", "không đủ quyền để xem");
     }
-    d.fact("Địa chỉ", mine.iter().map(|x| x.1[3]).collect::<Vec<_>>().join(", "));
+    d.fact("Địa chỉ", mine.iter().map(|x| x.1.here).collect::<Vec<_>>().join(", "));
     let public = mine.iter().any(|x| scope(&x.2) == "public");
     d.fact(
         "Ai vào được",
@@ -223,13 +247,15 @@ pub fn port(s: &Secs, arg: &str, d: &mut Detail) {
     let live: Vec<&Conn> = all.iter().filter(|c| c.state != "LISTEN" && (scope(&c.here.0) == want || want == "public" || public)).collect();
     let states = states(raw, &all, &live, d);
     if proto == "tcp" {
-        let (q, max) = mine.iter().fold((0.0f64, 0.0f64), |m, x| (m.0.max(num(x.1[1])), m.1.max(num(x.1[2]))));
-        d.fact("Hàng chờ kết nối mới", format!("{q} đang chờ, tối đa {max}")).severity = if max > 0.0 && q >= max * 0.8 { Crit } else { FINE };
+        let (q, max) = mine.iter().fold((0.0f64, 0.0f64), |m, x| (m.0.max(x.1.queue.0), m.1.max(x.1.queue.1)));
+        // Only ss knows how long the queue may get.
+        let most = if max > 0.0 { format!(", tối đa {max}") } else { String::new() };
+        d.fact("Hàng chờ kết nối mới", format!("{q} đang chờ{most}")).severity = if max > 0.0 && q >= max * 0.8 { Crit } else { FINE };
         if max > 0.0 && q >= max * 0.8 {
             d.note(Crit, "", format!("Hàng chờ gần đầy ({q}/{max}): chương trình nhận kết nối không kịp, khách mới sẽ bị rớt."));
         }
         let count = |state: &str| states.get(state).copied().unwrap_or(0);
-        d.fact("Đang nối", format!("{} kết nối", count("ESTAB")));
+        d.fact("Đang nối", open_now(s, count("ESTAB")));
         let stuck = count("CLOSE-WAIT");
         if stuck >= 20 {
             d.note(Warn, "conns", format!("{stuck} kết nối ở CLOSE-WAIT: khách đã đóng nhưng chương trình quên đóng, để lâu sẽ hết file mở."));
@@ -244,22 +270,18 @@ pub fn port(s: &Secs, arg: &str, d: &mut Detail) {
             d.note(Info, "", format!("Từ lúc bật máy, {over} lần kết nối bị bỏ vì hàng chờ đầy (tính chung mọi port)."));
         }
     }
-    let mut by: BTreeMap<&str, (usize, usize, f64, f64, f64, f64)> = BTreeMap::new();
+    let mut by: BTreeMap<&str, Vec<&Conn>> = BTreeMap::new();
     for c in &live {
-        let e = by.entry(&c.there.0).or_default();
-        e.0 += 1;
-        e.1 += (c.state == "ESTAB") as usize;
-        e.2 = e.2.max(c.rtt);
-        e.3 += c.got;
-        e.4 += c.sent;
-        e.5 += c.lost;
+        by.entry(&c.there.0).or_default().push(c);
     }
     let mut peers: Vec<Row> = by
         .into_iter()
         .map(|(ip, x)| {
-            Row::new([ip.to_string(), x.0.to_string(), x.1.to_string(), ms(x.2), bytes(x.3), bytes(x.4), (x.5 as u64).to_string()])
+            let open = x.iter().filter(|c| c.state == "ESTAB").count();
+            let [got, sent, lost] = traffic(x.iter().copied());
+            Row::new([ip.to_string(), x.len().to_string(), open.to_string(), ms(x.iter().fold(0.0, |m, c| c.rtt.max(m))), got, sent, lost])
                 .link(if is_self(ip) { String::new() } else { format!("peer:{ip}") })
-                .weight(x.0 as f64)
+                .weight(x.len() as f64)
                 .tag(if is_self(ip) { "self" } else { "peer" })
         })
         .collect();
@@ -268,17 +290,17 @@ pub fn port(s: &Secs, arg: &str, d: &mut Detail) {
         d.table(
             "peers",
             "Ai đang nối vào",
-            format!("ss -tn sport = :{port}"),
-            s.st("listen"),
+            s.ss(format!("ss -tn sport = :{port}")),
+            s.st("conns"),
             &["Máy", "Kết nối", "Đang mở", "Trễ cao nhất", "Nhận", "Gửi", "Gửi lại"],
             peers,
         );
-        states_table(d, &format!("ss -tan sport = :{port}"), states);
+        states_table(s, d, &format!("ss -tan sport = :{port}"), states);
         d.table(
             "conns",
             "Từng kết nối",
-            format!("ss -tnpi sport = :{port}"),
-            s.st("listen"),
+            s.ss(format!("ss -tnpi sport = :{port}")),
+            s.st("conns"),
             &["Từ", "Trạng thái", "Trễ", "Nhận", "Gửi", "Gửi lại", "Tiến trình"],
             live.iter().take(1000).map(|c| conn_row(c, true)).collect(),
         );
@@ -321,18 +343,19 @@ fn conn_row(c: &Conn, by_peer: bool) -> Row {
         Some((_, p)) => format!("pid:{p}"),
         None => String::new(),
     };
-    let sev = if c.state == "SYN-SENT" || c.lost > 20.0 { Warn } else { FINE };
+    let sev = if c.state == "SYN-SENT" || c.lost.is_some_and(|n| n > 20.0) { Warn } else { FINE };
+    let [got, sent, lost] = traffic(std::iter::once(c));
     Row::new([
         first,
         run::sock_state(&c.state).to_string(),
         ms(c.rtt),
-        bytes(c.got),
-        bytes(c.sent),
-        (c.lost as u64).to_string(),
+        got,
+        sent,
+        lost,
         c.who.as_ref().map(|w| format!("{} ({})", w.0, w.1)).unwrap_or_default(),
     ])
     .link(link)
-    .weight(c.got + c.sent)
+    .weight(c.data.map_or(0.0, |x| x.0 + x.1))
     .sev(sev)
     .tag(&c.state)
 }
@@ -460,9 +483,8 @@ pub fn nic(s: &Secs, name: &str, d: &mut Detail) {
     }
     let mine: Vec<&str> = ips.iter().map(|a| a.split('/').next().unwrap_or("")).collect();
     let mut by: BTreeMap<String, (usize, std::collections::BTreeSet<String>)> = BTreeMap::new();
-    for l in s.good("conns").lines() {
-        let f: Vec<&str> = l.split_whitespace().collect();
-        if let (Some((a, p)), Some((b, q))) = (f.get(2).and_then(|x| split_addr(x)), f.get(3).and_then(|x| split_addr(x))) {
+    for x in s.good("conns").lines().filter_map(socket).filter(|x| matches!(x.state, "" | "ESTAB")) {
+        if let (Some((a, p)), Some((b, q))) = (split_addr(x.here), split_addr(x.there)) {
             if mine.contains(&a.as_str()) && !mine.contains(&b.as_str()) {
                 let e = by.entry(b).or_default();
                 e.0 += 1;
@@ -477,7 +499,9 @@ pub fn nic(s: &Secs, name: &str, d: &mut Detail) {
         })
         .collect();
     rows.sort_by(|a, b| b.weight.total_cmp(&a.weight));
-    d.table("peers", "Máy đang nối qua card này", "ss -tn", s.st("conns"), &["Máy", "Kết nối", "Port"], rows);
+    // Which of them use this card is only known by its addresses.
+    let st = if s.st("addr") == GOT { s.st("conns") } else { s.st("addr") };
+    d.table("peers", "Máy đang nối qua card này", s.ss("ss -tn"), st, &["Máy", "Kết nối", "Port"], rows);
     d.table(
         "routes",
         "Đường đi",
@@ -635,17 +659,7 @@ pub fn net(s: &Secs, d: &mut Detail) {
         })
         .collect();
     d.table("hosts", "Tên đặt sẵn (/etc/hosts)", "cat /etc/hosts", GOT, &["IP", "Tên"], hosts);
-    states_table(
-        d,
-        "ss -s",
-        s.get("sum")
-            .lines()
-            .filter_map(|l| {
-                let (a, b) = l.split_once(' ')?;
-                Some((a.to_string(), b.parse().ok()?))
-            })
-            .collect(),
-    );
+    states_table(s, d, "ss -s", totals(s.get("conns")));
     d.table(
         "sys",
         "Thiết lập kernel",
@@ -681,39 +695,40 @@ pub fn peer(s: &Secs, ip: &str, d: &mut Detail) {
     let open: Vec<&Conn> = all.iter().filter(|c| c.state == "ESTAB").collect();
     let states = states(raw, &all, &all.iter().collect::<Vec<_>>(), d);
     let count = |state: &str| states.get(state).copied().unwrap_or(0);
-    d.fact("Đang nối", format!("{} kết nối", count("ESTAB")));
+    d.fact("Đang nối", open_now(s, count("ESTAB")));
     let rtt: Vec<f64> = open.iter().map(|c| c.rtt).filter(|r| *r > 0.0).collect();
     if !rtt.is_empty() {
         let (min, max) = rtt.iter().fold((f64::MAX, 0.0f64), |m, r| (m.0.min(*r), m.1.max(*r)));
         d.fact("Độ trễ", format!("{} đến {}", ms(min), ms(max)));
     }
-    if !open.is_empty() {
-        d.fact(
-            "Đã trao đổi (kết nối đang mở)",
-            format!("nhận {}, gửi {}", bytes(open.iter().map(|c| c.got).sum()), bytes(open.iter().map(|c| c.sent).sum())),
-        );
+    let [got, sent, _] = traffic(open.iter().copied());
+    if !got.is_empty() {
+        d.fact("Đã trao đổi (kết nối đang mở)", format!("nhận {got}, gửi {sent}"));
     }
     let wait = count("SYN-SENT");
     if wait > 0 {
         d.note(Crit, "conns", format!("Server đang gọi sang máy này {wait} lần mà chưa được trả lời: máy kia tắt, sai port, hoặc firewall chặn."));
     }
-    let lost: f64 = all.iter().map(|c| c.lost).sum();
+    let lost: f64 = all.iter().filter_map(|c| c.lost).sum();
     if lost > 50.0 {
         d.note(Warn, "conns", format!("Đã phải gửi lại {lost} gói cho máy này: đường mạng giữa hai bên có vấn đề."));
     }
-    let mut use_: BTreeMap<String, (usize, f64)> = BTreeMap::new();
+    let mut use_: BTreeMap<String, (usize, Option<f64>)> = BTreeMap::new();
     for c in &all {
         let e = use_.entry(conn_row(c, false).cells[0].clone()).or_default();
         e.0 += 1;
-        e.1 += c.got + c.sent;
+        if let Some((got, sent)) = c.data {
+            *e.1.get_or_insert(0.0) += got + sent;
+        }
     }
-    let mut uses: Vec<Row> = use_.into_iter().map(|(k, (n, b))| Row::new([k, n.to_string(), bytes(b)]).weight(n as f64)).collect();
+    let mut uses: Vec<Row> =
+        use_.into_iter().map(|(k, (n, b))| Row::new([k, n.to_string(), b.map(bytes).unwrap_or_default()]).weight(n as f64)).collect();
     uses.sort_by(|a, b| b.weight.total_cmp(&a.weight));
-    d.table("uses", "Dùng để làm gì", format!("ss -tn dst {ip}"), s.st("conns"), &["Hướng", "Kết nối", "Dữ liệu"], uses);
+    d.table("uses", "Dùng để làm gì", s.ss(format!("ss -tn dst {ip}")), s.st("conns"), &["Hướng", "Kết nối", "Dữ liệu"], uses);
     d.table(
         "conns",
         "Từng kết nối",
-        format!("ss -tnpi dst {ip}"),
+        s.ss(format!("ss -tnpi dst {ip}")),
         s.st("conns"),
         &["Hướng", "Trạng thái", "Trễ", "Nhận", "Gửi", "Gửi lại", "Tiến trình"],
         all.iter().take(1000).map(|c| conn_row(c, false)).collect(),
@@ -794,8 +809,16 @@ mod tests {
 
     #[test]
     fn reads_ss_counters() {
-        let c = conns("ESTAB 0 0 10.0.0.1:443 10.0.0.5:4100 users:((\"nginx\",pid=5,fd=1))\n\t cubic rtt:3.3/1 retrans:0/7 bytes_sent:10 bytes_acked:9 bytes_received:4\nSYN-SENT 0 1 [::ffff:10.0.0.1]:5 [::ffff:10.0.0.9]:80\n");
-        assert_eq!((c[0].rtt, c[0].lost, c[0].sent, c[0].got), (3.3, 7.0, 10.0, 4.0));
+        let c = conns(
+            "ESTAB 0 0 10.0.0.1:443 10.0.0.5:4100 users:((\"nginx\",pid=5,fd=1))\n\t cubic rtt:3.3/1 retrans:0/7 bytes_sent:10 bytes_acked:9 bytes_received:4\n\
+             SYN-SENT 0 1 [::ffff:10.0.0.1]:5 [::ffff:10.0.0.9]:80\n\
+             ESTAB 0 0 10.0.0.1:443 10.0.0.5:4101\n\t cubic rtt:3.3/1 cwnd:10\n\
+             ESTAB 0 0 10.0.0.1:443 10.0.0.5:4102\n\t cubic rtt:3.3/1 cwnd:10 segs_in:2\n",
+        );
+        assert_eq!((c[0].rtt, traffic([&c[0]].into_iter())), (3.3, ["4 B", "10 B", "7"].map(String::from)));
+        // No counters at all, a kernel that does not count bytes, and one that does while nothing has been said yet
+        let shown: Vec<_> = c[1..].iter().map(|c| traffic([c].into_iter()).join("|")).collect();
+        assert_eq!(shown, ["||", "||0", "0 B|0 B|0"]);
         assert_eq!((c[1].there.0.as_str(), c[1].who.is_none()), ("10.0.0.9", true));
     }
 }

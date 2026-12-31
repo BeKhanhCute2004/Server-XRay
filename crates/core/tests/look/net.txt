@@ -656,9 +656,9 @@ ipv4/tcp_congestion_control=cubic
 
 @@xyz end nets 0
 
-@@xyz sum
-ESTAB 44
-LISTEN 14
-TIME-WAIT 449
+@@xyz conns
+total ESTAB 44
+total LISTEN 14
+total TIME-WAIT 449
 
-@@xyz end sum 0
+@@xyz end conns 0

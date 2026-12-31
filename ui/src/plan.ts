@@ -132,7 +132,7 @@ export function plan(s: Snapshot, title = false): Plan {
     return { n, y: ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : 1e6 };
   }).sort((a, b) => a.y - b.y || a.n.id.localeCompare(b.n.id));
   let py = start;
-  if (!peers.length) words.push({ x: L, y: start + 22, text: 'Không có kết nối', size: 14, dim: true }, { x: L, y: start + 42, text: 'nào lúc quét', size: 14, dim: true });
+  if (!peers.length) (s.groups.connections === 'ok' ? ['Không có kết nối', 'nào lúc quét'] : ['Chưa đọc được', 'các kết nối']).forEach((text, i) => words.push({ x: L, y: start + 22 + i * 20, text, size: 14, dim: true }));
   for (const p of peers) {
     const cy = Math.max(py, Math.min(p.y - 20, start + 2000));
     put({ id: p.n.id, x: PEER.x, y: Number.isFinite(cy) && p.y < 1e6 ? cy : py, w: PEER.w, h: 40, label: cut(p.n.label, 14, PEER.w - 20), sub: `${p.n.detail.connections ?? 0} kết nối`, ink: 'metal', severity: 'ok', small: true });

@@ -49,6 +49,10 @@ await p.fill('#q', '/etc/apt');
 await p.keyboard.press('Enter');
 await see('Số mục', 'server giết phiên thì tự nối lại, mở được thư mục');
 await p.shot('connect-5');
+// The box itself suggests a port by its number, so Enter opens the port and not the process of that number.
+await p.fill('#q', '5999'); await see('Không có chương trình nào nghe ở port 5999', 'gõ một port không ai nghe thì nói ngay');
+await p.fill('#q', '22'); await p.keyboard.press('Enter');
+await see('Chương trình đang nghe', 'gõ 22 rồi Enter là mở port 22, không phải PID 22');
 await click('Đổi server');
 await see('Đang mở', 'danh sách có phiên đang mở');
 await p.shot('connect-6');

@@ -6,4 +6,4 @@ b sys; for f in operstate speed duplex mtu address carrier_changes tx_queue_len;
 b rate; grep -F "$A:" /proc/net/dev; cat /proc/uptime; sleep 1; grep -F "$A:" /proc/net/dev; cat /proc/uptime; e rate 0
 r route ip -o route show table all dev "$A"
 r neigh ip $Q neigh show dev "$A"
-r conns ss -tan state established
+if has ss; then r conns ss -tan state established; else socks 't ~ /tcp/ && $4 == "01"' self; fi

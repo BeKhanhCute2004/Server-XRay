@@ -150,6 +150,13 @@ Không máy nào còn file hay tiến trình sau khi quét, kể cả khi ngắt
   - Từ Ubuntu 22.10, port 22 hiện thêm một chủ là systemd. Giờ chỉ còn sshd.
   - Chạy cả `operate.mjs` và `hard.mjs` trên Ubuntu 26.04: đạt. Cho bộ đọc xử lý thêm 2,7 triệu câu trả lời hỏng, lấy gốc từ sáu distro này và một máy có 19 container: tìm ra ba phép cộng tràn số, đã sửa.
   - Bộ thử đăng nhập trượt khoảng 1 trong 60 lần chạy vì hai server giả tình cờ trùng port, và app từ chối đúng như phải làm khi vân tay khác đi. Giờ mỗi server giả có port riêng: 160 lần chạy không trượt lần nào.
+- **H9** xong. So từng chỗ giữa Alpine, Amazon Linux bản gọn và Ubuntu 24.04 thì thấy: server không có lệnh `ss` thì lần quét vẫn đủ, nhưng bấm vào một port không ra gì, còn bấm vào một máy đang nối thì app ghi "Đang nối: 0 kết nối" dù chưa đọc được.
+  Giờ mọi chỗ bấm vào đều đọc cùng một bảng của kernel như lần quét. Bộ kiểm thử thêm một phép thử cho cả 19 distro: chính lần ghé thăm này là một kết nối, nên chỗ nào nói không có kết nối là sai.
+  - Kernel trước 4.1 không đếm byte của từng kết nối, `ss` ở đó im lặng còn app ghi "0 B". Giờ để trống.
+  - Bấm vào một máy bên ngoài trên Alpine mất thêm một giây chờ không, vì `timeout` của BusyBox giữ đường truyền. Đã sửa.
+- **H10** xong. Gõ `5432` vào ô tìm rồi Enter thì app mở tiến trình số 5432 nếu có, vì kết quả xếp theo thứ tự đọc được. Giờ số trần được hiểu là port trước, PID sau; port không ai nghe thì nói ngay.
+  - Phần chưa đọc được hiện số "?" trên nút và "Chưa đọc được" trong cảnh, bản vẽ 2D cũng vậy. Trước đó ghi "0" và "Không có tiến trình nào".
+  - Bài thử hộp hỏi "Đóng server-xray?" trượt một lần trên Windows mà không rõ vì sao: ảnh chụp cho thấy hộp hỏi đúng như thiết kế. Giờ bài thử chờ thay vì nhìn một lần, nói rõ điều kiện nào sai, và thử thêm lúc đang gõ dở một lệnh trong terminal.
 
 ### Kiểm toán bảo mật (G5)
 

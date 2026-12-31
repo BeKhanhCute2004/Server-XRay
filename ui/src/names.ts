@@ -30,6 +30,16 @@ export function nameOf(id: string, s: Snapshot): string {
   return a || (PLACE[k] ?? id);
 }
 
+/** Everything that was typed may stand for, the likeliest first, because that is what Enter opens. `hits` are the items of the scan that mention it. */
+export function meant(typed: string, hits: string[], live: boolean, read: (id: string) => boolean): string[] {
+  const t = typed.trim(), whole: string[] = [], add = (id: string, fits = true) => { if (live ? fits : read(id)) whole.push(id); };
+  if (t.startsWith('/')) { const folder = t.endsWith('/'); add(`dir:${t.length > 1 ? t.replace(/\/$/, '') : t}`, folder); add(`file:${t}`, !folder); }
+  if (/^\d+$/.test(t)) add(`pid:${t}`);
+  if (/^(\d{1,3}\.){3}\d{1,3}$/.test(t)) add(`peer:${t}`);
+  // A bare number is a port before it is a process.
+  return [...new Set([...hits.filter(id => id.startsWith('port:') && id.endsWith(`:${t}`)), ...whole, ...hits])];
+}
+
 /** Turns an item of the scan into the place that shows it closely. */
 export function placeOf(id: string, s: Snapshot): string {
   const n = s.nodes.find(x => x.id === id), path = n?.detail.path;

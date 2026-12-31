@@ -90,6 +90,7 @@ Có một ngoại lệ: server đang gắn một ổ sshfs, rclone hay s3fs mà 
 
 - Server phải là Linux có `sh`, `awk`, `sed`. Đã thử trên Ubuntu 16.04 tới 26.04, Debian 10 tới 13, Rocky 8 tới 10, CentOS 7, Amazon Linux 2023, openSUSE Leap 15.6 và 16.0, Alpine 3.20 và 3.25.
 - Tài khoản thường vẫn dùng được, nhưng thiếu log, chủ của port và container. Chỗ nào không đọc được đều ghi rõ.
+- Server không có lệnh `ss` (Alpine, vài bản Linux rút gọn) thì vẫn biết ai đang nối vào đâu, nhưng không có độ trễ và lượng dữ liệu của từng kết nối.
 - Tốc độ CPU, mạng và ổ đĩa được đo trong khoảng nửa giây, nên chỉ là một khoảnh khắc.
 - Cảnh chỉ tự cập nhật ngay sau mỗi lệnh khi shell là bash. Shell khác thì cập nhật chậm hơn một chút.
 - Trong terminal, `tmux` và `vim` chạy được, nhưng chưa có truyền file, chuyển tiếp port hay X11.

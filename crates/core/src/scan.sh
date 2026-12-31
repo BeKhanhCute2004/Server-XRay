@@ -45,12 +45,8 @@ else awk '/32 host/ && ip !~ /^127/ { print "0: ? inet " ip } { ip = $2 }' /proc
 # No -H here: ss learned to leave out its heading only in 2016.
 b listen; if has ss; then $T ss -tunlp 2>&1; e listen $?; else e listen 127; fi
 # A crowd is cut to 5000 lines, with the full count below them.
-b conn; if has ss; then $T ss -tnp state established 2>&1 | awk 'NR < 5002; END { if (NR > 5001) print "total", NR - 1 }'; e conn 0; else e conn 127; fi
-# Without ss (Alpine, small images) the kernel's own tables say the same, and /proc/PID/fd says whose socket it is.
-b sock; if ! has ss; then
-  for f in tcp tcp6 udp udp6; do echo "@$f"; awk 'NR < 8001; $4 == "01" { n++ } END { if (NR > 8000) print "total", n + 0 }' /proc/net/$f 2>/dev/null; done
-  echo @fd; ls -l /proc/[0-9]*/fd 2>/dev/null | sed -n -e 's#^/proc/\([0-9]*\)/fd:$#p \1#p' -e 's/.*socket:\[\([0-9]*\)\]$/s \1/p'
-fi; e sock 0
+b conn; if has ss; then $T ss -tnp state established 2>&1 | awk 'NR < 5002; END { if (NR > 5001) print "total ESTAB", NR - 1 }'; e conn 0; else e conn 127; fi
+has ss || socks 't ~ /tcp/ ? $4 ~ /01|0A/ : $4 == "07"'
 b proc; pl sid pid ppid user stat pcpu rss nlwp cgroup args | cut -c 1-800; e proc $?
 b svc; if has systemctl; then $T systemctl list-units --type=service --all --no-legend --plain --no-pager 2>&1; e svc $?
 elif has rc-status; then

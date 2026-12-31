@@ -264,6 +264,31 @@ fn file_contents_cannot_pretend_to_be_a_section() {
     assert_eq!(fact(&read(&Ask::new("file:/etc/shop/worker.env"), "xyz", &raw, 5), "Quyền"), "rw-r----- (640)");
 }
 
+/// Alpine and small images have no ss. What gets clicked there is answered from the kernel's own tables.
+#[test]
+fn every_view_finds_its_sockets_without_ss() {
+    let sock = "@tcp\ntcp 0A 00000000:00000002 00000000:1F90 00000000:0000 users:((\"api\",pid=63,fd=3))\n\
+        tcp 01 00000000:00000000 16004D0A:1F90 01004D0A:8922 users:((\"api\",pid=63,fd=4))\n\
+        tcp 06 00000000:00000000 16004D0A:1F90 01004D0A:8923 \n@udp\ntotal 0A 1\ntotal 01 1\ntotal 06 1";
+    let look = |id: &str| {
+        let more = [("sock", sock), ("sys", "mtu=1500\noperstate=up"), ("addr", "2: eth0    inet 10.77.0.22/24 scope global eth0")];
+        read(&Ask::new(id), "xyz", &made(&more), 5)
+    };
+    let d = look("port:tcp:public:8080");
+    let shown = ["Chương trình đang nghe", "Địa chỉ", "Đang nối", "Hàng chờ kết nối mới"].map(|x| fact(&d, x));
+    assert_eq!(shown, ["api (63)", "0.0.0.0:8080", "1 kết nối", "2 đang chờ"]);
+    // Two connections, one of them open. How fast they are and how much went through is not in those tables.
+    assert_eq!(rows(&d, "peers")[0].cells, ["10.77.0.1", "2", "1", "", "", "", ""]);
+    let d = look("peer:10.77.0.1");
+    assert_eq!(fact(&d, "Đang nối"), "1 kết nối");
+    assert!(!d.facts.iter().any(|f| f.label.starts_with("Đã trao đổi")));
+    assert_eq!(rows(&look("nic:eth0"), "peers")[0].cells, ["10.77.0.1", "1", "vào 8080"]);
+    assert_eq!(rows(&look("net"), "states").len(), 3);
+    // Neither ss nor those tables: that is not the same as nobody being connected.
+    let d = read(&Ask::new("peer:10.77.0.1"), "xyz", &made(&[]), 5);
+    assert_eq!(fact(&d, "Đang nối"), "chưa đọc được");
+}
+
 const DEAD: &str = "nfs4 nas01:/exports/kho 10.0.0.5 /mnt/kho";
 /// An answer of a few sections
 fn made(sections: &[(&str, &str)]) -> Vec<u8> {

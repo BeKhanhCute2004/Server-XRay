@@ -1,0 +1,77 @@
+
+@@xyz who
+0
+1798734951 +0000
+4652
+
+@@xyz end who 0
+
+@@xyz addr
+Ethernet 3	Up	1500	fe80::20/64 192.168.1.20/20	192.168.1.2	Ethernet
+Loopback Pseudo-Interface 1	Up	-1	::1/128 127.0.0.1/8	fec0:0:0:ffff::1 fec0:0:0:ffff::2 fec0:0:0:ffff::3	Loopback
+vEthernet (nat)	Up	1500	fe80::1/64 172.18.160.1/20	fec0:0:0:ffff::1 fec0:0:0:ffff::2 fec0:0:0:ffff::3	Ethernet
+
+@@xyz end addr 0
+
+@@xyz routes
+255.255.255.255/32	0.0.0.0	5256	vEthernet (nat)
+255.255.255.255/32	0.0.0.0	261	Ethernet 3
+255.255.255.255/32	0.0.0.0	331	Loopback Pseudo-Interface 1
+224.0.0.0/4	0.0.0.0	5256	vEthernet (nat)
+224.0.0.0/4	0.0.0.0	261	Ethernet 3
+224.0.0.0/4	0.0.0.0	331	Loopback Pseudo-Interface 1
+172.18.175.255/32	0.0.0.0	5256	vEthernet (nat)
+172.18.160.1/32	0.0.0.0	5256	vEthernet (nat)
+172.18.160.0/20	0.0.0.0	5256	vEthernet (nat)
+169.254.169.254/32	192.168.1.1	6	Ethernet 3
+192.168.1.2/32	192.168.1.1	6	Ethernet 3
+127.255.255.255/32	0.0.0.0	331	Loopback Pseudo-Interface 1
+
+@@xyz end routes 0
+
+@@xyz name
+search	
+domain	
+forward	0
+
+@@xyz end name 0
+
+@@xyz hosts
+# Copyright (c) 1993-2009 Microsoft Corp.
+#
+# This is a sample HOSTS file used by Microsoft TCP/IP for Windows.
+#
+# This file contains the mappings of IP addresses to host names. Each
+# entry should be kept on an individual line. The IP address should
+# be placed in the first column followed by the corresponding host name.
+# The IP address and the host name should be separated by at least one
+# space.
+#
+# Additionally, comments (such as these) may be inserted on individual
+# lines or following the machine name denoted by a '#' symbol.
+#
+# For example:
+#
+#      102.54.94.97     rhino.acme.com          # source server
+#       38.25.63.10     x.acme.com              # x client host
+
+# localhost name resolution is handled within DNS itself.
+# 127.0.0.1       localhost
+# ::1             localhost
+
+192.168.1.20 WEB01.cty.local WEB01
+
+@@xyz end hosts 0
+
+@@xyz proxy
+
+Current WinHTTP proxy settings:
+
+    Direct access (no proxy server).
+
+@@xyz end proxy 0
+
+@@xyz done
+
+
+@@xyz end done 0

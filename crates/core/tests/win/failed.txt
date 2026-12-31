@@ -1,0 +1,120 @@
+
+@@xyz who
+0
+1798735752 +0000
+9312
+WEB01
+
+@@xyz end who 0
+
+@@xyz show
+Name=KeToanSvc
+DisplayName=Phần mềm kế toán
+Description=
+State=Stopped
+StartMode=Auto
+DelayedAutoStart=False
+ProcessId=0
+ExitCode=1067
+ServiceSpecificExitCode=0
+StartName=.\ketoan
+PathName="D:\KeToan\svc.exe" --service --password=SieuBiMat123
+ServiceType=Own Process
+AcceptStop=False
+FailureCommand=
+Trigger=0
+ServiceDll=
+
+@@xyz end show 0
+
+@@xyz ties
+needs	MSSQL$KETOAN	Stopped	SQL Server (KETOAN)
+
+@@xyz end ties 0
+
+@@xyz ps
+0	0	1798732918	8192	61440	8	0	0	10893672	0	0	System Idle Process		
+4	0	1798732918	151552	40960	172	4022	0	15828	3100800	569322205	System		
+124	4	1798732915	20836352	950272	4	0	0	3547	16384	84910084	Registry		
+500	4	1798732918	1347584	1163264	2	57	0	94	4548	225444	smss.exe		
+636	624	1798732926	6496256	2482176	11	1067	0	781	197130	0	csrss.exe		
+760	624	1798732928	7237632	1474560	1	161	0	47	36868	196608	wininit.exe		
+852	760	1798732928	10465280	5640192	8	676	0	2719	8308	39480	services.exe		
+880	760	1798732929	28405760	11935744	10	1901	0	4766	85344	21059192	lsass.exe	C:\Windows\system32\lsass.exe	C:\Windows\system32\lsass.exe
+2020	852	1798732933	16572416	5529600	7	400	0	859	6	6955544	svchost.exe	C:\Windows\system32\svchost.exe	C:\Windows\system32\svchost.exe -k netsvcs -p -s Schedule
+3572	852	1798732933	8613888	1916928	2	148	0	16	15612	4764	sqlwriter.exe	C:\Program Files\Microsoft SQL Server\90\Shared\sqlwriter.exe	"C:\Program Files\Microsoft SQL Server\90\Shared\sqlwriter.exe"
+3588	852	1798732933	84766720	64446464	40	1041	0	1359	46511918	10766579	WaAppAgent.exe	C:\WindowsAzure\GuestAgent_2.7.41491.1243_2026-12-13_211148\WaAppAgent.exe	C:\WindowsAzure\GuestAgent_2.7.41491.1243_2026-12-13_211148\WaAppAgent.exe
+3796	852	1798732933	46653440	63635456	13	259	0	1109	95002	137414	dockerd.exe	C:\Windows\system32\dockerd.exe	C:\Windows\system32\dockerd.exe --run-service --service-name docker
+6128	3588	1798732946	4345856	1142784	2	75	0	0	0	2796	WaSecAgentProv.exe	C:\WindowsAzure\SecAgent\WaSecAgentProv.exe	"C:\WindowsAzure\SecAgent\WaSecAgentProv.exe" -startPoll C:\WindowsAzure\Logs\ 192.168.1.2 5248000 3600000 21600000
+6108	6128	1798732946	10477568	6373376	2	86	0	16	0	0	conhost.exe	C:\Windows\system32\conhost.exe	\??\C:\Windows\system32\conhost.exe 0x4
+1184	852	1798732974	164982784	258174976	9	639	0	5141	225857964	269206005	MsMpEng.exe		
+4172	1296	1798732981	105005056	29138944	25	1637	2	3422	2803734	887323	explorer.exe	C:\Windows\Explorer.EXE	C:\Windows\Explorer.EXE
+2076	2020	1798733026	14737408	54611968	15	352	2	4406	44268445	44283205	dongbo	D:\DongBo\dongbo	"D:\DongBo\dongbo"
+3832	2076	1798733026	7155712	7200768	4	183	2	78	60	0	conhost.exe	C:\Windows\system32\conhost.exe	\??\C:\Windows\system32\conhost.exe 0x4
+6204	852	1798733189	8089600	2600960	2	152	0	250	15108	73981	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe
+1088	6204	1798733222	8626176	2560000	1	132	0	16	13049	12641	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -R
+6280	1088	1798733222	8777728	2596864	1	139	0	16	2580	6144	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -z
+5624	6280	1798733222	4370432	2408448	1	98	0	0	0	0	cmd.exe	c:\windows\system32\cmd.exe	"c:\windows\system32\cmd.exe" /c "powershell -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())""
+8040	5624	1798733222	79007744	71770112	8	422	0	391	2234871	120	powershell.exe	C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe	powershell  -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())"
+5084	6204	1798733853	8712192	2560000	1	132	0	16	13047	12615	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -R
+1904	5084	1798733853	8798208	2621440	1	139	0	16	2579	6144	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -z
+5688	1904	1798733853	4378624	2408448	1	98	0	0	0	0	cmd.exe	c:\windows\system32\cmd.exe	"c:\windows\system32\cmd.exe" /c "powershell -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())""
+7844	5688	1798733853	80465920	73244672	8	522	0	281	2352928	120	powershell.exe	C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe	powershell  -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())"
+3144	6204	1798735429	8744960	2596864	2	132	0	16	13047	12615	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -R
+2376	3144	1798735429	8806400	2641920	2	139	0	16	2579	6144	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -z
+3472	2376	1798735429	4497408	4521984	3	98	0	0	0	0	cmd.exe	c:\windows\system32\cmd.exe	"c:\windows\system32\cmd.exe" /c "powershell -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())""
+624	3472	1798735429	13295616	6787072	5	142	0	16	0	0	conhost.exe	C:\Windows\system32\conhost.exe	\??\C:\Windows\system32\conhost.exe 0x4
+9952	6204	1798735751	8749056	2662400	4	135	0	0	13049	12641	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -R
+8316	9952	1798735752	8863744	2719744	4	141	0	16	3197	16060	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -z
+8744	8316	1798735752	4509696	4513792	3	98	0	0	0	0	cmd.exe	c:\windows\system32\cmd.exe	"c:\windows\system32\cmd.exe" /c "powershell -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex((1..156|foreach{[Console]::In.ReadLine()})-join[char]10)""
+9312	8744	1798735752	114016256	101380096	22	611	0	500	2259307	737	powershell.exe	C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe	powershell  -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex((1..156|foreach{[Console]::In.ReadLine()})-join[char]10)"
+
+@@xyz end ps 0
+
+@@xyz sv
+3344	W3SVC	C:\Windows\system32\svchost.exe -k iissvcs	World Wide Web Publishing Service
+3344	WAS	C:\Windows\system32\svchost.exe -k iissvcs	Windows Process Activation Service
+
+@@xyz end sv 0
+
+@@xyz log
+1798735695	2	Service Control Manager	7034	The Phần mềm kế toán service terminated unexpectedly.  It has done this 7 time(s).
+1798735575	2	Service Control Manager	7034	The Phần mềm kế toán service terminated unexpectedly.  It has done this 6 time(s).
+1798735455	2	Service Control Manager	7034	The Phần mềm kế toán service terminated unexpectedly.  It has done this 5 time(s).
+1798735335	2	Service Control Manager	7034	The Phần mềm kế toán service terminated unexpectedly.  It has done this 4 time(s).
+1798735215	2	Service Control Manager	7034	The Phần mềm kế toán service terminated unexpectedly.  It has done this 3 time(s).
+1798735095	2	Service Control Manager	7034	The Phần mềm kế toán service terminated unexpectedly.  It has done this 2 time(s).
+1798734975	2	Service Control Manager	7034	The Phần mềm kế toán service terminated unexpectedly.  It has done this 1 time(s).
+1798734805	2	.NET Runtime	1026	Application: svc.exe Framework Version: v4.0.30319 Description: The process was terminated due to an unhandled exception. Exception Info: System.Data.SqlClient.SqlException
+
+@@xyz end log 0
+
+@@xyz listen
+2	::	49664	::	0	880	1798732931
+2	::	5985	::	0	4	1798732934
+2	::	3389	::	0	1192	1798732933
+2	::	445	::	0	4	1798732934
+
+@@xyz end listen 0
+
+@@xyz udp
+
+
+@@xyz end udp 0
+
+@@xyz web
+
+Snapshot of HTTP service state (Request Queue View): 
+----------------------------------------------------- 
+
+@@xyz end web 0
+
+@@xyz us
+
+
+@@xyz end us 0
+
+@@xyz done
+
+
+@@xyz end done 0

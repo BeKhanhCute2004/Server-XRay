@@ -1,0 +1,317 @@
+
+@@xyz who
+0
+1798735009 +0000
+2420
+WEB01
+
+@@xyz end who 0
+
+@@xyz d1
+0 C:	5206143488	6264958464	344254	52244	14355269118	1628241275	344254	2679221806	52244	0	134432086092829951	10000000
+
+@@xyz end d1 0
+
+@@xyz ps
+0	0	1798732918	8192	61440	8	0	0	8082703	0	0	System Idle Process		
+4	0	1798732918	151552	40960	176	3054	0	13453	3096192	554401339	System		
+124	4	1798732915	19619840	1040384	4	0	0	3531	16384	82681860	Registry		
+500	4	1798732918	1347584	1163264	2	57	0	94	4548	225444	smss.exe		
+760	624	1798732928	7237632	1474560	1	161	0	47	36868	196608	wininit.exe		
+852	760	1798732928	10047488	5140480	7	663	0	1750	8308	39480	services.exe		
+880	760	1798732929	27852800	11341824	10	1568	0	2406	78959	6445988	lsass.exe	C:\Windows\system32\lsass.exe	C:\Windows\system32\lsass.exe
+2020	852	1798732933	16670720	5709824	9	403	0	844	6	6955544	svchost.exe	C:\Windows\system32\svchost.exe	C:\Windows\system32\svchost.exe -k netsvcs -p -s Schedule
+3572	852	1798732933	8613888	1916928	2	148	0	16	15612	4764	sqlwriter.exe	C:\Program Files\Microsoft SQL Server\90\Shared\sqlwriter.exe	"C:\Program Files\Microsoft SQL Server\90\Shared\sqlwriter.exe"
+3588	852	1798732933	84041728	63582208	41	1041	0	1328	33891687	7610662	WaAppAgent.exe	C:\WindowsAzure\GuestAgent_2.7.41491.1243_2026-12-13_211148\WaAppAgent.exe	C:\WindowsAzure\GuestAgent_2.7.41491.1243_2026-12-13_211148\WaAppAgent.exe
+3796	852	1798732933	46649344	63635456	13	259	0	1016	94954	137207	dockerd.exe	C:\Windows\system32\dockerd.exe	C:\Windows\system32\dockerd.exe --run-service --service-name docker
+3816	852	1798732933	15560704	6123520	32	393	0	16	94795	548	mqsvc.exe	C:\Windows\system32\mqsvc.exe	C:\Windows\system32\mqsvc.exe
+6128	3588	1798732946	4345856	1142784	2	75	0	0	0	2796	WaSecAgentProv.exe	C:\WindowsAzure\SecAgent\WaSecAgentProv.exe	"C:\WindowsAzure\SecAgent\WaSecAgentProv.exe" -startPoll C:\WindowsAzure\Logs\ 192.168.1.2 5248000 3600000 21600000
+6108	6128	1798732946	10477568	6373376	2	86	0	16	0	0	conhost.exe	C:\Windows\system32\conhost.exe	\??\C:\Windows\system32\conhost.exe 0x4
+1184	852	1798732974	166465536	258048000	9	639	0	5125	224809388	269206005	MsMpEng.exe		
+4172	1296	1798732981	106176512	30638080	28	1744	2	3422	2803734	887323	explorer.exe	C:\Windows\Explorer.EXE	C:\Windows\Explorer.EXE
+2076	2020	1798733026	16347136	54665216	15	349	2	3734	44268445	44283205	dongbo	D:\DongBo\dongbo	"D:\DongBo\dongbo"
+3832	2076	1798733026	9846784	7200768	4	183	2	47	60	0	conhost.exe	C:\Windows\system32\conhost.exe	\??\C:\Windows\system32\conhost.exe 0x4
+6204	852	1798733189	8089600	2600960	2	139	0	47	14904	19105	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe
+1088	6204	1798733222	8626176	2560000	1	132	0	16	13049	12641	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -R
+6280	1088	1798733222	8777728	2596864	1	139	0	16	2580	6144	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -z
+5624	6280	1798733222	4370432	2408448	1	98	0	0	0	0	cmd.exe	c:\windows\system32\cmd.exe	"c:\windows\system32\cmd.exe" /c "powershell -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())""
+8040	5624	1798733222	80265216	72994816	8	519	0	391	2234871	120	powershell.exe	C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe	powershell  -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())"
+5084	6204	1798733853	8712192	2560000	1	132	0	16	13047	12615	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -R
+1904	5084	1798733853	8798208	2621440	1	139	0	16	2579	6144	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -z
+5688	1904	1798733853	4378624	2408448	1	98	0	0	0	0	cmd.exe	c:\windows\system32\cmd.exe	"c:\windows\system32\cmd.exe" /c "powershell -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())""
+7844	5688	1798733853	80465920	73244672	8	522	0	281	2352928	120	powershell.exe	C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe	powershell  -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())"
+2596	6204	1798735008	8769536	2646016	4	135	0	16	13049	12641	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -R
+2900	2596	1798735008	8802304	2572288	4	140	0	16	2797	10929	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -z
+5860	2900	1798735008	4485120	4513792	3	98	0	0	0	0	cmd.exe	c:\windows\system32\cmd.exe	"c:\windows\system32\cmd.exe" /c "powershell -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())""
+2420	5860	1798735009	103923712	91742208	21	600	0	391	2244944	337	powershell.exe	C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe	powershell  -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())"
+
+@@xyz end ps 0
+
+@@xyz disk
+Virtual_Disk NVME Premium	75A2_6022_0E76_47BD_BE95_A3E5_4B0D_B301.	274872407040	SCSI	Fixed hard disk media	OK	v1.00000
+
+@@xyz end disk 0
+
+@@xyz health
+Virtual_Disk NVME Premium	4	17	0	2	0
+
+@@xyz end health 0
+
+@@xyz wear
+
+
+@@xyz end wear 0
+
+@@xyz parts
+Disk #0, Partition #0	GPT: Unknown	471859200	17825792	0
+Disk #0, Partition #1	GPT: System	103809024	489684992	1
+Disk #0, Partition #2	GPT: Basic Data	274284396032	593494016	0
+
+@@xyz end parts 0
+
+@@xyz letters
+Disk #0, Partition #2	C:
+Disk #1, Partition #0	D:
+
+@@xyz end letters 0
+
+@@xyz vols
+\\?\Volume{60b0c4ba-26df-4bfb-8c3b-8f42d47a5609}\	Recovery	NTFS	471855104	457297920
+C:\	Windows	NTFS	274284392448	79707930624
+D:\	Temp	NTFS	236205371392	236096774144
+\\?\Volume{848db186-d19f-47f0-8f18-ea578d3d4055}\		FAT32	99614720	65031680
+
+@@xyz end vols 0
+
+@@xyz kernel
+1798735255	2	disk	7	The device, \Device\Harddisk0\DR0, has a bad block.
+1798734855	3	disk	153	The IO operation at logical block address 0x1234 for Disk 1 (PDO name: \Device\Harddisk1\DR1) was retried.
+1798732917	2	volmgr	46	Crash dump initialization failed!
+
+@@xyz end kernel 0
+
+@@xyz d2
+0 C:	5206827520	6265835008	344277	52251	14365616222	1628701425	344277	2679430168	52251	0	134432086103175151	10000000
+
+@@xyz end d2 0
+
+@@xyz io
+0	0	0
+4	3096192	554411275
+72	0	0
+124	16384	82681860
+500	4548	225444
+636	197130	0
+760	36868	196608
+852	8308	39480
+872	0	0
+880	78959	6445988
+1000	24576	0
+552	0	0
+940	20480	0
+944	0	0
+1192	0	0
+1260	0	0
+1340	0	0
+1404	0	0
+1432	37304	37296
+1440	12069248	11888636
+1448	52	36
+1492	18308	18296
+1568	30751232	39521488
+1700	29423772	941908
+1740	0	0
+1772	0	0
+1800	116	160
+1844	232558	1036
+1892	116	160
+1944	0	0
+1976	1742	0
+2020	6	6955544
+2080	0	0
+2132	0	0
+2296	0	0
+2324	0	0
+2332	0	0
+2388	19364	30828
+2468	2321	160
+2508	0	0
+2524	2744524714	2745381984
+2540	0	0
+2532	714	0
+2748	1448	0
+2808	0	0
+2856	0	0
+2864	0	0
+2904	0	0
+2940	0	0
+2972	116	331936
+3196	348	480
+3336	560343	0
+3344	696791	38775
+3352	4034448	5442406
+3380	0	0
+3388	116	160
+3396	18117712	255448
+3412	22528	0
+3404	232	320
+3420	116	160
+3436	0	0
+3536	11882716	137641
+3572	15612	4764
+3588	33891687	7610662
+3644	289452	50
+3684	0	0
+3796	94954	137207
+3816	94795	548
+3928	18908	34512
+4496	145998	66
+4740	0	0
+4904	2752512	946176
+5628	3817861	165733
+5808	0	540
+5760	7092266	464
+6128	0	2796
+6108	0	0
+1184	224809388	269206005
+3316	5868737	102252
+6560	0	0
+5460	2527836	0
+4412	36864	0
+380	0	0
+5364	110132	0
+6652	0	0
+6676	250128	5216768
+6308	102400	0
+1412	0	0
+1600	0	0
+6432	528384	3592192
+1760	0	0
+3732	0	0
+4172	2803734	887323
+6756	60	0
+748	0	0
+6980	0	0
+7372	4096	0
+7424	81310	64572
+7528	93756	0
+7776	12739992	13366348
+7924	885977	15360
+1236	0	0
+6392	33098	0
+2964	0	7752
+3652	0	0
+7712	132130	0
+6036	10092	0
+7272	348	0
+2076	44268445	44283205
+3832	60	0
+6064	35893714	6962
+5468	0	0
+7604	3245	2709
+2308	1609606	118784
+4480	0	0
+3864	116	127136
+7668	12439768	434176
+6260	12219	8192
+5332	0	0
+2496	259060	63734
+6944	3495261	4940271
+7936	0	0
+6204	14904	19105
+5236	2078078	74246
+1088	13049	12641
+6280	2580	6144
+5624	0	0
+8060	0	0
+8040	2234871	120
+5084	13047	12615
+1904	2579	6144
+5688	0	0
+2700	0	0
+7844	2352928	120
+1632	13049	12641
+2436	8230	6144
+2912	4952	12716
+3168	0	0
+2676	13047	12615
+6712	8173	6144
+3660	4952	12592
+5904	0	0
+7764	13049	12641
+1196	8228	6144
+5444	4950	12714
+4332	0	0
+1240	13047	12615
+6012	8171	6144
+1008	4950	12590
+4860	0	0
+5816	13049	12641
+3188	8228	6144
+2092	4950	12714
+1352	0	0
+6772	13047	12615
+6072	2579	6144
+4320	0	0
+7756	0	0
+5916	2352928	120
+7248	13047	12615
+144	2579	6144
+5940	0	0
+1932	0	0
+1232	2352928	120
+1640	13047	12615
+6824	2579	6144
+3096	0	0
+5164	0	0
+6068	2352928	120
+6024	13047	12615
+7576	2579	6144
+6564	0	0
+7404	0	0
+7884	2352928	120
+1912	3736	2680
+2456	13047	12615
+1064	2579	6144
+2696	0	0
+3480	0	0
+6336	2352928	120
+1940	3260453	518764
+1044	1322886	0
+608	512	512
+2552	0	1282
+2800	991853	2816
+6588	13049	12641
+6856	2580	6144
+5548	0	0
+556	0	0
+360	2234935	120
+2788	2785512	45376
+7024	0	0
+5640	36810	35396
+2596	13049	12641
+2900	37976	10929
+5860	0	0
+3464	0	0
+2420	2244944	35516
+2988	384	312
+
+@@xyz end io 0
+
+@@xyz gap
+1104
+
+@@xyz end gap 0
+
+@@xyz sv
+3816	MSMQ	C:\Windows\system32\mqsvc.exe	Message Queuing
+1192	TermService	C:\Windows\System32\svchost.exe -k termsvcs	Remote Desktop Services
+3344	W3SVC	C:\Windows\system32\svchost.exe -k iissvcs	World Wide Web Publishing Service
+3344	WAS	C:\Windows\system32\svchost.exe -k iissvcs	Windows Process Activation Service
+
+@@xyz end sv 0
+
+@@xyz done
+
+
+@@xyz end done 0

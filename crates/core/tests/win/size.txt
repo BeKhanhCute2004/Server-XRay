@@ -1,0 +1,26 @@
+
+@@xyz who
+0
+1798735903 +0000
+4364
+WEB01
+
+@@xyz end who 0
+
+@@xyz sizes
+.	40512630	13
+in	458752	NetSetup
+in	8192	SIH
+in	39133120	CBS
+in	193321	DISM
+in	16384	waasmedic
+in	326668	MoSetup
+in	286720	WindowsUpdate
+in	75118	DPX
+
+@@xyz end sizes 0
+
+@@xyz done
+
+
+@@xyz end done 0

@@ -3,23 +3,23 @@ use crate::model::*;
 use crate::{kube, redact, talk};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-const MAX_PEERS: usize = 12;
+pub(crate) const MAX_PEERS: usize = 12;
 /// How many connections a scan takes along one by one; the rest are only counted.
 pub(crate) const MAX_CONNECTIONS: usize = 5000;
-const MAX_LOOSE_PROCESSES: usize = 8;
-const MAX_MEMBERS: usize = 16;
+pub(crate) const MAX_LOOSE_PROCESSES: usize = 8;
+pub(crate) const MAX_MEMBERS: usize = 16;
 
-struct Section {
-    body: String,
-    code: Option<i32>,
+pub(crate) struct Section {
+    pub body: String,
+    pub code: Option<i32>,
 }
 
 /// Its time was up before the end, so whatever is missing was not reached.
-const CUT: &str = "@cut";
+pub(crate) const CUT: &str = "@cut";
 /// The shell stopped before the end: what the server said about it.
-const SAID: &str = "@said";
+pub(crate) const SAID: &str = "@said";
 
-fn sections(raw: &str) -> HashMap<String, Section> {
+pub(crate) fn sections(raw: &str) -> HashMap<String, Section> {
     let mut out: HashMap<String, Section> = HashMap::new();
     let mut cur: Option<(String, String)> = None;
     let mut slow = false;
@@ -187,7 +187,7 @@ pub(crate) fn service_name(cgroup: &str) -> Option<&str> {
 }
 
 /// A number that can be reckoned with. "nan" and "inf" would spread into every sum.
-fn float(s: &str) -> Option<f64> {
+pub(crate) fn float(s: &str) -> Option<f64> {
     s.parse().ok().filter(|x: &f64| x.is_finite())
 }
 
@@ -337,13 +337,13 @@ impl<'a> Below<'a> {
 }
 
 #[derive(Default)]
-struct Graph {
-    nodes: BTreeMap<String, Node>,
-    edges: BTreeMap<(String, String, String), usize>,
+pub(crate) struct Graph {
+    pub nodes: BTreeMap<String, Node>,
+    pub edges: BTreeMap<(String, String, String), usize>,
 }
 
 impl Graph {
-    fn node(&mut self, id: &str, kind: Kind, label: &str) -> &mut Node {
+    pub fn node(&mut self, id: &str, kind: Kind, label: &str) -> &mut Node {
         self.nodes.entry(id.into()).or_insert_with(|| Node {
             id: id.into(),
             kind,
@@ -354,10 +354,10 @@ impl Graph {
             members: Vec::new(),
         })
     }
-    fn edge(&mut self, from: &str, to: &str, kind: &str) {
+    pub fn edge(&mut self, from: &str, to: &str, kind: &str) {
         self.edges.entry((from.into(), to.into(), kind.into())).or_default();
     }
-    fn traffic(&mut self, from: &str, to: &str, kind: &str, n: usize) {
+    pub fn traffic(&mut self, from: &str, to: &str, kind: &str, n: usize) {
         *self.edges.entry((from.into(), to.into(), kind.into())).or_default() += n;
     }
 }
@@ -373,7 +373,7 @@ fn who_talks<'a>(
     move |ids: &str| ids.split(',').filter_map(&node).max_by_key(|id| usage.get(id).map_or(0, |u| u.0))
 }
 
-fn set(n: &mut Node, k: &str, v: impl ToString) {
+pub(crate) fn set(n: &mut Node, k: &str, v: impl ToString) {
     n.detail.insert(k.into(), v.to_string());
 }
 
@@ -406,12 +406,127 @@ fn marks(text: &str) -> Marks {
     m
 }
 
-/// The raw scan of something that is not a Linux server, such as a Mac or a BSD machine.
+/// Puts the connections into the picture: links between what runs here, the other machines, and calls that nobody answers.
+pub(crate) fn draw_talks(heard: talk::Heard, host: &mut Host, g: &mut Graph, used: &mut BTreeSet<String>, findings: &mut Vec<Finding>) -> Vec<Talk> {
+    host.connection_count = heard.count;
+    if let Some(n) = heard.crowd.filter(|n| *n > host.connection_count) {
+        let title =
+            format!("Đang có {n} kết nối cùng lúc. Cảnh chỉ vẽ theo {} cái đầu, nên số của từng máy và từng port còn thiếu", host.connection_count);
+        findings.push(Finding { severity: Severity::Info, penalty: 0, title, node: None });
+        host.connection_count = n;
+    }
+    for (ip, c) in heard.ips {
+        if let Some(n) = g.nodes.get_mut(&c) {
+            let ip = n.detail.get("ip").map_or(ip.clone(), |have| format!("{have}, {ip}"));
+            set(n, "ip", ip);
+        }
+    }
+    for ((from, to), n) in heard.near {
+        used.insert(from.clone());
+        g.traffic(&from, &to, "calls", n);
+    }
+    for (p, c) in heard.per_port {
+        if let Some(n) = g.nodes.get_mut(&p) {
+            set(n, "connections", c);
+        }
+    }
+    let mut talks = heard.far;
+    // Somebody who came by a minute ago is worth a line in the list, but no place in the picture.
+    let mut order: HashMap<&str, usize> = HashMap::new();
+    for t in talks.iter().filter(|t| t.out || t.open > 0) {
+        let next = order.len();
+        order.entry(&t.ip).or_insert(next);
+    }
+    let others = order.len().saturating_sub(MAX_PEERS);
+    for t in talks.iter().filter(|t| t.out || t.open > 0) {
+        let (id, label) = if order[t.ip.as_str()] < MAX_PEERS {
+            (format!("peer:{}", t.ip), if t.via.is_empty() { t.ip.clone() } else { t.via.clone() })
+        } else {
+            ("peer:others".into(), format!("{others} máy khác"))
+        };
+        let n = g.node(&id, Kind::Peer, &label);
+        for (k, more) in [("connections", t.open), ("recent", if t.out { t.past } else { 0 }), ("unanswered", t.stuck)] {
+            let had: usize = n.detail.get(k).and_then(|x| x.parse().ok()).unwrap_or(0);
+            if had + more > 0 {
+                set(n, k, had + more);
+            }
+        }
+        if t.out {
+            set(n, "remote_port", t.port);
+        }
+        if !t.via.is_empty() && id != "peer:others" {
+            set(n, "service", &t.via);
+        }
+        if !t.who.is_empty() {
+            let (from, to) = if t.out { (&t.who, &id) } else { (&id, &t.who) };
+            g.traffic(from, to, "connects", t.open);
+            used.insert(t.who.clone());
+        }
+    }
+    // Asked for and never answered: a firewall that swallows it, a wrong address, or a machine that is off.
+    let mut mute: BTreeMap<(&str, u16), BTreeSet<&str>> = BTreeMap::new();
+    for t in talks.iter().filter(|t| t.stuck > 0) {
+        mute.entry((&t.ip, t.port)).or_default().extend(g.nodes.get(&t.who).map(|n| n.label.as_str()));
+    }
+    for ((ip, port), who) in mute.into_iter().take(5) {
+        let who = if who.is_empty() { "Có chương trình".to_string() } else { who.into_iter().collect::<Vec<_>>().join(", ") };
+        findings.push(Finding {
+            severity: Severity::Warn,
+            penalty: 5,
+            title: format!("{who} gọi {ip}:{port} mà không ai trả lời"),
+            node: Some(format!("peer:{ip}")),
+        });
+    }
+    talks.truncate(talk::MAX_TALKS);
+    talks
+}
+
+/// Processes outside any service: keeps those on the network and the largest few. Then says of everything how much it uses and what runs in it.
+pub(crate) fn weigh(
+    g: &mut Graph,
+    cores: u32,
+    loose: &BTreeMap<String, (String, String)>,
+    used: BTreeSet<String>,
+    usage: &BTreeMap<String, (u64, f64, usize)>,
+    mut members: BTreeMap<String, Vec<Member>>,
+) {
+    let mut big: Vec<(&String, u64)> = loose.keys().map(|k| (k, usage[k].0)).collect();
+    big.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+    let keep: BTreeSet<String> = big.iter().take(MAX_LOOSE_PROCESSES).map(|x| x.0.clone()).chain(used).collect();
+    for (id, (name, args)) in loose {
+        if keep.contains(id) {
+            let n = g.node(id, Kind::Process, name);
+            set(n, "command", args);
+        }
+    }
+    for (id, (rss, cpu, count)) in usage {
+        if let Some(n) = g.nodes.get_mut(id) {
+            set(n, "memory", mb(*rss));
+            set(n, "cpu", format!("{cpu:.1}%"));
+            set(n, "processes", count);
+            let mut m = members.remove(id).unwrap_or_default();
+            m.sort_by(|a, b| b.rss_kb.cmp(&a.rss_kb).then(a.pid.cmp(&b.pid)));
+            m.truncate(MAX_MEMBERS);
+            n.members = m;
+            // One busy core is 100% in ps, so scale to the whole machine.
+            n.load = Some((cpu / cores.max(1) as f64).min(100.0));
+        }
+    }
+}
+
+/// What the machine calls its system.
+fn system(raw: &str) -> &str {
+    raw.lines().find_map(|l| l.strip_prefix("system=")).unwrap_or("")
+}
+/// The raw scan of something this program cannot read, such as a Mac or a BSD machine.
 pub fn other_system(raw: &str) -> Option<&str> {
-    raw.lines().find_map(|l| l.strip_prefix("system=")).filter(|s| *s != "Linux" && !s.is_empty())
+    Some(system(raw)).filter(|s| !matches!(*s, "Linux" | "Windows" | ""))
 }
 
 pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
+    if system(raw) == "Windows" {
+        return crate::win::parse(raw, taken_at);
+    }
     let mut secs = sections(raw);
     if let Some((body, code)) = secs.get("sock").and_then(|s| Some((from_kernel(&s.body)?, s.code))) {
         for n in ["listen", "conn"] {
@@ -756,7 +871,7 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
         let threads: u32 = f[6].parse().unwrap_or(1);
         let state = f[3].chars().next().unwrap_or('?').to_string();
         *host.states.entry(state.clone()).or_default() += 1;
-        host.threads += threads;
+        host.threads = host.threads.saturating_add(threads);
         let short = rest.split_whitespace().next().unwrap_or("?").trim_end_matches(':').trim_start_matches('-');
         members.entry(owner.clone()).or_default().push(Member {
             pid,
@@ -904,101 +1019,10 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
         let known = talk::Known { own: &host.addresses, procs: &procs, listening: &listening, published: &doors, ways: &pods.services, ips };
         talk::read(body("conn"), body("wait"), body("talk"), known, who_talks(&by_id, &g, &usage))
     };
-    host.connection_count = heard.count;
-    if let Some(n) = heard.crowd.filter(|n| *n > host.connection_count) {
-        let title =
-            format!("Đang có {n} kết nối cùng lúc. Cảnh chỉ vẽ theo {} cái đầu, nên số của từng máy và từng port còn thiếu", host.connection_count);
-        findings.push(Finding { severity: Severity::Info, penalty: 0, title, node: None });
-        host.connection_count = n;
-    }
-    for (ip, c) in heard.ips {
-        if let Some(n) = g.nodes.get_mut(&c) {
-            let ip = n.detail.get("ip").map_or(ip.clone(), |have| format!("{have}, {ip}"));
-            set(n, "ip", ip);
-        }
-    }
-    for ((from, to), n) in heard.near {
-        used.insert(from.clone());
-        g.traffic(&from, &to, "calls", n);
-    }
-    for (p, c) in heard.per_port {
-        if let Some(n) = g.nodes.get_mut(&p) {
-            set(n, "connections", c);
-        }
-    }
-    let mut talks = heard.far;
-    // Somebody who came by a minute ago is worth a line in the list, but no place in the picture.
-    let mut order: HashMap<&str, usize> = HashMap::new();
-    for t in talks.iter().filter(|t| t.out || t.open > 0) {
-        let next = order.len();
-        order.entry(&t.ip).or_insert(next);
-    }
-    let others = order.len().saturating_sub(MAX_PEERS);
-    for t in talks.iter().filter(|t| t.out || t.open > 0) {
-        let (id, label) = if order[t.ip.as_str()] < MAX_PEERS {
-            (format!("peer:{}", t.ip), if t.via.is_empty() { t.ip.clone() } else { t.via.clone() })
-        } else {
-            ("peer:others".into(), format!("{others} máy khác"))
-        };
-        let n = g.node(&id, Kind::Peer, &label);
-        for (k, more) in [("connections", t.open), ("recent", if t.out { t.past } else { 0 }), ("unanswered", t.stuck)] {
-            let had: usize = n.detail.get(k).and_then(|x| x.parse().ok()).unwrap_or(0);
-            if had + more > 0 {
-                set(n, k, had + more);
-            }
-        }
-        if t.out {
-            set(n, "remote_port", t.port);
-        }
-        if !t.via.is_empty() && id != "peer:others" {
-            set(n, "service", &t.via);
-        }
-        if !t.who.is_empty() {
-            let (from, to) = if t.out { (&t.who, &id) } else { (&id, &t.who) };
-            g.traffic(from, to, "connects", t.open);
-            used.insert(t.who.clone());
-        }
-    }
-    // Asked for and never answered: a firewall that swallows it, a wrong address, or a machine that is off.
-    let mut mute: BTreeMap<(&str, u16), BTreeSet<&str>> = BTreeMap::new();
-    for t in talks.iter().filter(|t| t.stuck > 0) {
-        mute.entry((&t.ip, t.port)).or_default().extend(g.nodes.get(&t.who).map(|n| n.label.as_str()));
-    }
-    for ((ip, port), who) in mute.into_iter().take(5) {
-        let who = if who.is_empty() { "Có chương trình".to_string() } else { who.into_iter().collect::<Vec<_>>().join(", ") };
-        findings.push(Finding {
-            severity: Severity::Warn,
-            penalty: 5,
-            title: format!("{who} gọi {ip}:{port} mà không ai trả lời"),
-            node: Some(format!("peer:{ip}")),
-        });
-    }
-    talks.truncate(talk::MAX_TALKS);
+    let talks = draw_talks(heard, &mut host, &mut g, &mut used, &mut findings);
     groups.insert("connections".into(), status("conn"));
 
-    // Processes outside any service: keep those on the network and the largest few
-    let mut big: Vec<(&String, u64)> = loose.keys().map(|k| (k, usage[k].0)).collect();
-    big.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
-    let keep: BTreeSet<String> = big.iter().take(MAX_LOOSE_PROCESSES).map(|x| x.0.clone()).chain(used).collect();
-    for (id, (name, args)) in &loose {
-        if keep.contains(id) {
-            let n = g.node(id, Kind::Process, name);
-            set(n, "command", args);
-        }
-    }
-    for (id, (rss, cpu, count)) in &usage {
-        if let Some(n) = g.nodes.get_mut(id) {
-            set(n, "memory", mb(*rss));
-            set(n, "cpu", format!("{cpu:.1}%"));
-            set(n, "processes", count);
-            let mut m = members.remove(id).unwrap_or_default();
-            m.sort_by(|a, b| b.rss_kb.cmp(&a.rss_kb).then(a.pid.cmp(&b.pid)));
-            m.truncate(MAX_MEMBERS);
-            n.members = m;
-            // One busy core is 100% in ps, so scale to the whole machine.
-            n.load = Some((cpu / host.cores.max(1) as f64).min(100.0));
-        }
-    }
+    weigh(&mut g, host.cores, &loose, used, &usage, members);
 
     // Storage
     let below = Below::new(body("dm"));

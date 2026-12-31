@@ -1,0 +1,57 @@
+
+@@xyz who
+0
+1798734952 +0000
+7820
+
+@@xyz end who 0
+
+@@xyz programs
+7-Zip 26.06 (x64)	26.06	Igor Pavlov
+Git	2.56.1.2	The Git Development Community
+ImageMagick 7.1.2-25 Q16-HDRI (64-bit) (2026-06-04)	7.1.2.25	ImageMagick Studio LLC
+Microsoft Azure Compute Emulator - v2.9.7	2.9.8999.43	Microsoft Corporation
+Microsoft Visual Studio 2010 Tools for Office Runtime (x64)	10.0.60910	Microsoft Corporation
+Miniconda3 py314_26.10.0-0 (Python 3.14.10 64-bit)	py314_26.10.0-0	Anaconda, Inc.
+Mozilla Firefox (x64 en-US)	162.0	Mozilla
+Mozilla Maintenance Service	162.0	Mozilla
+OpenSSL 3.6.5 (64-bit)	3.6.5	OpenSSL Win64 Installer Team
+PostgreSQL 14 	14.25-2	PostgreSQL Global Development Group
+R for Windows 4.6.2	4.6.2	R Core Team
+Rtools 4.5 (6768-6492)	4.5.6768	The R Foundation
+Microsoft Azure Service Fabric	11.7.157.1	Microsoft Corporation
+Unity Hub 3.22.6	3.22.6	Unity Technologies Inc.
+
+@@xyz end programs 0
+
+@@xyz fixes
+KB5137284	Update
+KB5127687	Update
+KB5011048	Update
+KB5143584	Security Update
+KB5134643	Security Update
+
+@@xyz end fixes 0
+
+@@xyz roles
+AzureArcSetup
+BitLocker
+Containers
+EnhancedStorage
+FileAndStorage-Services
+Hyper-V
+Hyper-V-PowerShell
+Microsoft-Windows-Subsystem-Linux
+MSMQ
+MSMQ-Server
+MSMQ-Services
+NET-Framework-45-ASPNET
+NET-Framework-45-Core
+NET-Framework-45-Features
+
+@@xyz end roles 0
+
+@@xyz done
+
+
+@@xyz end done 0

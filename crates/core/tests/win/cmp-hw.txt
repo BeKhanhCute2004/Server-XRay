@@ -1,0 +1,44 @@
+
+@@xyz who
+0
+1798734950 +0000
+1316
+
+@@xyz end who 0
+
+@@xyz chip
+AMD EPYC 9V45 96-Core Processor                	2	4	2596
+
+@@xyz end chip 0
+
+@@xyz box
+Microsoft Corporation	Virtual Machine	17174360064
+Hyper-V UEFI Release v4.1
+
+@@xyz end box 0
+
+@@xyz disks
+0	274872407040	SCSI	Virtual_Disk NVME Premium
+1	236221816320	SCSI	Microsoft NVMe Direct Disk v2
+
+@@xyz end disks 0
+
+@@xyz vols
+\\?\Volume{60b0c4ba-26df-4bfb-8c3b-8f42d47a5609}\	Recovery	NTFS	471855104	4096	0
+C:\	Windows	NTFS	274284392448	4096	0
+D:\	Temp	NTFS	236205371392	4096	0
+\\?\Volume{848db186-d19f-47f0-8f18-ea578d3d4055}\		FAT32	99614720	512	
+
+@@xyz end vols 0
+
+@@xyz nics
+Ethernet 4	Microsoft	2.0.18.52	200000000000	1500	Microsoft Azure Network Adapter
+vEthernet (nat)			10000000000	1500	Hyper-V Virtual Ethernet Adapter
+Ethernet 3	Microsoft	10.0.20348.5756	200000000000	1500	Microsoft Hyper-V Network Adapter #3
+
+@@xyz end nics 0
+
+@@xyz done
+
+
+@@xyz end done 0

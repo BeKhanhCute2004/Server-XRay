@@ -10,6 +10,7 @@ pub mod model;
 mod parse;
 pub mod redact;
 mod talk;
+pub mod win;
 
 pub use model::{GroupStatus, Kind, Severity, Snapshot};
 pub use parse::{other_system, parse};

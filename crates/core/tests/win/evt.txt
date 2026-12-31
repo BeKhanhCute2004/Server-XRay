@@ -1,0 +1,91 @@
+
+@@xyz who
+0
+1798735011 +0000
+4980
+WEB01
+
+@@xyz end who 0
+
+@@xyz logs
+Application	1118208	1798732957
+Microsoft-Windows-AppModel-Runtime/Admin	1052672	1798732977
+Microsoft-Windows-AppReadiness/Admin	1118208	1798733042
+Microsoft-Windows-AppXDeploymentServer/Operational	2166784	1798732989
+Microsoft-Windows-CAPI2/Operational	1052672	1797201230
+Microsoft-Windows-CloudStore/Operational	1052672	1798733040
+Microsoft-Windows-Crypto-NCrypt/Operational	1052672	1798732995
+Microsoft-Windows-DeviceSetupManager/Admin	1052672	1798732993
+Microsoft-Windows-Diagnosis-PCW/Operational	1052672	1798732944
+Microsoft-Windows-GroupPolicy/Operational	1118208	1798732993
+Microsoft-Windows-Hyper-V-VMMS-Operational	1052672	1798732994
+Microsoft-Windows-Hyper-V-VmSwitch-Operational	1052672	1798732934
+
+@@xyz end logs 0
+
+@@xyz info
+1	20971520	Circular	980	1118208	1	1792923785	%SystemRoot%\System32\Winevt\Logs\System.evtx
+
+@@xyz end info 0
+
+@@xyz old
+1797214350
+
+@@xyz end old 0
+
+@@xyz bad
+1798733167	3	Microsoft-Windows-DistributedCOM	10016	The application-specific permission settings do not grant Local Activation permission for the COM Server application with CLSID  {9EA82395-E31B-41CA-8DF7-EC1CEE7194DF}  and APPID  {2ED83BAA-B2FD-43B1-99BF-E6149C622692}  to the user NT AUTHORITY\NETWORK SERVICE SID (S-1-5-20) from address LocalHost (Using LRPC) running in the application container Unavailable SID (Unavailable). This security permission can be modified using the Component Services administrative tool.
+1798733058	2	Service Control Manager	7000	The Microsoft Edge Update Service (edgeupdate) service failed to start due to the following error:  The system cannot find the file specified.
+1798732981	3	Microsoft-Windows-DistributedCOM	10016	The application-specific permission settings do not grant Local Launch permission for the COM Server application with CLSID  {21B896BF-008D-4D01-A27B-26061B960DD7}  and APPID  {03E09F3B-DCE4-44FE-A9CF-82D050827E1C}  to the user WEB01\an SID (S-1-5-21-1111111111-222222222-333333333-500) from address LocalHost (Using LRPC) running in the application container Unavailable SID (Unavailable). This security permission can be modified using the Component Services administrative tool.
+1798732917	2	volmgr	46	Crash dump initialization failed!
+
+@@xyz end bad 0
+
+@@xyz list
+1798735009	4	Service Control Manager	7036	The Microsoft Storage Spaces SMP service entered the running state.
+1798735005	4	Service Control Manager	7036	The WMI Performance Adapter service entered the running state.
+1798735005	4	Service Control Manager	7036	The Background Intelligent Transfer Service service entered the running state.
+1798735005	4	Service Control Manager	7040	The start type of the Background Intelligent Transfer Service service was changed from demand start to auto start.
+1798734952	4	Service Control Manager	7036	The Windows Modules Installer service entered the running state.
+1798734950	4	Service Control Manager	7036	The Network Setup Service service entered the running state.
+1798734744	4	Service Control Manager	7036	The Windows Modules Installer service entered the stopped state.
+1798734701	4	Service Control Manager	7036	The Microsoft Storage Spaces SMP service entered the stopped state.
+1798734623	4	Service Control Manager	7036	The Windows Modules Installer service entered the running state.
+1798734530	4	Service Control Manager	7036	The Network Setup Service service entered the stopped state.
+1798734437	4	Service Control Manager	7036	The Network Setup Service service entered the running state.
+1798734253	4	Service Control Manager	7036	The AppX Deployment Service (AppXSVC) service entered the stopped state.
+1798734253	4	Service Control Manager	7036	The Client License Service (ClipSVC) service entered the stopped state.
+1798734190	4	Service Control Manager	7036	The Windows Update service entered the stopped state.
+1798734182	4	Service Control Manager	7036	The App Readiness service entered the stopped state.
+1798734161	4	Service Control Manager	7036	The Microsoft Software Shadow Copy Provider service entered the stopped state.
+1798734006	4	Service Control Manager	7036	The Background Intelligent Transfer Service service entered the stopped state.
+1798734006	4	Service Control Manager	7040	The start type of the Background Intelligent Transfer Service service was changed from auto start to demand start.
+1798733981	4	Service Control Manager	7036	The Volume Shadow Copy service entered the stopped state.
+1798733953	4	Service Control Manager	7036	The Client License Service (ClipSVC) service entered the running state.
+1798733952	4	Service Control Manager	7036	The AppX Deployment Service (AppXSVC) service entered the running state.
+1798733886	4	Service Control Manager	7036	The WMI Performance Adapter service entered the stopped state.
+1798733801	4	Service Control Manager	7036	The Microsoft Software Shadow Copy Provider service entered the running state.
+1798733801	4	Service Control Manager	7036	The Volume Shadow Copy service entered the running state.
+1798733729	4	Service Control Manager	7036	The AppX Deployment Service (AppXSVC) service entered the stopped state.
+1798733657	4	Service Control Manager	7036	The Windows Modules Installer service entered the stopped state.
+1798733617	4	Service Control Manager	7036	The Software Protection service entered the stopped state.
+1798733603	4	Service Control Manager	7036	The Microsoft Account Sign-in Assistant service entered the stopped state.
+1798733583	4	Service Control Manager	7036	The Software Protection service entered the running state.
+1798733544	4	Service Control Manager	7036	The Microsoft Software Shadow Copy Provider service entered the stopped state.
+1798733533	4	Service Control Manager	7036	The Remote Registry service entered the stopped state.
+1798733527	4	Service Control Manager	7036	The WMI Performance Adapter service entered the running state.
+1798733527	4	Service Control Manager	7036	The WMI Performance Adapter service entered the stopped state.
+1798733527	4	Service Control Manager	7036	The WMI Performance Adapter service entered the running state.
+1798733526	4	Service Control Manager	7036	The WMI Performance Adapter service entered the stopped state.
+1798733467	4	Service Control Manager	7036	The Delivery Optimization service entered the stopped state.
+1798733461	4	Service Control Manager	7036	The Software Protection service entered the stopped state.
+1798733429	4	Service Control Manager	7036	The AppX Deployment Service (AppXSVC) service entered the running state.
+1798733427	4	Service Control Manager	7036	The Windows Modules Installer service entered the running state.
+1798733426	4	Service Control Manager	7036	The Software Protection service entered the running state.
+
+@@xyz end list 0
+
+@@xyz done
+
+
+@@xyz end done 0

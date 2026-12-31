@@ -1,0 +1,19 @@
+
+@@xyz who
+0
+1798735010 +0000
+2320
+WEB01
+
+@@xyz end who 0
+
+@@xyz drives
+C:\	NTFS	274284392448	79707811840	Fixed	Windows
+D:\	NTFS	236205371392	236096774144	Fixed	Temp
+
+@@xyz end drives 0
+
+@@xyz done
+
+
+@@xyz end done 0

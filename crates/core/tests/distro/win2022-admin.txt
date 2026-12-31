@@ -1,0 +1,465 @@
+
+@@XRAY host
+system=Windows
+hostname=WEB01
+domain=cty.local
+kernel=10.0.20348.6019
+name=Windows Server 2022 Datacenter
+release=21H2
+type=Server
+cores=4
+uptime=2592491
+admin=1
+pid=4492
+visitor=192.168.1.50
+now=1798728083 +0000
+mem=16771836 14017412
+page=2944 0
+
+reboot=1
+
+@@END host 0
+
+@@XRAY addr
+Ethernet 3	Microsoft Hyper-V Network Adapter #3	Up	50000000000	fe80::1739:7217:1766:20 192.168.1.20
+vEthernet (nat)	Hyper-V Virtual Ethernet Adapter	Up	10000000000	fe80::5600:eff1:aeab:f4 172.18.112.1
+
+
+@@END addr 0
+
+@@XRAY svc
+AppMgmt	Stopped	Manual	0	0	0	1077	0	LocalSystem	C:\Windows\system32\svchost.exe -k netsvcs -p	Application Management
+BITS	Stopped	Manual	1	0	0	0	0	LocalSystem	C:\Windows\System32\svchost.exe -k netsvcs -p	Background Intelligent Transfer Service
+CryptSvc	Running	Auto	0	0	3220	0	0	NT Authority\NetworkService	C:\Windows\system32\svchost.exe -k NetworkService -p	Cryptographic Services
+Dhcp	Running	Auto	0	0	1732	0	0	NT Authority\LocalService	C:\Windows\system32\svchost.exe -k LocalServiceNetworkRestricted -p	DHCP Client
+Dnscache	Running	Auto	0	0	1896	0	0	NT AUTHORITY\NetworkService	C:\Windows\system32\svchost.exe -k NetworkService -p	DNS Client
+docker	Running	Auto	0	0	3612	0	0	LocalSystem	C:\Windows\system32\dockerd.exe --run-service --service-name docker	Docker Engine
+edgeupdate	Stopped	Auto	1	1	0	0	0	LocalSystem	"C:\Program Files (x86)\Microsoft\EdgeUpdate\MicrosoftEdgeUpdate.exe" /svc	Microsoft Edge Update Service (edgeupdate)
+EventLog	Running	Auto	0	0	1576	0	0	NT AUTHORITY\LocalService	C:\Windows\System32\svchost.exe -k LocalServiceNetworkRestricted -p	Windows Event Log
+gpsvc	Running	Auto	0	0	1760	0	0	LocalSystem	C:\Windows\system32\svchost.exe -k netsvcs -p	Group Policy Client
+iphlpsvc	Running	Auto	0	0	3252	0	0	LocalSystem	C:\Windows\System32\svchost.exe -k NetSvcs -p	IP Helper
+LanmanServer	Running	Auto	0	0	3840	0	0	LocalSystem	C:\Windows\System32\svchost.exe -k smbsvcs	Server
+LSM	Running	Auto	0	0	848	0	0	LocalSystem	C:\Windows\system32\svchost.exe -k DcomLaunch -p	Local Session Manager
+MSDTC	Running	Auto	1	0	4060	0	0	NT AUTHORITY\NetworkService	C:\Windows\System32\msdtc.exe	Distributed Transaction Coordinator
+MSMQ	Running	Auto	0	0	3696	0	0	NT Authority\NetworkService	C:\Windows\system32\mqsvc.exe	Message Queuing
+NetTcpPortSharing	Running	Manual	0	0	3448	0	0	NT AUTHORITY\LocalService	C:\Windows\Microsoft.NET\Framework64\v4.0.30319\SMSvcHost.exe	Net.Tcp Port Sharing Service
+nsi	Running	Auto	0	0	1708	0	0	NT Authority\LocalService	C:\Windows\system32\svchost.exe -k LocalService -p	Network Store Interface Service
+postgresql-x64-14	Running	Manual	0	0	3744	0	0	NT AUTHORITY\NetworkService	"C:\Program Files\PostgreSQL\14\bin\pg_ctl.exe" runservice -N "postgresql-x64-14" -D "C:\PostgreSQL\14\data" -w	postgresql-x64-14 - PostgreSQL Server 14
+RpcSs	Running	Auto	0	0	700	0	0	NT AUTHORITY\NetworkService	C:\Windows\system32\svchost.exe -k rpcss -p	Remote Procedure Call (RPC)
+Schedule	Running	Auto	0	0	1924	0	0	LocalSystem	C:\Windows\system32\svchost.exe -k netsvcs -p	Task Scheduler
+Spooler	Running	Auto	0	0	3144	0	0	LocalSystem	C:\Windows\System32\spoolsv.exe	Print Spooler
+sppsvc	Stopped	Auto	1	1	0	0	0	NT AUTHORITY\NetworkService	C:\Windows\system32\sppsvc.exe	Software Protection
+SQLWriter	Running	Auto	0	0	3416	0	0	LocalSystem	"C:\Program Files\Microsoft SQL Server\90\Shared\sqlwriter.exe"	SQL Server VSS Writer
+TermService	Running	Manual	0	0	1216	0	0	NT Authority\NetworkService	C:\Windows\System32\svchost.exe -k termsvcs	Remote Desktop Services
+vmms	Running	Auto	0	0	1812	0	0	LocalSystem	C:\Windows\system32\vmms.exe	Hyper-V Virtual Machine Management
+W32Time	Running	Auto	0	0	3368	0	0	NT AUTHORITY\LocalService	C:\Windows\system32\svchost.exe -k LocalService	Windows Time
+W3SVC	Running	Auto	0	0	3296	0	0	localSystem	C:\Windows\system32\svchost.exe -k iissvcs	World Wide Web Publishing Service
+WAS	Running	Manual	0	0	3296	0	0	localSystem	C:\Windows\system32\svchost.exe -k iissvcs	Windows Process Activation Service
+WinDefend	Running	Auto	0	0	4744	0	0	LocalSystem	"C:\ProgramData\Microsoft\Windows Defender\Platform\4.18.26110.10-0\MsMpEng.exe"	Microsoft Defender Antivirus Service
+Winmgmt	Running	Auto	0	0	1672	0	0	localSystem	C:\Windows\system32\svchost.exe -k netsvcs -p	Windows Management Instrumentation
+WinRM	Running	Auto	0	0	3488	0	0	NT AUTHORITY\NetworkService	C:\Windows\System32\svchost.exe -k NetworkService -p	Windows Remote Management (WS-Management)
+wuauserv	Stopped	Manual	0	0	0	0	0	LocalSystem	C:\Windows\system32\svchost.exe -k netsvcs -p	Windows Update
+sshd	Running	Manual	0	0	4220	0	0	LocalSystem	C:\Windows\System32\OpenSSH\sshd.exe	OpenSSH SSH Server
+KeToanSvc	Stopped	Auto	0	0	0	1067	0	.\ketoan	"D:\KeToan\svc.exe" --service	Phần mềm kế toán
+BaoCaoSvc	Stopped	Auto	0	0	0	1069	0	CTY\baocao	D:\BaoCao\baocao.exe	Báo cáo hằng ngày
+SaoLuuSvc	Stopped	Auto	0	0	0	0	0	LocalSystem	D:\SaoLuu\saoluu.exe	Sao lưu đêm
+TatHanSvc	Stopped	Disabled	0	0	0	1077	0	LocalSystem	D:\Cu\cu.exe	Service cũ đã tắt
+MSSQL$KETOAN	Running	Auto	0	0	7001	0	0	NT Service\MSSQL$KETOAN	"C:\Program Files\Microsoft SQL Server\MSSQL16.KETOAN\MSSQL\Binn\sqlservr.exe" -sKETOAN	SQL Server (KETOAN)
+
+@@END svc 0
+
+@@XRAY proc
+0	0	0	8	0	8	60	1798725593		System Idle Process		
+4	0	0	172	2552	144	40	1798725593		System		
+72	4	0	0	0	79588	168	1798725591		Secure System		
+124	4	0	4	0	23460	936	1798725591		Registry		
+492	4	0	2	57	1320	1148	1798725593		smss.exe		
+636	624	0	12	576	5736	2348	1798725602		csrss.exe		
+740	624	0	1	161	7064	1452	1798725604		wininit.exe		
+852	740	0	8	618	10212	5604	1798725605		services.exe		
+872	740	0	1	57	3328	996	1798725605	NT AUTHORITY\SYSTEM	LsaIso.exe		
+880	740	0	10	1312	25336	9392	1798725605	NT AUTHORITY\SYSTEM	lsass.exe	C:\Windows\system32\lsass.exe	C:\Windows\system32\lsass.exe
+996	852	0	12	1015	23848	7280	1798725607	NT AUTHORITY\SYSTEM	svchost.exe	C:\Windows\system32\svchost.exe	C:\Windows\system32\svchost.exe -k DcomLaunch -p
+700	852	0	9	966	12752	5996	1798725607	NT AUTHORITY\NETWORK SERVICE	svchost.exe	C:\Windows\system32\svchost.exe	C:\Windows\system32\svchost.exe -k RPCSS -p
+848	852	0	5	302	9696	2512	1798725607	NT AUTHORITY\SYSTEM	svchost.exe	C:\Windows\system32\svchost.exe	C:\Windows\system32\svchost.exe -k DcomLaunch -p -s LSM
+1216	852	0	30	538	13392	4748	1798725608	NT AUTHORITY\NETWORK SERVICE	svchost.exe	C:\Windows\System32\svchost.exe	C:\Windows\System32\svchost.exe -k termsvcs -s TermService
+1576	852	0	9	697	38196	32428	1798725608	NT AUTHORITY\LOCAL SERVICE	svchost.exe	C:\Windows\System32\svchost.exe	C:\Windows\System32\svchost.exe -k LocalServiceNetworkRestricted -p -s EventLog
+1672	852	0	20	498	24780	14128	1798725610	NT AUTHORITY\SYSTEM	svchost.exe	C:\Windows\system32\svchost.exe	C:\Windows\system32\svchost.exe -k netsvcs -p -s Winmgmt
+1708	852	0	4	134	7756	3512	1798725610	NT AUTHORITY\LOCAL SERVICE	svchost.exe	C:\Windows\system32\svchost.exe	C:\Windows\system32\svchost.exe -k LocalService -p -s nsi
+1732	852	0	6	242	8148	2332	1798725610	NT AUTHORITY\LOCAL SERVICE	svchost.exe	C:\Windows\system32\svchost.exe	C:\Windows\system32\svchost.exe -k LocalServiceNetworkRestricted -p -s Dhcp
+1760	852	0	5	219	10916	2652	1798725610	NT AUTHORITY\SYSTEM	svchost.exe	C:\Windows\system32\svchost.exe	C:\Windows\system32\svchost.exe -k netsvcs -p -s gpsvc
+1812	852	0	12	584	27504	42684	1798725610	NT AUTHORITY\SYSTEM	vmms.exe	C:\Windows\system32\vmms.exe	C:\Windows\system32\vmms.exe
+1896	852	0	11	276	8972	3108	1798725610	NT AUTHORITY\NETWORK SERVICE	svchost.exe	C:\Windows\system32\svchost.exe	C:\Windows\system32\svchost.exe -k NetworkService -p -s Dnscache
+1924	852	0	9	404	16192	5504	1798725610	NT AUTHORITY\SYSTEM	svchost.exe	C:\Windows\system32\svchost.exe	C:\Windows\system32\svchost.exe -k netsvcs -p -s Schedule
+3144	852	0	7	454	16956	5584	1798725611	NT AUTHORITY\SYSTEM	spoolsv.exe	C:\Windows\System32\spoolsv.exe	C:\Windows\System32\spoolsv.exe
+3220	852	0	7	283	15220	3944	1798725611	NT AUTHORITY\NETWORK SERVICE	svchost.exe	C:\Windows\system32\svchost.exe	C:\Windows\system32\svchost.exe -k NetworkService -p -s CryptSvc
+3252	852	0	5	376	11276	2776	1798725611	NT AUTHORITY\SYSTEM	svchost.exe	C:\Windows\System32\svchost.exe	C:\Windows\System32\svchost.exe -k NetSvcs -p -s iphlpsvc
+3296	852	0	15	261	12628	4448	1798725611	NT AUTHORITY\SYSTEM	svchost.exe	C:\Windows\system32\svchost.exe	C:\Windows\system32\svchost.exe -k iissvcs
+3368	852	0	5	230	8376	1868	1798725611	NT AUTHORITY\LOCAL SERVICE	svchost.exe	C:\Windows\system32\svchost.exe	C:\Windows\system32\svchost.exe -k LocalService -s W32Time
+3416	852	0	2	148	8348	1872	1798725611	NT AUTHORITY\SYSTEM	sqlwriter.exe	C:\Program Files\Microsoft SQL Server\90\Shared\sqlwriter.exe	"C:\Program Files\Microsoft SQL Server\90\Shared\sqlwriter.exe"
+3424	852	0	41	1045	82072	62180	1798725611	NT AUTHORITY\SYSTEM	WaAppAgent.exe	C:\WindowsAzure\GuestAgent_2.7.41491.1243_2026-12-13_211148\WaAppAgent.exe	C:\WindowsAzure\GuestAgent_2.7.41491.1243_2026-12-13_211148\WaAppAgent.exe
+3448	852	0	7	304	28352	28880	1798725611	NT AUTHORITY\LOCAL SERVICE	SMSvcHost.exe	C:\Windows\Microsoft.NET\Framework64\v4.0.30319\SMSvcHost.exe	C:\Windows\Microsoft.NET\Framework64\v4.0.30319\SMSvcHost.exe
+3488	852	0	6	299	16872	4016	1798725611	NT AUTHORITY\NETWORK SERVICE	svchost.exe	C:\Windows\System32\svchost.exe	C:\Windows\System32\svchost.exe -k NetworkService -p -s WinRM
+3612	852	0	13	253	45660	62240	1798725611	NT AUTHORITY\SYSTEM	dockerd.exe	C:\Windows\system32\dockerd.exe	C:\Windows\system32\dockerd.exe --run-service --service-name docker
+3696	852	0	31	393	15204	5984	1798725611	NT AUTHORITY\NETWORK SERVICE	mqsvc.exe	C:\Windows\system32\mqsvc.exe	C:\Windows\system32\mqsvc.exe
+3840	852	0	7	212	9520	2388	1798725611	NT AUTHORITY\SYSTEM	svchost.exe	C:\Windows\System32\svchost.exe	C:\Windows\System32\svchost.exe -k smbsvcs -s LanmanServer
+6092	3424	0	2	75	4248	1124	1798725625	NT AUTHORITY\SYSTEM	WaSecAgentProv.exe	C:\WindowsAzure\SecAgent\WaSecAgentProv.exe	"C:\WindowsAzure\SecAgent\WaSecAgentProv.exe" -startPoll C:\WindowsAzure\Logs\ 192.168.1.2 5248000 3600000 21600000
+5216	6092	0	2	86	10232	6236	1798725625	NT AUTHORITY\SYSTEM	conhost.exe	\??\C:\Windows\system32\conhost.exe	\??\C:\Windows\system32\conhost.exe 0x4
+6736	6724	2	11	297	7112	2320	1798725652		csrss.exe		
+6784	6724	2	3	257	10272	2412	1798725652	NT AUTHORITY\SYSTEM	winlogon.exe		winlogon.exe
+6880	6784	2	21	742	55764	24948	1798725652	Window Manager\DWM-2	dwm.exe		"dwm.exe"
+6620	6588	2	27	1632	101484	28708	1798725657	WEB01\an	explorer.exe	C:\Windows\Explorer.EXE	C:\Windows\Explorer.EXE
+4744	852	0	9	635	170148	252628	1798725660		MsMpEng.exe		
+1504	6620	2	1	204	12820	3164	1798725684	WEB01\an	AzureArcSysTray.exe	C:\Windows\AzureArcSetup\Systray\AzureArcSysTray.exe	"C:\Windows\AzureArcSetup\Systray\AzureArcSysTray.exe" 
+1176	1924	2	15	349	16712	53320	1798725705	WEB01\an	powershell.exe	C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe	powershell.exe -File D:\DongBo\chay.ps1
+6320	1176	2	4	183	10888	7012	1798725705	WEB01\an	conhost.exe	\??\C:\Windows\system32\conhost.exe	\??\C:\Windows\system32\conhost.exe 0x4
+6284	1176	2	13	329	23760	62072	1798725708	WEB01\an	dongbo.exe	D:\DongBo\dongbo.exe	D:\DongBo\dongbo.exe --server 192.168.1.30 --password=SieuBiMat123
+4060	852	0	9	243	11368	2952	1798725737	NT AUTHORITY\NETWORK SERVICE	msdtc.exe	C:\Windows\System32\msdtc.exe	C:\Windows\System32\msdtc.exe
+6196	1176	2	13	437	27848	23132	1798727065	WEB01\an	KeToan.Nghe.exe	D:\KeToan\KeToan.Nghe.exe	D:\KeToan\KeToan.Nghe.exe run
+2904	6196	2	17	518	22428	39064	1798727067	WEB01\an	KeToan.Xuly.exe	D:\KeToan\KeToan.Xuly.exe	"D:\KeToan\KeToan.Xuly.exe" spawnclient 1764 1776
+1780	2904	2	2	114	10940	6372	1798727067	WEB01\an	conhost.exe	\??\C:\Windows\system32\conhost.exe	\??\C:\Windows\system32\conhost.exe 0x4
+4220	852	0	2	126	7772	1952	1798727113	NT AUTHORITY\SYSTEM	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe
+3744	852	0	2	115	6780	1452	1798727280	NT AUTHORITY\NETWORK SERVICE	pg_ctl.exe	C:\Program Files\PostgreSQL\14\bin\pg_ctl.exe	"C:\Program Files\PostgreSQL\14\bin\pg_ctl.exe" runservice -N "postgresql-x64-14" -D "C:\PostgreSQL\14\data" -w
+4464	3744	0	3	415	20360	2604	1798727280	NT AUTHORITY\NETWORK SERVICE	postgres.exe	C:\Program Files\PostgreSQL\14\bin\postgres.exe	"C:\Program Files\PostgreSQL\14\bin\postgres.exe" -D "C:\PostgreSQL\14\data" 
+5888	4464	0	4	141	12952	6580	1798727280	NT AUTHORITY\NETWORK SERVICE	conhost.exe	\??\C:\Windows\system32\conhost.exe	\??\C:\Windows\system32\conhost.exe 0x4
+2016	4464	0	3	357	8096	2072	1798727281	NT AUTHORITY\NETWORK SERVICE	postgres.exe	C:/Program Files/PostgreSQL/14/bin/postgres.exe	"C:/Program Files/PostgreSQL/14/bin/postgres.exe" "--forklog" "5480" "5484" "0"
+2292	4464	0	2	360	9852	2440	1798727281	NT AUTHORITY\NETWORK SERVICE	postgres.exe	C:/Program Files/PostgreSQL/14/bin/postgres.exe	"C:/Program Files/PostgreSQL/14/bin/postgres.exe" "--forkboot" "5352" "-x5"
+2012	4464	0	2	359	9620	2388	1798727281	NT AUTHORITY\NETWORK SERVICE	postgres.exe	C:/Program Files/PostgreSQL/14/bin/postgres.exe	"C:/Program Files/PostgreSQL/14/bin/postgres.exe" "--forkboot" "5360" "-x3"
+3588	4464	0	2	360	12588	2360	1798727281	NT AUTHORITY\NETWORK SERVICE	postgres.exe	C:/Program Files/PostgreSQL/14/bin/postgres.exe	"C:/Program Files/PostgreSQL/14/bin/postgres.exe" "--forkboot" "5340" "-x6"
+3412	4464	0	2	360	9200	2964	1798727281	NT AUTHORITY\NETWORK SERVICE	postgres.exe	C:/Program Files/PostgreSQL/14/bin/postgres.exe	"C:/Program Files/PostgreSQL/14/bin/postgres.exe" "--forkavlauncher" "5332"
+4616	4464	0	2	359	8376	2088	1798727281	NT AUTHORITY\NETWORK SERVICE	postgres.exe	C:/Program Files/PostgreSQL/14/bin/postgres.exe	"C:/Program Files/PostgreSQL/14/bin/postgres.exe" "--forkcol" "5324"
+4908	4464	0	2	360	9044	2956	1798727281	NT AUTHORITY\NETWORK SERVICE	postgres.exe	C:/Program Files/PostgreSQL/14/bin/postgres.exe	"C:/Program Files/PostgreSQL/14/bin/postgres.exe" "--forkbgworker=0" "5316"
+4344	3296	0	25	492	44604	78916	1798727284	IIS APPPOOL\DefaultAppPool	w3wp.exe	c:\windows\system32\inetsrv\w3wp.exe	c:\windows\system32\inetsrv\w3wp.exe -ap "DefaultAppPool" -v "v4.0" -l "webengine4.dll" -a \\.\pipe\iisipm9aedb383-09a9-4a3a-8ff0-12746502ee10 -h "C:\inetpub\temp\apppools\DefaultAppPool\DefaultAppPool.config" -w "" -m 0 -t 20 -ta 0
+5516	1912	0	5	95	10396	6280	1798727724	WEB01\quantri	conhost.exe	C:\Windows\system32\conhost.exe	C:\Windows\system32\conhost.exe --headless --width 0 --height 0 --signal 0x214 -- "c:\windows\system32\cmd.exe" /c powershell -NoLogo -NoProfile
+4592	4220	0	4	135	8468	2596	1798728082	NT AUTHORITY\SYSTEM	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -R
+4292	4592	0	4	140	8632	2644	1798728082	WEB01\quantri	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -z
+4632	4292	0	3	98	4304	4412	1798728082	WEB01\quantri	cmd.exe	c:\windows\system32\cmd.exe	"c:\windows\system32\cmd.exe" /c "powershell -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())""
+6088	4632	0	6	140	13132	6608	1798728082	WEB01\quantri	conhost.exe	\??\C:\Windows\system32\conhost.exe	\??\C:\Windows\system32\conhost.exe 0x4
+4492	4632	0	24	829	188884	174636	1798728082	WEB01\quantri	powershell.exe		powershell  -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())"
+7001	852	0	64	900	2500000	2600000	1795725703	NT Service\MSSQL$KETOAN	sqlservr.exe	C:\Program Files\Microsoft SQL Server\MSSQL16.KETOAN\MSSQL\Binn\sqlservr.exe	"C:\Program Files\Microsoft SQL Server\MSSQL16.KETOAN\MSSQL\Binn\sqlservr.exe" -sKETOAN
+
+@@END proc 0
+
+@@XRAY conn
+2	::	62328	::	0	3144
+2	::	59633	::	0	852
+2	::	54339	::	0	3696
+2	::	49667	::	0	1924
+2	::	49666	::	0	1576
+2	::	49665	::	0	740
+2	::	49664	::	0	880
+2	::	47001	::	0	4
+2	::	5986	::	0	4
+2	::	5985	::	0	4
+2	::	5432	::	0	4464
+2	::	3389	::	0	1216
+2	::	2179	::	0	1812
+2	::	2107	::	0	3696
+2	::	2105	::	0	3696
+2	::	2103	::	0	3696
+2	::	1801	::	0	3696
+2	::	445	::	0	4
+2	::	135	::	0	700
+2	::	80	::	0	4
+2	::	22	::	0	4220
+2	0.0.0.0	62328	0.0.0.0	0	3144
+5	127.0.0.1	61305	127.0.0.1	22	5316
+5	192.168.1.20	61277	203.0.113.40	443	1176
+5	192.168.1.20	61252	192.168.1.2	80	3424
+5	192.168.1.20	61210	203.0.113.40	443	6284
+5	192.168.1.20	60529	203.0.113.41	443	2904
+5	192.168.1.20	60526	203.0.113.21	443	2904
+5	192.168.1.20	60525	203.0.113.41	443	6196
+5	192.168.1.20	60523	203.0.113.41	443	6196
+5	192.168.1.20	59855	192.168.1.2	32526	3424
+5	192.168.1.20	59839	192.168.1.2	80	3500
+2	0.0.0.0	59633	0.0.0.0	0	852
+5	192.168.1.20	59632	192.168.1.2	32526	3500
+2	0.0.0.0	54339	0.0.0.0	0	3696
+2	0.0.0.0	49667	0.0.0.0	0	1924
+2	0.0.0.0	49666	0.0.0.0	0	1576
+2	0.0.0.0	49665	0.0.0.0	0	740
+2	0.0.0.0	49664	0.0.0.0	0	880
+2	0.0.0.0	5432	0.0.0.0	0	4464
+2	0.0.0.0	3389	0.0.0.0	0	1216
+2	0.0.0.0	2179	0.0.0.0	0	1812
+2	0.0.0.0	2107	0.0.0.0	0	3696
+2	0.0.0.0	2105	0.0.0.0	0	3696
+2	0.0.0.0	2103	0.0.0.0	0	3696
+2	0.0.0.0	1801	0.0.0.0	0	3696
+2	172.18.112.1	139	0.0.0.0	0	4
+2	192.168.1.20	139	0.0.0.0	0	4
+2	0.0.0.0	135	0.0.0.0	0	700
+2	172.18.112.1	53	0.0.0.0	0	3612
+5	127.0.0.1	22	127.0.0.1	61305	4220
+2	0.0.0.0	22	0.0.0.0	0	4220
+2	0.0.0.0	1433	0.0.0.0	0	7001
+2	127.0.0.1	8181	0.0.0.0	0	6284
+5	192.168.1.20	1433	192.168.1.31	50111	7001
+5	192.168.1.20	1433	192.168.1.31	50112	7001
+5	192.168.1.20	51000	192.168.1.30	443	6284
+3	192.168.1.20	51001	192.168.1.77	8443	6284
+3	192.168.1.20	51002	192.168.1.78	443	6284
+11	192.168.1.20	80	192.168.1.60	60001	0
+11	192.168.1.20	80	192.168.1.60	60002	0
+
+@@END conn 0
+
+@@XRAY udp
+::1	57344	4464
+::	55264	1896
+::	50586	1896
+::	5355	1896
+::	5353	1896
+::	3389	1216
+::	123	3368
+127.0.0.1	49512	3252
+0.0.0.0	5355	1896
+0.0.0.0	5353	1896
+0.0.0.0	3389	1216
+172.18.112.1	138	4
+192.168.1.20	138	4
+172.18.112.1	137	4
+192.168.1.20	137	4
+0.0.0.0	123	3368
+172.18.112.1	53	3612
+
+
+@@END udp 0
+
+@@XRAY http
+HTTPS://+:5986/WSMAN/	3488
+HTTP://+:5985/WSMAN/	3488
+HTTP://+:47001/WSMAN/	3488
+HTTP://*:80/	3296 4344
+
+
+@@END http 0
+
+@@XRAY vol
+\\?\Volume{60b0c4ba-26df-4bfb-8c3b-8f42d47a5609}\	NTFS	471855104	454893568	0	0	Recovery
+C:\	NTFS	274284392448	9754236416	1	0	Windows
+D:\	NTFS	161059172352	157865123840	0	1	Temporary Storage
+\\?\Volume{848db186-d19f-47f0-8f18-ea578d3d4055}\	FAT32	99614720	65035776	0	0	
+
+
+@@END vol 0
+
+@@XRAY drive
+1	161059207680	SCSI	OK	Microsoft Virtual Disk
+0	274872407040	SCSI	OK	Microsoft Virtual Disk
+
+
+@@END drive 0
+
+@@XRAY log
+1798727000	2	System	Service Control Manager	7034	The Phần mềm kế toán service terminated unexpectedly.  It has done this 2 time(s).
+1798726900	2	System	Service Control Manager	7034	The Phần mềm kế toán service terminated unexpectedly.  It has done this 1 time(s).
+1798726000	1	System	Microsoft-Windows-Kernel-Power	41	The system has rebooted without cleanly shutting down first.
+1798725736	2	System	Service Control Manager	7000	The Microsoft Edge Update Service (edgeupdate) service failed to start due to the following error:  The system cannot find the file specified.
+1798725592	2	System	volmgr	46	Crash dump initialization failed!
+
+
+@@END log 0
+
+@@XRAY marks
+f	1798725703	918	NT AUTHORITY\SYSTEM	1793343509	C:\Windows\System32\drivers\etc\hosts
+f	1798727113	2304	BUILTIN\Administrators	1231845830	C:\ProgramData\ssh\sshd_config
+f	1798727110	108	BUILTIN\Administrators	3009724899	C:\ProgramData\ssh\administrators_authorized_keys
+f	1797211452	38647	NT AUTHORITY\SYSTEM	3641392146	C:\Windows\System32\inetsrv\config\applicationHost.config
+p	661	1310263442
+u	DefaultAccount	S-1-5-21-1111111111-222222222-333333333-503	1
+u	Guest	S-1-5-21-1111111111-222222222-333333333-501	1
+u	installer	S-1-5-21-1111111111-222222222-333333333-1000	0
+u	quantri	S-1-5-21-1111111111-222222222-333333333-1004	0
+u	an	S-1-5-21-1111111111-222222222-333333333-500	0
+u	thuong	S-1-5-21-1111111111-222222222-333333333-1003	0
+u	WDAGUtilityAccount	S-1-5-21-1111111111-222222222-333333333-504	1
+g	Administrators	installer,quantri,an
+g	Remote Desktop Users	
+g	Remote Management Users	
+
+
+@@END marks 0
+
+@@XRAY c1
+net	639343248833933796	283576690	6634487	Ethernet 3
+net	639343248834074162	0	6856	vEthernet (nat)
+proc	0	96860156250
+proc	4	66093750
+proc	72	0
+proc	124	45000000
+proc	492	1718750
+proc	636	6718750
+proc	740	1093750
+proc	852	30937500
+proc	872	1718750
+proc	880	35468750
+proc	996	5468750
+proc	700	18593750
+proc	848	1250000
+proc	1216	937500
+proc	1576	20468750
+proc	1672	23281250
+proc	1708	781250
+proc	1732	937500
+proc	1760	625000
+proc	1812	3906250
+proc	1896	1718750
+proc	1924	12187500
+proc	3144	781250
+proc	3220	1093750
+proc	3252	781250
+proc	3296	625000
+proc	3368	156250
+proc	3416	625000
+proc	3424	22656250
+proc	3448	3281250
+proc	3488	1406250
+proc	3612	10000000
+proc	3696	781250
+proc	3840	468750
+proc	6092	0
+proc	5216	312500
+proc	6736	7968750
+proc	6784	1093750
+proc	6880	2031250
+proc	6620	51250000
+proc	4744	75625000
+proc	1504	0
+proc	1176	30468750
+proc	6320	1406250
+proc	6284	45156250
+proc	4060	937500
+proc	6196	17656250
+proc	2904	22343750
+proc	1780	2187500
+proc	4220	781250
+proc	3744	156250
+proc	4464	312500
+proc	5888	0
+proc	2016	468750
+proc	2292	156250
+proc	2012	312500
+proc	3588	312500
+proc	3412	156250
+proc	4616	156250
+proc	4908	156250
+proc	4344	1875000
+proc	5516	625000
+proc	4592	156250
+proc	4292	156250
+proc	4632	156250
+proc	6088	156250
+proc	4492	6875000
+now	639343248835171493
+cpu	0	24077812500	134432016835327768
+cpu	1	24429375000	134432016835327768
+cpu	2	24090625000	134432016835327768
+cpu	3	24263437500	134432016835327768
+cpu	_Total	24215312500	134432016835327768
+disk	0 C:	3722696704	5950211584	22694175327	134432016835484014
+disk	1 D:	218112	8474624	13875233734	134432016835484014
+disk	_Total	3722914816	5958686208	18284704530	134432016835484014
+
+
+@@END c1 0
+
+@@XRAY c2
+net	639343248845493828	283576690	6634487	Ethernet 3
+net	639343248845493828	0	6856	vEthernet (nat)
+proc	0	96888906250
+proc	4	66093750
+proc	72	0
+proc	124	45000000
+proc	492	1718750
+proc	636	6718750
+proc	740	1093750
+proc	852	31718750
+proc	872	1718750
+proc	880	35937500
+proc	996	5468750
+proc	700	18593750
+proc	848	1250000
+proc	1216	937500
+proc	1576	20468750
+proc	1672	24218750
+proc	1708	781250
+proc	1732	937500
+proc	1760	625000
+proc	1812	3906250
+proc	1896	1718750
+proc	1924	12187500
+proc	3144	781250
+proc	3220	1093750
+proc	3252	781250
+proc	3296	625000
+proc	3368	156250
+proc	3416	625000
+proc	3424	22656250
+proc	3448	3281250
+proc	3488	1406250
+proc	3612	10000000
+proc	3696	781250
+proc	3840	468750
+proc	6092	0
+proc	5216	312500
+proc	6736	7968750
+proc	6784	1093750
+proc	6880	2031250
+proc	6620	51250000
+proc	4744	75625000
+proc	1504	0
+proc	1176	30468750
+proc	6320	1406250
+proc	6284	45156250
+proc	4060	937500
+proc	6196	17656250
+proc	2904	22343750
+proc	1780	2343750
+proc	4220	781250
+proc	3744	156250
+proc	4464	312500
+proc	5888	0
+proc	2016	468750
+proc	2292	156250
+proc	2012	312500
+proc	3588	312500
+proc	3412	156250
+proc	4616	156250
+proc	4908	156250
+proc	4344	1875000
+proc	5516	625000
+proc	4592	156250
+proc	4292	156250
+proc	4632	156250
+proc	6088	156250
+proc	4492	17187500
+now	639343248845806358
+cpu	0	24084531250	134432016845962688
+cpu	1	24438281250	134432016845962688
+cpu	2	24098593750	134432016845962688
+cpu	3	24268906250	134432016845962688
+cpu	_Total	24222578125	134432016845962688
+disk	0 C:	3722696704	5951010304	22704037165	134432016846118822
+disk	1 D:	218112	8474624	13885876169	134432016846118822
+disk	_Total	3722914816	5959484928	18294956667	134432016846118822
+
+
+@@END c2 0
+
+@@XRAY ram
+6680195072	7616364544	275533824	3044016128	20261367808
+
+
+@@END ram 0
+
+@@XRAY wait
+192.168.1.20	51001	192.168.1.77	8443
+
+@@END wait 0
+
+@@XRAY done
+
+
+@@END done 0

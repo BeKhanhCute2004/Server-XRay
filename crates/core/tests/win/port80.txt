@@ -1,0 +1,187 @@
+
+@@xyz who
+0
+1798735080 +0000
+6464
+WEB01
+
+@@xyz end who 0
+
+@@xyz listen
+5	192.168.1.20	80	192.168.1.60	51000	4	1798735155
+5	192.168.1.20	80	192.168.1.60	51001	4	1798735155
+5	192.168.1.20	80	192.168.1.60	51002	4	1798735155
+5	192.168.1.20	80	192.168.1.61	52000	4	1798735255
+2	::	80	::	0	4	1798732934
+
+@@xyz end listen 0
+
+@@xyz udp
+
+
+@@xyz end udp 0
+
+@@xyz ps
+0	0	1798732918	8192	61440	8	0	0	8344578	0	0	System Idle Process		
+4	0	1798732918	151552	40960	182	3137	0	13781	3097728	557201435	System		
+124	4	1798732915	20860928	1110016	4	0	0	3531	16384	82898948	Registry		
+500	4	1798732918	1347584	1163264	2	57	0	94	4548	225444	smss.exe		
+760	624	1798732928	7278592	1667072	3	166	0	47	36868	196608	wininit.exe		
+852	760	1798732928	10256384	5382144	7	678	0	2094	8308	39480	services.exe		
+880	760	1798732929	28065792	11550720	11	1662	0	2781	83280	8205944	lsass.exe	C:\Windows\system32\lsass.exe	C:\Windows\system32\lsass.exe
+2020	852	1798732933	16633856	5685248	9	403	0	859	6	6955544	svchost.exe	C:\Windows\system32\svchost.exe	C:\Windows\system32\svchost.exe -k netsvcs -p -s Schedule
+3344	852	1798732933	12800000	4538368	15	251	0	78	696791	38775	svchost.exe	C:\Windows\system32\svchost.exe	C:\Windows\system32\svchost.exe -k iissvcs
+3572	852	1798732933	8613888	1916928	2	148	0	16	15612	4764	sqlwriter.exe	C:\Program Files\Microsoft SQL Server\90\Shared\sqlwriter.exe	"C:\Program Files\Microsoft SQL Server\90\Shared\sqlwriter.exe"
+3588	852	1798732933	84332544	64077824	44	1047	0	1328	37049703	8661246	WaAppAgent.exe	C:\WindowsAzure\GuestAgent_2.7.41491.1243_2026-12-13_211148\WaAppAgent.exe	C:\WindowsAzure\GuestAgent_2.7.41491.1243_2026-12-13_211148\WaAppAgent.exe
+3796	852	1798732933	46649344	63635456	13	259	0	1016	94954	137207	dockerd.exe	C:\Windows\system32\dockerd.exe	C:\Windows\system32\dockerd.exe --run-service --service-name docker
+6128	3588	1798732946	4345856	1142784	2	75	0	0	0	2796	WaSecAgentProv.exe	C:\WindowsAzure\SecAgent\WaSecAgentProv.exe	"C:\WindowsAzure\SecAgent\WaSecAgentProv.exe" -startPoll C:\WindowsAzure\Logs\ 192.168.1.2 5248000 3600000 21600000
+6108	6128	1798732946	10477568	6373376	2	86	0	16	0	0	conhost.exe	C:\Windows\system32\conhost.exe	\??\C:\Windows\system32\conhost.exe 0x4
+1184	852	1798732974	166334464	258273280	11	642	0	5141	225333676	269206005	MsMpEng.exe		
+4172	1296	1798732981	106102784	30326784	24	1732	2	3422	2803734	887323	explorer.exe	C:\Windows\Explorer.EXE	C:\Windows\Explorer.EXE
+2076	2020	1798733026	16273408	54636544	14	350	2	3781	44268445	44283205	dongbo	D:\DongBo\dongbo	"D:\DongBo\dongbo"
+3832	2076	1798733026	9392128	7200768	4	183	2	47	60	0	conhost.exe	C:\Windows\system32\conhost.exe	\??\C:\Windows\system32\conhost.exe 0x4
+6204	852	1798733189	8089600	2600960	2	139	0	62	14928	25561	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe
+1088	6204	1798733222	8626176	2560000	1	132	0	16	13049	12641	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -R
+6280	1088	1798733222	8777728	2596864	1	139	0	16	2580	6144	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -z
+5624	6280	1798733222	4370432	2408448	1	98	0	0	0	0	cmd.exe	c:\windows\system32\cmd.exe	"c:\windows\system32\cmd.exe" /c "powershell -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())""
+8040	5624	1798733222	80265216	72994816	8	519	0	391	2234871	120	powershell.exe	C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe	powershell  -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())"
+5084	6204	1798733853	8712192	2560000	1	132	0	16	13047	12615	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -R
+1904	5084	1798733853	8798208	2621440	1	139	0	16	2579	6144	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -z
+5688	1904	1798733853	4378624	2408448	1	98	0	0	0	0	cmd.exe	c:\windows\system32\cmd.exe	"c:\windows\system32\cmd.exe" /c "powershell -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())""
+7844	5688	1798733853	80465920	73244672	8	522	0	281	2352928	120	powershell.exe	C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe	powershell  -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())"
+8140	6204	1798735079	8765440	2646016	4	135	0	16	13049	12641	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -R
+2192	8140	1798735079	8802304	2572288	4	140	0	16	2746	10265	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -z
+6092	2192	1798735079	4493312	4509696	3	98	0	0	0	0	cmd.exe	c:\windows\system32\cmd.exe	"c:\windows\system32\cmd.exe" /c "powershell -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())""
+6464	6092	1798735079	100552704	88588288	21	596	0	391	2244280	286	powershell.exe	C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe	powershell  -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())"
+
+@@xyz end ps 0
+
+@@xyz sv
+3344	W3SVC	C:\Windows\system32\svchost.exe -k iissvcs	World Wide Web Publishing Service
+3344	WAS	C:\Windows\system32\svchost.exe -k iissvcs	Windows Process Activation Service
+
+@@xyz end sv 0
+
+@@xyz web
+
+Snapshot of HTTP service state (Request Queue View): 
+----------------------------------------------------- 
+
+Request queue name: Request queue is unnamed.
+    Version: 1.0
+    State: Active
+    Request queue 503 verbosity level: Basic
+    Max requests: 1000
+    Number of active processes attached: 1
+    Processes:
+        ID: 3404, image: C:\Windows\System32\svchost.exe
+    URL groups:
+    URL group ID: FE00000020000001
+        State: Active
+        Request queue name: Request queue is unnamed.
+        Properties:
+            Max bandwidth: inherited
+            Max connections: inherited
+            Timeouts:
+                Timeout values inherited
+            Number of registered URLs: 3
+            Registered URLs:
+                HTTPS://+:5986/WSMAN/
+                HTTP://+:5985/WSMAN/
+                HTTP://+:47001/WSMAN/
+        Server session ID: FF00000010000001
+            Version: 1.0
+            State: Active
+            Properties:
+                Max bandwidth: 4294967295
+                Timeouts:
+                    Entity body timeout (secs): 120
+                    Drain entity body timeout (secs): 120
+                    Request queue timeout (secs): 120
+                    Idle connection timeout (secs): 120
+                    Header wait timeout (secs): 120
+                    Minimum send rate (bytes/sec): 150
+Request queue name: DefaultAppPool
+    Security descriptor: O:BAG:SYD:AI(A;;FR;;;S-1-5-82-3006700770-424185619-1745488364-794895919-4004696415)(A;;FA;;;SY)
+    Version: 2.0
+    State: Active
+    Request queue 503 verbosity level: Limited
+    Max requests: 1000
+    Number of active processes attached: 0
+    Controller process:
+        ID: 3344, image: C:\Windows\System32\svchost.exe
+    Processes:
+    URL groups:
+    URL group ID: FE00000120000001
+        State: Active
+        Request queue name: DefaultAppPool
+        Properties:
+            Max bandwidth: inherited
+            Max connections: 4294967295
+            Timeouts:
+                Entity body timeout (secs): 120
+                Drain entity body timeout (secs): 120
+                Request queue timeout (secs): 65535
+                Idle connection timeout (secs): 120
+                Header wait timeout (secs): 0
+                Minimum send rate (bytes/sec): 0
+            Logging information:
+                Log directory: C:\inetpub\logs\LogFiles\W3SVC1
+                Log format: 0
+            Authentication Configuration:
+                Authentication schemes enabled:
+            Number of registered URLs: 1
+            Registered URLs:
+                HTTP://*:80/
+        Server session ID: FF00000110000001
+            Version: 2.0
+            State: Active
+            Properties:
+                Max bandwidth: 4294967295
+                Timeouts:
+                    Entity body timeout (secs): 120
+                    Drain entity body timeout (secs): 120
+                    Request queue timeout (secs): 65535
+                    Idle connection timeout (secs): 120
+                    Header wait timeout (secs): 120
+                    Minimum send rate (bytes/sec): 240
+
+@@xyz end web 0
+
+@@xyz fw
+now	4
+profile	1	1	0	0
+profile	2	1	0	0
+profile	4	1	0	0
+rule	1	3		*			@{Microsoft.Windows.Search_1.15.0.20348_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.Search/resources/PackageDisplayName}
+rule	1	3		*			@{Microsoft.Windows.SecHealthUI_10.0.20348.2849_neutral__cw5n1h2txyewy?ms-resource://Microsoft.Windows.SecHealthUI/resources/PackageDisplayName}
+rule	1	7		*			@{Microsoft.Win32WebViewHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Windows.Win32WebViewHost/resources/DisplayName}
+rule	1	3		*			@{Microsoft.Windows.StartMenuExperienceHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.StartMenuExperienceHost/StartMenuExperienceHost/PkgDisplayName}
+rule	1	3		*			@{Microsoft.AAD.BrokerPlugin_1000.19580.1000.0_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.AAD.BrokerPlugin/resources/PackageDisplayName}
+rule	1	3		*			@{Microsoft.Windows.CloudExperienceHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.CloudExperienceHost/resources/appDescription}
+rule	1	2	*	*	C:\Program Files\Mozilla Firefox\firefox.exe		Firefox (C:\Program Files\Mozilla Firefox)
+rule	1	1		*	C:\Program Files\Unity Hub\Unity Hub.exe		Unity Hub
+rule	1	2147483647	80	*	System		World Wide Web Services (HTTP Traffic-In)
+rule	1	2147483647	*	*	C:\Windows\system32\wbem\unsecapp.exe		Hyper-V Management Clients - WMI (Async-In)
+rule	1	2147483647	*	*	C:\Windows\system32\svchost.exe	winmgmt	Hyper-V Management Clients - WMI (TCP-In)
+rule	1	2147483647	*	*	C:\Windows\system32\wbem\unsecapp.exe		Hyper-V - WMI (Async-In)
+rule	1	2147483647	*	*	C:\Windows\system32\svchost.exe	winmgmt	Hyper-V - WMI (TCP-In)
+rule	1	2147483647	*	*	System		WFD Driver-only (TCP-In)
+rule	1	2147483647	*	*	C:\Windows\system32\mqsvc.exe		Message Queuing TCP Inbound
+rule	1	2147483647	*	*	C:\Windows\system32\WUDFHost.exe		Wireless Display (TCP-In)
+rule	1	3		*			@{Microsoft.Windows.StartMenuExperienceHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.StartMenuExperienceHost/StartMenuExperienceHost/PkgDisplayName}
+rule	1	3		*			@{Microsoft.AAD.BrokerPlugin_1000.19580.1000.0_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.AAD.BrokerPlugin/resources/PackageDisplayName}
+rule	1	3		*			@{Microsoft.Windows.CloudExperienceHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.CloudExperienceHost/resources/appDescription}
+rule	1	7	*	*	C:\Windows\system32\RdpSa.exe		Remote Desktop - Shadow (TCP-In)
+
+@@xyz end fw 0
+
+@@xyz tls
+The handshake failed due to an unexpected packet format.
+
+@@xyz end tls 1
+
+@@xyz done
+
+
+@@xyz end done 0

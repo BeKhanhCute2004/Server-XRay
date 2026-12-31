@@ -14,7 +14,7 @@ use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
 
 /// Stands for what could not be read. Next to it nothing counts as a difference.
-const HIDDEN: &str = "?";
+pub(super) const HIDDEN: &str = "?";
 
 /// Name, title
 pub const TOPICS: [(&str, &str); 13] = [
@@ -1256,7 +1256,7 @@ fn fw(s: &Secs, d: &mut Detail) {
 }
 
 /// More than anybody would look through. Both servers stop at the same number of names, in the order of the alphabet.
-const MOST: usize = 12_000;
+pub(super) const MOST: usize = 12_000;
 
 /// Every file below a folder, told apart by its checksum
 pub fn tree(s: &Secs, path: &str, d: &mut Detail) {

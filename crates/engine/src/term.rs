@@ -138,6 +138,26 @@ fn login(folder: Option<&str>) -> String {
     format!(r#"exec sh -c '{cd}s=${{SHELL:-/bin/sh}}; case ${{s##*/}} in bash) {marks};; esac; exec "$s" -l'"#)
 }
 
+/// The same for Windows: PowerShell with everything the account has set up, and a prompt that also marks where each command starts and ends.
+/// It holds neither `$` nor a double quote, so cmd and PowerShell both hand it on unchanged, whichever of them the server uses.
+fn windows(folder: Option<&str>) -> String {
+    let cd = folder.map(|f| {
+        let plain = f.chars().all(|c| c.is_ascii_alphanumeric() || " ._-:/\\()".contains(c));
+        let path = if plain {
+            format!("'{f}'")
+        } else {
+            format!("(-join[char[]]({}))", f.encode_utf16().map(|c| c.to_string()).collect::<Vec<_>>().join(","))
+        };
+        format!("Set-Location -LiteralPath {path};")
+    });
+    // Whether the last command went well has to be asked first, before anything here changes it.
+    let marks = "function prompt{[string]::Concat([char]27,']133;D;',[int]-not(Get-Variable ? -ValueOnly),[char]7,[char]27,']7;file:///',\
+        (Get-Location).ProviderPath.Replace('\\','/'),[char]7,[char]27,']133;A',[char]7,(xray-prompt))};\
+        function PSConsoleHostReadLine{[Microsoft.PowerShell.PSConsoleReadLine]::ReadLine((Get-Variable Host -ValueOnly).Runspace,\
+        (Get-Variable ExecutionContext -ValueOnly));[Console]::Write([string]::Concat([char]27,']133;C',[char]7))}";
+    format!("powershell -NoLogo -NoExit -Command \"{}Copy-Item function:prompt function:xray-prompt;{marks}\"", cd.unwrap_or_default())
+}
+
 pub struct Wish {
     pub cols: u32,
     pub rows: u32,
@@ -153,6 +173,7 @@ impl Engine {
         let sudo = if s.conn.by_sudo() { "sudo " } else { "" };
         const ANY: &str = r#"sh -c "command -v bash >/dev/null && exec bash || exec sh""#;
         let (title, shown, command) = match &w.inside {
+            Some(_) if s.conn.windows() => return Err(fail("bad_request", "Trên Windows Server app chưa mở được terminal trong container.")),
             Some(name) if name.contains('/') => {
                 let n = nonce();
                 let script = look::way_in(name, &n).ok_or_else(|| fail("bad_request", "Tên container không hợp lệ."))?;
@@ -175,6 +196,7 @@ impl Engine {
                 let go = format!("d=docker; command -v docker >/dev/null 2>&1 || d=podman; exec {sudo}$d exec -it {name} {ANY}");
                 (name.clone(), format!("{sudo}docker exec -it {name} sh"), format!("exec sh -c '{go}'"))
             }
+            None if s.conn.windows() => (s.conn.name(), "ssh".to_string(), windows(w.folder.as_deref())),
             None => (s.conn.name(), "ssh".to_string(), login(w.folder.as_deref())),
         };
         let (mut read, writer) = s.conn.shell(&command, w.cols.clamp(2, 1000), w.rows.clamp(1, 1000)).await?;
@@ -267,6 +289,19 @@ mod tests {
         let v = r.after(at).unwrap();
         assert_eq!((v["over"].as_str(), v["data"].as_str(), v["next"].as_u64()), (Some("xong"), Some(""), Some(at + 1)));
         assert!(r.after(at + 1).is_none());
+    }
+
+    #[test]
+    fn the_command_survives_cmd_and_powershell() {
+        for f in [None, Some("C:/inetpub/wwwroot"), Some("D:/dữ liệu/100% $x's"), Some("C:/$Recycle.Bin")] {
+            let c = windows(f);
+            let inner = c.strip_prefix("powershell -NoLogo -NoExit -Command \"").and_then(|c| c.strip_suffix('"')).unwrap();
+            assert!(c.is_ascii() && !inner.contains(['"', '$', '%', '`', '\n', '!', '^']) && !inner.contains("\\\\"), "{inner}");
+        }
+        assert!(
+            windows(Some("C:/a b")).contains("Set-Location -LiteralPath 'C:/a b';")
+                && windows(Some("C:/$x")).contains("(-join[char[]](67,58,47,36,120))")
+        );
     }
 
     #[test]

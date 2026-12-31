@@ -119,6 +119,8 @@ impl Memory {
 struct Seen {
     refused: Option<Refusal>,
     banner: String,
+    /// The first line of the server, before anything is encrypted: "SSH-2.0-OpenSSH_for_Windows_9.5"
+    name: String,
 }
 #[derive(Clone)]
 enum Refusal {
@@ -199,6 +201,8 @@ impl client::Handler for Watch {
 pub struct Line {
     pub handle: Handle<Watch>,
     pub banner: String,
+    /// What the server calls itself: "SSH-2.0-OpenSSH_9.6p1 Ubuntu-3ubuntu13"
+    pub name: String,
     /// The address at the other end, where that is known: only the machine in between can tell what it made of a name.
     pub ip: Option<std::net::IpAddr>,
     /// Something has been opened on it, so the server is done with letting this login in.
@@ -294,10 +298,44 @@ impl AsyncWrite for Pipe {
     }
 }
 
+/// Listens in on the first line, which nothing else tells about later.
+struct Ear<S>(S, Arc<Mutex<Seen>>, bool);
+impl<S: AsyncRead + Unpin> AsyncRead for Ear<S> {
+    fn poll_read(mut self: Pin<&mut Self>, cx: &mut std::task::Context<'_>, b: &mut tokio::io::ReadBuf<'_>) -> std::task::Poll<std::io::Result<()>> {
+        let before = b.filled().len();
+        let r = Pin::new(&mut self.0).poll_read(cx, b);
+        if !self.2 {
+            let mut seen = self.1.lock().unwrap();
+            // A server may say other things first; the line that counts starts with SSH-.
+            seen.name.push_str(&String::from_utf8_lossy(&b.filled()[before..]));
+            let line = seen.name.split_inclusive('\n').find(|l| l.starts_with("SSH-") && l.ends_with('\n')).map(|l| l.trim().to_string());
+            let done = line.is_some() || seen.name.len() > 8000;
+            if done {
+                seen.name = line.unwrap_or_default();
+            }
+            drop(seen);
+            self.2 = done;
+        }
+        r
+    }
+}
+impl<S: AsyncWrite + Unpin> AsyncWrite for Ear<S> {
+    fn poll_write(mut self: Pin<&mut Self>, cx: &mut std::task::Context<'_>, b: &[u8]) -> std::task::Poll<std::io::Result<usize>> {
+        Pin::new(&mut self.0).poll_write(cx, b)
+    }
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut std::task::Context<'_>) -> std::task::Poll<std::io::Result<()>> {
+        Pin::new(&mut self.0).poll_flush(cx)
+    }
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut std::task::Context<'_>) -> std::task::Poll<std::io::Result<()>> {
+        Pin::new(&mut self.0).poll_shutdown(cx)
+    }
+}
+
 async fn shake<S>(config: Arc<client::Config>, stream: S, watch: Watch, place: &str, limit: Duration) -> Result<Handle<Watch>>
 where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
+    let stream = Ear(stream, watch.seen.clone(), false);
     tokio::time::timeout(limit, client::connect_stream(config, stream, watch)).await.map_err(|_| {
         let s = limit.as_secs();
         fail("network", format!("{place} nhận kết nối nhưng sau {s} giây vẫn chưa bắt tay SSH xong: server quá tải, hoặc đây không phải port SSH."))
@@ -379,7 +417,8 @@ async fn dial(hop: &Hop, via: Option<&Line>, m: &HopMemory, seen: &Arc<Mutex<See
         _ if hop.proxy.is_some() => fail("network", format!("ProxyCommand không mở được đường tới {place}: {e}")),
         _ => fail("network", format!("{place} đóng kết nối lúc bắt tay SSH: {e}")),
     })?;
-    Ok(Line { handle, banner: String::new(), ip, worked: false.into(), _proxy: proxy })
+    let name = seen.lock().unwrap().name.clone();
+    Ok(Line { handle, banner: String::new(), name, ip, worked: false.into(), _proxy: proxy })
 }
 
 #[derive(Clone)]

@@ -80,8 +80,12 @@ fn test(path: &str, text: &str) -> Option<(String, String)> {
     matches!(shell, "sh" | "bash" | "dash" | "ash" | "ksh").then(|| (format!("{shell} -n {file}"), format!("has {shell}")))
 }
 
+/// Is this whole text JSON?
+pub(crate) fn fits(text: &str) -> bool {
+    serde_json::from_str::<serde::de::IgnoredAny>(text).is_ok()
+}
 /// JSON is checked here, at no cost to the server: where it stops making sense, when it used to make sense before.
-fn json(path: &str, old: &str, new: &str) -> Option<String> {
+pub(crate) fn json(path: &str, old: &str, new: &str) -> Option<String> {
     let bad = |t: &str| serde_json::from_str::<serde::de::IgnoredAny>(t).err();
     if !path.ends_with(".json") || bad(old).is_some() {
         return None;
@@ -147,9 +151,7 @@ pub fn opened(path: &str, nonce: &str, out: &[u8]) -> Result<Open, String> {
     if sum.is_empty() || sum != line(out, nonce, "again") {
         return Err("file đang được ghi liên tục, thử lại sau một chút".into());
     }
-    let check = test(path, &text)
-        .map(|t| t.0)
-        .or_else(|| (path.ends_with(".json") && serde_json::from_str::<serde::de::IgnoredAny>(&text).is_ok()).then(|| "JSON".into()));
+    let check = test(path, &text).map(|t| t.0).or_else(|| (path.ends_with(".json") && fits(&text)).then(|| "JSON".into()));
     let writable = section(out, nonce, "can").is_some_and(|s| s.1 == 0);
     Ok(Open { path: path.into(), sum, mode: f[2].into(), owner: format!("{}:{}", f[3], f[4]), writable, check: check.unwrap_or_default(), text })
 }

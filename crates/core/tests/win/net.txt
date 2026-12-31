@@ -1,0 +1,186 @@
+
+@@xyz who
+0
+1798735019 +0000
+7128
+WEB01
+
+@@xyz end who 0
+
+@@xyz addr
+Ethernet 3	Up	Ethernet	fe80::20/64 192.168.1.20/20	192.168.1.1	192.168.1.2	Microsoft Hyper-V Network Adapter #3
+Loopback Pseudo-Interface 1	Up	Loopback	::1/128 127.0.0.1/8		fec0:0:0:ffff::1 fec0:0:0:ffff::2 fec0:0:0:ffff::3	Software Loopback Interface 1
+vEthernet (nat)	Up	Ethernet	fe80::1/64 172.18.160.1/20		fec0:0:0:ffff::1 fec0:0:0:ffff::2 fec0:0:0:ffff::3	Hyper-V Virtual Ethernet Adapter
+
+@@xyz end addr 0
+
+@@xyz name
+WEB01	
+		cty.local	0
+
+@@xyz end name 0
+
+@@xyz routes
+224.0.0.0/4	0.0.0.0	5256	vEthernet (nat)
+224.0.0.0/4	0.0.0.0	261	Ethernet 3
+224.0.0.0/4	0.0.0.0	331	Loopback Pseudo-Interface 1
+172.18.175.255/32	0.0.0.0	5256	vEthernet (nat)
+172.18.160.1/32	0.0.0.0	5256	vEthernet (nat)
+172.18.160.0/20	0.0.0.0	5256	vEthernet (nat)
+169.254.169.254/32	192.168.1.1	6	Ethernet 3
+0.0.0.0/0	192.168.1.1	5	Ethernet 3
+
+@@xyz end routes 0
+
+@@xyz neigh
+ff02::1:2	33-33-00-01-00-02	6	Ethernet 3
+ff02::1:2	33-33-00-01-00-02	6	vEthernet (nat)
+ff02::1:2		6	Loopback Pseudo-Interface 1
+224.0.0.252	01-00-5E-00-00-FC	6	Ethernet 3
+224.0.0.251	01-00-5E-00-00-FB	6	Ethernet 3
+224.0.0.22	01-00-5E-00-00-16	6	Ethernet 3
+10.1.15.255	FF-FF-FF-FF-FF-FF	6	Ethernet 3
+192.168.1.1	12-34-56-78-9A-BC	5	Ethernet 3
+224.0.0.251	01-00-5E-00-00-FB	6	vEthernet (nat)
+224.0.0.22	01-00-5E-00-00-16	6	vEthernet (nat)
+172.18.175.255	FF-FF-FF-FF-FF-FF	6	vEthernet (nat)
+224.0.0.22		6	Loopback Pseudo-Interface 1
+
+@@xyz end neigh 0
+
+@@xyz hosts
+# Copyright (c) 1993-2009 Microsoft Corp.
+#
+# This is a sample HOSTS file used by Microsoft TCP/IP for Windows.
+#
+# This file contains the mappings of IP addresses to host names. Each
+# entry should be kept on an individual line. The IP address should
+# be placed in the first column followed by the corresponding host name.
+# The IP address and the host name should be separated by at least one
+# space.
+#
+# Additionally, comments (such as these) may be inserted on individual
+# lines or following the machine name denoted by a '#' symbol.
+#
+# For example:
+#
+#      102.54.94.97     rhino.acme.com          # source server
+#       38.25.63.10     x.acme.com              # x client host
+
+# localhost name resolution is handled within DNS itself.
+# 127.0.0.1       localhost
+# ::1             localhost
+
+192.168.1.20 WEB01.cty.local WEB01
+
+@@xyz end hosts 0
+
+@@xyz place
+Network	Ethernet 3	0	4
+
+@@xyz end place 0
+
+@@xyz fw
+now	4
+profile	1	1	0	1	0
+profile	2	1	0	1	0
+profile	4	1	0	1	0
+rule	1	1	2147483647	6	22	*	*	C:\Windows\system32\OpenSSH\sshd.exe		OpenSSH Server	OpenSSH SSH Server (sshd)
+rule	2	1	7	256			*			@{Microsoft.Windows.NarratorQuickStart_10.0.20348.1_neutral_neutral_8wekyb3d8bbwe?ms-resource://Microsoft.Windows.NarratorQuickStart/Resources/AppDisplayName}	@{Microsoft.Windows.NarratorQuickStart_10.0.20348.1_neutral_neutral_8wekyb3d8bbwe?ms-resource://Microsoft.Windows.NarratorQuickStart/Resources/AppDisplayName}
+rule	1	1	3	256			*			@{Microsoft.Windows.Search_1.15.0.20348_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.Search/resources/PackageDisplayName}	@{Microsoft.Windows.Search_1.15.0.20348_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.Search/resources/PackageDisplayName}
+rule	2	1	7	256			*			@{Microsoft.Windows.Search_1.15.0.20348_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.Search/resources/PackageDisplayName}	@{Microsoft.Windows.Search_1.15.0.20348_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.Search/resources/PackageDisplayName}
+rule	2	1	7	256			*			@{Microsoft.AccountsControl_10.0.20348.1_neutral__cw5n1h2txyewy?ms-resource://Microsoft.AccountsControl/Resources/DisplayName}	@{Microsoft.AccountsControl_10.0.20348.1_neutral__cw5n1h2txyewy?ms-resource://Microsoft.AccountsControl/Resources/DisplayName}
+rule	1	1	3	256			*			@{Microsoft.Windows.SecHealthUI_10.0.20348.2849_neutral__cw5n1h2txyewy?ms-resource://Microsoft.Windows.SecHealthUI/resources/PackageDisplayName}	@{Microsoft.Windows.SecHealthUI_10.0.20348.2849_neutral__cw5n1h2txyewy?ms-resource://Microsoft.Windows.SecHealthUI/resources/PackageDisplayName}
+rule	2	1	7	256			*			@{Microsoft.Windows.SecHealthUI_10.0.20348.2849_neutral__cw5n1h2txyewy?ms-resource://Microsoft.Windows.SecHealthUI/resources/PackageDisplayName}	@{Microsoft.Windows.SecHealthUI_10.0.20348.2849_neutral__cw5n1h2txyewy?ms-resource://Microsoft.Windows.SecHealthUI/resources/PackageDisplayName}
+rule	2	1	7	256			*			@{Microsoft.Windows.PeopleExperienceHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.PeopleExperienceHost/resources/PkgDisplayName}	@{Microsoft.Windows.PeopleExperienceHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.PeopleExperienceHost/resources/PkgDisplayName}
+rule	2	1	7	256			*			@{Microsoft.Windows.Apprep.ChxApp_1000.20348.1.0_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.Apprep.ChxApp/resources/DisplayName}	@{Microsoft.Windows.Apprep.ChxApp_1000.20348.1.0_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.Apprep.ChxApp/resources/DisplayName}
+rule	2	1	7	256			*			@{Microsoft.LockApp_10.0.20348.1_neutral__cw5n1h2txyewy?ms-resource://Microsoft.LockApp/resources/AppDisplayName}	@{Microsoft.LockApp_10.0.20348.1_neutral__cw5n1h2txyewy?ms-resource://Microsoft.LockApp/resources/AppDisplayName}
+rule	1	1	7	256			*			@{Microsoft.Win32WebViewHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Windows.Win32WebViewHost/resources/DisplayName}	@{Microsoft.Win32WebViewHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Windows.Win32WebViewHost/resources/DisplayName}
+rule	2	1	7	256			*			@{Microsoft.Win32WebViewHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Windows.Win32WebViewHost/resources/DisplayName}	@{Microsoft.Win32WebViewHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Windows.Win32WebViewHost/resources/DisplayName}
+rule	2	1	7	256			*			@{Microsoft.Windows.ShellExperienceHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.ShellExperienceHost/resources/PkgDisplayName}	@{Microsoft.Windows.ShellExperienceHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.ShellExperienceHost/resources/PkgDisplayName}
+rule	1	1	3	256			*			@{Microsoft.Windows.StartMenuExperienceHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.StartMenuExperienceHost/StartMenuExperienceHost/PkgDisplayName}	@{Microsoft.Windows.StartMenuExperienceHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.StartMenuExperienceHost/StartMenuExperienceHost/PkgDisplayName}
+rule	2	1	7	256			*			@{Microsoft.Windows.StartMenuExperienceHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.StartMenuExperienceHost/StartMenuExperienceHost/PkgDisplayName}	@{Microsoft.Windows.StartMenuExperienceHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.StartMenuExperienceHost/StartMenuExperienceHost/PkgDisplayName}
+rule	2	1	7	256			*			Windows Feature Experience Pack	Windows Feature Experience Pack
+rule	2	1	7	256			*			@{Microsoft.Windows.OOBENetworkCaptivePortal_10.0.19580.1000_neutral__cw5n1h2txyewy?ms-resource://Microsoft.Windows.OOBENetworkCaptivePortal/Resources/AppDisplayName}	@{Microsoft.Windows.OOBENetworkCaptivePortal_10.0.19580.1000_neutral__cw5n1h2txyewy?ms-resource://Microsoft.Windows.OOBENetworkCaptivePortal/Resources/AppDisplayName}
+rule	1	1	3	256			*			@{Microsoft.AAD.BrokerPlugin_1000.19580.1000.0_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.AAD.BrokerPlugin/resources/PackageDisplayName}	@{Microsoft.AAD.BrokerPlugin_1000.19580.1000.0_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.AAD.BrokerPlugin/resources/PackageDisplayName}
+rule	2	1	7	256			*			@{Microsoft.AAD.BrokerPlugin_1000.19580.1000.0_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.AAD.BrokerPlugin/resources/PackageDisplayName}	@{Microsoft.AAD.BrokerPlugin_1000.19580.1000.0_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.AAD.BrokerPlugin/resources/PackageDisplayName}
+rule	1	1	3	256			*			@{Microsoft.Windows.CloudExperienceHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.CloudExperienceHost/resources/appDescription}	@{Microsoft.Windows.CloudExperienceHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.CloudExperienceHost/resources/appDescription}
+rule	2	1	7	256			*			@{Microsoft.Windows.CloudExperienceHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.CloudExperienceHost/resources/appDescription}	@{Microsoft.Windows.CloudExperienceHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.CloudExperienceHost/resources/appDescription}
+rule	1	1	2147483647	6	53	*	*	C:\Windows\system32\dockerd.exe			HNS Container Networking -Docker DNS (System32-TCP-In) - A6966C1D-C71F-4A27-BA87-ABDCFC337F02 - 0
+rule	1	1	2147483647	17	53	*	*				HNS Container Networking - DNS (UDP-In) - A6966C1D-C71F-4A27-BA87-ABDCFC337F02 - 0
+rule	1	1	2147483647	6	53	*	*	C:\Windows\system32\svchost.exe	sharedaccess		HNS Container Networking - ICS DNS (TCP-In) - A6966C1D-C71F-4A27-BA87-ABDCFC337F02 - 0
+rule	1	1	2147483647	6	53	*	*	C:\Windows\system32\dockerd.exe			HNS Container Networking -Docker DNS (System32-TCP-In) - 82DA2340-46C0-44CC-AD8D-726915DF9396 - 0
+rule	1	1	2147483647	17	53	*	*				HNS Container Networking - DNS (UDP-In) - 82DA2340-46C0-44CC-AD8D-726915DF9396 - 0
+rule	1	1	2147483647	6	53	*	*	C:\Windows\system32\svchost.exe	sharedaccess		HNS Container Networking - ICS DNS (TCP-In) - 82DA2340-46C0-44CC-AD8D-726915DF9396 - 0
+rule	1	1	2147483647	6	5986	*	*	System		@firewallapi.dll,-23255	Windows Remote Management (HTTPS-In) (Azure)
+rule	1	1	2147483647	6	53	*	*	C:\Windows\system32\dockerd.exe			HNS Container Networking -Docker DNS (System32-TCP-In) - 3EFAB1B4-8328-4BA4-A60C-266ECE57684B - 0
+rule	1	1	2147483647	17	53	*	*				HNS Container Networking - DNS (UDP-In) - 3EFAB1B4-8328-4BA4-A60C-266ECE57684B - 0
+rule	1	1	2147483647	6	53	*	*	C:\Windows\system32\svchost.exe	sharedaccess		HNS Container Networking - ICS DNS (TCP-In) - 3EFAB1B4-8328-4BA4-A60C-266ECE57684B - 0
+rule	1	1	2	17	*	*	*	C:\Program Files\Mozilla Firefox\firefox.exe			Firefox (C:\Program Files\Mozilla Firefox)
+rule	1	1	2	6	*	*	*	C:\Program Files\Mozilla Firefox\firefox.exe			Firefox (C:\Program Files\Mozilla Firefox)
+rule	1	1	2147483647	17	5353	*	*	C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe		Microsoft Edge	Microsoft Edge (mDNS-In)
+rule	2	0	2147483647	256			*	C:\Program Files (x86)\Google\Update\GoogleUpdate.exe			BlockGoogleUpdate
+rule	1	1	2147483647	17	5353	*	*	C:\Program Files\Google\Chrome\Application\chrome.exe		Google Chrome	Google Chrome (mDNS-In)
+
+@@xyz end fw 0
+
+@@xyz proxy
+
+Current WinHTTP proxy settings:
+
+    Direct access (no proxy server).
+
+@@xyz end proxy 0
+
+@@xyz listen
+2	::	64389	::	0	3196
+2	::	63327	::	0	3816
+11	::1	52033	::1	5985	0
+11	::1	52032	::1	5985	0
+2	::	50638	::	0	852
+2	::	49668	::	0	2468
+2	::	49667	::	0	2020
+2	::	49666	::	0	1568
+2	::	49665	::	0	760
+2	::	49664	::	0	880
+2	::	47001	::	0	4
+2	::	5986	::	0	4
+2	::	5985	::	0	4
+2	::	3389	::	0	1192
+2	::	2179	::	0	1844
+2	::	2107	::	0	3816
+2	::	2105	::	0	3816
+2	::	2103	::	0	3816
+2	::	1801	::	0	3816
+2	::	445	::	0	4
+
+@@xyz end listen 0
+
+@@xyz count
+TCPv4	27972	1	0	175
+TCPv6	468	0	0	15
+
+@@xyz end count 0
+
+@@xyz shares
+ADMIN$	C:\Windows	2147483648	Remote Admin
+C$	C:\	2147483648	Default share
+D$	D:\	2147483648	Default share
+IPC$		2147483651	Remote IPC
+
+@@xyz end shares 0
+
+@@xyz cache
+20.1.168.192.in-addr.arpa	WEB01.cty.local	12	0
+kho.cty.local	kho-chinh.cty.local	5	0
+kho.cty.local	203.0.113.23	1	0
+WEB01	WEB01.cty.local	5	0
+WEB01.cty.local		28	9501
+WEB01.cty.local	192.168.1.20	1	0
+
+@@xyz end cache 0
+
+@@xyz done
+
+
+@@xyz end done 0

@@ -2,8 +2,8 @@ use super::*;
 use crate::parse::{share_host, share_source, unescape, whole_disk};
 use crate::redact::Veil;
 
-const MAX_ROWS: usize = 3000;
-const PAGE: u64 = 65536;
+pub(super) const MAX_ROWS: usize = 3000;
+pub(super) const PAGE: u64 = 65536;
 
 pub fn is_log(path: &str) -> bool {
     let name = path.rsplit('/').next().unwrap_or("");
@@ -16,11 +16,14 @@ fn join(dir: &str, name: &str) -> String {
 }
 
 /// A rough family for colour and shape, from the name alone.
-fn family(path: &str) -> &'static str {
+pub(super) fn family(path: &str) -> &'static str {
     let name = path.rsplit('/').next().unwrap_or("").to_ascii_lowercase();
     let ext = name.rsplit_once('.').map(|x| x.1).unwrap_or("");
     let is = |l: &[&str]| l.contains(&ext);
-    if is_log(path) || name.contains(".log") || is(&["journal"]) || ["syslog", "wtmp", "btmp", "lastlog", "dmesg"].iter().any(|n| name.starts_with(n))
+    if is_log(path)
+        || name.contains(".log")
+        || is(&["journal", "evtx", "etl"])
+        || ["syslog", "wtmp", "btmp", "lastlog", "dmesg"].iter().any(|n| name.starts_with(n))
     {
         "log"
     } else if name.starts_with("id_") && !name.ends_with(".pub")
@@ -29,16 +32,24 @@ fn family(path: &str) -> &'static str {
         || name == "authorized_keys"
     {
         "key"
-    } else if is(&["gz", "tgz", "tar", "zip", "xz", "bz2", "zst", "7z", "rar", "dump", "bak", "deb", "rpm", "iso", "qcow2", "img"]) {
+    } else if is(&[
+        "gz", "tgz", "tar", "zip", "xz", "bz2", "zst", "7z", "rar", "dump", "bak", "deb", "rpm", "iso", "qcow2", "img", "msi", "cab", "vhd", "vhdx",
+    ]) {
         "archive"
-    } else if is(&["db", "sqlite", "sqlite3", "mdb", "ibd", "frm", "rdb", "aof", "myd", "wal"]) {
+    } else if is(&["db", "sqlite", "sqlite3", "mdb", "ibd", "frm", "rdb", "aof", "myd", "wal", "mdf", "ldf", "ndf", "edb"]) {
         "db"
     } else if is(&["jpg", "jpeg", "png", "gif", "webp", "svg", "mp4", "mov", "mkv", "webm", "mp3", "pdf", "ico", "woff2"]) {
         "media"
-    } else if is(&["sh", "py", "js", "ts", "go", "rs", "java", "php", "rb", "pl", "c", "h", "sql", "html", "css", "jar"]) {
+    } else if is(&[
+        "sh", "py", "js", "ts", "go", "rs", "java", "php", "rb", "pl", "c", "h", "sql", "html", "css", "jar", "ps1", "psm1", "psd1", "bat", "cmd",
+        "vbs", "exe", "dll", "sys", "asp", "aspx", "cs",
+    ]) {
         "code"
     } else if path.starts_with("/etc/")
-        || is(&["conf", "cnf", "cfg", "ini", "yaml", "yml", "json", "toml", "xml", "env", "service", "timer", "socket", "rules", "list"])
+        || is(&[
+            "conf", "cnf", "cfg", "ini", "yaml", "yml", "json", "toml", "xml", "env", "service", "timer", "socket", "rules", "list", "config", "reg",
+            "inf", "rdp",
+        ])
     {
         "conf"
     } else {
@@ -485,7 +496,7 @@ pub(crate) fn base64(s: &str) -> Vec<u8> {
     out
 }
 
-fn hex_view(b: &[u8]) -> String {
+pub(super) fn hex_view(b: &[u8]) -> String {
     b.chunks(16)
         .take(256)
         .enumerate()

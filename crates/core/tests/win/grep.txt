@@ -1,0 +1,25 @@
+
+@@xyz who
+0
+1798735725 +0000
+9872
+WEB01
+
+@@xyz end who 0
+
+@@xyz self
+dir
+
+@@xyz end self 0
+
+@@xyz hits
+C:\lab\some\ghi chú.txt	2	có tiếng Việt và ERROR ở đây 
+C:\lab\some\sâu\unicode.log	2	hai Error 
+read	3
+
+@@xyz end hits 0
+
+@@xyz done
+
+
+@@xyz end done 0

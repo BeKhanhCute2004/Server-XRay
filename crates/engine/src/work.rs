@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BinaryHeap, HashMap, HashSet};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use xray_core::look::{self, Ask, Detail};
+use xray_core::win;
 use xray_core::{GroupStatus, Kind, Snapshot};
 
 pub fn nonce() -> String {
@@ -21,7 +22,7 @@ pub fn parse(raw: &str) -> Result<Snapshot> {
         return Err(fail("refused", "Server không trả về dữ liệu quét. Tài khoản này có thể không được phép chạy lệnh."));
     }
     if let Some(x) = xray_core::other_system(raw) {
-        return Err(fail("refused", format!("Server này chạy {x}. Bản này chỉ soi được server Linux.")));
+        return Err(fail("refused", format!("Server này chạy {x}. Bản này soi được Linux và Windows Server.")));
     }
     Ok(xray_core::parse(raw, now()))
 }
@@ -31,9 +32,16 @@ pub const WAIT: u64 = 2;
 pub const PATIENT: u64 = 10;
 
 pub async fn scan_raw(c: &Conn, wait: u64) -> Result<String> {
-    let script = format!("W={wait}\n{}", *xray_core::SCAN_SCRIPT);
+    let limit = Duration::from_secs(10 + wait * 5);
+    let script = |c: &Conn| if c.windows() { win::scan_script(limit.as_secs()) } else { format!("W={wait}\n{}", *xray_core::SCAN_SCRIPT) };
     let whole = |o: &[u8]| String::from_utf8_lossy(&o[o.len().saturating_sub(400)..]).contains("\n@@END done 0");
-    let o = c.run(script.as_bytes(), Duration::from_secs(10 + wait * 5), false, whole).await?;
+    let known = c.windows();
+    let mut o = c.run(script(c).as_bytes(), limit, false, whole).await;
+    // Only now it turned out what kind of machine this is.
+    if c.windows() != known {
+        o = c.run(script(c).as_bytes(), limit, false, whole).await;
+    }
+    let o = o?;
     let mut raw = String::from_utf8_lossy(&o.out).into_owned();
     if o.cut {
         raw.push_str("\n@@CUT\n");
@@ -87,6 +95,7 @@ pub fn names(s: &Snapshot) -> Names {
 
 pub async fn look(c: &Conn, ask: &Ask, names: &Names) -> Result<Detail> {
     let n = nonce();
+    let ask = &Ask { windows: c.windows(), ..ask.clone() };
     let script = look::plan(ask, &n).map_err(|e| fail("bad_request", e))?;
     let t = Instant::now();
     let mut o = c.run(&script, Duration::from_secs(40), look::heavy(ask), |o| look::whole(o, &n)).await?;
@@ -117,7 +126,7 @@ fn cap(kind: &str) -> usize {
         "file" => 330,
         "pid" => 70,
         "size" => 40,
-        "big" => 4,
+        "big" | "evt" => 4,
         "peer" => 25,
         "os" | "net" | "cpu" | "mem" | "kube" => 1,
         _ => 60,
@@ -126,6 +135,22 @@ fn cap(kind: &str) -> usize {
 
 /// Folders full of files nobody opens during an investigation.
 fn dull(path: &str) -> bool {
+    if path.as_bytes().get(1) == Some(&b':') {
+        let p = path[2..].to_ascii_lowercase();
+        let worth = ["/windows/system32/drivers/etc", "/windows/system32/inetsrv/config", "/windows/logs", "/windows/system32/logfiles/w3svc"];
+        // What stands right at the top is kept, so that nothing seems to be missing there.
+        let deep = [
+            "/windows/",
+            "/program files",
+            "/$recycle.bin",
+            "/system volume information",
+            "/recovery",
+            "/programdata/microsoft",
+            "/programdata/package cache",
+        ];
+        let skip = deep.iter().any(|s| p.starts_with(s)) && p.matches('/').count() > 1 && !worth.iter().any(|w| p.starts_with(w));
+        return skip || p.contains("/node_modules/") || p.contains("/.git/") || p.contains("/appdata/");
+    }
     let skip = [
         "/sys",
         "/dev",
@@ -167,8 +192,10 @@ fn rank(id: &str, depth: usize) -> i64 {
         "size" | "big" => 5,
         _ => 6,
     };
-    let near =
-        ["/etc/nginx", "/etc/systemd/system", "/data", "/opt", "/srv", "/home", "/var/log", "/var/www", "/root"].iter().any(|p| arg.starts_with(p));
+    let near = [":/inetpub", ":/programdata/ssh", ":/users"].iter().any(|p| arg.get(1..).is_some_and(|a| a.to_ascii_lowercase().starts_with(p)))
+        || ["/etc/nginx", "/etc/systemd/system", "/data", "/opt", "/srv", "/home", "/var/log", "/var/www", "/root"]
+            .iter()
+            .any(|p| arg.starts_with(p));
     base * 10 + depth as i64 * 4 - if near { 8 } else { 0 }
 }
 
@@ -204,7 +231,13 @@ pub async fn record(c: Arc<Conn>, extra: Vec<String>, only: bool, minutes: u64, 
     for id in extra {
         add(&mut heap, Ask::new(&id).id, 0, true)
     }
-    for id in ["os", "net", "cpu", "mem", "dir:/", "size:/", "big:/"].into_iter().filter(|_| !only) {
+    let windows = c.windows();
+    let start = if windows {
+        ["os", "net", "cpu", "mem", "dir:/", "evt:", "evt:System", "evt:Application"].as_slice()
+    } else {
+        &["os", "net", "cpu", "mem", "dir:/", "size:/", "big:/"]
+    };
+    for &id in start.iter().filter(|_| !only) {
         add(&mut heap, id.into(), 0, false)
     }
     if !only && snapshot.nodes.iter().any(|n| n.detail.contains_key("pod")) {
@@ -215,7 +248,7 @@ pub async fn record(c: Arc<Conn>, extra: Vec<String>, only: bool, minutes: u64, 
             Kind::Mount => {
                 add(&mut heap, n.id.clone(), 0, false);
                 for k in ["dir", "size", "big"] {
-                    add(&mut heap, format!("{k}:{}", n.label), 1, false)
+                    add(&mut heap, format!("{k}:{}{}", n.label, if windows { "/" } else { "" }), 1, false)
                 }
             }
             Kind::Volume => {

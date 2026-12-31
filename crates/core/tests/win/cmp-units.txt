@@ -1,0 +1,42 @@
+
+@@xyz who
+0
+1798734804 +0000
+7904
+
+@@xyz end who 0
+
+@@xyz all
+AJRouter	Stopped	Manual	0	1	0	1077	0	NT AUTHORITY\LocalService	C:\Windows\system32\svchost.exe -k LocalServiceNetworkRestricted -p	AllJoyn Router Service
+ALG	Stopped	Manual	0	0	0	1077	0	NT AUTHORITY\LocalService	C:\Windows\System32\alg.exe	Application Layer Gateway Service
+Apache	Stopped	Disabled	0	0	0	1077	0	LocalSystem	"C:\tools\Apache24\bin\httpd.exe" -k runservice	Apache
+AppIDSvc	Stopped	Manual	0	1	0	1077	0	NT Authority\LocalService	C:\Windows\system32\svchost.exe -k LocalServiceNetworkRestricted -p	Application Identity
+Dnscache	Running	Auto	0	1	1976	0	0	NT AUTHORITY\NetworkService	C:\Windows\system32\svchost.exe -k NetworkService -p	DNS Client
+docker	Running	Auto	0	0	3796	0	0	LocalSystem	C:\Windows\system32\dockerd.exe --run-service --service-name docker	Docker Engine
+edgeupdate	Stopped	Auto	1	1	0	0	0	LocalSystem	"C:\Program Files (x86)\Microsoft\EdgeUpdate\MicrosoftEdgeUpdate.exe" /svc	Microsoft Edge Update Service (edgeupdate)
+edgeupdatem	Stopped	Manual	1	1	0	1077	0	LocalSystem	"C:\Program Files (x86)\Microsoft\EdgeUpdate\MicrosoftEdgeUpdate.exe" /medsvc	Microsoft Edge Update Service (edgeupdatem)
+EventLog	Running	Auto	0	0	1568	0	0	NT AUTHORITY\LocalService	C:\Windows\System32\svchost.exe -k LocalServiceNetworkRestricted -p	Windows Event Log
+LanmanServer	Running	Auto	0	1	3928	0	0	LocalSystem	C:\Windows\System32\svchost.exe -k smbsvcs	Server
+MSMQ	Running	Auto	0	0	3816	0	0	NT Authority\NetworkService	C:\Windows\system32\mqsvc.exe	Message Queuing
+postgresql-x64-14	Stopped	Disabled	0	0	0	1077	0	NT AUTHORITY\NetworkService	"C:\Program Files\PostgreSQL\14\bin\pg_ctl.exe" runservice -N "postgresql-x64-14" -D "C:\PostgreSQL\14\data" -w	postgresql-x64-14 - PostgreSQL Server 14
+RemoteRegistry	Stopped	Auto	0	1	0	0	0	NT AUTHORITY\LocalService	C:\Windows\system32\svchost.exe -k localService -p	Remote Registry
+RpcSs	Running	Auto	0	0	940	0	0	NT AUTHORITY\NetworkService	C:\Windows\system32\svchost.exe -k rpcss -p	Remote Procedure Call (RPC)
+Schedule	Running	Auto	0	1	2020	0	0	LocalSystem	C:\Windows\system32\svchost.exe -k netsvcs -p	Task Scheduler
+sppsvc	Stopped	Auto	1	1	0	0	0	NT AUTHORITY\NetworkService	C:\Windows\system32\sppsvc.exe	Software Protection
+TermService	Running	Manual	0	0	1192	0	0	NT Authority\NetworkService	C:\Windows\System32\svchost.exe -k termsvcs	Remote Desktop Services
+UmRdpService	Running	Manual	0	0	2132	0	0	localSystem	C:\Windows\System32\svchost.exe -k LocalSystemNetworkRestricted -p	Remote Desktop Services UserMode Port Redirector
+W32Time	Running	Auto	0	0	3388	0	0	NT AUTHORITY\LocalService	C:\Windows\system32\svchost.exe -k LocalService	Windows Time
+W3SVC	Running	Auto	0	0	3344	0	0	localSystem	C:\Windows\system32\svchost.exe -k iissvcs	World Wide Web Publishing Service
+WAS	Running	Manual	0	0	3344	0	0	localSystem	C:\Windows\system32\svchost.exe -k iissvcs	Windows Process Activation Service
+WinDefend	Running	Auto	0	0	1184	0	0	LocalSystem	"C:\ProgramData\Microsoft\Windows Defender\Platform\4.18.26110.10-0\MsMpEng.exe"	Microsoft Defender Antivirus Service
+WinRM	Running	Auto	0	0	3404	0	0	NT AUTHORITY\NetworkService	C:\Windows\System32\svchost.exe -k NetworkService -p	Windows Remote Management (WS-Management)
+wuauserv	Stopped	Manual	0	1	0	0	0	LocalSystem	C:\Windows\system32\svchost.exe -k netsvcs -p	Windows Update
+cbdhsvc_e49a9	Running	Auto	1	0	5332	0	0		C:\Windows\system32\svchost.exe -k ClipboardSvcGroup -p	Clipboard User Service_e49a9
+sshd	Running	Manual	0	0	6204	0	0	LocalSystem	C:\Windows\System32\OpenSSH\sshd.exe	OpenSSH SSH Server
+
+@@xyz end all 0
+
+@@xyz done
+
+
+@@xyz end done 0

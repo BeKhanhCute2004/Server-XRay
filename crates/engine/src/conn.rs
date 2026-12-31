@@ -6,10 +6,11 @@ use crate::{fail, Fail};
 use anyhow::{Context, Result};
 use russh::client::Msg;
 use russh::{Channel, ChannelMsg, ChannelReadHalf, ChannelWriteHalf, Pty, Sig};
-use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
+use xray_core::win;
 use zeroize::Zeroizing;
 
 const MAX_OUTPUT: usize = 16 * 1024 * 1024;
@@ -26,6 +27,7 @@ pub struct Conn {
     pub route: Vec<Hop>,
     pub banner: String,
     pub ip: Option<std::net::IpAddr>,
+    windows: AtomicBool,
     memory: tokio::sync::Mutex<Memory>,
     lines: tokio::sync::Mutex<Arc<Vec<Line>>>,
     gate: Arc<Semaphore>,
@@ -104,6 +106,7 @@ impl Conn {
         Ok(Conn {
             banner: lines.last().map(|l| l.banner.clone()).unwrap_or_default(),
             ip: lines.last().and_then(|l| l.ip),
+            windows: lines.last().is_some_and(|l| win::greets(&l.name)).into(),
             route,
             memory: tokio::sync::Mutex::new(memory),
             lines: tokio::sync::Mutex::new(Arc::new(lines)),
@@ -128,6 +131,10 @@ impl Conn {
     pub fn name(&self) -> String {
         let h = self.server();
         format!("{}@{}{}", h.user, h.alias, if h.port == 22 { String::new() } else { format!(":{}", h.port) })
+    }
+    /// A Windows Server, which is asked in PowerShell.
+    pub fn windows(&self) -> bool {
+        self.windows.load(SeqCst)
     }
     /// Root is reached through sudo, not by logging in as root.
     pub fn by_sudo(&self) -> bool {
@@ -237,7 +244,10 @@ impl Conn {
                         break;
                     }
                 }
-                let _ = w.half().eof().await;
+                // OpenSSH for Windows gets stuck over the end of the input, so there the script says itself where it ends.
+                if !self.windows() {
+                    let _ = w.half().eof().await;
+                }
                 std::future::pending::<()>().await
             };
             let drain = async {
@@ -285,10 +295,18 @@ impl Conn {
         }
     }
 
+    /// What has to be run on the server for a script, and what it reads.
+    pub fn scripted(&self, script: &[u8], heavy: bool) -> (String, Zeroizing<Vec<u8>>) {
+        if self.windows() {
+            return (win::boot(script), Zeroizing::new(script.to_vec()));
+        }
+        self.as_root(if heavy { "nice -n 19 sh -s" } else { "sh -s" }, script)
+    }
+
     /// Runs one read-only script, which travels over stdin. `heavy`: it walks through many files, so everything else on the server goes first.
     /// `whole` says whether an answer came to its end. One that did not is asked for once more, since reading twice does no harm.
     pub async fn run(&self, script: &[u8], limit: Duration, heavy: bool, whole: impl Fn(&[u8]) -> bool) -> Result<Output> {
-        let (command, stdin) = self.as_root(if heavy { "nice -n 19 sh -s" } else { "sh -s" }, script);
+        let (command, stdin) = self.scripted(script, heavy);
         let limit = limit + *self.lag.lock().unwrap() * 2;
         let once = async || {
             let (ch, lane) = self.channel(limit).await?;
@@ -311,6 +329,11 @@ impl Conn {
         if o.code != Some(0) && no_room(&o.err) {
             return Err(crowded());
         }
+        // Another SSH server on Windows does not always say in its first line where it runs.
+        if o.out.is_empty() && !self.windows() && win::stranger(&o.err) {
+            self.windows.store(true, SeqCst);
+            return Err(fail("windows", "Đây là máy Windows."));
+        }
         if o.out.is_empty() && o.cut {
             return Err(fail("timeout", format!("Server chưa trả lời gì sau {} giây nên đã dừng.", limit.as_secs())));
         }
@@ -331,6 +354,9 @@ impl Conn {
     pub async fn elevate(&self, ask: &dyn Asker) -> Result<()> {
         if self.is_root() {
             return Ok(());
+        }
+        if self.windows() {
+            return Err(fail("refused", "Windows không có sudo. Muốn thấy đủ thì đăng nhập bằng tài khoản trong nhóm Administrators."));
         }
         let limit = login::SLOW;
         let r = self.exec("sudo -n true", b"", limit).await?;

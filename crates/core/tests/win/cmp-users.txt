@@ -1,0 +1,43 @@
+
+@@xyz who
+0
+1798735004 +0000
+5228
+
+@@xyz end who 0
+
+@@xyz users
+DefaultAccount	S-1-5-21-1111111111-222222222-333333333-503	0				0	A user account managed by the system.
+Guest	S-1-5-21-1111111111-222222222-333333333-501	0				0	Built-in account for guest access to the computer/domain
+installer	S-1-5-21-1111111111-222222222-333333333-1000	1			1800825409	1	
+quantri	S-1-5-21-1111111111-222222222-333333333-1004	1			1802361985	0	
+an	S-1-5-21-1111111111-222222222-333333333-500	1			1802361776	1	Built-in account for administering the computer/domain
+thuong	S-1-5-21-1111111111-222222222-333333333-1003	1			1802361985	0	
+WDAGUtilityAccount	S-1-5-21-1111111111-222222222-333333333-504	0			1796552581	1	A user account managed and used by the system for Windows Defender Application Guard scenarios.
+
+@@xyz end users 0
+
+@@xyz groups
+S-1-5-32-544	Administrators	installer
+S-1-5-32-544	Administrators	quantri
+S-1-5-32-544	Administrators	an
+S-1-5-32-546	Guests	Guest
+S-1-5-32-559	Performance Log Users	installer
+S-1-5-32-581	System Managed Accounts Group	DefaultAccount
+S-1-5-32-545	Users	installer
+S-1-5-32-545	Users	NT AUTHORITY\Authenticated Users
+S-1-5-32-545	Users	NT AUTHORITY\INTERACTIVE
+S-1-5-32-545	Users	quantri
+S-1-5-32-545	Users	thuong
+
+@@xyz end groups 0
+
+@@xyz keys
+C:\ProgramData\ssh\administrators_authorized_keys	256 SHA256:AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdefg an@WEB01 (ED25519)
+
+@@xyz end keys 0
+
+@@xyz done
+
+
+@@xyz end done 0

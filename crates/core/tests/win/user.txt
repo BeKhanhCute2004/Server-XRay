@@ -1,0 +1,83 @@
+
+@@xyz who
+1
+1798735761 +0000
+7268
+WEB01
+
+@@xyz end who 0
+
+@@xyz show
+Windows chỉ cho tài khoản trong nhóm Administrators hỏi WMI
+
+@@xyz end show 13
+
+@@xyz ties
+Cannot find any service with service name 'sshd'.
+
+@@xyz end ties 1
+
+@@xyz ps
+556	0	0	13291520	6729728	4	140	0	0	0	0	conhost.exe		
+624	0	0	13295616	6787072	5	142	0	0	0	0	conhost.exe		
+3796	0	0	46653440	63635456	13	259	0	0	0	0	dockerd.exe		
+4172	0	0	105005056	29138944	25	1637	2	0	0	0	explorer.exe		
+0	0	0	8192	61440	8	0	0	0	0	0	Idle		
+880	0	0	28405760	11935744	10	1904	0	0	0	0	lsass.exe		
+1184	0	0	164892672	258174976	9	640	0	0	0	0	MsMpEng.exe		
+360	0	0	80818176	73486336	8	519	0	0	0	0	powershell.exe		
+540	0	0	80879616	73605120	10	522	0	0	0	0	powershell.exe		
+7268	0	0	100642816	87740416	22	604	0	0	0	0	powershell.exe		
+124	0	0	20844544	954368	4	0	0	0	0	0	Registry		
+852	0	0	10506240	5677056	8	676	0	0	0	0	services.exe		
+500	0	0	1347584	1163264	2	57	0	0	0	0	smss.exe		
+3572	0	0	8613888	1916928	2	148	0	0	0	0	sqlwriter.exe		
+144	0	0	8781824	2609152	1	139	0	0	0	0	sshd.exe		
+572	0	0	8724480	2568192	1	132	0	0	0	0	sshd.exe		
+4	0	0	151552	40960	172	4026	0	0	0	0	System		
+760	0	0	7237632	1474560	1	161	0	0	0	0	wininit.exe		
+
+@@xyz end ps 0
+
+@@xyz sv
+Windows chỉ cho tài khoản trong nhóm Administrators hỏi WMI
+
+@@xyz end sv 13
+
+@@xyz log
+
+
+@@xyz end log 0
+
+@@xyz listen
+Windows chỉ cho tài khoản trong nhóm Administrators hỏi WMI
+
+@@xyz end listen 13
+
+@@xyz udp
+Windows chỉ cho tài khoản trong nhóm Administrators hỏi WMI
+
+@@xyz end udp 13
+
+@@xyz web
+
+Snapshot of HTTP service state (Request Queue View): 
+----------------------------------------------------- 
+
+@@xyz end web 0
+
+@@xyz ssh
+Attempted to perform an unauthorized operation.
+
+@@xyz end ssh 13
+
+@@xyz keys
+C:\ProgramData\ssh\sshd_config
+C:\ProgramData\ssh\administrators_authorized_keys
+
+@@xyz end keys 0
+
+@@xyz done
+
+
+@@xyz end done 0

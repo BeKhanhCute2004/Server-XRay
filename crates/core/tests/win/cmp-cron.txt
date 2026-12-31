@@ -1,0 +1,36 @@
+
+@@xyz who
+0
+1798734948 +0000
+4576
+
+@@xyz end who 0
+
+@@xyz tasks
+\DongBo	4	1		267009		0	an	1		D:\DongBo\dongbo
+\MicrosoftEdgeUpdateBrowserReplacementTask	1	0		-2147024894		0	SYSTEM	1	8,,,,,True	C:\Program Files (x86)\Microsoft\EdgeUpdate\MicrosoftEdgeUpdate.exe /browserreplacement
+\MicrosoftEdgeUpdateTaskMachineCore{A3B34DD5-9F88-45FC-9734-C176359F9F86}	1	0		0		0	SYSTEM	1	9,,,,,True;2,2026-12-13T21:48:01,,,1,True	C:\Program Files (x86)\Microsoft\EdgeUpdate\MicrosoftEdgeUpdate.exe /c
+\MicrosoftEdgeUpdateTaskMachineUA{3BE371FA-FF82-436E-9664-F090141A7169}	1	0		-2147024894		0	SYSTEM	1	2,2026-12-13T21:18:01,PT1H,,1,True	C:\Program Files (x86)\Microsoft\EdgeUpdate\MicrosoftEdgeUpdate.exe /ua /installsource scheduler
+\primer	3	1		0		0	SYSTEM	1	8,,,,,True	D:\Moi\primer.exe
+\Mozilla\Firefox Default Browser Agent 308046B0AF4A39CB	3	1		0		0	an	0	2,2026-12-14T00:05:11+00:00,,,1,True	C:\Program Files\Mozilla Firefox\default-browser-agent.exe do-task "308046B0AF4A39CB"
+\Microsoft\Windows\Server Initial Configuration Task	1	0		0		0	SYSTEM	1	8,,,,,True	%windir%\system32\srvinitconfig.exe /disableconfigtask
+\Microsoft\Windows\WwanSvc\OobeDiscovery	3	1		0		0	SYSTEM	1	12,,,,,True;12,,,,,True;12,,,,,True	loại 5
+\Microsoft\Windows\Workplace Join\Automatic-Device-Join	1	0		267011		0	SYSTEM	1	9,,,,,True;0,,PT1H,,,True	%SystemRoot%\System32\dsregcmd.exe $(Arg0) $(Arg1) $(Arg2)
+\Microsoft\Windows\Workplace Join\Device-Sync	1	0		267011		0	SYSTEM	0	12,,,,,True	loại 5
+\Microsoft\Windows\Workplace Join\Recovery-Check	1	0		267011		0	INTERACTIVE	1	9,,,,,True;11,,,,,True	%SystemRoot%\System32\dsregcmd.exe /checkrecovery
+\Microsoft\Windows\Wininet\CacheTask	4	1		267009		0	Users	0	9,,,,,True	loại 5
+\Microsoft\Windows\WindowsUpdate\Refresh Group Policy Cache	3	1		267011		0	SYSTEM	0	12,,,,,True	loại 5
+\Microsoft\Windows\WindowsUpdate\Scheduled Start	3	1		0		0	SYSTEM	0	1,2027-01-01T16:03:52+00:00,,,,True;11,,,,,False;11,,,,,False;12,,,,,False	C:\Windows\system32\sc.exe start wuauserv
+
+@@xyz end tasks 0
+
+@@xyz start
+SecurityHealth	C:\Windows\system32\SecurityHealthSystray.exe	HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Run
+AzureArcSetup	C:\Windows\AzureArcSetup\Systray\AzureArcSysTray.exe	HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Run
+
+@@xyz end start 0
+
+@@xyz done
+
+
+@@xyz end done 0

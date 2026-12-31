@@ -1,0 +1,47 @@
+
+@@xyz who
+0
+1798735795 +0000
+8280
+WEB01
+
+@@xyz end who 0
+
+@@xyz vol
+274284392448	9702781952	NTFS	Windows	4096	1	0	1	0	0	3
+
+@@xyz end vol 0
+
+@@xyz disks
+Disk #0, Partition #2
+
+@@xyz end disks 0
+
+@@xyz models
+0	Virtual_Disk NVME Premium	274872407040
+1	Microsoft NVMe Direct Disk v2	236221816320
+
+@@xyz end models 0
+
+@@xyz shadows
+
+
+@@xyz end shadows 0
+
+@@xyz eats
+f	3087007744	1	C:\pagefile.sys
+d	387	3	C:\$Recycle.Bin
+d	97131	7	C:\Windows\Temp
+d	5778989	2	C:\Windows\SoftwareDistribution\Download
+d	40512630	13	C:\Windows\Logs
+d	141160448	207	C:\Windows\System32\winevt\Logs
+d	240619308	56	C:\Windows\System32\LogFiles
+d	0	0	C:\inetpub\logs
+d	0	0	C:\ProgramData\Microsoft\Windows\WER
+
+@@xyz end eats 0
+
+@@xyz done
+
+
+@@xyz end done 0

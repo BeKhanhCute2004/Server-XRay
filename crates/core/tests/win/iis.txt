@@ -1,0 +1,263 @@
+
+@@xyz who
+0
+1798735755 +0000
+9848
+WEB01
+
+@@xyz end who 0
+
+@@xyz show
+Name=W3SVC
+DisplayName=World Wide Web Publishing Service
+Description=Provides Web connectivity and administration through the Internet Information Services Manager
+State=Running
+StartMode=Auto
+DelayedAutoStart=False
+ProcessId=3344
+ExitCode=0
+ServiceSpecificExitCode=0
+StartName=localSystem
+PathName=C:\Windows\system32\svchost.exe -k iissvcs
+ServiceType=Share Process
+AcceptStop=True
+FailureCommand=
+Trigger=0
+ServiceDll=C:\Windows\system32\inetsrv\iisw3adm.dll
+
+@@xyz end show 0
+
+@@xyz ties
+needs	WAS	Running	Windows Process Activation Service
+needs	HTTP	Running	HTTP Service
+
+@@xyz end ties 0
+
+@@xyz ps
+0	0	1798732918	8192	61440	8	0	0	10903391	0	0	System Idle Process		
+4	0	1798732918	151552	40960	172	4023	0	15922	3100800	569417237	System		
+124	4	1798732915	20836352	950272	4	0	0	3547	16384	84910084	Registry		
+500	4	1798732918	1347584	1163264	2	57	0	94	4548	225444	smss.exe		
+636	624	1798732926	6496256	2482176	11	1067	0	781	197130	0	csrss.exe		
+760	624	1798732928	7237632	1474560	1	161	0	47	36868	196608	wininit.exe		
+852	760	1798732928	10571776	5742592	8	676	0	2891	8308	39480	services.exe		
+880	760	1798732929	28405760	11935744	10	1904	0	4828	85344	21300856	lsass.exe	C:\Windows\system32\lsass.exe	C:\Windows\system32\lsass.exe
+2020	852	1798732933	16572416	5529600	7	400	0	859	6	6955544	svchost.exe	C:\Windows\system32\svchost.exe	C:\Windows\system32\svchost.exe -k netsvcs -p -s Schedule
+3336	852	1798732933	11739136	4120576	7	172	0	62	560343	0	svchost.exe	C:\Windows\system32\svchost.exe	C:\Windows\system32\svchost.exe -k apphost -s AppHostSvc
+3344	852	1798732933	12816384	4591616	16	251	0	78	696791	38775	svchost.exe	C:\Windows\system32\svchost.exe	C:\Windows\system32\svchost.exe -k iissvcs
+3572	852	1798732933	8613888	1916928	2	148	0	16	15612	4764	sqlwriter.exe	C:\Program Files\Microsoft SQL Server\90\Shared\sqlwriter.exe	"C:\Program Files\Microsoft SQL Server\90\Shared\sqlwriter.exe"
+3588	852	1798732933	84766720	64446464	40	1041	0	1375	46511918	10766579	WaAppAgent.exe	C:\WindowsAzure\GuestAgent_2.7.41491.1243_2026-12-13_211148\WaAppAgent.exe	C:\WindowsAzure\GuestAgent_2.7.41491.1243_2026-12-13_211148\WaAppAgent.exe
+3796	852	1798732933	46653440	63635456	13	259	0	1172	95050	137621	dockerd.exe	C:\Windows\system32\dockerd.exe	C:\Windows\system32\dockerd.exe --run-service --service-name docker
+6128	3588	1798732946	4345856	1142784	2	75	0	0	0	2796	WaSecAgentProv.exe	C:\WindowsAzure\SecAgent\WaSecAgentProv.exe	"C:\WindowsAzure\SecAgent\WaSecAgentProv.exe" -startPoll C:\WindowsAzure\Logs\ 192.168.1.2 5248000 3600000 21600000
+6108	6128	1798732946	10477568	6373376	2	86	0	16	0	0	conhost.exe	C:\Windows\system32\conhost.exe	\??\C:\Windows\system32\conhost.exe 0x4
+1184	852	1798732974	164896768	258174976	9	639	0	5141	225857964	269206005	MsMpEng.exe		
+4172	1296	1798732981	105005056	29138944	25	1637	2	3422	2803734	887323	explorer.exe	C:\Windows\Explorer.EXE	C:\Windows\Explorer.EXE
+2076	2020	1798733026	14737408	54611968	15	352	2	4406	44268445	44283205	dongbo	D:\DongBo\dongbo	"D:\DongBo\dongbo"
+3832	2076	1798733026	7155712	7200768	4	183	2	78	60	0	conhost.exe	C:\Windows\system32\conhost.exe	\??\C:\Windows\system32\conhost.exe 0x4
+6204	852	1798733189	7983104	2023424	2	152	0	266	15111	74788	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe
+1088	6204	1798733222	8626176	2560000	1	132	0	16	13049	12641	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -R
+6280	1088	1798733222	8777728	2596864	1	139	0	16	2580	6144	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -z
+5624	6280	1798733222	4370432	2408448	1	98	0	0	0	0	cmd.exe	c:\windows\system32\cmd.exe	"c:\windows\system32\cmd.exe" /c "powershell -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())""
+8040	5624	1798733222	79007744	71770112	8	422	0	391	2234871	120	powershell.exe	C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe	powershell  -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())"
+5084	6204	1798733853	8712192	2560000	1	132	0	16	13047	12615	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -R
+1904	5084	1798733853	8798208	2621440	1	139	0	16	2579	6144	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -z
+5688	1904	1798733853	4378624	2408448	1	98	0	0	0	0	cmd.exe	c:\windows\system32\cmd.exe	"c:\windows\system32\cmd.exe" /c "powershell -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())""
+7844	5688	1798733853	80465920	73244672	8	522	0	281	2352928	120	powershell.exe	C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe	powershell  -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())"
+3144	6204	1798735429	8744960	2596864	2	132	0	16	13047	12615	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -R
+2376	3144	1798735429	8806400	2641920	2	139	0	16	2579	6144	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -z
+3472	2376	1798735429	4497408	4521984	3	98	0	0	0	0	cmd.exe	c:\windows\system32\cmd.exe	"c:\windows\system32\cmd.exe" /c "powershell -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())""
+624	3472	1798735429	13295616	6787072	5	142	0	16	0	0	conhost.exe	C:\Windows\system32\conhost.exe	\??\C:\Windows\system32\conhost.exe 0x4
+10228	6204	1798735755	8785920	2658304	4	135	0	47	13049	12641	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -R
+8504	10228	1798735755	8859648	2723840	4	141	0	16	3265	16059	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -z
+5448	8504	1798735755	4505600	4517888	3	98	0	0	0	0	cmd.exe	c:\windows\system32\cmd.exe	"c:\windows\system32\cmd.exe" /c "powershell -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex((1..156|foreach{[Console]::In.ReadLine()})-join[char]10)""
+9848	5448	1798735755	114278400	101634048	22	613	0	453	2259306	805	powershell.exe	C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe	powershell  -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex((1..156|foreach{[Console]::In.ReadLine()})-join[char]10)"
+
+@@xyz end ps 0
+
+@@xyz sv
+3336	AppHostSvc	C:\Windows\system32\svchost.exe -k apphost	Application Host Helper Service
+3196	Spooler	C:\Windows\System32\spoolsv.exe	Print Spooler
+1192	TermService	C:\Windows\System32\svchost.exe -k termsvcs	Remote Desktop Services
+3344	W3SVC	C:\Windows\system32\svchost.exe -k iissvcs	World Wide Web Publishing Service
+3344	WAS	C:\Windows\system32\svchost.exe -k iissvcs	Windows Process Activation Service
+
+@@xyz end sv 0
+
+@@xyz log
+1798735455	2	WAS	5059	Application pool KeToanPool has been disabled. Windows Process Activation Service (WAS) encountered a failure when it started a worker process to serve the application pool.
+1797217760	4	Service Control Manager	7036	The World Wide Web Publishing Service service entered the stopped state.
+
+@@xyz end log 0
+
+@@xyz listen
+2	::	49664	::	0	880	1798732931
+2	::	5985	::	0	4	1798732934
+2	::	3389	::	0	1192	1798732933
+2	::	445	::	0	4	1798732934
+2	::	135	::	0	940	1798732931
+2	::	80	::	0	4	1798732934
+2	::	22	::	0	6204	1798733189
+5	127.0.0.1	52635	127.0.0.1	22	9684	1798735755
+5	192.168.1.20	52630	203.0.113.23	443	2076	1798735749
+5	192.168.1.20	52551	203.0.113.23	443	6064	1798735699
+11	192.168.1.20	52431	192.168.1.2	80	0	0
+5	192.168.1.20	52404	192.168.1.2	80	3536	1798735518
+5	192.168.1.20	50985	203.0.113.41	443	6944	1798733141
+5	192.168.1.20	50982	203.0.113.21	443	6944	1798733140
+
+@@xyz end listen 0
+
+@@xyz udp
+::	55609	1976
+::	51519	1976
+::	5355	1976
+::	5353	1976
+::	3389	1192
+::	123	3388
+127.0.0.1	50188	3420
+0.0.0.0	5355	1976
+0.0.0.0	5353	1976
+0.0.0.0	3389	1192
+172.18.160.1	138	4
+192.168.1.20	138	4
+172.18.160.1	137	4
+192.168.1.20	137	4
+0.0.0.0	123	3388
+172.18.160.1	53	3796
+
+@@xyz end udp 0
+
+@@xyz web
+
+Snapshot of HTTP service state (Request Queue View): 
+----------------------------------------------------- 
+
+Request queue name: Request queue is unnamed.
+    Version: 1.0
+    State: Active
+    Request queue 503 verbosity level: Basic
+    Max requests: 1000
+    Number of active processes attached: 1
+    Processes:
+        ID: 3404, image: C:\Windows\System32\svchost.exe
+    URL groups:
+    URL group ID: FE00000020000001
+        State: Active
+        Request queue name: Request queue is unnamed.
+        Properties:
+            Max bandwidth: inherited
+            Max connections: inherited
+            Timeouts:
+                Timeout values inherited
+            Number of registered URLs: 3
+            Registered URLs:
+                HTTPS://+:5986/WSMAN/
+                HTTP://+:5985/WSMAN/
+                HTTP://+:47001/WSMAN/
+        Server session ID: FF00000010000001
+            Version: 1.0
+            State: Active
+            Properties:
+                Max bandwidth: 4294967295
+                Timeouts:
+                    Entity body timeout (secs): 120
+                    Drain entity body timeout (secs): 120
+                    Request queue timeout (secs): 120
+                    Idle connection timeout (secs): 120
+                    Header wait timeout (secs): 120
+                    Minimum send rate (bytes/sec): 150
+Request queue name: DefaultAppPool
+    Security descriptor: O:BAG:SYD:AI(A;;FR;;;S-1-5-82-3006700770-424185619-1745488364-794895919-4004696415)(A;;FA;;;SY)
+    Version: 2.0
+    State: Active
+    Request queue 503 verbosity level: Limited
+    Max requests: 1000
+    Number of active processes attached: 0
+    Controller process:
+        ID: 3344, image: C:\Windows\System32\svchost.exe
+    Processes:
+    URL groups:
+    URL group ID: FE00000120000001
+        State: Active
+        Request queue name: DefaultAppPool
+        Properties:
+            Max bandwidth: inherited
+            Max connections: 4294967295
+            Timeouts:
+                Entity body timeout (secs): 120
+                Drain entity body timeout (secs): 120
+                Request queue timeout (secs): 65535
+                Idle connection timeout (secs): 120
+                Header wait timeout (secs): 0
+                Minimum send rate (bytes/sec): 0
+            Logging information:
+                Log directory: C:\inetpub\logs\LogFiles\W3SVC1
+                Log format: 0
+            Authentication Configuration:
+                Authentication schemes enabled:
+            Number of registered URLs: 1
+            Registered URLs:
+                HTTP://*:80/
+        Server session ID: FF00000110000001
+            Version: 2.0
+            State: Active
+            Properties:
+                Max bandwidth: 4294967295
+                Timeouts:
+                    Entity body timeout (secs): 120
+                    Drain entity body timeout (secs): 120
+                    Request queue timeout (secs): 65535
+                    Idle connection timeout (secs): 120
+                    Header wait timeout (secs): 120
+                    Minimum send rate (bytes/sec): 240
+
+@@xyz end web 0
+
+@@xyz sites
+site	Default Web Site	1	http *:80:;net.tcp 808:*
+app	Default Web Site	/		C:\inetpub\wwwroot
+site	KeToan	2	https *:443:ketoan.cty.local
+app	KeToan	/	KeToanPool	D:\KeToan\web
+app	KeToan	/api	KeToanPool	D:\KeToan\api
+pool	DefaultAppPool			
+pool	KeToanPool	v4.0	SpecificUser	CTY\ketoan
+default	DefaultAppPool	%SystemDrive%\inetpub\logs\LogFiles
+
+@@xyz end sites 0
+
+@@xyz nowsite
+<?xml version="1.0" encoding="UTF-8"?>
+<appcmd>
+    <SITE SITE.NAME="Default Web Site" SITE.ID="1" bindings="http/*:80:,net.tcp/808:*" state="Started" />
+    <SITE SITE.NAME="KeToan" SITE.ID="2" bindings="https/*:443:ketoan.cty.local" state="Stopped" />
+</appcmd>
+
+@@xyz end nowsite 0
+
+@@xyz nowapppool
+<?xml version="1.0" encoding="UTF-8"?>
+<appcmd>
+    <APPPOOL APPPOOL.NAME="DefaultAppPool" PipelineMode="Integrated" RuntimeVersion="v4.0" state="Started" />
+    <APPPOOL APPPOOL.NAME="KeToanPool" PipelineMode="Integrated" RuntimeVersion="v4.0" state="Stopped" />
+</appcmd>
+
+@@xyz end nowapppool 0
+
+@@xyz nowwp
+<?xml version="1.0" encoding="UTF-8"?>
+
+<appcmd>
+
+</appcmd>
+
+@@xyz end nowwp 0
+
+@@xyz us
+3344	NT AUTHORITY\SYSTEM
+
+@@xyz end us 0
+
+@@xyz done
+
+
+@@xyz end done 0

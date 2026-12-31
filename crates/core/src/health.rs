@@ -71,7 +71,8 @@ pub fn score(host: &Host, nodes: &mut BTreeMap<String, Node>, groups: &BTreeMap<
                 }
             }
             Kind::Service if d("state") == "failed" => {
-                add(Crit, 10, format!("Service {} bị lỗi (failed)", n.label), Some(&n.id));
+                let why = if d("reason").is_empty() { "bị lỗi (failed)".into() } else { format!("không chạy được: {}", d("reason")) };
+                add(Crit, 10, format!("Service {} {why}", n.label), Some(&n.id));
             }
             Kind::Container => {
                 let r = p("restarts");

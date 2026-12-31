@@ -1,0 +1,56 @@
+
+@@xyz who
+0
+1798734949 +0000
+3312
+
+@@xyz end who 0
+
+@@xyz fw
+now	4
+profile	1	1	0	1	0
+profile	2	1	0	1	0
+profile	4	1	0	1	0
+rule	1	1	2147483647	6	22	*	*	C:\Windows\system32\OpenSSH\sshd.exe		OpenSSH Server	OpenSSH SSH Server (sshd)	1
+rule	2	1	7	256			*			@{Microsoft.Windows.NarratorQuickStart_10.0.20348.1_neutral_neutral_8wekyb3d8bbwe?ms-resource://Microsoft.Windows.NarratorQuickStart/Resources/AppDisplayName}	@{Microsoft.Windows.NarratorQuickStart_10.0.20348.1_neutral_neutral_8wekyb3d8bbwe?ms-resource://Microsoft.Windows.NarratorQuickStart/Resources/AppDisplayName}	1
+rule	1	1	3	256			*			@{Microsoft.Windows.Search_1.15.0.20348_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.Search/resources/PackageDisplayName}	@{Microsoft.Windows.Search_1.15.0.20348_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.Search/resources/PackageDisplayName}	1
+rule	2	1	7	256			*			@{Microsoft.Windows.Search_1.15.0.20348_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.Search/resources/PackageDisplayName}	@{Microsoft.Windows.Search_1.15.0.20348_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.Search/resources/PackageDisplayName}	1
+rule	2	1	7	256			*			@{Microsoft.AccountsControl_10.0.20348.1_neutral__cw5n1h2txyewy?ms-resource://Microsoft.AccountsControl/Resources/DisplayName}	@{Microsoft.AccountsControl_10.0.20348.1_neutral__cw5n1h2txyewy?ms-resource://Microsoft.AccountsControl/Resources/DisplayName}	1
+rule	1	1	3	256			*			@{Microsoft.Windows.SecHealthUI_10.0.20348.2849_neutral__cw5n1h2txyewy?ms-resource://Microsoft.Windows.SecHealthUI/resources/PackageDisplayName}	@{Microsoft.Windows.SecHealthUI_10.0.20348.2849_neutral__cw5n1h2txyewy?ms-resource://Microsoft.Windows.SecHealthUI/resources/PackageDisplayName}	1
+rule	2	1	7	256			*			@{Microsoft.Windows.SecHealthUI_10.0.20348.2849_neutral__cw5n1h2txyewy?ms-resource://Microsoft.Windows.SecHealthUI/resources/PackageDisplayName}	@{Microsoft.Windows.SecHealthUI_10.0.20348.2849_neutral__cw5n1h2txyewy?ms-resource://Microsoft.Windows.SecHealthUI/resources/PackageDisplayName}	1
+rule	2	1	7	256			*			@{Microsoft.Windows.PeopleExperienceHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.PeopleExperienceHost/resources/PkgDisplayName}	@{Microsoft.Windows.PeopleExperienceHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.PeopleExperienceHost/resources/PkgDisplayName}	1
+rule	2	1	7	256			*			@{Microsoft.Windows.Apprep.ChxApp_1000.20348.1.0_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.Apprep.ChxApp/resources/DisplayName}	@{Microsoft.Windows.Apprep.ChxApp_1000.20348.1.0_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.Apprep.ChxApp/resources/DisplayName}	1
+rule	2	1	7	256			*			@{Microsoft.LockApp_10.0.20348.1_neutral__cw5n1h2txyewy?ms-resource://Microsoft.LockApp/resources/AppDisplayName}	@{Microsoft.LockApp_10.0.20348.1_neutral__cw5n1h2txyewy?ms-resource://Microsoft.LockApp/resources/AppDisplayName}	1
+rule	1	1	7	256			*			@{Microsoft.Win32WebViewHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Windows.Win32WebViewHost/resources/DisplayName}	@{Microsoft.Win32WebViewHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Windows.Win32WebViewHost/resources/DisplayName}	1
+rule	2	1	7	256			*			@{Microsoft.Win32WebViewHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Windows.Win32WebViewHost/resources/DisplayName}	@{Microsoft.Win32WebViewHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Windows.Win32WebViewHost/resources/DisplayName}	1
+rule	2	1	7	256			*			@{Microsoft.Windows.ShellExperienceHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.ShellExperienceHost/resources/PkgDisplayName}	@{Microsoft.Windows.ShellExperienceHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.ShellExperienceHost/resources/PkgDisplayName}	1
+rule	1	1	3	256			*			@{Microsoft.Windows.StartMenuExperienceHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.StartMenuExperienceHost/StartMenuExperienceHost/PkgDisplayName}	@{Microsoft.Windows.StartMenuExperienceHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.StartMenuExperienceHost/StartMenuExperienceHost/PkgDisplayName}	1
+rule	2	1	7	256			*			@{Microsoft.Windows.StartMenuExperienceHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.StartMenuExperienceHost/StartMenuExperienceHost/PkgDisplayName}	@{Microsoft.Windows.StartMenuExperienceHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.StartMenuExperienceHost/StartMenuExperienceHost/PkgDisplayName}	1
+rule	2	1	7	256			*			Windows Feature Experience Pack	Windows Feature Experience Pack	1
+rule	2	1	7	256			*			@{Microsoft.Windows.OOBENetworkCaptivePortal_10.0.19580.1000_neutral__cw5n1h2txyewy?ms-resource://Microsoft.Windows.OOBENetworkCaptivePortal/Resources/AppDisplayName}	@{Microsoft.Windows.OOBENetworkCaptivePortal_10.0.19580.1000_neutral__cw5n1h2txyewy?ms-resource://Microsoft.Windows.OOBENetworkCaptivePortal/Resources/AppDisplayName}	1
+rule	1	1	3	256			*			@{Microsoft.AAD.BrokerPlugin_1000.19580.1000.0_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.AAD.BrokerPlugin/resources/PackageDisplayName}	@{Microsoft.AAD.BrokerPlugin_1000.19580.1000.0_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.AAD.BrokerPlugin/resources/PackageDisplayName}	1
+rule	2	1	7	256			*			@{Microsoft.AAD.BrokerPlugin_1000.19580.1000.0_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.AAD.BrokerPlugin/resources/PackageDisplayName}	@{Microsoft.AAD.BrokerPlugin_1000.19580.1000.0_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.AAD.BrokerPlugin/resources/PackageDisplayName}	1
+rule	1	1	3	256			*			@{Microsoft.Windows.CloudExperienceHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.CloudExperienceHost/resources/appDescription}	@{Microsoft.Windows.CloudExperienceHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.CloudExperienceHost/resources/appDescription}	1
+rule	2	1	7	256			*			@{Microsoft.Windows.CloudExperienceHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.CloudExperienceHost/resources/appDescription}	@{Microsoft.Windows.CloudExperienceHost_10.0.20348.1_neutral_neutral_cw5n1h2txyewy?ms-resource://Microsoft.Windows.CloudExperienceHost/resources/appDescription}	1
+rule	1	1	2147483647	6	53	*	*	C:\Windows\system32\dockerd.exe			HNS Container Networking -Docker DNS (System32-TCP-In) - A6966C1D-C71F-4A27-BA87-ABDCFC337F02 - 0	1
+rule	1	1	2147483647	17	53	*	*				HNS Container Networking - DNS (UDP-In) - A6966C1D-C71F-4A27-BA87-ABDCFC337F02 - 0	1
+rule	1	1	2147483647	6	53	*	*	C:\Windows\system32\svchost.exe	sharedaccess		HNS Container Networking - ICS DNS (TCP-In) - A6966C1D-C71F-4A27-BA87-ABDCFC337F02 - 0	1
+rule	1	1	2147483647	6	53	*	*	C:\Windows\system32\dockerd.exe			HNS Container Networking -Docker DNS (System32-TCP-In) - 82DA2340-46C0-44CC-AD8D-726915DF9396 - 0	1
+rule	1	1	2147483647	17	53	*	*				HNS Container Networking - DNS (UDP-In) - 82DA2340-46C0-44CC-AD8D-726915DF9396 - 0	1
+rule	1	1	2147483647	6	53	*	*	C:\Windows\system32\svchost.exe	sharedaccess		HNS Container Networking - ICS DNS (TCP-In) - 82DA2340-46C0-44CC-AD8D-726915DF9396 - 0	1
+rule	1	1	2147483647	6	5986	*	*	System		@firewallapi.dll,-23255	Windows Remote Management (HTTPS-In) (Azure)	1
+rule	1	1	2147483647	6	53	*	*	C:\Windows\system32\dockerd.exe			HNS Container Networking -Docker DNS (System32-TCP-In) - 3EFAB1B4-8328-4BA4-A60C-266ECE57684B - 0	1
+rule	1	1	2147483647	17	53	*	*				HNS Container Networking - DNS (UDP-In) - 3EFAB1B4-8328-4BA4-A60C-266ECE57684B - 0	1
+rule	1	1	2147483647	6	53	*	*	C:\Windows\system32\svchost.exe	sharedaccess		HNS Container Networking - ICS DNS (TCP-In) - 3EFAB1B4-8328-4BA4-A60C-266ECE57684B - 0	1
+rule	1	1	2	17	*	*	*	C:\Program Files\Mozilla Firefox\firefox.exe			Firefox (C:\Program Files\Mozilla Firefox)	1
+rule	1	1	2	6	*	*	*	C:\Program Files\Mozilla Firefox\firefox.exe			Firefox (C:\Program Files\Mozilla Firefox)	1
+rule	1	1	2147483647	17	5353	*	*	C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe		Microsoft Edge	Microsoft Edge (mDNS-In)	1
+rule	2	0	2147483647	256			*	C:\Program Files (x86)\Google\Update\GoogleUpdate.exe			BlockGoogleUpdate	1
+rule	1	1	2147483647	17	5353	*	*	C:\Program Files\Google\Chrome\Application\chrome.exe		Google Chrome	Google Chrome (mDNS-In)	1
+
+@@xyz end fw 0
+
+@@xyz done
+
+
+@@xyz end done 0

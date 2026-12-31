@@ -1,0 +1,134 @@
+
+@@xyz who
+0
+1798735080 +0000
+99999
+WEB01
+
+@@xyz end who 0
+
+@@xyz one
+Name=powershell.exe
+ExecutablePath=C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+CommandLine=powershell  -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())"
+ParentProcessId=3776
+SessionId=0
+Priority=8
+ThreadCount=21
+HandleCount=589
+WorkingSetSize=97804288
+PeakWorkingSetSize=95512
+PrivatePageCount=86384640
+PeakPageFileUsage=84360
+KernelModeTime=1250000
+UserModeTime=2343750
+ReadTransferCount=2243937
+WriteTransferCount=190
+CreationDate=1798735076
+WorkingSetPrivate=58613760
+
+@@xyz end one 0
+
+@@xyz ps
+0	0	1798732918	8192	61440	8	0	0	8336297	0	0	System Idle Process		
+4	0	1798732918	151552	40960	176	3121	0	13734	3097728	557109827	System		
+124	4	1798732915	20848640	1093632	4	0	0	3531	16384	82898948	Registry		
+500	4	1798732918	1347584	1163264	2	57	0	94	4548	225444	smss.exe		
+760	624	1798732928	7237632	1474560	1	161	0	47	36868	196608	wininit.exe		
+852	760	1798732928	10256384	5382144	7	678	0	1969	8308	39480	services.exe		
+880	760	1798732929	27860992	11333632	10	1581	0	2688	81027	7997048	lsass.exe	C:\Windows\system32\lsass.exe	C:\Windows\system32\lsass.exe
+2020	852	1798732933	16654336	5750784	10	403	0	859	6	6955544	svchost.exe	C:\Windows\system32\svchost.exe	C:\Windows\system32\svchost.exe -k netsvcs -p -s Schedule
+3572	852	1798732933	8613888	1916928	2	148	0	16	15612	4764	sqlwriter.exe	C:\Program Files\Microsoft SQL Server\90\Shared\sqlwriter.exe	"C:\Program Files\Microsoft SQL Server\90\Shared\sqlwriter.exe"
+3588	852	1798732933	84316160	64040960	43	1042	0	1328	37049703	8661246	WaAppAgent.exe	C:\WindowsAzure\GuestAgent_2.7.41491.1243_2026-12-13_211148\WaAppAgent.exe	C:\WindowsAzure\GuestAgent_2.7.41491.1243_2026-12-13_211148\WaAppAgent.exe
+3796	852	1798732933	46649344	63635456	13	259	0	1016	94954	137207	dockerd.exe	C:\Windows\system32\dockerd.exe	C:\Windows\system32\dockerd.exe --run-service --service-name docker
+6128	3588	1798732946	4345856	1142784	2	75	0	0	0	2796	WaSecAgentProv.exe	C:\WindowsAzure\SecAgent\WaSecAgentProv.exe	"C:\WindowsAzure\SecAgent\WaSecAgentProv.exe" -startPoll C:\WindowsAzure\Logs\ 192.168.1.2 5248000 3600000 21600000
+6108	6128	1798732946	10477568	6373376	2	86	0	16	0	0	conhost.exe	C:\Windows\system32\conhost.exe	\??\C:\Windows\system32\conhost.exe 0x4
+1184	852	1798732974	166334464	258273280	11	642	0	5141	225333676	269206005	MsMpEng.exe		
+4172	1296	1798732981	106102784	30326784	24	1732	2	3422	2803734	887323	explorer.exe	C:\Windows\Explorer.EXE	C:\Windows\Explorer.EXE
+2076	2020	1798733026	16273408	54636544	14	350	2	3781	44268445	44283205	dongbo	D:\DongBo\dongbo	"D:\DongBo\dongbo"
+3832	2076	1798733026	9424896	7200768	4	183	2	47	60	0	conhost.exe	C:\Windows\system32\conhost.exe	\??\C:\Windows\system32\conhost.exe 0x4
+6204	852	1798733189	8089600	2600960	2	139	0	62	14925	24754	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe
+1088	6204	1798733222	8626176	2560000	1	132	0	16	13049	12641	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -R
+6280	1088	1798733222	8777728	2596864	1	139	0	16	2580	6144	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -z
+5624	6280	1798733222	4370432	2408448	1	98	0	0	0	0	cmd.exe	c:\windows\system32\cmd.exe	"c:\windows\system32\cmd.exe" /c "powershell -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())""
+8040	5624	1798733222	80265216	72994816	8	519	0	391	2234871	120	powershell.exe	C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe	powershell  -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())"
+5084	6204	1798733853	8712192	2560000	1	132	0	16	13047	12615	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -R
+1904	5084	1798733853	8798208	2621440	1	139	0	16	2579	6144	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -z
+5688	1904	1798733853	4378624	2408448	1	98	0	0	0	0	cmd.exe	c:\windows\system32\cmd.exe	"c:\windows\system32\cmd.exe" /c "powershell -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())""
+7844	5688	1798733853	80465920	73244672	8	522	0	281	2352928	120	powershell.exe	C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe	powershell  -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())"
+4940	6204	1798735076	8773632	2662400	4	135	0	16	13049	12641	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -R
+780	4940	1798735076	8790016	2560000	4	140	0	0	3269	9922	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -z
+3776	780	1798735076	4493312	4517888	3	98	0	0	0	0	cmd.exe	c:\windows\system32\cmd.exe	"c:\windows\system32\cmd.exe" /c "powershell -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())""
+3556	3776	1798735076	106160128	93925376	21	599	0	438	2243937	809	powershell.exe	C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe	powershell  -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())"
+
+@@xyz end ps 0
+
+@@xyz sv
+6204	sshd	C:\Windows\System32\OpenSSH\sshd.exe	OpenSSH SSH Server
+
+@@xyz end sv 0
+
+@@xyz us
+3556	WEB01\quantri
+
+@@xyz end us 0
+
+@@xyz threads
+2008	Wait	UserRequest	78
+5900	Wait	EventPairLow	0
+4128	Wait	EventPairLow	0
+4492	Wait	EventPairLow	0
+6800	Wait	UserRequest	0
+7392	Wait	UserRequest	16
+5240	Wait	UserRequest	0
+3148	Wait	EventPairLow	0
+4612	Wait	UserRequest	0
+4976	Wait	UserRequest	47
+7412	Wait	UserRequest	0
+6940	Wait	UserRequest	47
+
+@@xyz end threads 0
+
+@@xyz listen
+2	127.0.0.1	8181	0.0.0.0	0
+5	192.168.1.20	51000	192.168.1.30	443
+
+@@xyz end listen 0
+
+@@xyz udp
+
+
+@@xyz end udp 0
+
+@@xyz version
+Windows PowerShell	Microsoft Corporation	Microsoft® Windows® Operating System	10.0.20348.1 (WinBuild.160101.0800)	10.0.20348.1	PowerShell.EXE.MUI
+
+@@xyz end version 0
+
+@@xyz sign
+Valid	CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US	1817488160
+
+@@xyz end sign 0
+
+@@xyz libs
+C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe	Microsoft Corporation	10.0.20348.1 (WinBuild.160101.0800)	450560
+C:\Windows\SYSTEM32\ntdll.dll	Microsoft Corporation	10.0.20348.6016 (WinBuild.160101.0800)	2113536
+C:\Windows\System32\KERNEL32.DLL	Microsoft Corporation	10.0.20348.6016 (WinBuild.160101.0800)	778240
+C:\Windows\System32\KERNELBASE.dll	Microsoft Corporation	10.0.20348.6016 (WinBuild.160101.0800)	3608576
+C:\Windows\System32\msvcrt.dll	Microsoft Corporation	7.0.20348.6016 (WinBuild.160101.0800)	667648
+C:\Windows\System32\OLEAUT32.dll	Microsoft Corporation	10.0.20348.5866 (WinBuild.160101.0800)	892928
+C:\Windows\System32\msvcp_win.dll	Microsoft Corporation	10.0.20348.6016 (WinBuild.160101.0800)	655360
+C:\Windows\System32\ucrtbase.dll	Microsoft Corporation	10.0.20348.6016 (WinBuild.160101.0800)	1114112
+C:\Windows\SYSTEM32\ATL.DLL	Microsoft Corporation	3.05.2284	122880
+C:\Windows\System32\combase.dll	Microsoft Corporation	10.0.20348.2849 (WinBuild.160101.0800)	3604480
+C:\Windows\System32\USER32.dll	Microsoft Corporation	10.0.20348.1 (WinBuild.160101.0800)	1728512
+C:\Windows\System32\RPCRT4.dll	Microsoft Corporation	10.0.20348.2849 (WinBuild.160101.0800)	1179648
+C:\Windows\System32\win32u.dll	Microsoft Corporation	10.0.20348.6016 (WinBuild.160101.0800)	155648
+C:\Windows\System32\GDI32.dll	Microsoft Corporation	10.0.20348.5256 (WinBuild.160101.0800)	180224
+
+@@xyz end libs 0
+
+@@xyz done
+
+
+@@xyz end done 0

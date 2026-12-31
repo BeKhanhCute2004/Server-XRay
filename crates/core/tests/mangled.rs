@@ -92,11 +92,17 @@ fn spoil(raw: &[u8], d: &mut Dice) -> Vec<u8> {
     lines.join(&b'\n')
 }
 
-/// Every answer with its place; "" is a scan.
-fn answers() -> Vec<(String, Vec<u8>)> {
+struct Answer {
+    /// "" is a scan.
+    id: String,
+    windows: bool,
+    raw: Vec<u8>,
+}
+
+fn answers() -> Vec<Answer> {
     let here = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/");
-    let of = |id: &str, f: &str| (id.to_string(), std::fs::read(format!("{here}{f}")).unwrap());
-    let mut all = vec![of("", "scan.txt")];
+    let of = |id: &str, f: &str| Answer { id: id.into(), windows: f.contains("win"), raw: std::fs::read(format!("{here}{f}")).unwrap() };
+    let mut all = vec![of("", "scan.txt"), of("", "distro/win2022-admin.txt"), of("", "distro/win2022-user.txt")];
     for f in
         ["alpine-ops", "alpine-root", "centos7-ops", "centos7-root", "kube-ops", "kube-root", "kube-work", "openrc-root", "share", "ubuntu1604-ops"]
     {
@@ -127,12 +133,41 @@ fn answers() -> Vec<(String, Vec<u8>)> {
     ] {
         all.push(of(id, &format!("look/{f}.txt")));
     }
+    for (id, f) in [
+        ("svc:W3SVC", "iis"),
+        ("svc:KeToanSvc", "failed"),
+        ("svc:sshd", "sshd"),
+        ("svc:sshd", "user"),
+        ("port:tcp:public:80", "port80"),
+        ("port:tcp:public:3389", "port3389"),
+        ("pid:3556", "pid"),
+        ("os", "os"),
+        ("mem", "mem"),
+        ("cpu", "cpu"),
+        ("disk:disk0", "disk"),
+        ("mnt:C:", "mnt"),
+        ("net", "net"),
+        ("nic:Ethernet 3", "nic"),
+        ("evt:System", "evt"),
+        ("dir:C:/inetpub/wwwroot", "dir"),
+        ("dir:/", "drives"),
+        ("file:C:/Windows/System32/drivers/etc/hosts", "file"),
+        ("grep:C:/lab/some\nerror", "grep"),
+        ("size:C:/Windows/Logs", "size"),
+        ("tree:C:/ProgramData/ssh", "tree"),
+    ] {
+        all.push(of(id, &format!("win/{f}.txt")));
+    }
+    for topic in ["os", "kernel", "users", "ssh", "net", "hw", "cron", "pkgs", "fw", "units"] {
+        all.push(of(&format!("cmp:{topic}"), &format!("win/cmp-{topic}.txt")));
+    }
     if let Some(more) = std::env::var_os("ANSWERS") {
         // Files are named after the place, with "+" for "/"; what stands before the first "=" is left out.
         for f in std::fs::read_dir(more).unwrap() {
             let f = f.unwrap();
             let name = f.file_name().into_string().unwrap().replace('+', "/");
-            all.push((name.split_once('=').unwrap().1.into(), std::fs::read(f.path()).unwrap()));
+            let id: String = name.split_once('=').unwrap().1.into();
+            all.push(Answer { windows: id.contains(":C:"), id, raw: std::fs::read(f.path()).unwrap() });
         }
     }
     all
@@ -148,7 +183,7 @@ fn no_answer_takes_the_app_down() {
                 let all = &all;
                 s.spawn(move || {
                     let mut bad = vec![];
-                    for (n, (id, raw)) in all.iter().enumerate().filter(|x| x.0 % 4 == part) {
+                    for (n, Answer { id, windows, raw }) in all.iter().enumerate().filter(|x| x.0 % 4 == part) {
                         let mut d = Dice(0x9e37_79b9_7f4a_7c15 ^ (n as u64 + 1));
                         let sound = parse(&String::from_utf8_lossy(raw), 0);
                         for round in 0..rounds {
@@ -160,7 +195,7 @@ fn no_answer_takes_the_app_down() {
                                     let s = serde_json::from_str(&serde_json::to_string(&s).unwrap()).expect("a scan that can be opened again");
                                     serde_json::to_string(&(diff(&sound, &s), diff(&s, &sound))).unwrap();
                                 } else {
-                                    let d = serde_json::to_string(&read(&Ask::new(id), "xyz", &x, 5)).unwrap();
+                                    let d = serde_json::to_string(&read(&Ask { windows: *windows, ..Ask::new(id) }, "xyz", &x, 5)).unwrap();
                                     assert!(!d.contains("\"weight\":null"), "{id}: a weight that is no number");
                                 }
                             }));

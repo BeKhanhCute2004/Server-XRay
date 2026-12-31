@@ -1,0 +1,263 @@
+
+@@xyz who
+0
+1798735072 +0000
+2708
+WEB01
+
+@@xyz end who 0
+
+@@xyz os
+name=Windows Server 2022 Datacenter
+release=21H2
+type=Server
+build=10.0.20348.6019
+installed=1797216413
+zone=(UTC) Coordinated Universal Time
+language=en-US
+boot=1798732916
+bits=64-bit
+domain=CTY
+role=2
+maker=Microsoft Corporation
+model=Virtual Machine
+serial=0000-0001-0002-0003
+
+@@xyz end os 0
+
+@@xyz waits
+update
+file	C:\Windows\Temp\a.tmp
+
+@@xyz end waits 0
+
+@@xyz time
+Leap Indicator: 0(no warning)
+Stratum: 4 (secondary reference - syncd by (S)NTP)
+Precision: -23 (119.209ns per tick)
+Root Delay: 0.0001238s
+Root Dispersion: 0.0100002s
+ReferenceId: 0x564D5450 (source IP:  86.77.84.80)
+Last Successful Sync Time: 12/31/2026 4:37:42 PM
+Source: VM IC Time Synchronization Provider
+Poll Interval: 6 (64s)
+
+@@xyz end time 0
+
+@@xyz updates
+1797196465	1797217220
+
+@@xyz end updates 0
+
+@@xyz fixes
+1797206400	KB5137284	Update	NT AUTHORITY\SYSTEM
+1792886400	KB5127687	Update	
+1797120000	KB5011048	Update	WEB01\installer
+1797206400	KB5143584	Security Update	NT AUTHORITY\SYSTEM
+1797206400	KB5134643	Security Update	NT AUTHORITY\SYSTEM
+
+@@xyz end fixes 0
+
+@@xyz programs
+	7-Zip 26.06 (x64)	26.06	Igor Pavlov	5761
+20261213	Git	2.56.1.2	The Git Development Community	390337
+20261213	ImageMagick 7.1.2-25 Q16-HDRI (64-bit) (2026-06-04)	7.1.2.25	ImageMagick Studio LLC	62167
+12/13/2026	Microsoft Azure Compute Emulator - v2.9.7	2.9.8999.43	Microsoft Corporation	
+	Microsoft Visual Studio 2010 Tools for Office Runtime (x64)	10.0.60910	Microsoft Corporation	
+	Miniconda3 py314_26.10.0-0 (Python 3.14.10 64-bit)	py314_26.10.0-0	Anaconda, Inc.	
+	Mozilla Firefox (x64 en-US)	162.0	Mozilla	370511
+	Mozilla Maintenance Service	162.0	Mozilla	378
+20261213	OpenSSL 3.6.5 (64-bit)	3.6.5	OpenSSL Win64 Installer Team	856892
+20261214	PostgreSQL 14 	14.25-2	PostgreSQL Global Development Group	1110567
+20261214	R for Windows 4.6.2	4.6.2	R Core Team	193540
+20261214	Rtools 4.5 (6768-6492)	4.5.6768	The R Foundation	3218135
+	Microsoft Azure Service Fabric	11.7.157.1	Microsoft Corporation	638135
+	Unity Hub 3.22.6	3.22.6	Unity Technologies Inc.	607824
+20261214	AWS Command Line Interface v2	2.43.7.0	Amazon Web Services	214248
+20261213	Microsoft ODBC Driver 17 for SQL Server	17.10.6.1	Microsoft Corporation	7448
+20261213	IIS 10.0 Express	10.0.10007	Microsoft Corporation	55540
+20261214	MongoDB 7.0.50 2008R2Plus SSL (64 bit)	7.0.50	MongoDB Inc.	1789005
+20261213	Microsoft Azure CLI (64-bit)	2.94.1	Microsoft Corporation	306080
+20261214	MySQL Server 8.4	8.4.13	Oracle Corporation	590342
+
+@@xyz end programs 0
+
+@@xyz users
+DefaultAccount	S-1-5-21-1111111111-222222222-333333333-503	0				0	A user account managed by the system.
+Guest	S-1-5-21-1111111111-222222222-333333333-501	0				0	Built-in account for guest access to the computer/domain
+installer	S-1-5-21-1111111111-222222222-333333333-1000	1	1797211167	1797196609	1800825409	1	
+quantri	S-1-5-21-1111111111-222222222-333333333-1004	1	1798735072	1798733185	1802361985	0	
+an	S-1-5-21-1111111111-222222222-333333333-500	1	1798733190	1798732976	1802361776	1	Built-in account for administering the computer/domain
+thuong	S-1-5-21-1111111111-222222222-333333333-1003	1	1798734945	1798733185	1802361985	0	
+WDAGUtilityAccount	S-1-5-21-1111111111-222222222-333333333-504	0		1792923781	1796552581	1	A user account managed and used by the system for Windows Defender Application Guard scenarios.
+
+@@xyz end users 0
+
+@@xyz groups
+S-1-5-32-544	Administrators	installer
+S-1-5-32-544	Administrators	quantri
+S-1-5-32-544	Administrators	an
+
+@@xyz end groups 0
+
+@@xyz now
+ USERNAME              SESSIONNAME        ID  STATE   IDLE TIME  LOGON TIME
+ an           console             2  Active      none   12/31/2026 4:02 PM
+
+@@xyz end now 0
+
+@@xyz ssh
+1798735071	6084	Accepted publickey for quantri from 127.0.0.1 port 52081 ssh2: ED25519 SHA256:AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdefg
+1798735021	364	Accepted publickey for quantri from 127.0.0.1 port 52059 ssh2: ED25519 SHA256:AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdefg
+1798735021	2840	Disconnected from 127.0.0.1 port 52058
+1798735020	7196	Accepted publickey for quantri from 127.0.0.1 port 52058 ssh2: ED25519 SHA256:AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdefg
+1798735020	4980	Disconnected from 127.0.0.1 port 52057
+1798735019	1764	Accepted publickey for quantri from 127.0.0.1 port 52057 ssh2: ED25519 SHA256:AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdefg
+1798735019	732	Disconnected from 127.0.0.1 port 52056
+1798735018	4084	Accepted publickey for quantri from 127.0.0.1 port 52056 ssh2: ED25519 SHA256:AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdefg
+1798735018	2184	Disconnected from 127.0.0.1 port 52050
+1798735017	7644	Accepted publickey for quantri from 127.0.0.1 port 52050 ssh2: ED25519 SHA256:AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdefg
+1798735017	2876	Disconnected from 127.0.0.1 port 52049
+1798735016	6512	Accepted publickey for quantri from 127.0.0.1 port 52049 ssh2: ED25519 SHA256:AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdefg
+1798735016	1212	Disconnected from 127.0.0.1 port 52048
+1798735016	6668	Accepted publickey for quantri from 127.0.0.1 port 52048 ssh2: ED25519 SHA256:AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdefg
+
+@@xyz end ssh 0
+
+@@xyz came
+1798732979	2	WEB01\an	127.0.0.1
+
+@@xyz end came 0
+
+@@xyz failed
+41	203.0.113.9	administrator	3
+2	-	an	2
+
+@@xyz end failed 0
+
+@@xyz boots
+1798476555	41	0|0|0
+1798732916	12	10|0|20348|6016|0|0|12/31/2026 16:01:55
+1797217759	1074	C:\Windows\system32\svchost.exe (WEB01)|WEB01|Other (Planned)|0x80000000|shutdown|Calling CleanShutdown by wvchelper Reason for shutdown: Stop call|NT AUTHORITY\SYSTEM
+1797217737	12	10|0|20348|6016|0|0|12/14/2026 03:08:57
+1797217728	1074	wininit.exe (WEB01)|WEB01|No title for this reason could be found|0x800000ff|restart|packer restart|WEB01\an
+1797216285	12	10|0|20348|6016|0|0|12/14/2026 02:44:45
+1797214421	1074	C:\Windows\system32\svchost.exe (WEB01)|WEB01|Other (Planned)|0x80000000|shutdown|Calling CleanShutdown by wvchelper Reason for shutdown: Stop call|NT AUTHORITY\SYSTEM
+
+@@xyz end boots 0
+
+@@xyz files
+1798733024	C:\Windows\System32\drivers\etc\hosts
+1797211452	C:\Windows\System32\inetsrv\config\administration.config
+1797211452	C:\Windows\System32\inetsrv\config\applicationHost.config
+1797197937	C:\Windows\System32\inetsrv\config\redirection.config
+1798733185	C:\ProgramData\ssh\administrators_authorized_keys
+1798733189	C:\ProgramData\ssh\sshd_config
+1798733187	C:\ProgramData\ssh\ssh_host_ecdsa_key
+1798733187	C:\ProgramData\ssh\ssh_host_ecdsa_key.pub
+
+@@xyz end files 0
+
+@@xyz news
+1798733002	4	Service Control Manager	7045	A service was installed in the system. Service Name:  WPD File System driver Service File Name:  \SystemRoot\system32\DRIVERS\WUDFRd.sys Service Type:  kernel mode driver Service Start Type:  demand start Service Account:  
+1798732976	4	Service Control Manager	7045	A service was installed in the system. Service Name:  KslD Service File Name:  system32\drivers\wd\KslD.sys Service Type:  kernel mode driver Service Start Type:  demand start Service Account:  
+1798732938	4	Service Control Manager	7045	A service was installed in the system. Service Name:  Microsoft Azure Network Adapter Service File Name:  \SystemRoot\System32\drivers\mana.sys Service Type:  kernel mode driver Service Start Type:  demand start Service Account:  
+1798732938	4	Service Control Manager	7045	A service was installed in the system. Service Name:  Microsoft Azure Network Adapter Virtual Bus Service File Name:  \SystemRoot\System32\drivers\mana_bus.sys Service Type:  kernel mode driver Service Start Type:  demand start Service Account:  
+
+@@xyz end news 0
+
+@@xyz people
+1798733185	0	Microsoft-Windows-Security-Auditing	4732	A member was added to a security-enabled local group. Subject: Security ID: S-1-5-21-1111111111-222222222-333333333-500 Account Name: an Account Domain: WEB01 Logon ID: 0xE0B51 Member: Security ID: S-1-5-21-1111111111-222222222-333333333-1004 Account Name: - Group: Security ID: S-1-5-32-544 Group Name: Administrators Group Domain: Builtin Additional Information: Privileges: -
+1798733185	0	Microsoft-Windows-Security-Auditing	4732	A member was added to a security-enabled local group. Subject: Security ID: S-1-5-21-1111111111-222222222-333333333-500 Account Name: an Account Domain: WEB01 Logon ID: 0xE0B51 Member: Security ID: S-1-5-21-1111111111-222222222-333333333-1004 Account Name: - Group: Security ID: S-1-5-32-545 Group Name: Users Group Domain: Builtin Additional Information: Privileges: -
+1798733185	0	Microsoft-Windows-Security-Auditing	4732	A member was added to a security-enabled local group. Subject: Security ID: S-1-5-21-1111111111-222222222-333333333-500 Account Name: an Account Domain: WEB01 Logon ID: 0xE0B51 Member: Security ID: S-1-5-21-1111111111-222222222-333333333-1003 Account Name: - Group: Security ID: S-1-5-32-545 Group Name: Users Group Domain: Builtin Additional Information: Privileges: -
+1798733185	0	Microsoft-Windows-Security-Auditing	4724	An attempt was made to reset an account's password. Subject: Security ID: S-1-5-21-1111111111-222222222-333333333-500 Account Name: an Account Domain: WEB01 Logon ID: 0xE0B51 Target Account: Security ID: S-1-5-21-1111111111-222222222-333333333-1004 Account Name: quantri Account Domain: WEB01
+1798733185	0	Microsoft-Windows-Security-Auditing	4720	A user account was created. Subject: Security ID: S-1-5-21-1111111111-222222222-333333333-500 Account Name: an Account Domain: WEB01 Logon ID: 0xE0B51 New Account: Security ID: S-1-5-21-1111111111-222222222-333333333-1004 Account Name: quantri Account Domain: WEB01 Attributes: SAM Account Name: quantri Display Name: <value not set> User Principal Name: - Home Directory: <value not set> Home Drive: <value not set> Script Path: <value not set> Profile Path: <value not set> User Workstations: <value not set> Password Last Set: <never> Account Expires: <never> Primary Group ID: 513 Allowed To Delegate To: - Old UAC Value: 0x0 New UAC Value: 0x15 User Account Control: Account Disabled 'Password Not Required' - Enabled 'Normal Account' - Enabled User Parameters: <value not set> SID History: - Logon Hours: All Additional Information: Privileges -
+
+@@xyz end people 0
+
+@@xyz units
+KeToanSvc	Stopped	Auto	0	0	0	1067	0			Phần mềm kế toán
+RemoteRegistry	Stopped	Auto	0	1	0	0	0			Remote Registry
+SaoLuuSvc	Stopped	Auto	0	0	0	0	0			Sao lưu đêm
+
+@@xyz end units 0
+
+@@xyz tasks
+\SaoLuuDem	3	1	1798703355	1	1798789755	0	CTY\saoluu	1	2,2026-01-05T03:00:00,,,1,True	D:\SaoLuu\chay.bat --password=SieuBiMat123
+\DongBo	4	1	1798733026	267009	-2209161600	0	an	1		D:\DongBo\dongbo
+\MicrosoftEdgeUpdateBrowserReplacementTask	1	0	1797211472	-2147024894	-2209161600	0	SYSTEM	1	8,,,,,True	C:\Program Files (x86)\Microsoft\EdgeUpdate\MicrosoftEdgeUpdate.exe /browserreplacement
+\MicrosoftEdgeUpdateTaskMachineCore{A3B34DD5-9F88-45FC-9734-C176359F9F86}	1	0	1797199488	0	1798753681	17	SYSTEM	1	9,,,,,True;2,2026-12-13T21:48:01,,,1,True	C:\Program Files (x86)\Microsoft\EdgeUpdate\MicrosoftEdgeUpdate.exe /c
+\MicrosoftEdgeUpdateTaskMachineUA{3BE371FA-FF82-436E-9664-F090141A7169}	1	0	1797211082	-2147024894	1798737481	423	SYSTEM	1	2,2026-12-13T21:18:01,PT1H,,1,True	C:\Program Files (x86)\Microsoft\EdgeUpdate\MicrosoftEdgeUpdate.exe /ua /installsource scheduler
+\primer	3	1	1798732933	0	-2209161600	0	SYSTEM	1	8,,,,,True	D:\Moi\primer.exe
+\Mozilla\Firefox Default Browser Agent 308046B0AF4A39CB	3	1	1798733419	0	1798761911	0	an	0	2,2026-12-14T00:05:11+00:00,,,1,True	C:\Program Files\Mozilla Firefox\default-browser-agent.exe do-task "308046B0AF4A39CB"
+\Microsoft\VisualStudio\VSIX Auto Update	1	0	943920000	267011	1798771108	0	SYSTEM	0	2,2026-12-14T02:38:28+00:00,,,1,True	C:\Program Files (x86)\Microsoft Visual Studio\Installer\resources\app\ServiceHub\Services\Microsoft.VisualStudio.Setup.Service\VSIXAutoUpdate.exe
+\Microsoft\VisualStudio\Updates\UpdateConfiguration_S-1-5-21-1111111111-222222222-333333333-1000	1	0	943920000	267011	-2209161600	0	installer	0	9,,,,,True	C:\Program Files (x86)\Microsoft Visual Studio\Installer\resources\app\ServiceHub\Services\Microsoft.VisualStudio.Setup.Service\VSIXConfigurationUpdater.exe
+\Microsoft\VisualStudio\Updates\UpdateConfiguration_S-1-5-21-1111111111-222222222-333333333-500	1	0	943920000	267011	-2209161600	0	an	0	9,,,,,True	C:\Program Files (x86)\Microsoft Visual Studio\Installer\resources\app\ServiceHub\Services\Microsoft.VisualStudio.Setup.Service\VSIXConfigurationUpdater.exe
+
+@@xyz end tasks 0
+
+@@xyz start
+SecurityHealth	C:\Windows\system32\SecurityHealthSystray.exe	HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Run
+AzureArcSetup	C:\Windows\AzureArcSetup\Systray\AzureArcSysTray.exe	HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Run
+Service Fabric Local Cluster Manager.lnk	C:\ProgramData\Microsoft\Windows\Start Menu\Programs\StartUp\Service Fabric Local Cluster Manager.lnk	Startup
+
+@@xyz end start 0
+
+@@xyz roles
+AzureArcSetup
+BitLocker
+Containers
+EnhancedStorage
+FileAndStorage-Services
+Hyper-V
+Hyper-V-PowerShell
+Microsoft-Windows-Subsystem-Linux
+MSMQ
+MSMQ-Server
+MSMQ-Services
+NET-Framework-45-ASPNET
+NET-Framework-45-Core
+NET-Framework-45-Features
+NET-Framework-Core
+NET-Framework-Features
+NET-HTTP-Activation
+NET-Non-HTTP-Activ
+NET-WCF-HTTP-Activation45
+NET-WCF-MSMQ-Activation45
+
+@@xyz end roles 0
+
+@@xyz certs
+1954886400	CN=localhost	CN=localhost	1	FA90FE053DF16B3002BAE5DE46B694B3FF88CC6D	IIS Express Development Certificate	localhost
+1797302609	CN=WEB01.cloudapp.net	CN=WEB01.cloudapp.net	1	E1A78724D612471C0C9B148C232AB13F2775C479		WEB01.cloudapp.net
+1797282572	CN=WEB01.cloudapp.net	CN=WEB01.cloudapp.net	1	BF46C516956980FF6713428114D8A2709C597812		WEB01.cloudapp.net
+1830268883	DC=Windows Azure CRP Certificate Generator	DC=Windows Azure CRP Certificate Generator	1	62EA3A9E8D1C6DD3A7C7D7D4F5CF3BF9EE6D4C99	TenantEncryptionCert	
+1799340000	DC=Windows Azure CRP Certificate Generator	DC=Windows Azure CRP Certificate Generator	1	44CE12FEBEBFA77841A907AAB089F8B79E499A67	TenantEncryptionCert	
+
+@@xyz end certs 0
+
+@@xyz guard
+1	0	1798704961	Normal
+
+@@xyz end guard 0
+
+@@xyz logSystem
+1798733058	2	Service Control Manager	7000	The Microsoft Edge Update Service (edgeupdate) service failed to start due to the following error:  The system cannot find the file specified.
+1798732917	2	volmgr	46	Crash dump initialization failed!
+
+@@xyz end logSystem 0
+
+@@xyz logApplication
+
+
+@@xyz end logApplication 0
+
+@@xyz bound
+0.0.0.0:443	44CE12FEBEBFA77841A907AAB089F8B79E499A67
+
+@@xyz end bound 0
+
+@@xyz done
+
+
+@@xyz end done 0

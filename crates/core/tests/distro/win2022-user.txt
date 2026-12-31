@@ -1,0 +1,296 @@
+
+@@XRAY host
+system=Windows
+hostname=WEB01
+domain=
+kernel=10.0.20348.6019
+name=Windows Server 2022 Datacenter
+release=21H2
+type=Server
+cores=4
+uptime=2496
+admin=0
+pid=840
+visitor=127.0.0.1
+now=1798728088 +0000
+mem=16771836 14013336
+
+
+@@END host 0
+
+@@XRAY addr
+Ethernet 3	Microsoft Hyper-V Network Adapter #3	Up	50000000000	fe80::1739:7217:1766:20 192.168.1.20
+vEthernet (nat)	Hyper-V Virtual Ethernet Adapter	Up	10000000000	fe80::5600:eff1:aeab:f4 172.18.112.1
+
+
+@@END addr 0
+
+@@XRAY svc
+Windows chỉ cho tài khoản trong nhóm Administrators xem service nào đang chạy
+
+
+@@END svc 13
+
+@@XRAY proc
+1504		2	1	204	12820	3164			AzureArcSysTray.exe		
+1976		0	3	98	4304	4412			cmd.exe		
+1780		2	2	114	10940	6372			conhost.exe		
+5216		0	2	86	10232	6236			conhost.exe		
+5516		0	5	95	10396	6280			conhost.exe		
+5888		0	4	141	12952	6580			conhost.exe		
+6320		2	4	183	10708	7012			conhost.exe		
+6460		0	6	140	13140	6644			conhost.exe		
+636		0	12	576	5736	2348			csrss.exe		
+6736		2	11	297	7112	2320			csrss.exe		
+2840		2	9	379	15584	3352			ctfmon.exe		
+6324		0	1	95	5556	1168			DefenderAiPlatformHost.exe		
+7972		2	1	64	4508	1064			DefenderSessionHelper.exe		
+4860		0	5	209	12156	3480			dllhost.exe		
+3612		0	13	253	45660	62240			dockerd.exe		
+6880		2	21	744	55764	24948			dwm.exe		
+6620		2	27	1632	101484	28708			explorer.exe		
+96		0	5	39	3688	1424			fontdrvhost.exe		
+6832		2	5	39	5064	1852			fontdrvhost.exe		
+1176		2	15	349	16712	53320			hosted-compute-agent.exe		
+0		0	8	0	8	60			Idle		
+872		0	1	57	3328	996			LsaIso.exe		
+880		0	11	1314	25396	9500			lsass.exe		
+5552		0	13	548	26244	11708			MpDefenderCoreService.exe		
+3696		0	31	393	15204	5984			mqsvc.exe		
+4060		0	9	243	11368	2952			msdtc.exe		
+4744		0	9	635	170148	252628			MsMpEng.exe		
+2428		0	4	360	29020	6860			OpenWith.exe		
+3744		0	2	115	6780	1452			pg_ctl.exe		
+2012		0	2	359	9620	2388			postgres.exe		
+2016		0	3	357	8096	2072			postgres.exe		
+2292		0	2	360	9852	2440			postgres.exe		
+3412		0	2	360	9200	2964			postgres.exe		
+3588		0	2	360	12588	2360			postgres.exe		
+4464		0	3	415	20360	2604			postgres.exe		
+4616		0	2	359	8376	2088			postgres.exe		
+4908		0	2	360	9044	2956			postgres.exe		
+840		0	23	647	100776	86408			powershell.exe		
+6284		2	13	329	23756	62072			dongbo.exe		
+6188		2	13	485	52680	61072			pwsh.exe		
+6676		2	23	510	95528	39508			pwsh.exe		
+124		0	4	0	23460	936			Registry		
+6196		2	13	437	27788	23132			KeToan.Nghe.exe		
+2904		2	17	518	22400	39052			KeToan.Xuly.exe		
+3168		2	2	240	18660	2828			RuntimeBroker.exe		
+5812		2	1	260	14688	2364			RuntimeBroker.exe		
+7440		2	2	305	24112	4180			RuntimeBroker.exe		
+7776		2	2	359	58792	36388			RuntimeBroker.exe		
+7720		2	18	693	66624	34484			SearchApp.exe		
+72		0	0	0	79588	168			Secure System		
+7416		2	4	306	32184	24644			ServiceFabricLocalClusterManager.exe		
+852		0	7	618	10108	5452			services.exe		
+2132		2	15	612	48144	10404			ShellExperienceHost.exe		
+1572		2	10	538	28316	5296			sihost.exe		
+492		0	2	57	1320	1148			smss.exe		
+3448		0	7	304	28352	28880			SMSvcHost.exe		
+4384		0	5	259	17844	24388			SMSvcHost.exe		
+3144		0	7	454	16956	5584			spoolsv.exe		
+3416		0	2	148	8348	1872			sqlwriter.exe		
+2852		2	4	160	9540	2932			ssh.exe		
+4220		0	2	126	7772	1952			sshd.exe		
+7088		0	4	140	8588	2524			sshd.exe		
+8144		0	4	135	8460	2596			sshd.exe		
+7352		2	7	607	62932	16484			StartMenuExperienceHost.exe		
+700		0	9	966	12752	5996			svchost.exe		
+828		0	6	413	10964	2964			svchost.exe		
+848		0	5	302	9696	2512			svchost.exe		
+996		0	12	1015	23848	7280			svchost.exe		
+1028		0	7	240	12740	2840			svchost.exe		
+1216		0	30	538	13392	4748			svchost.exe		
+1228		0	2	109	5520	1264			svchost.exe		
+1316		0	2	212	10324	2216			svchost.exe		
+1352		0	4	119	5540	1396			svchost.exe		
+1360		2	3	447	36080	7040			svchost.exe		
+1400		0	5	146	7964	1916			svchost.exe		
+1408		0	4	131	6296	1580			svchost.exe		
+1416		0	4	114	6032	1460			svchost.exe		
+1480		0	4	118	6112	1496			svchost.exe		
+1576		0	9	696	38196	32428			svchost.exe		
+1672		0	20	492	24360	13624			svchost.exe		
+1708		0	5	136	7776	3580			svchost.exe		
+1732		0	6	243	8148	2332			svchost.exe		
+1760		0	5	219	10916	2652			svchost.exe		
+1768		0	8	267	14760	8336			svchost.exe		
+1872		0	4	381	12808	4240			svchost.exe		
+1896		0	11	276	8980	3108			svchost.exe		
+1924		0	9	404	16192	5504			svchost.exe		
+1956		0	3	147	6232	1468			svchost.exe		
+2116		0	2	138	6768	1448			svchost.exe		
+2128		0	4	174	7980	1648			svchost.exe		
+2284		0	5	182	6972	1600			svchost.exe		
+2316		0	5	318	13720	3816			svchost.exe		
+2324		0	2	176	12780	1884			svchost.exe		
+2380		0	5	189	8588	2020			svchost.exe		
+2472		0	3	170	5952	1352			svchost.exe		
+2480		0	5	254	19876	3576			svchost.exe		
+2488		0	7	192	8368	2228			svchost.exe		
+2508		0	6	219	8872	2168			svchost.exe		
+2520		0	2	169	7536	1788			svchost.exe		
+2680		0	2	163	8360	1824			svchost.exe		
+2740		0	5	205	9412	2400			svchost.exe		
+2832		0	2	134	7344	1540			svchost.exe		
+2868		0	3	304	9348	2052			svchost.exe		
+2908		0	4	218	13972	2344			svchost.exe		
+2920		2	3	196	15724	2456			svchost.exe		
+2936		0	6	166	7528	1848			svchost.exe		
+2964		0	13	419	19308	9272			svchost.exe		
+3212		0	8	172	11424	4076			svchost.exe		
+3220		0	7	282	15220	3944			svchost.exe		
+3244		0	2	169	11364	2188			svchost.exe		
+3252		0	5	376	11276	2776			svchost.exe		
+3296		0	15	261	12628	4448			svchost.exe		
+3304		0	4	161	17920	9712			svchost.exe		
+3368		0	5	230	8376	1868			svchost.exe		
+3396		0	3	106	5480	1272			svchost.exe		
+3404		0	3	143	5804	1340			svchost.exe		
+3488		0	6	299	16872	4016			svchost.exe		
+3540		0	2	138	11796	1576			svchost.exe		
+3652		0	2	125	7328	1472			svchost.exe		
+3840		0	7	212	9520	2388			svchost.exe		
+5108		0	4	193	11624	2928			svchost.exe		
+5312		0	3	128	7484	1588			svchost.exe		
+5624		0	5	259	16764	4532			svchost.exe		
+5668		0	2	125	6448	1492			svchost.exe		
+5788		0	2	148	7212	1544			svchost.exe		
+6444		0	3	221	15820	3020			svchost.exe		
+6616		0	25	298	20480	14116			svchost.exe		
+8016		0	3	212	12140	2292			svchost.exe		
+4		0	172	2552	144	40			System		
+5244		2	4	218	14324	3756			taskhostw.exe		
+5652		0	10	491	30320	10784			taskhostw.exe		
+6544		2	2	185	17076	2432			taskhostw.exe		
+7320		2	10	549	43620	10132			TextInputHost.exe		
+4444		0	14	229	12696	2820			vds.exe		
+4668		0	2	160	8472	2060			vmcompute.exe		
+1812		0	12	584	27504	42684			vmms.exe		
+4344		0	26	493	44620	78944			w3wp.exe		
+3424		0	43	1038	82104	62244			WaAppAgent.exe		
+6092		0	2	75	4248	1124			WaSecAgentProv.exe		
+3500		0	19	606	65656	45192			WindowsAzureGuestAgent.exe		
+740		0	1	161	7064	1452			wininit.exe		
+6784		2	3	257	10272	2412			winlogon.exe		
+3068		0	13	295	17648	6692			WmiPrvSE.exe		
+5772		0	11	272	15200	8576			WmiPrvSE.exe		
+6344		0	13	364	51716	41416			WmiPrvSE.exe		
+
+@@END proc 0
+
+@@XRAY conn
+2	0.0.0.0	22	0.0.0.0	0	4220
+2	0.0.0.0	80	0.0.0.0	0	4
+2	0.0.0.0	135	0.0.0.0	0	700
+2	0.0.0.0	445	0.0.0.0	0	4
+2	0.0.0.0	1801	0.0.0.0	0	3696
+2	0.0.0.0	2103	0.0.0.0	0	3696
+2	0.0.0.0	2105	0.0.0.0	0	3696
+2	0.0.0.0	2107	0.0.0.0	0	3696
+2	0.0.0.0	2179	0.0.0.0	0	1812
+2	0.0.0.0	3389	0.0.0.0	0	1216
+2	0.0.0.0	5432	0.0.0.0	0	4464
+2	0.0.0.0	5985	0.0.0.0	0	4
+2	0.0.0.0	5986	0.0.0.0	0	4
+2	0.0.0.0	47001	0.0.0.0	0	4
+2	0.0.0.0	49664	0.0.0.0	0	880
+2	0.0.0.0	49665	0.0.0.0	0	740
+2	0.0.0.0	49666	0.0.0.0	0	1576
+2	0.0.0.0	49667	0.0.0.0	0	1924
+2	0.0.0.0	49668	0.0.0.0	0	2508
+2	0.0.0.0	54339	0.0.0.0	0	3696
+2	0.0.0.0	59633	0.0.0.0	0	852
+2	0.0.0.0	62328	0.0.0.0	0	3144
+2	192.168.1.20	139	0.0.0.0	0	4
+5	192.168.1.20	59632	192.168.1.2	32526	3500
+5	192.168.1.20	59839	192.168.1.2	80	3500
+5	192.168.1.20	59855	192.168.1.2	32526	3424
+5	192.168.1.20	60523	203.0.113.41	443	6196
+5	192.168.1.20	60525	203.0.113.41	443	6196
+5	192.168.1.20	60526	203.0.113.21	443	2904
+5	192.168.1.20	60529	203.0.113.41	443	2904
+5	192.168.1.20	61210	203.0.113.40	443	6284
+5	192.168.1.20	61252	192.168.1.2	80	3424
+5	192.168.1.20	61277	203.0.113.40	443	1176
+5	127.0.0.1	22	127.0.0.1	61312	4220
+5	127.0.0.1	61312	127.0.0.1	22	2852
+2	172.18.112.1	53	0.0.0.0	0	3612
+2	172.18.112.1	139	0.0.0.0	0	4
+2	::	22	::	0	4220
+2	::	80	::	0	4
+2	::	135	::	0	700
+2	::	445	::	0	4
+2	::	1801	::	0	3696
+2	::	2103	::	0	3696
+2	::	2105	::	0	3696
+2	::	2107	::	0	3696
+2	::	2179	::	0	1812
+2	::	3389	::	0	1216
+2	::	5432	::	0	4464
+2	::	5985	::	0	4
+2	::	5986	::	0	4
+2	::	47001	::	0	4
+2	::	49664	::	0	880
+2	::	49665	::	0	740
+2	::	49666	::	0	1576
+2	::	49667	::	0	1924
+2	::	49668	::	0	2508
+2	::	54339	::	0	3696
+2	::	59633	::	0	852
+2	::	62328	::	0	3144
+
+
+@@END conn 0
+
+@@XRAY udp
+Windows chỉ cho tài khoản trong nhóm Administrators hỏi WMI
+
+
+@@END udp 13
+
+@@XRAY http
+HTTPS://+:5986/WSMAN/	
+HTTP://+:5985/WSMAN/	
+HTTP://+:47001/WSMAN/	
+HTTP://*:80/	
+
+
+@@END http 0
+
+@@XRAY vol
+C:\	NTFS	274284392448	82754084864	0	0	Windows
+D:\	NTFS	161059172352	157865123840	0	0	Temporary Storage
+
+
+@@END vol 0
+
+@@XRAY drive
+Windows chỉ cho tài khoản trong nhóm Administrators hỏi WMI
+
+
+@@END drive 13
+
+@@XRAY log
+Attempted to perform an unauthorized operation.
+
+
+@@END log 13
+
+@@XRAY marks
+f	1798725703	918	NT AUTHORITY\SYSTEM	1793343509	C:\Windows\System32\drivers\etc\hosts
+f	1798727113	2304	BUILTIN\Administrators	1231845830	C:\ProgramData\ssh\sshd_config
+f	1798727110	108			C:\ProgramData\ssh\administrators_authorized_keys
+p	661	1310263442
+g	Administrators	installer,quantri,an
+g	Remote Desktop Users	
+g	Remote Management Users	
+
+
+@@END marks 0
+
+@@XRAY done
+
+
+@@END done 0

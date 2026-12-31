@@ -4,6 +4,7 @@
 use crate::health::looping;
 use crate::model::*;
 use crate::parse::MAX_CONNECTIONS;
+use crate::win::PROGRAMS;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -144,7 +145,10 @@ fn owners(s: &Snapshot, port: &str) -> String {
 }
 /// Root (or somebody who can do as much) read this scan.
 fn full(s: &Snapshot) -> bool {
-    s.marks.files.get("/etc/shadow").is_some_and(|f| f.sum.is_some())
+    windows(s) && s.groups.get("services") == Some(&GroupStatus::Ok) || s.marks.files.get("/etc/shadow").is_some_and(|f| f.sum.is_some())
+}
+fn windows(s: &Snapshot) -> bool {
+    s.host.system == "windows"
 }
 fn join(parts: &[&str]) -> String {
     parts.iter().filter(|p| !p.is_empty()).copied().collect::<Vec<_>>().join(", ")
@@ -555,22 +559,46 @@ fn marks(a: &Snapshot, b: &Snapshot, o: &mut Out) {
     if x.files.is_empty() || y.files.is_empty() {
         return;
     }
-    let before = o.list.len();
+    let (before, win) = (o.list.len(), windows(b));
     for (u, how) in &y.users {
         match x.users.get(u) {
-            None => o.add(Added, Group::Access, Warn, Some("os"), format!("User {u}"), "", format!("mới có, UID và shell: {how}")),
+            None => o.add(
+                Added,
+                Group::Access,
+                Warn,
+                Some("os"),
+                format!("User {u}"),
+                "",
+                format!("mới có, {}{how}", if win { "" } else { "UID và shell: " }),
+            ),
             Some(was) if was != how => o.add(Changed, Group::Access, Warn, Some("os"), format!("User {u}"), was, how),
             _ => {}
         }
     }
     for u in x.users.keys().filter(|u| !y.users.contains_key(*u)) {
-        o.add(Removed, Group::Access, Info, Some("os"), format!("User {u}"), "đăng nhập được", "đã bị xóa hoặc khóa shell");
+        o.add(
+            Removed,
+            Group::Access,
+            Info,
+            Some("os"),
+            format!("User {u}"),
+            if win { "" } else { "đăng nhập được" },
+            if win { "đã bị xóa" } else { "đã bị xóa hoặc khóa shell" },
+        );
     }
     let none = vec![];
     for g in x.groups.keys().chain(y.groups.keys()).collect::<BTreeSet<_>>() {
         let (p, q) = (x.groups.get(g).unwrap_or(&none), y.groups.get(g).unwrap_or(&none));
         for u in q.iter().filter(|u| !p.contains(u)) {
-            o.add(Added, Group::Access, Warn, Some("os"), format!("{u} vào nhóm {g}"), "", "có thêm quyền cao");
+            o.add(
+                Added,
+                Group::Access,
+                Warn,
+                Some("os"),
+                format!("{u} vào nhóm {g}"),
+                "",
+                if win { "có thêm quyền của nhóm" } else { "có thêm quyền cao" },
+            );
         }
         for u in p.iter().filter(|u| !q.contains(u)) {
             o.add(Removed, Group::Access, Info, Some("os"), format!("{u} ra khỏi nhóm {g}"), "", "mất quyền của nhóm");
@@ -580,22 +608,27 @@ fn marks(a: &Snapshot, b: &Snapshot, o: &mut Out) {
     let same_rights = full(a) == full(b);
     // Only root can look inside these folders, so with other rights they seem to come and go.
     let closed = |p: &str| {
-        p.contains("/.ssh/") || ["/etc/sudoers.d/", "/var/spool/cron", "/root/", "/etc/ssh/sshd_config.d/"].iter().any(|d| p.starts_with(d))
+        p.contains("/.ssh/")
+            || p.contains("/administrators_authorized_keys")
+            || p.contains("/inetsrv/")
+            || ["/etc/sudoers.d/", "/var/spool/cron", "/root/", "/etc/ssh/sshd_config.d/"].iter().any(|d| p.starts_with(d))
     };
     for p in x.files.keys().chain(y.files.keys()).collect::<BTreeSet<_>>() {
         if people && (p == "/etc/passwd" || p == "/etc/group") {
             continue; // said more clearly above
         }
-        let package = ["/var/lib/dpkg/", "/var/lib/rpm/", "/lib/apk/"].iter().any(|d| p.starts_with(d));
+        let package = p == PROGRAMS || ["/var/lib/dpkg/", "/var/lib/rpm/", "/lib/apk/"].iter().any(|d| p.starts_with(d));
         let (title, group, much) = if package {
-            ("Gói phần mềm".to_string(), Group::Package, Info)
+            (if win { "Chương trình đã cài" } else { "Gói phần mềm" }.to_string(), Group::Package, Info)
+        } else if p.ends_with("/ssh/administrators_authorized_keys") {
+            ("Khóa SSH vào được mọi tài khoản quản trị".into(), Group::Access, Warn)
         } else if let Some(home) = p.strip_suffix("/.ssh/authorized_keys") {
             (format!("Khóa SSH vào được user {}", home.rsplit('/').next().unwrap_or(home)), Group::Access, Warn)
         } else if p == "/etc/shadow" {
             ("Mật khẩu của user".into(), Group::Access, Info)
         } else if p == "/etc/ld.so.preload" {
             (p.clone(), Group::Access, Crit)
-        } else if p.starts_with("/etc/sudoers") || p.starts_with("/etc/ssh/") {
+        } else if p.starts_with("/etc/sudoers") || p.starts_with("/etc/ssh/") || p.ends_with("/ssh/sshd_config") {
             (p.clone(), Group::Access, Warn)
         } else if p.contains("cron") {
             (p.clone(), Group::Config, Warn)
@@ -633,7 +666,16 @@ fn marks(a: &Snapshot, b: &Snapshot, o: &mut Out) {
                 } else if (&f.mode, &f.owner) != (&g.mode, &g.owner) && !package {
                     let open = |m: &str| m.chars().last().and_then(|c| c.to_digit(8)).is_some_and(|c| c & 2 != 0);
                     let s = if open(&g.mode) && !open(&f.mode) { Crit } else { much.max(Info) };
-                    o.add(Changed, group, s, id, format!("Quyền của {p}"), format!("{} {}", f.mode, f.owner), format!("{} {}", g.mode, g.owner));
+                    let (kept, whose) = if win { ("", "Chủ") } else { (" ", "Quyền") };
+                    o.add(
+                        Changed,
+                        group,
+                        s,
+                        id,
+                        format!("{whose} của {p}"),
+                        format!("{}{kept}{}", f.mode, f.owner),
+                        format!("{}{kept}{}", g.mode, g.owner),
+                    );
                 }
             }
             _ => {}

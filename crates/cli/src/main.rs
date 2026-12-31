@@ -13,7 +13,7 @@ use xray_engine::sshconf::{Config, Spec};
 use xray_engine::store::{data_dir, Store};
 use xray_engine::{work, Engine};
 
-const USAGE: &str = "xray: soi một server Linux qua SSH
+const USAGE: &str = "xray: soi một server Linux hoặc Windows Server qua SSH
 
   xray open   [SERVER]                      mở giao diện, kết nối ngay nếu có SERVER
   xray scan   SERVER [-o FILE]              quét một lần, in ra JSON
@@ -21,12 +21,13 @@ const USAGE: &str = "xray: soi một server Linux qua SSH
   xray record SERVER -o FILE                ghi lại cả phiên để xem lúc không có mạng
   xray diff   SERVER                        quét rồi so với lần quét đã lưu gần nhất
   xray diff   FILE FILE|SERVER              so hai kết quả quét
-  xray script [CHỖ]                         in ra đúng đoạn script sẽ gửi lên server
+  xray script [windows] [CHỖ]               in ra đúng đoạn script sẽ gửi lên server
   xray parse  FILE                          phân tích kết quả thô đã lưu
 
 SERVER là [user@]host[:port], một tên trong ~/.ssh/config, hoặc nguyên lệnh \"ssh -p 2222 user@host\"
 CHỖ là một trong: os net cpu mem disk:sda nic:eth0 mnt:/data dir:/etc file:/etc/hosts
   size:/var big:/ grep:/etc:6379 pid:1 svc:nginx.service ctr:TÊN port:tcp:public:443 peer:10.0.0.5
+  trên Windows Server: dir:C:/inetpub file:C:/Windows/win.ini mnt:C: svc:W3SVC disk:disk0
   để so hai máy: cmp:os cmp:hw cmp:kernel cmp:pkgs cmp:units cmp:ctrs cmp:kube cmp:cron cmp:users cmp:ssh cmp:net cmp:fw tree:/etc
 
   -o FILE       ghi kết quả ra file thay vì in ra
@@ -97,13 +98,18 @@ async fn run() -> Result<()> {
     let mut free = free.into_iter();
     let mut need = || free.next().ok_or_else(|| anyhow!("thiếu tham số\n\n{USAGE}"));
     match cmd.as_str() {
-        "script" => match free.next() {
-            Some(id) => {
-                let s = xray_core::look::plan(&Ask { raw, ..Ask::new(&id) }, "NGẪU_NHIÊN").map_err(|e| anyhow!(e))?;
-                give(String::from_utf8_lossy(&s).into_owned())?
+        "script" => {
+            let first = free.next();
+            let windows = first.as_deref() == Some("windows");
+            match if windows { free.next() } else { first } {
+                Some(id) => {
+                    let s = xray_core::look::plan(&Ask { raw, windows, ..Ask::new(&id) }, "NGẪU_NHIÊN").map_err(|e| anyhow!(e))?;
+                    give(String::from_utf8_lossy(&s).into_owned())?
+                }
+                None if windows => give(xray_core::win::scan_script(40))?,
+                None => give(xray_core::SCAN_SCRIPT.clone())?,
             }
-            None => give(xray_core::SCAN_SCRIPT.clone())?,
-        },
+        }
         "parse" => give(serde_json::to_string_pretty(&work::parse(&std::fs::read_to_string(need()?)?)?)? + "\n")?,
         "open" => {
             if sudo || accept_new || raw {

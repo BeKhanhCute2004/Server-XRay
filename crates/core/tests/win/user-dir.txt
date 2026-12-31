@@ -1,0 +1,33 @@
+
+@@xyz who
+0
+1798735008 +0000
+2876
+WEB01
+
+@@xyz end who 0
+
+@@xyz self
+Cannot find path 'C:\lab\thử nghiệm' because it does not exist.
+
+@@xyz end self 127
+
+@@xyz acl
+C:\lab\thử nghiệm
+
+@@xyz end acl 1
+
+@@xyz fs
+C:\	NTFS	274284392448	79709057024	79709057024
+
+@@xyz end fs 0
+
+@@xyz list
+Could not find a part of the path 'C:\lab\thử nghiệm'.
+
+@@xyz end list 1
+
+@@xyz done
+
+
+@@xyz end done 0

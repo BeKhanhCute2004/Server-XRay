@@ -9,6 +9,7 @@ mod net;
 mod pod;
 mod rights;
 mod run;
+pub(crate) mod win;
 pub use cmp::TOPICS;
 pub(crate) use fs::base64;
 
@@ -127,6 +128,8 @@ pub struct Ask {
     pub at: Option<String>,
     /// Show values that look like secrets.
     pub raw: bool,
+    /// The server runs Windows, so it is asked in PowerShell.
+    pub windows: bool,
 }
 
 impl Ask {
@@ -289,6 +292,9 @@ fn body(kind: &str) -> Option<&'static str> {
 
 /// The exact bytes to send to `sh -s`, or why this request makes no sense.
 pub fn plan(ask: &Ask, nonce: &str) -> Result<Vec<u8>, String> {
+    if ask.windows {
+        return win::plan(ask, nonce);
+    }
     let (kind, arg) = ask.split();
     // Whatever the container of a pod is asked goes through the runtime of the node, and knows nothing of Docker.
     let script = body(if kind == "ctr" && arg.contains('/') { "pod" } else { kind }).filter(|_| kind != "pod");
@@ -351,12 +357,13 @@ pub fn plan(ask: &Ask, nonce: &str) -> Result<Vec<u8>, String> {
 
 /// Reads the answer to [`plan`]. Missing pieces only make their own part incomplete.
 pub fn read(ask: &Ask, nonce: &str, out: &[u8], took_ms: u64) -> Detail {
-    let s = Secs::new(&decode(out), nonce);
+    let s = Secs { win: ask.windows, ..Secs::new(&decode(out), nonce) };
     let (kind, arg) = ask.split();
     let now = s.now;
     let mut d = Detail { id: ask.id.clone(), kind: kind.into(), title: arg.into(), taken_at: now, took_ms, found: true, ..Default::default() };
     let path = if kind == "grep" { needle(arg).0 } else { arg };
     match kind {
+        _ if ask.windows => win::read(ask, &s, &mut d),
         _ if fs::hung(&s, path, &mut d) => {}
         "size" if fs::blocked(&s, "sizes", "Dung lượng từng thư mục", format!("du -xh -d 2 {path}"), &mut d) => {}
         "big" if fs::blocked(&s, "big", "File lớn nhất", format!("find {path} -xdev -type f -size +20M"), &mut d) => {}
@@ -412,6 +419,8 @@ pub(crate) struct Secs {
     short: Vec<String>,
     /// Its time was up before the end, so what is missing was not reached.
     cut: bool,
+    /// A Windows Server answered. It says in numbers what went wrong, and 13 is "not allowed".
+    win: bool,
 }
 
 impl Secs {
@@ -471,7 +480,7 @@ impl Secs {
                 .collect::<Vec<_>>()
                 .join("\n");
         }
-        let mut s = Secs { map, root: false, now: 0, zone: 0, me: String::new(), short, cut };
+        let mut s = Secs { map, root: false, now: 0, zone: 0, me: String::new(), short, cut, win: false };
         s.root = s.get("who").lines().next() == Some("0");
         s.me = s.get("who").lines().nth(2).unwrap_or("").trim().into();
         s.zone = s
@@ -531,6 +540,7 @@ impl Secs {
             Some(0) => GroupStatus::Ok,
             Some(127) => GroupStatus::Missing,
             Some(124 | 137 | 143) => GroupStatus::Timeout,
+            Some(13) if self.win => GroupStatus::Denied,
             _ if head.contains("not been booted with systemd") => GroupStatus::Missing,
             _ if denied || !self.root && (head.contains("connect to bus") || head.contains("d-bus connection")) => GroupStatus::Denied,
             _ => GroupStatus::Failed,

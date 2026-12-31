@@ -1,0 +1,41 @@
+# server-xray: read-only. Sent over stdin, never written to disk on the server.
+# Every section is framed as: @@$K <name> / lines, fields parted by tabs / @@$E <name> <code>
+$ProgressPreference = 'SilentlyContinue'; $WarningPreference = 'SilentlyContinue'; $ErrorActionPreference = 'Stop'
+$own = [Diagnostics.Process]::GetCurrentProcess()
+# Windows lets a command run on after the line is cut, so this one ends itself when its time is up.
+$bell = New-Object Threading.CancellationTokenSource ($W * 1000); $null = $bell.Token.Register([Delegate]::CreateDelegate([Action], $own, 'Kill'))
+$wire = New-Object IO.StreamWriter ([Console]::OpenStandardOutput()), (New-Object Text.UTF8Encoding $false), 65536
+$space = [regex]'[\t\r\n]+'
+$adm = (New-Object Security.Principal.WindowsPrincipal ([Security.Principal.WindowsIdentity]::GetCurrent())).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+
+# Seconds since 1970, in UTC
+function stamp($t) { if ($t -is [datetime] -and $t.Year -gt 1601) { [long][Math]::Floor(($t.ToUniversalTime().Ticks - 621355968000000000) / 10000000) } else { 0 } }
+# One line. Whatever would break it apart becomes a space.
+function put {
+  $a = New-Object string[] $args.Count
+  for ($i = 0; $i -lt $a.Length; $i++) {
+    $v = $args[$i]
+    $a[$i] = if ($null -eq $v) { '' } elseif ($v -is [string]) { $space.Replace($v, ' ') } elseif ($v -is [bool]) { [string][int]$v } elseif ($v -is [datetime]) { [string](stamp $v) } else { $space.Replace([string]$v, ' ') }
+  }
+  $wire.Write([string]::Join("`t", $a)); $wire.Write("`n")
+}
+# What went wrong, in Windows' own words, and as a number: 13 not allowed, 127 not there, 124 no answer in time, 1 anything else
+function wrong($e) {
+  $x = $e.Exception.GetBaseException(); $t = $space.Replace($x.Message, ' ').Trim(); $n = $x.HResult; $c = "$($x.NativeErrorCode)$($x.StatusCode)"
+  if ($t) { $wire.Write($t); $wire.Write("`n") }
+  if ($x -is [UnauthorizedAccessException] -or $x -is [Security.SecurityException] -or $n -in -2147024891, -2147217405 -or $c -match '^5$|AccessDenied') { 13 }
+  elseif ($e.FullyQualifiedErrorId -match '^CommandNotFound|PathNotFound' -or $n -in -2147217394, -2147217392, -2147221164, -2147024894 -or $c -match '^(2|3|1060)$|InvalidNamespace|InvalidClass|NotFound') { 127 }
+  elseif ($n -in 262148, -2147209215 -or $t -match 'timed out|timeout' -or $x -is [TimeoutException]) { 124 } else { 1 }
+}
+function part([string]$name, [scriptblock]$do) {
+  $wire.Write("`n@@$K $name`n"); $code = 0
+  try { $null = & $do } catch { $code = wrong $_ }
+  $wire.Write("`n@@$E $name $code`n"); $wire.Flush()
+}
+# WMI. An account without rights waits five seconds for every single refusal, so it is asked for only once.
+$wmi = $adm; if (!$wmi) { try { $null = Get-CimInstance -Query 'SELECT Name FROM Win32_ComputerSystem' -OperationTimeoutSec 1; $wmi = $true } catch {} }
+function cim([string]$q, [string]$at = 'root/cimv2', [int]$s = 8) {
+  if (!$wmi) { throw (New-Object UnauthorizedAccessException 'Windows chỉ cho tài khoản trong nhóm Administrators hỏi WMI') }
+  Get-CimInstance -Namespace $at -Query $q -OperationTimeoutSec $s
+}
+function key([string]$path) { [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($path) }

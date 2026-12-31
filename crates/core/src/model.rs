@@ -119,7 +119,13 @@ fn none(n: &usize) -> bool {
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(default)]
 pub struct Host {
+    /// "windows", or nothing for Linux.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub system: String,
     pub hostname: String,
+    /// The Windows domain it belongs to, if any.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub domain: String,
     /// The server's own clock when it answered, and its time zone such as "+0700".
     pub now: i64,
     pub tz: String,

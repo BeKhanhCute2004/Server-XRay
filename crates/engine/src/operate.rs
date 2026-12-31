@@ -9,6 +9,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use xray_core::act::{self, Done};
 use xray_core::edit::{self, Open, Saved, Want};
+use xray_core::win;
 
 /// A window somebody forgot must not stay armed.
 const QUIET: Duration = Duration::from_secs(30 * 60);
@@ -81,7 +82,7 @@ impl Session {
     }
     /// Runs a script that changes something: once, and never at a lower priority than what it may start.
     async fn change(&self, script: &[u8]) -> Result<Vec<u8>> {
-        let (command, stdin) = self.conn.as_root("sh -s", script);
+        let (command, stdin) = self.conn.scripted(script, false);
         let o = self.conn.exec(&command, &stdin, LONG).await?;
         if o.out.is_empty() && !o.err.trim().is_empty() {
             return Err(fail("refused", format!("Server không chạy lệnh này: {}", o.err.trim())));
@@ -122,10 +123,14 @@ impl Engine {
     pub(crate) async fn act(&self, s: &Session, id: &str, verb: &str, command: &str, guard: &str) -> Result<Done> {
         s.changing()?;
         let n = nonce();
-        let script = act::plan(id, verb, command, guard, &n).map_err(|e| fail("bad_request", e))?;
+        let windows = s.conn.windows();
+        let script = if windows { win::act::plan(id, verb, command, guard, &n) } else { act::plan(id, verb, command, guard, &n) };
+        let script = script.map_err(|e| fail("bad_request", e))?;
         let name = id.split_once(':').map_or(id, |x| x.1).trim_end_matches(".service");
-        let line = self.begins(s, &format!("{} {name}", act::label(id, verb)), &s.shown(command));
+        let label = if windows { win::act::label(id, verb) } else { act::label(id, verb) };
+        let line = self.begins(s, &format!("{label} {name}"), &s.shown(command));
         let done = match s.change(&script).await {
+            Ok(out) if windows => win::act::read(id, verb, &n, &out),
             Ok(out) => act::read(id, verb, &n, &out),
             Err(e) if unsent(&e) => {
                 self.ended(line, None);
@@ -140,9 +145,11 @@ impl Engine {
 
     pub(crate) async fn file_open(&self, s: &Session, path: &str) -> Result<Open> {
         let n = nonce();
-        let script = edit::open(path, &n).map_err(|e| fail("bad_request", e))?;
+        let windows = s.conn.windows();
+        let script = if windows { win::edit::open(path, &n) } else { edit::open(path, &n) }.map_err(|e| fail("bad_request", e))?;
         let out = s.conn.run(&script, Duration::from_secs(40), false, |o| xray_core::look::whole(o, &n)).await?.out;
-        let o = edit::opened(path, &n, &out).map_err(|e| fail("refused", format!("Chưa mở được file này: {e}.")))?;
+        let o = if windows { win::edit::opened(path, &n, &out) } else { edit::opened(path, &n, &out) };
+        let o = o.map_err(|e| fail("refused", format!("Chưa mở được file này: {e}.")))?;
         s.files.open.lock().unwrap().insert(path.into(), Held { text: o.text.clone(), sum: o.sum.clone() });
         Ok(o)
     }
@@ -187,12 +194,14 @@ impl Engine {
 
     async fn write(&self, s: &Session, what: &str, old: &str, w: &Want<'_>, size: &str) -> Result<Saved> {
         let n = nonce();
-        let script = match edit::save(w, old, &n) {
+        let windows = s.conn.windows();
+        let script = match if windows { win::edit::save(w, old, &n) } else { edit::save(w, old, &n) } {
             Ok(x) => x,
             Err(e) => return Ok(Saved { text: format!("{}.", e.trim_end_matches('.')), sum: w.sum.into(), checked: true, ..Default::default() }),
         };
         let line = self.begins(s, what, w.path);
         let r = match s.change(&script).await {
+            Ok(out) if windows => win::edit::saved(w, &n, &out),
             Ok(out) => edit::saved(w, &n, &out),
             Err(e) if unsent(&e) => {
                 self.ended(line, None);

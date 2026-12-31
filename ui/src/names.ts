@@ -96,6 +96,12 @@ export function placeOf(id: string, s: Snapshot): string {
 
 /** Nothing was read there, because it lies on a share over the network that gives no answer, or only an error. */
 export const dead = (d: Detail) => d.parts.some(p => p.id === 'stuck' || p.id === 'why');
+/** The folder somebody is in when looking at this place: where a terminal starts, and where a file goes. */
+export const folderOf = (d: Detail, win: boolean): string | null => {
+  const [kind, arg] = split(d.id);
+  if (!d.found || dead(d) || (arg === '/' && win)) return null;
+  return kind === 'dir' ? arg : kind === 'mnt' ? rootOf(arg) : kind === 'file' ? above(arg) : null;
+};
 export const isShare = (m?: XNode) => m?.detail.server !== undefined;
 /** How full a mount is, or why nobody knows. */
 export const room = (m: XNode) => m.detail.problem ?? `${m.detail.size ? `${m.detail.used} của ${m.detail.size}` : 'không rõ dung lượng'}${m.detail.read_only === 'yes' ? ', chỉ đọc' : ''}`;

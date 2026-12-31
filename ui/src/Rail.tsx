@@ -47,9 +47,11 @@ const sign = (x: Item): Severity | '' => (x.crit ? 'crit' : x.warn ? 'warn' : ''
 type Props = {
   all: Item[]; at: string; onPick: (x: Item) => void; onNew: () => void; onMap: () => void; onPair: () => void; onHide: () => void;
   menu: (x: Item) => ReactNode; onGroup: (name: string, act: 'open' | 'rename') => void;
+  /** What stands below the list */
+  foot?: ReactNode;
 };
 /** The servers of this person, always in reach: grouped, searchable, and one click apart. */
-export function Rail({ all, at, onPick, onNew, onMap, onPair, onHide, menu, onGroup }: Props) {
+export function Rail({ all, at, onPick, onNew, onMap, onPair, onHide, menu, onGroup, foot }: Props) {
   const [q, setQ] = useState(''), [shut, setShut] = useState<Record<string, boolean>>(() => { try { return JSON.parse(recall('folds') ?? '{}'); } catch { return {}; } });
   const words = plain(q).split(/\s+/).filter(Boolean), groups = useMemo(() => grouped(all), [all]);
   const fits = (x: Item) => words.every(w => plain(`${x.name} ${x.sub} ${x.group}`).includes(w));
@@ -90,6 +92,7 @@ export function Rail({ all, at, onPick, onNew, onMap, onPair, onHide, menu, onGr
         {!all.length && <p className="hint">Server bạn mở hoặc lưu sẽ nằm ở đây, chia theo nhóm.</p>}
         {!!all.length && !shown.length && <p className="hint">Không có server nào khớp.</p>}
       </div>
+      {foot}
     </div>
   );
 }

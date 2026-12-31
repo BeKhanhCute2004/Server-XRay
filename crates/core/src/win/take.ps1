@@ -6,7 +6,7 @@ $path = $arg.Replace('/', '\'); $out = [Console]::OpenStandardOutput(); $b = New
 function pour($from, $to, [long]$most) { $n = [long]0; while ($n -lt $most) { $bell.CancelAfter(60000); $k = $from.Read($b, 0, [Math]::Min([long]$b.Length, $most - $n)); if (!$k) { break }; $to.Write($b, 0, $k); $n += $k } }
 function reach([string]$p) { New-Object IO.FileStream $p, 'Open', 'Read', 'ReadWrite, Delete' }
 function pack {
-  $null = [Reflection.Assembly]::LoadWithPartialName('System.IO.Compression')
+  Add-Type -AssemblyName System.IO.Compression
   $zip = New-Object IO.Compression.ZipArchive $out, 'Create', $true; $cut = [IO.Path]::GetDirectoryName($path).TrimEnd('\').Length + 1
   $todo = New-Object 'Collections.Generic.Stack[string]'; $todo.Push($path); $bad = 0
   while ($todo.Count) {

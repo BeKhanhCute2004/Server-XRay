@@ -76,19 +76,6 @@ async fn call(State(a): State<Arc<App>>, Path(method): Path<String>, body: Bytes
     }
 }
 
-fn show(url: &str) {
-    let mut c = if cfg!(target_os = "windows") {
-        let mut c = std::process::Command::new("rundll32");
-        c.arg("url.dll,FileProtocolHandler");
-        c
-    } else {
-        std::process::Command::new("xdg-open")
-    };
-    if c.arg(url).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().is_err() {
-        eprintln!("Không tự mở được trình duyệt, bạn dán đường dẫn trên vào nha.");
-    }
-}
-
 /// `to`: a server to connect to as soon as the page is open.
 pub async fn open(engine: Arc<Engine>, to: Option<&str>, port: u16, browser: bool) -> Result<()> {
     let l = tokio::net::TcpListener::bind(("127.0.0.1", port)).await?;
@@ -107,8 +94,8 @@ pub async fn open(engine: Arc<Engine>, to: Option<&str>, port: u16, browser: boo
         }
     }
     println!("{url}\nĐường dẫn dùng được một lần. Bấm Ctrl+C để đóng.");
-    if browser {
-        show(&url)
+    if browser && xray_engine::door::show(&url).is_err() {
+        eprintln!("Không tự mở được trình duyệt, bạn dán đường dẫn trên vào nha.");
     }
     let app = Arc::new(App {
         engine: engine.clone(),

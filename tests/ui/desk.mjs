@@ -77,7 +77,7 @@ try {
   await p.shot('desk-2');
 
   console.log('Ngắt kết nối');
-  await pick(p, 'Việc với web-01', 'Ngắt kết nối'); await see('Đang mở 1 terminal', 'còn terminal thì hỏi lại');
+  await pick(p, 'Việc với web-01', 'Ngắt kết nối'); await see('Sẽ đóng 1 terminal', 'còn terminal thì hỏi lại');
   await p.locator('dialog').getByRole('button', { name: 'Thôi' }).click(); check(await row('web-01').getAttribute('class').then(c => /open/.test(c)), 'thôi thì vẫn còn');
   await pick(p, 'Việc với web-01', 'Ngắt kết nối'); await p.locator('dialog .danger').click();
   check(await until(async () => await row('web-01').getAttribute('class') === 'shut'), 'ngắt xong thì thành chưa mở, vẫn nằm trong danh sách');

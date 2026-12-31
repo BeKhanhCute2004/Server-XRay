@@ -445,7 +445,9 @@ fn scripts_only_read() {
         "tree:/a",
     ];
     let looks = ids.map(|id| (id, String::from_utf8(plan(&Ask::new(id), "xyz").unwrap()).unwrap()));
-    for (id, s) in looks.iter().map(|(a, b)| (*a, b.as_str())).chain([("scan", xray_core::SCAN_SCRIPT.as_str())]) {
+    // Handing a file over reads as well, a whole folder included.
+    let take = String::from_utf8(xray_core::carry::take("/a", "xyz", false).unwrap()).unwrap();
+    for (id, s) in looks.iter().map(|(a, b)| (*a, b.as_str())).chain([("scan", xray_core::SCAN_SCRIPT.as_str()), ("take", take.as_str())]) {
         for l in s.lines().filter(|l| !l.trim_start().starts_with('#')) {
             assert_eq!(harm(l), None, "{id}: {l}");
         }

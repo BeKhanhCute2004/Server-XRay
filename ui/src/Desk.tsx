@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import packed from '../../samples/session.json.gz?inline';
 import { Fail, type Hello, MODE, call, enter, ipc, talk, wanted, why } from './api';
 import App, { type Order } from './App';
+import { poll, under, useCarry } from './carry';
 import { MapView } from './MapView';
 import { BLANK, Door, type Form, type Targets, called, formFrom, formOf } from './Door';
 import { CLOSING, hold } from './desktop';
@@ -11,6 +12,7 @@ import type { Machine } from './fleet';
 import { PairView, type Stand } from './PairView';
 import { type Item, Rail, grouped, items, own } from './Rail';
 import { type Source, live, openFile, past, recorded, unpack } from './source';
+import { Chip, Clashing, Traffic } from './Traffic';
 import type { Info } from './types';
 import { narrow, onNarrow, recall, remember } from './view';
 
@@ -45,7 +47,7 @@ export default function Desk() {
   const [hello, setHello] = useState<Hello | null>(null), [targets, setTargets] = useState<Targets>([]), [fatal, setFatal] = useState('');
   const [opens, setOpens] = useState<Open[]>([]), [waits, setWaits] = useState<Wait[]>([]), [view, setView] = useState('door'), [form, setForm] = useState<Form>(BLANK);
   const [rail, setRail] = useState(() => recall('rail') !== '0' && !narrow()), [ask, setAsk] = useState<{ title: string; text: string; yes: string; act: () => Promise<unknown> } | null>(null), [team, setTeam] = useState<{ title: string; was: string; ids: number[] } | null>(null);
-  const count = useRef(0), started = useRef(false), now = useRef({ opens, waits, view, hello });
+  const { lines, gates } = useCarry(), count = useRef(0), started = useRef(false), now = useRef({ opens, waits, view, hello });
   now.current = { opens, waits, view, hello };
 
   const go = useCallback((v: string) => { if (v !== now.current.view) history.pushState({ key: v, at: [] }, ''); setView(v); }, []);
@@ -94,6 +96,8 @@ export default function Desk() {
     started.current = true;
     if (MODE === 'page') { unpack(packed).then(x => place(recorded(x, true), 'sample'), e => setFatal(why(e))); return; }
     enter().then(refresh).then(h => {
+      // What was on its way before the page was loaded again still is.
+      void poll();
       const last = h.sessions.find(s => s.id === sessionStorage.getItem('xray-session'));
       // Loaded again, the page goes back to where it was, also when the app was started for one server.
       if (last) connect({ id: lineOf(last, h), name: last.name }, {}, last); else if (wanted) connect({ id: h.hosts.some(x => x.name === wanted) ? `h:${wanted}` : `t:${wanted}`, name: called(wanted) }, { to: wanted });
@@ -129,8 +133,9 @@ export default function Desk() {
       setOpens(l => l.filter(y => y.key !== x.key));
       if (view === x.key) go(opens.filter(y => y.key !== x.key).at(-1)?.key ?? 'door');
       if (x.key && /^[si]:/.test(x.key)) { await call('disconnect', { session: x.key.slice(2) }); await refresh(); }
-    }, terms = o?.src.info?.shells || x.terms;
-    if (terms) setAsk({ title: `Ngắt kết nối tới ${x.name}?`, text: `Đang mở ${terms} terminal. ${CLOSING}`, yes: 'Ngắt kết nối', act }); else void act().catch(() => {});
+    }, terms = o?.src.info?.shells || x.terms, mine = (y: { session: string }) => y.session === x.key?.slice(2), files = lines.filter(m => mine(m) && under(m)).length, doors = gates.filter(mine).length;
+    const what = [terms && `${terms} terminal`, files && `${files} file đang truyền`, doors && `${doors} port mở trên máy bạn`].filter(Boolean).join(', ');
+    if (what) setAsk({ title: `Ngắt kết nối tới ${x.name}?`, text: `Sẽ đóng ${what}.${terms ? ` ${CLOSING}` : ''}`, yes: 'Ngắt kết nối', act }); else void act().catch(() => {});
   };
   const edit = (f: Form) => { setForm(f); go('door'); };
   const menu = (x: Item) => {
@@ -215,15 +220,18 @@ export default function Desk() {
 
   if (fatal) return <div className="splash"><h1>server-xray</h1><p className="note crit" role="alert">{fatal}</p><div className="btns"><button onClick={() => location.reload()}>Thử lại</button></div></div>;
   if (MODE === 'page' ? !opens.length : !hello) return <div className="splash"><p>{MODE === 'page' ? 'Đang dựng cảnh 3D...' : 'Đang mở...'}</p></div>;
+  const many = known.filter(x => x.state === 'open').length > 1;
   const waiting = waits.find(w => w.key === view), side = MODE !== 'page' && rail, change = (key: string, f: (o: Open) => Open) => setOpens(l => l.map(o => (o.key === key ? f(o) : o)));
   return (
     <div className={`desk${side ? '' : ' wide'}${MODE === 'page' ? ' alone' : ''}`}>
       <Questions />
+      <Clashing />
       {ask && <Confirm title={ask.title} yes={ask.yes} danger onYes={ask.act} onClose={() => setAsk(null)}><p>{ask.text}</p></Confirm>}
       {team && <Team {...team} teams={teams} onClose={() => setTeam(null)} onYes={async name => { for (const p of (hello?.profiles ?? []).filter(x => team.ids.includes(x.id))) await call('profile_save', { ...p, group: name }); await refresh(); }} />}
-      {side && <><Rail all={known} at={view} onPick={served(pick)} onNew={served(() => { setForm(BLANK); go('door'); })} onMap={served(() => go('map'))} onPair={served(() => compare())} onHide={() => railed(false)} menu={menu} onGroup={group} /><button className="veil" tabIndex={-1} aria-label="Đóng danh sách server" onClick={() => railed(false)} /></>}
+      {side && <><Rail all={known} at={view} onPick={served(pick)} onNew={served(() => { setForm(BLANK); go('door'); })} onMap={served(() => go('map'))} onPair={served(() => compare())} onHide={() => railed(false)} menu={menu} onGroup={group} foot={<Traffic many={many} />} /><button className="veil" tabIndex={-1} aria-label="Đóng danh sách server" onClick={() => railed(false)} /></>}
       <div className="views">
         {!side && MODE !== 'page' && <button className="unrail" aria-label="Hiện danh sách server" title="Hiện danh sách server" onClick={() => railed(true)}><Icon is="rail" /></button>}
+        {!side && MODE !== 'page' && <Chip many={many} />}
         {opens.map(o => (
           <div key={o.key} className="seat" hidden={view !== o.key}>
             <App key={o.n} own={o.key} active={view === o.key} first={o.src} order={o.order} onPair={MODE === 'page' ? undefined : () => compare(o.id)} onBusy={on => setBusy(b => (!!b[o.key] === on ? b : { ...b, [o.key]: on }))}

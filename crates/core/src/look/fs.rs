@@ -475,7 +475,7 @@ pub fn big(s: &Secs, path: &str, d: &mut Detail) {
     d.table("big", "File lớn nhất", format!("find {path} -xdev -type f -size +20M"), st, &["File", "Dung lượng", "Chủ"], rows);
 }
 
-pub(crate) fn base64(s: &str) -> Vec<u8> {
+pub fn base64(s: &str) -> Vec<u8> {
     let (mut out, mut acc, mut bits) = (Vec::with_capacity(s.len() * 3 / 4), 0u32, 0);
     for c in s.bytes() {
         let v = match c {

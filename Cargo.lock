@@ -5444,6 +5444,7 @@ name = "xray-engine"
 version = "1.0.0"
 dependencies = [
  "anyhow",
+ "dirs",
  "flate2",
  "getrandom 0.3.4",
  "rand",

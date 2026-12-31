@@ -30,6 +30,8 @@ export async function saveHere(name: string, data: Blob) {
 export const pickKey = ipc && (() => ask('pick'));
 
 // ---- Keys and mouse
+// A file dropped where nobody waits for it would be opened in the place of this page.
+for (const k of ['dragover', 'drop'] as const) globalThis.addEventListener?.(k, e => { if (e.defaultPrevented || !e.dataTransfer?.types.includes('Files')) return; e.preventDefault(); e.dataTransfer.dropEffect = 'none'; });
 if (ipc) {
   addEventListener('keydown', e => {
     if (!(e.ctrlKey || e.metaKey) || e.altKey || !['+', '=', '-', '0'].includes(e.key)) return;

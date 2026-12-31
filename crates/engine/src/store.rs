@@ -93,7 +93,7 @@ fn prepare(db: &Connection) -> Result<()> {
     }
     let was = at(db)?;
     if was > STEPS.len() as i64 + 1 {
-        return Err(fail("store", format!("Dữ liệu trên máy này do bản mới hơn tạo ra (bản {was}).")));
+        return Err(fail("store", format!("Dữ liệu trên máy bạn do bản mới hơn tạo ra (bản {was}).")));
     }
     for step in &STEPS[was as usize - 1..] {
         db.execute_batch(&format!("BEGIN; {step} COMMIT;"))?;

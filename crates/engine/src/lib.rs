@@ -1,7 +1,9 @@
 //! Everything behind the screen: connections, scans, history. The web page of `xray open` and the
 //! desktop app both talk to it through one function, `Engine::call`.
 
+mod carry;
 pub mod conn;
+pub mod door;
 pub mod login;
 mod operate;
 pub mod sshconf;
@@ -105,6 +107,8 @@ pub struct Session {
     last: Mutex<Option<Last>>,
     /// One scan at a time, however many ask for one.
     scanning: tokio::sync::Mutex<()>,
+    /// One file at a time on its way from this server, and one to it.
+    turn: [tokio::sync::Mutex<()>; 2],
 }
 
 impl Session {
@@ -150,6 +154,8 @@ pub struct Engine {
     pub store: Store,
     talks: Mutex<HashMap<String, Arc<Talk>>>,
     sessions: Mutex<HashMap<String, Arc<Session>>>,
+    moves: Mutex<Vec<Arc<carry::Move>>>,
+    gates: Mutex<Vec<Arc<door::Door>>>,
 }
 
 fn args<T: DeserializeOwned>(v: Value) -> Result<T> {
@@ -166,6 +172,10 @@ struct Path {
     path: String,
 }
 #[derive(Deserialize)]
+struct Named {
+    id: String,
+}
+#[derive(Deserialize)]
 #[serde(default, deny_unknown_fields)]
 #[derive(Default)]
 struct Connect {
@@ -180,7 +190,7 @@ struct Connect {
 
 impl Engine {
     pub fn new(store: Store) -> Arc<Engine> {
-        Arc::new(Engine { store, talks: Default::default(), sessions: Default::default() })
+        Arc::new(Engine { store, talks: Default::default(), sessions: Default::default(), moves: Default::default(), gates: Default::default() })
     }
 
     pub fn session(&self, id: &str) -> Result<Arc<Session>> {
@@ -263,7 +273,7 @@ impl Engine {
             "disconnect" => {
                 let s = self.sessions.lock().unwrap().remove(&args::<One>(v)?.session);
                 if let Some(s) = s {
-                    s.shells.close_all();
+                    self.leave(&s);
                     s.conn.close().await;
                 }
                 json!({})
@@ -462,6 +472,60 @@ impl Engine {
                 self.session(&a.session)?.shells.close(&a.id);
                 json!({})
             }
+            "take" => {
+                let a: Path = args(v)?;
+                self.take(self.session(&a.session)?, a.path)?
+            }
+            "send_open" => {
+                let (me, s) = (self.clone(), self.session(&args::<One>(v.clone())?.session)?);
+                let w = args(v)?;
+                finish(async move { me.send_open(s, w).await }).await?
+            }
+            "send_data" => {
+                #[derive(Deserialize)]
+                struct A {
+                    id: String,
+                    at: u64,
+                    data: String,
+                }
+                let a: A = args(v)?;
+                self.send_data(&a.id, a.at, &a.data).await?
+            }
+            "flows" => self.flows(),
+            "move_stop" => {
+                self.move_stop(&args::<Named>(v)?.id)?;
+                json!({})
+            }
+            "move_show" => {
+                self.move_show(&args::<Named>(v)?.id)?;
+                json!({})
+            }
+            "move_clear" => {
+                #[derive(Deserialize)]
+                struct A {
+                    id: Option<String>,
+                }
+                self.move_clear(args::<A>(v)?.id.as_deref());
+                self.flows()
+            }
+            "door_open" => {
+                let s = self.session(&args::<One>(v.clone())?.session)?;
+                self.door_open(s, args(v)?).await?
+            }
+            "door_close" => {
+                self.door_close(&args::<Named>(v)?.id)?;
+                json!({})
+            }
+            "door_show" => {
+                #[derive(Deserialize)]
+                struct A {
+                    id: String,
+                    with: String,
+                }
+                let a: A = args(v)?;
+                self.door_show(&a.id, &a.with)?;
+                json!({})
+            }
             "journal" => {
                 #[derive(Deserialize)]
                 struct A {
@@ -530,6 +594,7 @@ impl Engine {
                 names: Default::default(),
                 last: Default::default(),
                 scanning: Default::default(),
+                turn: Default::default(),
             });
             if let Some(id) = c.profile {
                 let _ = me.store.touch_profile(id);
@@ -589,16 +654,23 @@ impl Engine {
         // the place of the one before it.
         let same = last.filter(|l| id.is_some() && auto && l.auto && xray_core::diff::diff(&l.snap, &snap).changes.is_empty()).and_then(|l| l.id);
         let replaced = same.filter(|old| self.store.drop_plain(*old).unwrap_or(false));
-        let trouble = kept.err().map(|e| format!("Đã quét xong nhưng không lưu được vào lịch sử trên máy này: {e:#}"));
+        let trouble = kept.err().map(|e| format!("Đã quét xong nhưng không lưu được vào lịch sử trên máy bạn: {e:#}"));
         // The state of the session comes along: rights and the gate may have changed since it was last asked for.
         Ok(json!({ "id": id, "target": s.target, "snapshot": *snap, "replaced": replaced, "trouble": trouble, "session": s.info() }))
     }
 
+    /// Ends everything that hangs on one connection.
+    fn leave(&self, s: &Session) {
+        s.shells.close_all();
+        self.halt(&s.id, |_| true);
+        self.gates.lock().unwrap().iter().filter(|d| d.session == s.id).for_each(|d| d.shut());
+    }
     /// Closes every connection properly, at the end of the program.
     pub async fn close(&self) {
         let mut all = tokio::task::JoinSet::new();
-        for (_, s) in self.sessions.lock().unwrap().drain() {
-            s.shells.close_all();
+        let open: Vec<_> = self.sessions.lock().unwrap().drain().map(|x| x.1).collect();
+        for s in open {
+            self.leave(&s);
             all.spawn(async move { tokio::time::timeout(Duration::from_secs(2), s.conn.close()).await });
         }
         all.join_all().await;

@@ -17,6 +17,8 @@ export const setZone = (tz: string) => {
   const m = /^([+-])(\d\d)(\d\d)$/.exec(tz);
   shift = m ? (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3])) * 60 : 0;
 };
+/** Whether the clock of this computer shows the same time as that of the server. */
+export const sameClock = () => shift === -new Date().getTimezoneOffset() * 60;
 const two = (n: number) => String(n).padStart(2, '0');
 export const moment = (at: number) => {
   const d = new Date((at + shift) * 1000);

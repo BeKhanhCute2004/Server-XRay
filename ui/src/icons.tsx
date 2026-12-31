@@ -9,6 +9,9 @@ const D = {
   close: 'm4 4 8 8M12 4l-8 8',
   down: 'm4.5 6.5 3.5 3.5 3.5-3.5',
   back: 'M9.5 3.5 5 8l4.5 4.5',
+  pull: 'M8 2.5v7.5M4.8 7 8 10.2 11.2 7M3 13.5h10',
+  push: 'M8 10.5V3M4.8 6 8 2.8 11.2 6M3 13.5h10',
+  gate: 'M2 8h4.5M9.5 8H14M6.5 5v6M9.5 5v6',
   swap: 'M2.5 5.5h10M9.5 2.5l3 3-3 3M13.5 10.5h-10M6.5 7.5l-3 3 3 3',
 };
 export const Icon = ({ is }: { is: keyof typeof D }) => <svg className={`icon i-${is}`} viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth={is === 'dots' ? 2.4 : 1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={D[is]} /></svg>;

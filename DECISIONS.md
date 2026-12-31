@@ -188,3 +188,32 @@ Cập nhật phiên bản hay xóa pod thì Kubernetes dựng pod mới với t�
 ## So hai node: pod nào nằm đâu là chuyện của bộ xếp lịch
 Pod của Deployment nằm ở node này mà không nằm ở node kia không phải là khác cấu hình, nên không tính là chỗ khác nhau. DaemonSet và pod tĩnh thì tính, vì đáng ra phải có mặt. Chủ đề Kubernetes so phiên bản, cấu hình kubelet, nhãn và taint, mạng của pod, image cùng tên nhưng khác nội dung.
 Một máy tự ghi tên hay địa chỉ của chính nó vào cấu hình (`--hostname-override`, `advertise-address`) cũng không phải là khác nhau, áp dụng cho mọi chủ đề.
+
+## Windows Server: đọc bằng PowerShell 5.1 đi qua stdin, không ghi gì xuống đĩa
+Máy nào từ Server 2016 trở lên cũng có sẵn PowerShell 5.1, nên script chỉ dùng cú pháp của bản đó. App bật `powershell` với một dòng ngắn rồi gửi script qua stdin, không có file tạm, không `-EncodedCommand`, không `-ExecutionPolicy`, không base64: đó là những thứ phần mềm diệt virus hay chặn, và người canh máy nhìn vào nhật ký vẫn đọc được app đã chạy gì.
+- OpenSSH của Windows làm mất đoạn cuối của stdin khi đóng, nên script được đọc theo số dòng đã báo trước, app không bao giờ gửi dấu hết.
+- Nó cũng mời đăng nhập kiểu hỏi đáp rồi từ chối ngay. App thử một lần, biết là máy câm thì chuyển qua mật khẩu và nhớ lại để không tốn lượt thử của tài khoản.
+- Nhật ký sự kiện được đọc theo giá trị, không theo câu chữ, vì câu chữ đổi theo ngôn ngữ của Windows.
+- Dung lượng thư mục đo bằng `robocopy /L`, chỉ liệt kê chứ không chép. Nhanh hơn PowerShell nhiều lần và đi được đường dẫn dài.
+- Tìm chữ dùng bộ đọc file của .NET thay cho `findstr`, vì `findstr` không đọc được UTF-16 mà log của Windows hay dùng.
+- Những gì Windows tự chạy cho nó gom thành một khối. Người trực cần thấy IIS, SQL Server, PostgreSQL, không cần thấy sáu chục service có sẵn.
+- Không có nút tắt Defender, tắt tường lửa hay xóa nhật ký sự kiện. Đó là những việc phải làm có chủ ý, trong terminal, bằng chính tay mình.
+- Đường dẫn trong app viết `C:/inetpub`, lúc hiện ra thì là `C:\inetpub`. Dán kiểu nào vào ô tìm cũng được.
+- So một máy Windows với một máy Linux thì chỉ so hệ điều hành, phần cứng, port. Hai máy Windows có cùng SID (dựng từ một bản sao chưa sysprep) thì báo, vì từ bản vá tháng 8/2025 chúng không đăng nhập qua lại được với nhau nữa.
+- Container và Kubernetes trên Windows chưa làm: danh sách container nằm trong màn của service Docker, chưa mở terminal vào trong được.
+
+## Truyền file đi qua chính script, không dùng SFTP
+SFTP luôn chạy bằng tài khoản đăng nhập, nên không lấy được file chỉ root đọc và không ghi được vào `/etc` dù đã dùng sudo. Có server còn tắt hẳn SFTP. App gửi một script nhỏ, server trả file ra stdout hoặc nhận file từ stdin, đi trong kết nối SSH đang có, dùng đúng quyền đang dùng.
+- Tải về không đổi gì trên server nên Chỉ xem vẫn làm được. Cả thư mục thì server nén ngay trên đường đi (`tar.gz`, trên Windows là `zip`), không tạo file tạm trên đó.
+- Tải lên thì ghi vào một file tạm nằm cạnh, đủ từng byte mới đổi tên thành file thật. Đứt mạng, ổ đầy, bấm dừng thì file cũ vẫn nguyên và file tạm bị xóa. Ghi đè thì giữ quyền và chủ của file cũ. Chỗ nào không tạo được file tạm (chỉ có quyền ghi vào file, không có quyền trong thư mục) mới ghi thẳng.
+- Script kết thúc bằng `exit` nằm cùng khối với phần chạy: lỡ hỏng giữa chừng thì phần còn lại của file không bao giờ bị shell đọc như lệnh. Có test gửi một file đầy lệnh `touch` để chắc điều đó.
+- File chưa tải xong mang đuôi `.part` trong Downloads, xong mới có tên thật. Trùng tên thì thêm số. Tên có ký tự Windows không cho dùng thì thay bằng gạch dưới.
+- Mỗi server mỗi chiều chỉ đi một file một lúc, và luôn chừa một đường để quét. Chưa tải lên nguyên thư mục được, app nói hãy nén lại trước.
+
+## Chuyển tiếp port chỉ mở ở 127.0.0.1
+Database, trang quản trị thường chỉ nghe trong máy hoặc trong mạng kín. Bấm một nút ở màn của port, hay của máy mà server đang gọi tới, là port đó có mặt trên máy bạn, đi trong đường SSH đang có.
+- App chỉ nghe ở 127.0.0.1 nên máy khác trong mạng không dùng ké được. Đóng app hay ngắt kết nối thì port đóng theo.
+- App nối thử ngay lúc mở: không ai nghe ở đầu kia, hay server cấm chuyển tiếp, thì nói liền chứ không đợi tới lúc dùng.
+- Giữ nguyên số port nếu được (5432 vẫn là 5432), dưới 1024 thì cộng 8000 (80 thành 8080). Port 3389 thành 13389 vì Remote Desktop không cho nối vào 3389 của chính máy mình.
+- Trước khi nghe, app thử nối vào port đó trên máy bạn. Windows cho hai chương trình cùng nghe một port mà không báo gì, nên phải tự hỏi trước.
+- Đây là port duy nhất bản desktop mở ra, và chỉ khi bạn bấm.

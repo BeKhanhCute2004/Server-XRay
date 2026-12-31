@@ -946,7 +946,7 @@ async fn enter(
         text += " Mật khẩu hoặc mã không đúng, hoặc user này không được phép đăng nhập qua SSH.";
     } else if !offered.iter().any(|x| x == "password" || x == "keyboard-interactive") {
         text += if tried == 0 {
-            " Server chỉ nhận khóa SSH mà máy này chưa có khóa nào để đưa ra."
+            " Server chỉ nhận khóa SSH mà máy bạn chưa có khóa nào để đưa ra."
         } else {
             " Server chỉ nhận khóa SSH và không nhận khóa nào đã thử."
         };

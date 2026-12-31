@@ -66,6 +66,14 @@ export type Action = { id: number; at: number; target: string; user: string; wha
 /** News from the terminals: `next` is where to go on reading, `over` why one has ended. */
 export type News = { all: string[]; got: { id: string; title: string; at: number; next: number; skipped: number; data: string; over: string | null }[] };
 
+// ---- Files on their way, and ports that lead to a server
+
+/** `down`: to this computer. `file`: its name in the Downloads folder. */
+export type Move = { id: string; session: string; server: string; down: boolean; path: string; step: 'waits' | 'runs' | 'done' | 'failed' | 'stopped'; done: number; size: number | null; text: string; file: string | null; ms: number };
+/** A port of the server, or of a machine it can reach, at 127.0.0.1 of this computer. `trouble`: why the last connection got nowhere. */
+export type Gate = { id: string; session: string; server: string; host: string; port: number; local: number; used: number; open: number; trouble: string };
+export type Flows = { moves: Move[]; doors: Gate[] };
+
 // ---- Two scans side by side
 
 export type Change = { how: 'added' | 'removed' | 'changed'; group: string; id: string | null; title: string; before: string; after: string; at: number | null; severity: Severity };

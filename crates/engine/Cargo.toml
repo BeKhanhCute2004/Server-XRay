@@ -10,13 +10,15 @@ russh = { version = "0.66", default-features = false, features = [
   "ring", "flate2", "cipher-aes-cbc", "cipher-aes-ctr", "cipher-aes-gcm", "kex-dh", "kex-ecdh", "kex-mlkem",
   "kex-mlkem-nistp", "key-ecdsa", "key-mldsa", "key-rsa", "key-encryption", "hash-sha1",
 ] }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "net", "sync", "process", "io-util"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "net", "sync", "process", "io-util", "fs"] }
 getrandom = "0.3"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 anyhow = "1"
 zeroize = "1"
 flate2 = "1"
+# Where Windows keeps the folder for downloads: people move it to another drive.
+dirs = "7"
 # SQLite keeps whole numbers up to i64::MAX; a larger u64 is refused instead of stored wrong.
 rusqlite = { version = "0.44", features = ["bundled", "fallible_uint"] }
 

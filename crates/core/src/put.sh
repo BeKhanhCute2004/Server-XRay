@@ -11,7 +11,7 @@ main() {
   if [ -e "$file" ] && [ "$over" != 1 ]; then say there $(stat -c '%s %Y' -- "$file"); return; fi
   set -- $(stat -f -c '%a %S' -- "$dir" 2>/dev/null); left=$((${1:-0} * ${2:-0}))
   [ "$left" = 0 ] || [ "$left" -gt "$size" ] || { say full "$left"; return; }
-  new=$(mktemp "$dir/.xray-XXXXXX" 2>&1) || { say denied "$new"; return; }
+  new=$(mktemp "$dir/.xray-XXXXXX" 2>&1) || { say denied "${new##*: }"; return; }
   # Whatever breaks from here on takes the half of a file with it.
   trap 'Z=$?; rm -f -- "$new"; b done; e done $Z' EXIT; trap 'exit 1' HUP INT TERM PIPE
   say ready
@@ -29,7 +29,7 @@ main() {
       say kept $(stat -c '%s %a %U:%G' -- "$file"); return
     fi
   else chmod =rw "$new"; fi
-  why=$(mv -f -- "$new" "$file" 2>&1) || { say denied "$why"; return; }
+  why=$(mv -f -- "$new" "$file" 2>&1) || { say denied "${why##*: }"; return; }
   say kept $(stat -c '%s %a %U:%G' -- "$file")
 }
 main; exit

@@ -182,6 +182,8 @@ fn main() {
                 .browser_accelerator_keys(false)
                 // For pasting into a terminal with the right mouse button.
                 .enable_clipboard_access()
+                // Files dropped on the page are taken by the page itself.
+                .disable_drag_drop_handler()
                 .inner_size(w, h)
                 .min_inner_size(380., 480.)
                 .center()

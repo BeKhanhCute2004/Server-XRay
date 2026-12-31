@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MODE, call, ipc, talk, why } from './api';
 import { Tags } from './bits';
 import Blueprint from './Blueprint';
@@ -6,6 +6,7 @@ import { Editor } from './Editor';
 import { Export } from './Export';
 import { Guard } from './Guard';
 import { FILTERS, chain, filtered, part as only_ } from './filter';
+import { refuse, send, useCarry } from './carry';
 import { CASES, caseName } from './cases';
 import { mark, merge, signs, useSince, useVersus } from './compare';
 import { gb, moment, setZone, span } from './format';
@@ -24,9 +25,10 @@ import { Keys } from './Keys';
 import { Menu } from './Menu';
 import Scene, { type Api, type Entry, type Pose } from './Scene';
 import { CaseSide, type Go, PlaceSide } from './Side';
-import { PLACE, clean, dead, last as lastOf, nameOf, placeOf, rootOf, split, whole as asPath, windows } from './names';
+import { PLACE, clean, dead, folderOf, last as lastOf, nameOf, placeOf, rootOf, split, whole as asPath, windows, written } from './names';
 import { type Source, live, openFile, past } from './source';
 import { Term } from './Term';
+import { DoorForm } from './Traffic';
 import type { Chapter, Info, Part, Session, Snapshot } from './types';
 import { WEBGL, recall, remember, useView } from './view';
 import { lacking } from './words';
@@ -260,6 +262,26 @@ export default function App({ own, active, first, onChange, onInfo, onOpen, orde
   };
   useEffect(() => { const a = auto.current; return () => { clearTimeout(a.due); a.due = -1; }; }, []);
   const changed = () => { if (place && !/^(proc|grep|size|big):/.test(place)) again(); soon(); };
+  // So does a file that has arrived there.
+  const { lines } = useCarry(), landed = info ? lines.filter(m => !m.down && m.step === 'done' && m.session === info.id).length : 0, before = useRef(landed);
+  useEffect(() => { if (landed > before.current) changed(); before.current = landed; }, [landed]); // eslint-disable-line
+  // Files from this computer, dropped anywhere on the server, go into the folder on screen.
+  const [over, setOver] = useState(false), [gate, setGate] = useState(false), into = d && src.live && info ? folderOf(d, win) : null;
+  const drop = (ops: Ops) => ({
+    onDragOver: (e: DragEvent) => { if (!e.dataTransfer.types.includes('Files')) return; e.preventDefault(); e.dataTransfer.dropEffect = into ? 'copy' : 'none'; setOver(true); },
+    onDragLeave: (e: DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); },
+    onDrop: (e: DragEvent) => {
+      if (!e.dataTransfer.types.includes('Files')) return;
+      e.preventDefault(); setOver(false);
+      if (!into) return;
+      // What was dropped can only be asked now, not after a question.
+      const all = [...e.dataTransfer.items].filter(i => i.kind === 'file').map(i => ({ whole: !!i.webkitGetAsEntry()?.isDirectory, file: i.getAsFile() })), at = { session: ops.info.id, server: ops.info.name, dir: into };
+      ops.need(() => {
+        for (const x of all) if (x.whole) refuse(at, x.file?.name ?? 'thư mục', 'Chưa tải nguyên thư mục lên được. Nén lại thành một file .zip hoặc .tar.gz rồi tải file đó lên.');
+        send(at, all.flatMap(x => (x.whole || !x.file ? [] : [x.file])));
+      });
+    },
+  });
   // Left alone for long enough the engine goes back to looking only; the page says so instead of finding out later.
   useEffect(() => {
     if (!info?.operate) return;
@@ -311,7 +333,7 @@ export default function App({ own, active, first, onChange, onInfo, onOpen, orde
   const panel = !heavy && (here !== null || chapter !== 'all' || told);
 
   const page = (ops: Ops | null) => (
-    <div ref={frame} className={`app${panel ? ' sided' : ''}${info?.operate ? ` operating${info.production ? ' prod' : ''}` : ''}`}>
+    <div ref={frame} className={`app${panel ? ' sided' : ''}${info?.operate ? ` operating${info.production ? ' prod' : ''}` : ''}`} {...(ops ? drop(ops) : {})}>
       <header className="head">
         {trail.length > 0 && !heavy ? (
           <div className="trail" aria-label="Đang ở đâu">
@@ -332,6 +354,7 @@ export default function App({ own, active, first, onChange, onInfo, onOpen, orde
           {(src.scan || src.before) && versus === null && <button onClick={() => go(`diff:${last?.entry.id ?? 0}`)}>Lịch sử các lần quét</button>}
           {onPair && <button onClick={onPair}>So với máy khác</button>}
           <button onClick={() => setOut(true)}>Xuất file</button>
+          {ops && <button onClick={() => setGate(true)}>Mở một port đi qua đây</button>}
           {ops && <button onClick={() => setDid(true)}>Nhật ký thao tác</button>}
           {src.live && info && (info.root && info.user !== 'root' && !info.windows ? <button disabled={scanning} onClick={() => void rights('lower')}>Thôi dùng sudo</button> : rises(info) && <button disabled={scanning} onClick={() => void rights('elevate')}>Đọc bằng sudo</button>)}
           <hr />
@@ -405,6 +428,7 @@ export default function App({ own, active, first, onChange, onInfo, onOpen, orde
         {error ? <p className="toast bad" role="alert">{error} <button className="mini" onClick={() => setError('')}>Đóng</button></p>
           : bench ? <p className="toast bench" role="status">{bench} {!bench.startsWith('Đang') && <button className="mini" onClick={() => { setHeavy(false); setBench(null); }}>Về {h.hostname}</button>}</p>
           : toast && <p className="toast" role="status">{toast}</p>}
+        {over && <div className="landing"><p>{into ? <>Thả ra để tải lên <b>{written(into)}</b></> : 'Mở thư mục muốn để file vào, rồi thả file ở đó.'}</p></div>}
       </main>
 
       {panel && <aside ref={side}>
@@ -420,6 +444,7 @@ export default function App({ own, active, first, onChange, onInfo, onOpen, orde
       </aside>}
       {ops && <Guard on={term}><Term info={ops.info} build={win ? Number(h.kernel.split('.')[2]) || 20348 : undefined} wish={wish} shown={term} onShow={setTerm} onEnd={() => soon(300)} go={go} say={say} count={setTerms} /></Guard>}
       {ops && editing && <Editor key={editing} path={editing} ops={ops} onInfo={know} onSaved={changed} say={say} onClose={() => setEditing(null)} />}
+      {gate && ops && <DoorForm info={ops.info} onDone={say} onClose={() => setGate(false)} />}
       {did && info && <Journal target={info.target} name={h.hostname} onClose={() => setDid(false)} />}
       {out && <Export shown={shown} session={session} signs={marks} shoot={paper || flat ? undefined : shoot} onClose={() => setOut(false)} />}
       {help && <Keys ops={!!ops} onClose={() => setHelp(false)} />}

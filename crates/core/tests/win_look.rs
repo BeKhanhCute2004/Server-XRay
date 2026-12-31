@@ -360,6 +360,7 @@ fn scripts() -> Vec<(String, String)> {
         ["os", "hw", "kernel", "pkgs", "units", "cron", "net", "fw", "users", "ssh"].iter().map(|t| (format!("cmp:{t}"), text(&format!("cmp:{t}")))),
     );
     out.push(("scan".into(), xray_core::win::scan_script(30)));
+    out.push(("take".into(), String::from_utf8(xray_core::carry::take("C:/a", "xyz", true).unwrap()).unwrap()));
     out
 }
 

@@ -28,14 +28,14 @@ Làm từ trên xuống. Một task chỉ được đánh dấu xong khi test, c
 - [x] L3. Có mặt trong bản đồ, so hai máy và so hai lần quét
 
 ## M. Windows Server
-- [ ] M1. Nhận ra Windows khi đăng nhập, quét bằng PowerShell đi qua stdin, không ghi file
-- [ ] M2. Đọc sâu: CPU, RAM, ổ đĩa, thư mục, file, service, tiến trình, port, mạng, máy ngoài, nhật ký sự kiện
-- [ ] M3. Thao tác: service, tiến trình, sửa file, terminal
+- [x] M1. Nhận ra Windows khi đăng nhập, quét bằng PowerShell đi qua stdin, không ghi file
+- [x] M2. Đọc sâu: CPU, RAM, ổ đĩa, thư mục, file, service, tiến trình, port, mạng, máy ngoài, nhật ký sự kiện
+- [x] M3. Thao tác: service, tiến trình, sửa file, terminal
 - [ ] M4. Kiểm thật trên Windows Server 2022 và 2025
 
 ## N. Truyền file và chuyển tiếp port
-- [ ] N1. Tải về, tải lên, có tiến độ, dừng được
-- [ ] N2. Chuyển tiếp port từ máy mình vào server, chỉ nghe ở 127.0.0.1
+- [x] N1. Tải về (file hoặc cả thư mục), tải lên (bấm nút hoặc kéo thả), có tiến độ, dừng được, trùng tên thì hỏi, hỏng giữa chừng thì file cũ vẫn nguyên
+- [x] N2. Chuyển tiếp port từ máy mình vào server hoặc tới máy mà server với tới, chỉ nghe ở 127.0.0.1, mở thẳng web hay Remote Desktop
 
 ## O. Giao hàng
 - [ ] O1. Kiểm thử lại toàn bộ, đo tốc độ và dấu vết trên server

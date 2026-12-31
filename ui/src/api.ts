@@ -2,7 +2,7 @@
  * The only way to the engine: HTTP from the page of `xray open`, IPC in the desktop app.
  * A page that was merely saved to disk has no engine and shows what was recorded in it.
  */
-import type { Action, Diff, Done, Entry, Info, News, OpenFile, Profile, Question, Saved, Snapshot } from './types';
+import type { Action, Diff, Done, Entry, Flows, Gate, Info, News, OpenFile, Profile, Question, Saved, Snapshot } from './types';
 
 type Ipc = { invoke: (cmd: string, args?: unknown) => Promise<unknown> };
 export const ipc = (globalThis as { __TAURI_INTERNALS__?: Ipc }).__TAURI_INTERNALS__;
@@ -107,6 +107,17 @@ type Calls = {
   shell_send: [{ session: string; id: string; text: string }, object];
   shell_size: [{ session: string; id: string; cols: number; rows: number }, object];
   shell_close: [{ session: string; id: string }, object];
+  take: [{ session: string; path: string }, { id: string }];
+  /** `there`: something with that name is there already, and `over` was not set. */
+  send_open: [{ session: string; dir: string; name: string; size: number; over?: boolean }, { id?: string; there?: { size: number; when: number } }];
+  send_data: [{ id: string; at: number; data: string }, object];
+  flows: [object, Flows];
+  move_stop: [{ id: string }, object];
+  move_show: [{ id: string }, object];
+  move_clear: [{ id?: string }, Flows];
+  door_open: [{ session: string; host: string; port: number; local?: number }, Gate];
+  door_close: [{ id: string }, object];
+  door_show: [{ id: string; with: 'http' | 'https' | 'rdp' }, object];
 };
 export type Hello = {
   version: string; user: string; /** `target`: what past scans of it are filed under. */ profiles: (Profile & { target: string | null })[]; hosts: { name: string; host: string; user: string; port: number; target: string | null }[]; sessions: Info[];

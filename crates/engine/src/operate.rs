@@ -97,10 +97,10 @@ impl Engine {
         let _ = self.store.note(&s.target, s.conn.user(), what, command, ok, result);
     }
     /// A line for work that is about to start, so that it is there even when this computer dies half way.
-    fn begins(&self, s: &Session, what: &str, command: &str) -> Option<i64> {
+    pub(crate) fn begins(&self, s: &Session, what: &str, command: &str) -> Option<i64> {
         self.store.note(&s.target, s.conn.user(), what, command, false, "Chưa biết kết quả: app đã đóng trước khi server trả lời.").ok()
     }
-    fn ended(&self, line: Option<i64>, end: Option<(bool, &str)>) {
+    pub(crate) fn ended(&self, line: Option<i64>, end: Option<(bool, &str)>) {
         let _ = line.map(|id| self.store.noted(id, end));
     }
 
@@ -113,6 +113,7 @@ impl Engine {
         }
         if !on {
             s.shells.close_all();
+            self.halt(&s.id, |m| !m.down);
         }
         s.gate.set(on);
         self.journal(s, if on { "Bật chế độ Thao tác" } else { "Về chế độ Chỉ xem" }, "", true, "");

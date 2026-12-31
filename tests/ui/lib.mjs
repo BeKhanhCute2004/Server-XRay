@@ -6,7 +6,8 @@ export const SHOTS = process.env.SHOTS ?? '/tmp/ui-shots';
 mkdirSync(SHOTS, { recursive: true });
 
 export async function browser(args = []) {
-  return chromium.launch({ executablePath: process.env.CHROMIUM, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', ...args] });
+  // Without a language of UTF-8 the browser does not find files whose names have marks.
+  return chromium.launch({ executablePath: process.env.CHROMIUM, env: { ...process.env, LC_ALL: 'C.UTF-8' }, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', ...args] });
 }
 /** A page that remembers every complaint. */
 export async function page(b, options = {}) {

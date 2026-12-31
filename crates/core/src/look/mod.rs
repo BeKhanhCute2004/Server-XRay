@@ -11,7 +11,7 @@ mod rights;
 mod run;
 pub(crate) mod win;
 pub use cmp::TOPICS;
-pub(crate) use fs::base64;
+pub use fs::base64;
 
 use crate::act::Act;
 use crate::model::{GroupStatus, Severity};
@@ -697,7 +697,7 @@ impl Row {
     }
 }
 
-pub(crate) fn bytes(b: f64) -> String {
+pub fn bytes(b: f64) -> String {
     let units = ["B", "KB", "MB", "GB", "TB", "PB"];
     let (mut v, mut i) = (b, 0);
     while v >= 1024.0 && i < 5 {

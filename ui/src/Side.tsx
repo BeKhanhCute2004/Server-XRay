@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { send, take, under, useCarry } from './carry';
 import { type Case, type Clue, caseName, judge, stepsOf } from './cases';
 import { ago, moment, span } from './format';
 import { Copy } from './Reader';
-import { PLACE, above, clean, inside, isShare, dead, last, nameOf, needle, placeOf, split, windows } from './names';
+import { PLACE, above, clean, folderOf, inside, isShare, dead, last, nameOf, needle, placeOf, split, windows } from './names';
 import { useOps } from './ops';
 import { Absent, rights, type Source } from './source';
+import { Doors, doorsOf } from './Traffic';
 import type { Detail, Snapshot, XNode } from './types';
 import { lack } from './words';
 
@@ -46,10 +48,10 @@ function Related({ id, s, go }: { id: string; s: Snapshot; go: Go }) {
 
 /** What can be done here. Looking around never needs any of it. */
 function Doing({ d }: { d: Detail }) {
-  const ops = useOps(), [kind, arg] = split(d.id), text = d.parts.find(p => p.id === 'body')?.text;
+  const ops = useOps(), files = useRef<HTMLInputElement>(null), [kind, arg] = split(d.id), text = d.parts.find(p => p.id === 'body')?.text;
   if (!ops || !d.found) return null;
   const edit = kind === 'file' && !!text && !/^(hex|log)$/.test(text.lang) && text.pages <= 16 && !/\.(gz|xz|bz2|zst)$/.test(arg);
-  const folder = dead(d) || arg === '/' && ops.info.windows ? null : kind === 'dir' ? arg : kind === 'mnt' ? ops.info.windows ? `${arg}/` : arg : kind === 'file' ? above(arg) : null, enter = kind === 'ctr' && d.facts.some(f => f.label === 'Tiến trình chính');
+  const folder = folderOf(d, ops.info.windows), into = kind !== 'file' && folder, enter = kind === 'ctr' && d.facts.some(f => f.label === 'Tiến trình chính');
   if (!d.acts?.length && !edit && !folder && !enter) return null;
   return (
     <>
@@ -58,11 +60,22 @@ function Doing({ d }: { d: Detail }) {
         {edit && <button onClick={() => ops.edit(arg)}>Sửa file</button>}
         {d.acts?.map(a => <button key={a.verb} className={a.danger ? 'risky' : undefined} title={a.command} onClick={() => ops.press(d.id, a)}>{a.label}</button>)}
         {enter && <button onClick={() => ops.shell({ inside: arg })}>Vào trong container</button>}
+        {into && <button title="Hoặc kéo file từ máy bạn thả vào cửa sổ này" onClick={() => ops.need(() => files.current?.click())}>Tải file lên đây</button>}
         {folder && <button onClick={() => ops.shell({ folder })}>Terminal ở đây</button>}
       </div>
+      {into && <input ref={files} type="file" multiple hidden aria-label="File để tải lên" onChange={e => { send({ session: ops.info.id, server: ops.info.name, dir: into }, [...e.target.files ?? []]); e.target.value = ''; }} />}
       {!ops.info.operate && <p className="hint">Đang Chỉ xem, bấm một nút thì app hỏi trước đã.</p>}
     </>
   );
+}
+
+/** Brings a file, or a whole folder, to this computer. Nothing changes on the server, so nobody is asked first. */
+function Take({ d, src }: { d: Detail; src: Source }) {
+  const { lines } = useCarry(), [kind, arg] = split(d.id), info = src.info;
+  // Nobody means everything there is.
+  if (!src.live || !info || !d.found || dead(d) || !(kind === 'file' || (kind === 'dir' && !/^(\/|\/proc|\/sys|\/dev|.:\/)$/.test(arg)))) return null;
+  const on = lines.find(m => m.down && m.session === info.id && m.path === arg && under(m));
+  return <button disabled={!!on} title={kind === 'dir' ? 'Cả thư mục thành một file nén' : 'Bản gốc, không che mật khẩu bên trong'} onClick={() => void take({ session: info.id, server: info.name }, arg)}>{on ? on.step === 'waits' ? 'Chờ tới lượt tải về' : `Đang tải về${on.size ? ` ${Math.floor((on.done / on.size) * 100)}%` : '...'}` : kind === 'dir' ? 'Tải cả thư mục về' : 'Tải về máy bạn'}</button>;
 }
 
 /** The command line of a Java program can fill the whole panel, so only its beginning stands there. */
@@ -78,13 +91,15 @@ export function PlaceSide({ d, src, go, can, again, follow, onShow }: { d: Detai
   useEffect(() => { if (!auto || !again) return; const t = setTimeout(() => { if (!document.hidden) again(); }, 5000); return () => clearTimeout(t); }, [auto, d]); // eslint-disable-line
   const [kind, arg] = split(d.id), s = src.snapshot, path = ['dir', 'file', 'mnt'].includes(kind);
   const past = path ? [...src.kept.keys()].filter(k => k.startsWith(`grep:${arg}\n`)) : [], search = path && arg !== '/' && !dead(d) && (src.live || past.length > 0), type = (kind === 'mnt' || dead(d)) && isShare(s.nodes.find(n => n.id === `mnt:${arg}`)) ? 'Ổ mạng' : path && dead(d) ? 'Đường dẫn' : kind === 'peer' && d.parts.some(p => p.id === 'behind') ? 'Service trong cụm' : windows(s) && arg === '/' ? 'Lưu trữ' : PLACE[kind] ?? kind;
+  const ports = useMemo(() => doorsOf(d.id, s), [d.id, s]);
   const up = path && kind !== 'mnt' && arg !== '/' && arg !== inside(arg, s)?.top ? `dir:${above(arg)}` : null, drive = windows(s) && /^.:\/?$/.test(arg);
   return (
     <section className="first">
       {type !== d.title && <p className="kind">{type}</p>}
       <h2>{path ? last(arg) || nameOf(d.id, s) : clean(d.title)}</h2>
       {path && arg !== '/' && !drive && <Path id={d.id} s={s} go={go} can={can} />}
-      {(up || again || onShow) && <div className="btns">{up && can(up) && <button onClick={() => go(up)}>Thư mục chứa nó</button>}{onShow && <button onClick={onShow}>Ai cần nó, nó cần ai</button>}{again && <button onClick={again}>Đọc lại</button>}{again && follow && <button aria-pressed={auto} onClick={() => setAuto(!auto)}>{auto ? 'Đang tự đọc lại' : 'Tự đọc mỗi 5 giây'}</button>}</div>}
+      {(up || again || onShow) && <div className="btns"><Take d={d} src={src} />{up && can(up) && <button onClick={() => go(up)}>Thư mục chứa nó</button>}{onShow && <button onClick={onShow}>Ai cần nó, nó cần ai</button>}{again && <button onClick={again}>Đọc lại</button>}{again && follow && <button aria-pressed={auto} onClick={() => setAuto(!auto)}>{auto ? 'Đang tự đọc lại' : 'Tự đọc mỗi 5 giây'}</button>}</div>}
+      {src.live && src.info && d.found && ports.length > 0 && <Doors list={ports} info={src.info} />}
       {!d.found && <p className="note warn">Không thấy trên server. Có thể đã bị xóa, đã dừng, hoặc tên gõ chưa đúng.</p>}
       {d.notes.map(n => n.part
         ? <button key={n.text} className={`note ${n.severity}`} onClick={() => go(d.id, n.part)}>{n.text}</button>

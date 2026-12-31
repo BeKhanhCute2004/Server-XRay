@@ -63,6 +63,19 @@ impl Writer {
     fn half(&self) -> &ChannelWriteHalf<Msg> {
         self.half.as_ref().unwrap()
     }
+    /// Hands over a script, and says with `end` that nothing comes behind it.
+    pub async fn script(&self, script: &[u8], end: bool) -> Result<()> {
+        for part in script.chunks(32 * 1024) {
+            self.send(part.to_vec()).await?;
+        }
+        if end {
+            self.eof().await?;
+        }
+        Ok(())
+    }
+    pub async fn eof(&self) -> Result<()> {
+        Ok(self.half().eof().await?)
+    }
     pub async fn send(&self, data: Vec<u8>) -> Result<()> {
         Ok(self.half().data_bytes(data).await?)
     }
@@ -413,18 +426,60 @@ impl Conn {
         *self.lag.lock().unwrap() = Duration::ZERO;
     }
 
-    /// A terminal. It keeps one lane until it is closed, and one lane is always left to scan with.
-    pub async fn shell(&self, command: &str, cols: u32, rows: u32) -> Result<(ChannelReadHalf, Writer)> {
+    /// A command that stays for long: a terminal, or a file on its way. It keeps one lane until it is over, and one is always left to scan with.
+    async fn stay(&self, command: &str, size: Option<(u32, u32)>) -> Result<(ChannelReadHalf, Writer)> {
         let (held, lanes) = (self.held.load(SeqCst), self.lanes.load(SeqCst));
         if held > 0 && held + 1 >= lanes {
-            return Err(fail("busy", format!("Đang mở {held} terminal, mở thêm nữa thì không còn chỗ để quét. Đóng bớt một cái rồi thử lại.")));
+            return Err(fail(
+                "busy",
+                format!("Đang mở {held} terminal hay lượt truyền file, mở thêm nữa thì không còn chỗ để quét. Đóng bớt một cái rồi thử lại."),
+            ));
         }
         let (ch, lane) = self.channel(Duration::from_secs(20)).await?;
-        ch.request_pty(true, "xterm-256color", cols, rows, 0, 0, &[(Pty::IUTF8, 1)]).await?;
+        if let Some((cols, rows)) = size {
+            ch.request_pty(true, "xterm-256color", cols, rows, 0, 0, &[(Pty::IUTF8, 1)]).await?;
+        }
         ch.exec(true, command).await?;
         let (read, write) = ch.split();
         self.held.fetch_add(1, SeqCst);
         Ok((read, Writer { half: Some(write), held: Some(self.held.clone()), lane: Some(lane) }))
+    }
+    pub async fn shell(&self, command: &str, cols: u32, rows: u32) -> Result<(ChannelReadHalf, Writer)> {
+        self.stay(command, Some((cols, rows))).await
+    }
+    pub async fn pipe(&self, command: &str) -> Result<(ChannelReadHalf, Writer)> {
+        self.stay(command, None).await
+    }
+
+    /// A connection the server makes for this computer, to a port of its own or to another machine.
+    pub async fn reach(&self, host: &str, port: u16) -> Result<Channel<Msg>> {
+        let place = if host.contains(':') { format!("[{host}]:{port}") } else { format!("{host}:{port}") };
+        let mut again = true;
+        loop {
+            let line = self.live().await?;
+            let open = line.last().unwrap().handle.channel_open_direct_tcpip(host, port.into(), "127.0.0.1", 0);
+            match tokio::time::timeout(Duration::from_secs(10), open).await {
+                Ok(Ok(ch)) => {
+                    *self.used.lock().unwrap() = Instant::now();
+                    return Ok(ch);
+                }
+                Ok(Err(russh::Error::ChannelOpenFailure(russh::ChannelOpenFailure::AdministrativelyProhibited))) => {
+                    return Err(fail(
+                        "refused",
+                        "SSH trên server này không cho chuyển tiếp port. Xem AllowTcpForwarding, DisableForwarding và PermitOpen trong sshd_config.",
+                    ))
+                }
+                Ok(Err(russh::Error::ChannelOpenFailure(_))) => {
+                    return Err(fail("refused", format!("Server không nối được tới {place}: ở đó không có gì trả lời.")))
+                }
+                Err(_) => return Err(fail("timeout", format!("Server gọi {place} mà 10 giây không ai trả lời. Thường là tường lửa chặn."))),
+                Ok(Err(_)) if again => {
+                    again = false;
+                    self.reopen(&line, &Nobody).await?;
+                }
+                Ok(Err(_)) => return Err(lost()),
+            }
+        }
     }
 
     pub async fn close(&self) {

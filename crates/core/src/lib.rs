@@ -12,13 +12,13 @@ pub mod redact;
 pub use model::{GroupStatus, Kind, Severity, Snapshot};
 pub use parse::{other_system, parse};
 
+use std::sync::LazyLock;
+
+/// Sources checked out on Windows may hold CRLF, and to a shell on Linux the CR is a part of the last word. None of it may reach a server.
+pub(crate) fn unix(s: &str) -> String {
+    s.replace('\r', "")
+}
+
 /// The exact script sent to the server. Print it with `xray script` to audit it.
-pub const SCAN_SCRIPT: &str = concat!(include_str!("ps.sh"), include_str!("shares.sh"), include_str!("socks.sh"), include_str!("scan.sh"));
-/// Line ends of Windows would break every script on a server, so sources checked out with them do not compile.
-const _: () = {
-    let (b, mut i) = (SCAN_SCRIPT.as_bytes(), 0);
-    while i < b.len() {
-        assert!(b[i] != b'\r', "the scripts have Windows line ends: check the sources out with the .gitattributes of the repository");
-        i += 1;
-    }
-};
+pub static SCAN_SCRIPT: LazyLock<String> =
+    LazyLock::new(|| unix(concat!(include_str!("ps.sh"), include_str!("shares.sh"), include_str!("socks.sh"), include_str!("scan.sh"))));

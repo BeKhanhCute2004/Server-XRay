@@ -141,7 +141,7 @@ impl Engine {
     pub(crate) async fn file_open(&self, s: &Session, path: &str) -> Result<Open> {
         let n = nonce();
         let script = edit::open(path, &n).map_err(|e| fail("bad_request", e))?;
-        let out = s.conn.run(&script, Duration::from_secs(40)).await?;
+        let out = s.conn.run(&script, Duration::from_secs(40), false, |o| xray_core::look::whole(o, &n)).await?.out;
         let o = edit::opened(path, &n, &out).map_err(|e| fail("refused", format!("Chưa mở được file này: {e}.")))?;
         s.files.open.lock().unwrap().insert(path.into(), Held { text: o.text.clone(), sum: o.sum.clone() });
         Ok(o)

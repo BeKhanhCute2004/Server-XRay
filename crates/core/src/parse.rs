@@ -14,6 +14,11 @@ struct Section {
     code: Option<i32>,
 }
 
+/// Its time was up before the end, so whatever is missing was not reached.
+const CUT: &str = "@cut";
+/// The shell stopped before the end: what the server said about it.
+const SAID: &str = "@said";
+
 fn sections(raw: &str) -> HashMap<String, Section> {
     let mut out: HashMap<String, Section> = HashMap::new();
     let mut cur: Option<(String, String)> = None;
@@ -28,6 +33,12 @@ fn sections(raw: &str) -> HashMap<String, Section> {
             } else if line == "@@SLOW" {
                 slow = true;
                 cur = Some((name, body));
+            } else if line == "@@CUT" {
+                out.insert(name, Section { body, code: Some(124) });
+                out.insert(CUT.into(), Section { body: String::new(), code: None });
+            } else if let Some(said) = line.strip_prefix("@@SAID ") {
+                out.insert(name, Section { body, code: None });
+                out.insert(SAID.into(), Section { body: said.into(), code: None });
             } else {
                 if !line.is_empty() {
                     body.push_str(line);
@@ -38,6 +49,10 @@ fn sections(raw: &str) -> HashMap<String, Section> {
         } else if let Some(name) = line.strip_prefix("@@XRAY ") {
             cur = Some((name.trim().into(), String::new()));
             slow = false;
+        } else if line == "@@CUT" {
+            out.insert(CUT.into(), Section { body: String::new(), code: None });
+        } else if let Some(said) = line.strip_prefix("@@SAID ") {
+            out.insert(SAID.into(), Section { body: said.into(), code: None });
         }
     }
     // The connection dropped half way: keep what arrived, without an exit code.
@@ -47,8 +62,9 @@ fn sections(raw: &str) -> HashMap<String, Section> {
     out
 }
 
-fn status(s: Option<&Section>) -> GroupStatus {
+fn status_of(s: Option<&Section>, cut: bool) -> GroupStatus {
     match s {
+        None if cut => GroupStatus::Timeout,
         None => GroupStatus::Failed,
         Some(s) => {
             let low = s.body.to_ascii_lowercase();
@@ -392,6 +408,7 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
         }
     }
     let body = |n: &str| secs.get(n).map(|s| s.body.as_str()).unwrap_or("");
+    let status = |n: &str| status_of(secs.get(n), secs.contains_key(CUT));
     let mut g = Graph::default();
     let mut groups: BTreeMap<String, GroupStatus> = BTreeMap::new();
     let mut findings: Vec<Finding> = Vec::new();
@@ -484,7 +501,7 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
             }
         }
     }
-    groups.insert("host".into(), status(secs.get("host")));
+    groups.insert("host".into(), status("host"));
     for l in body("addr").lines() {
         let f: Vec<&str> = l.split_whitespace().collect();
         if f.len() > 3 && f[2].starts_with("inet") && f[1] != "lo" {
@@ -497,7 +514,7 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
     }
 
     // Containers first: processes and ports are attached to them.
-    let mut ctr_status = status(secs.get("ctr"));
+    let mut ctr_status = status("ctr");
     let mut by_id: HashMap<String, String> = HashMap::new();
     let mut published: HashMap<(String, String), String> = HashMap::new();
     let mut sources: Vec<(String, String)> = Vec::new();
@@ -556,14 +573,14 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
                 }
             }
         }
-        if !by_id.is_empty() && status(secs.get("ctrx")) != GroupStatus::Ok {
+        if !by_id.is_empty() && status("ctrx") != GroupStatus::Ok {
             ctr_status = GroupStatus::Partial;
         }
     }
     groups.insert("containers".into(), ctr_status);
 
     // Services
-    let svc_status = status(secs.get("svc"));
+    let svc_status = status("svc");
     if svc_status == GroupStatus::Ok {
         for l in body("svc").lines() {
             let f: Vec<&str> = l.trim_start_matches(|c: char| !c.is_ascii_alphanumeric()).split_whitespace().collect();
@@ -668,7 +685,7 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
         if svc_status != GroupStatus::Ok && g.nodes.values().any(|n| n.kind == Kind::Service) { GroupStatus::Partial } else { svc_status };
     groups.insert("services".into(), svc_status);
     host.process_count = procs.len();
-    let mut proc_status = status(secs.get("proc"));
+    let mut proc_status = status("proc");
     if proc_status == GroupStatus::Ok && procs.is_empty() {
         proc_status = GroupStatus::Failed;
     }
@@ -684,7 +701,7 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
     let mut used: BTreeSet<String> = BTreeSet::new();
     // Listening ports
     let mut listening: HashMap<String, Vec<(String, String)>> = HashMap::new();
-    let mut listen_status = status(secs.get("listen"));
+    let mut listen_status = status("listen");
     for l in body("listen").lines() {
         let Some(x) = socket(l).filter(|x| matches!(x.state, "LISTEN" | "UNCONN")) else { continue };
         let Some((addr, port)) = split_addr(x.here) else { continue };
@@ -796,7 +813,7 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
             }
         }
     }
-    groups.insert("connections".into(), status(secs.get("conn")));
+    groups.insert("connections".into(), status("conn"));
 
     // Processes outside any service: keep those on the network and the largest few
     let mut big: Vec<(&String, u64)> = loose.keys().map(|k| (k, usage[k].0)).collect();
@@ -911,7 +928,7 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
         }
     }
     // df exits 1 when it skips one unreadable mount but still lists the rest.
-    let mut st = status(secs.get("df"));
+    let mut st = status("df");
     if st != GroupStatus::Ok && !mounts.is_empty() {
         st = GroupStatus::Partial;
     }
@@ -922,7 +939,7 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
 
     // Log
     let log = body("log");
-    let mut st = status(secs.get("log"));
+    let mut st = status("log");
     if log.contains("insufficient permissions") {
         st = GroupStatus::Denied;
     } else if st == GroupStatus::Ok && log.contains("not seeing messages") {
@@ -943,10 +960,12 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
         ("containers", "ctr"),
         ("logs", "log"),
     ] {
-        if matches!(groups[group], GroupStatus::Ok | GroupStatus::Missing | GroupStatus::Timeout) || status(secs.get(section)) == GroupStatus::Ok {
+        if matches!(groups[group], GroupStatus::Ok | GroupStatus::Missing | GroupStatus::Timeout) || status(section) == GroupStatus::Ok {
             continue;
         }
-        if let Some(l) = body(section).lines().map(str::trim).find(|l| !l.is_empty()) {
+        // Where the shell itself gave up, its own complaint is the reason for everything it did not reach.
+        let own = if secs.contains_key(section) { body(section) } else { "" };
+        if let Some(l) = own.lines().chain(body(SAID).lines()).map(str::trim).find(|l| !l.is_empty()) {
             let l = redact::line(l, &mut 0);
             reasons.insert(group.to_string(), l[..l.floor_char_boundary(200)].to_string());
         }
@@ -964,7 +983,7 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
         groups,
         reasons,
         // Half a list would look as if the rest had been deleted.
-        marks: if status(secs.get("marks")) == GroupStatus::Ok { marks(body("marks")) } else { Marks::default() },
+        marks: if status("marks") == GroupStatus::Ok { marks(body("marks")) } else { Marks::default() },
         nodes: g.nodes.into_values().collect(),
         edges: g.edges.into_iter().map(|((from, to, kind), count)| Edge { from, to, kind, count }).collect(),
         health,

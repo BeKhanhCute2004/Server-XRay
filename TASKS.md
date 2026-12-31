@@ -1,4 +1,49 @@
-# TASKS: từ 0.1 tới v1.0
+# TASKS: v2.0
+
+Theo tin nhắn ngày 31/12/2026: sửa các màn báo "Không đọc được", làm lại giao diện cho gọn, mở nhiều server cùng lúc,
+bản đồ nhiều server, so hai máy, thêm Kubernetes và Windows Server. Chưa làm thiết bị mạng, không nhập từ PuTTY hay MobaXterm.
+Làm từ trên xuống. Một task chỉ được đánh dấu xong khi test, clippy và phần kiểm chứng thật của nó đều qua.
+
+## I. Không còn màn "Không đọc được" vô cớ
+- [x] I1. Script gửi lên server tự bỏ kiểu xuống dòng của Windows, app build từ thư mục nguồn nào cũng chạy
+- [x] I2. Lệnh đọc bị đứt giữa chừng thì tự đọc lại một lần, vẫn hỏng thì hiện đúng câu server báo
+- [x] I3. Server chậm: giữ phần đã đọc được, phần chưa kịp thì ghi là chưa kịp. Đọc nhẹ chạy ở mức ưu tiên thường, đi qua nhiều file mới nhường CPU
+- [ ] I4. CI Windows mở mọi chỗ và kiểm trạng thái từng phần, không chỉ mở vài màn
+
+## J. Giao diện
+- [ ] J1. Nghiên cứu cách trình bày, ghi vào `RESEARCH.md`
+- [ ] J2. Khung mới: cột server bên trái, chỗ làm việc ở giữa, bảng đọc bên phải, bớt chữ và nút
+- [ ] J3. Cảnh 3D mới: ít thứ hơn ở mỗi mức nhìn, tới gần mới hiện thêm
+- [ ] J4. Ô lệnh: gõ là tới mọi chỗ (RAM, CPU, ổ đĩa, service, port, file, server khác)
+
+## K. Nhiều server
+- [ ] K1. Mở nhiều server cùng lúc, đổi qua lại không mất chỗ đang xem
+- [ ] K2. Danh sách bên cạnh: chia nhóm, tìm, trạng thái
+- [ ] K3. Bản đồ nhiều server: máy nào gọi máy nào, qua port nào
+- [ ] K4. So hai máy: mẫu so sánh theo chủ đề, hai cột, mở tới đâu đọc tới đó, so được cả thư mục và file
+
+## L. Kubernetes
+- [ ] L1. Node: container gom theo pod và namespace, tên thật, trạng thái, log từng container
+- [ ] L2. Cụm: node, workload, service, sự kiện khi máy có `kubectl` dùng được
+- [ ] L3. Có mặt trong bản đồ và so sánh
+
+## M. Windows Server
+- [ ] M1. Nhận ra Windows khi đăng nhập, quét bằng PowerShell đi qua stdin, không ghi file
+- [ ] M2. Đọc sâu: CPU, RAM, ổ đĩa, thư mục, file, service, tiến trình, port, mạng, máy ngoài, nhật ký sự kiện
+- [ ] M3. Thao tác: service, tiến trình, sửa file, terminal
+- [ ] M4. Kiểm thật trên Windows Server 2022 và 2025
+
+## N. Truyền file và chuyển tiếp port
+- [ ] N1. Tải về, tải lên, có tiến độ, dừng được
+- [ ] N2. Chuyển tiếp port từ máy mình vào server, chỉ nghe ở 127.0.0.1
+
+## O. Giao hàng
+- [ ] O1. Kiểm thử lại toàn bộ, đo tốc độ và dấu vết trên server
+- [ ] O2. Tài liệu, phiên bản 2.0.0, bản cài Windows, đẩy nhánh lên GitHub
+
+---
+
+# Đã xong: từ 0.1 tới v1.0
 
 Làm từ trên xuống. Một task chỉ được đánh dấu xong khi test, clippy và phần kiểm chứng thật của nó đều qua.
 

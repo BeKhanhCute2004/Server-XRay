@@ -44,6 +44,8 @@ pub struct Output {
     pub err: String,
     pub code: Option<u32>,
     pub took: Duration,
+    /// Its time was up before the end. What had arrived by then is in `out`.
+    pub cut: bool,
 }
 
 /// Closes the channel when the work is dropped half way, so the server ends the command too.
@@ -215,7 +217,11 @@ impl Conn {
     /// Runs one command and collects what it says. Never tried twice: the command may change something.
     pub async fn exec(&self, command: &str, stdin: &[u8], limit: Duration) -> Result<Output> {
         let (ch, lane) = self.channel(limit).await?;
-        self.collect(ch, lane, command, stdin, limit).await
+        let o = self.collect(ch, lane, command, stdin, limit).await?;
+        if o.cut {
+            return Err(fail("timeout", format!("Server chưa trả lời xong sau {} giây nên đã dừng.", limit.as_secs())));
+        }
+        Ok(o)
     }
 
     async fn collect(&self, ch: Channel<Msg>, lane: OwnedSemaphorePermit, command: &str, stdin: &[u8], limit: Duration) -> Result<Output> {
@@ -262,7 +268,7 @@ impl Conn {
             Ok(r) => r?,
             // bash keeps trying for a quarter of a minute before it says so.
             Err(_) if no_room(&o.err) => return Err(crowded()),
-            Err(_) => return Err(fail("timeout", format!("Server chưa trả lời xong sau {} giây nên đã dừng.", limit.as_secs()))),
+            Err(_) => o.cut = true,
         }
         o.took = start.elapsed();
         *self.used.lock().unwrap() = Instant::now();
@@ -279,18 +285,34 @@ impl Conn {
         }
     }
 
-    /// Runs one read-only script at the lowest priority. The script travels over stdin.
-    pub async fn run(&self, script: &[u8], limit: Duration) -> Result<Vec<u8>> {
-        let (command, stdin) = self.as_root("nice -n 19 sh -s", script);
+    /// Runs one read-only script, which travels over stdin. `heavy`: it walks through many files, so everything else on the server goes first.
+    /// `whole` says whether an answer came to its end. One that did not is asked for once more, since reading twice does no harm.
+    pub async fn run(&self, script: &[u8], limit: Duration, heavy: bool, whole: impl Fn(&[u8]) -> bool) -> Result<Output> {
+        let (command, stdin) = self.as_root(if heavy { "nice -n 19 sh -s" } else { "sh -s" }, script);
         let limit = limit + *self.lag.lock().unwrap() * 2;
-        let mut o = self.exec(&command, &stdin, limit).await;
-        // Reading twice does no harm, so a line that broke half way is simply tried again.
-        if matches!(&o, Err(e) if e.downcast_ref::<Fail>().is_none()) || matches!(&o, Ok(o) if o.code.is_none() && o.out.is_empty()) {
-            o = self.exec(&command, &stdin, limit).await;
+        let once = async || {
+            let (ch, lane) = self.channel(limit).await?;
+            self.collect(ch, lane, &command, &stdin, limit).await
+        };
+        let mut o = once().await;
+        let again = match &o {
+            Err(e) => e.downcast_ref::<Fail>().is_none(),
+            Ok(o) => !o.cut && !whole(&o.out) && !no_room(&o.err),
+        };
+        if again {
+            let second = once().await;
+            // The better one of the two
+            let size = |o: &Result<Output>| o.as_ref().map_or(0, |o| o.out.len());
+            if matches!(&second, Ok(s) if whole(&s.out)) || size(&second) >= size(&o) {
+                o = second;
+            }
         }
         let o = o.map_err(|e| if e.downcast_ref::<Fail>().is_some() { e } else { lost() })?;
         if o.code != Some(0) && no_room(&o.err) {
             return Err(crowded());
+        }
+        if o.out.is_empty() && o.cut {
+            return Err(fail("timeout", format!("Server chưa trả lời gì sau {} giây nên đã dừng.", limit.as_secs())));
         }
         if o.out.is_empty() {
             let why = o.err.trim();
@@ -302,7 +324,7 @@ impl Conn {
                 ),
             ));
         }
-        Ok(o.out)
+        Ok(o)
     }
 
     /// Lets this session read and act as root through sudo.

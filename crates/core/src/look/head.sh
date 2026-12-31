@@ -1,6 +1,7 @@
 # server-xray: a read-only look at one thing. Sent over stdin, never written to disk.
 LC_ALL=C; export LC_ALL
-PATH="$PATH:/usr/sbin:/sbin"; export PATH
+# sudo on some systems leaves out the places where crictl, k3s and nerdctl live.
+PATH="$PATH:/usr/sbin:/sbin:/usr/local/bin:/usr/local/sbin:/snap/bin"; export PATH
 # Old BusyBox wants "timeout -t 5"
 if timeout -k 1 1 true >/dev/null 2>&1; then LIM="timeout -k 1"; elif timeout 1 true >/dev/null 2>&1; then LIM=timeout
 elif timeout -t 1 true >/dev/null 2>&1; then LIM="timeout -t"; else LIM=""; fi
@@ -67,4 +68,6 @@ guard() {
 }
 # Everything this script starts shares its session id, so it can leave itself out of the process lists.
 read -r X < /proc/$$/stat; X=${X##*) }; X=${X#* * * }; ME=${X%% *}
+# The last word of every script, however it ends. Without it the answer is known to be cut.
+trap 'Z=$?; b "done"; e "done" $Z' 0
 b who; id -u; date '+%s %z'; echo "$ME"; e who 0

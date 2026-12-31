@@ -214,12 +214,30 @@ pub(crate) fn script<S: AsRef<str>>(vars: &[(&str, S)], parts: &[&str]) -> Vec<u
         out.extend(quote(v.as_ref()));
         out.push(b'\n');
     }
-    out.extend_from_slice(HEAD.as_bytes());
-    parts.iter().for_each(|p| out.extend_from_slice(p.as_bytes()));
+    out.extend_from_slice(crate::unix(HEAD).as_bytes());
+    parts.iter().for_each(|p| out.extend_from_slice(crate::unix(p).as_bytes()));
     out
 }
 
 const HEAD: &str = concat!(include_str!("../ps.sh"), include_str!("../shares.sh"), include_str!("../socks.sh"), include_str!("head.sh"));
+
+/// These walk through many files, so they give way to everything else that runs on the server. The others are over in a moment and would only
+/// starve at the back of the queue, just when a busy server is the reason to look.
+pub fn heavy(ask: &Ask) -> bool {
+    matches!(ask.split().0, "size" | "big" | "grep")
+}
+
+/// Whether the script came to its own end. If not, the shell stumbled over something or the line was cut.
+pub fn whole(out: &[u8], nonce: &str) -> bool {
+    let end = format!("\n@@{nonce} end done 0");
+    let tail = &out[out.len().saturating_sub(end.len() + 200)..];
+    tail.windows(end.len()).any(|w| w == end.as_bytes())
+}
+
+/// What is added to an answer that was still coming when its time was up.
+pub fn cut(nonce: &str) -> String {
+    format!("\n@@{nonce} cut\n")
+}
 
 fn body(kind: &str) -> Option<&'static str> {
     Some(match kind {
@@ -351,6 +369,8 @@ pub(crate) struct Secs {
     me: String,
     /// Sections where the system log left out what this account may not see.
     short: Vec<String>,
+    /// Its time was up before the end, so what is missing was not reached.
+    cut: bool,
 }
 
 impl Secs {
@@ -359,12 +379,17 @@ impl Secs {
         let slow = format!("\n@@{nonce} slow\n");
         let mut map: HashMap<String, (String, Option<i32>)> = HashMap::new();
         let mut open: Option<(String, usize)> = None;
-        let mut at = 0;
+        let (mut at, mut cut) = (0, false);
         while let Some(i) = raw[at..].find(&mark).map(|i| i + at) {
             let from = i + mark.len();
             let to = raw[from..].find('\n').map(|x| x + from).unwrap_or(raw.len());
-            let words: Vec<&str> = raw[from..to].split(' ').collect();
-            if let ["end", name, code] = words[..] {
+            let words: Vec<&str> = raw[from..to].trim_end().split(' ').collect();
+            if words == ["cut"] {
+                cut = true;
+                if let Some((n, start)) = open.take() {
+                    map.insert(n, (raw[start.min(i)..i].replace(&slow, ""), Some(124)));
+                }
+            } else if let ["end", name, code] = words[..] {
                 if let Some((n, start)) = open.take() {
                     if n == name {
                         let body = &raw[start.min(i)..i];
@@ -405,7 +430,7 @@ impl Secs {
                 .collect::<Vec<_>>()
                 .join("\n");
         }
-        let mut s = Secs { map, root: false, now: 0, zone: 0, me: String::new(), short };
+        let mut s = Secs { map, root: false, now: 0, zone: 0, me: String::new(), short, cut };
         s.root = s.get("who").lines().next() == Some("0");
         s.me = s.get("who").lines().nth(2).unwrap_or("").trim().into();
         s.zone = s
@@ -441,10 +466,10 @@ impl Secs {
     }
     /// Whether anything ran out of time.
     fn late(&self) -> bool {
-        self.map.values().any(|x| matches!(x.1, Some(124 | 137 | 143)))
+        self.cut || self.map.values().any(|x| matches!(x.1, Some(124 | 137 | 143)))
     }
     pub fn st(&self, n: &str) -> GroupStatus {
-        let Some((body, code)) = self.map.get(n) else { return GroupStatus::Failed };
+        let Some((body, code)) = self.map.get(n) else { return if self.cut { Timeout } else { Failed } };
         if self.short.iter().any(|x| x == n) {
             return if body.trim().is_empty() { GroupStatus::Denied } else { GroupStatus::Partial };
         }
@@ -485,6 +510,14 @@ impl Secs {
 }
 
 impl Detail {
+    /// The script did not come to its end: says so, in the server's own words where it gave any.
+    pub fn stumbled(&mut self, said: &str) {
+        let said = said.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("");
+        let (said, _) = crate::redact::text(&said[..said.floor_char_boundary(300)]);
+        let why = if said.is_empty() { "Server không nói lý do.".to_string() } else { format!("Server báo: {said}") };
+        self.note(Crit, "", format!("Lệnh đọc bị dừng giữa chừng dù đã thử lại, nên phần nào ghi Không đọc được là vì vậy. {why}"));
+        self.notes.sort_by_key(|n| std::cmp::Reverse(n.severity));
+    }
     /// Control groups name a container by its id. Puts the name people know in its place.
     pub fn name_containers(&mut self, names: &HashMap<String, String>) {
         let fix = |l: &mut Option<String>, text: &mut String| {

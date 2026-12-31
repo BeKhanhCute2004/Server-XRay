@@ -161,3 +161,14 @@ fn survives_cut_input() {
     }
     parse("", 0);
 }
+
+#[test]
+fn a_scan_that_stops_half_way_says_why() {
+    let half = &RAW[..RAW.find("\n@@XRAY svc").unwrap()];
+    let s = parse(&format!("{half}\n@@CUT\n"), 0);
+    // The services still have their names, from the control groups of what runs.
+    assert_eq!((s.groups["processes"], s.groups["services"], s.groups["storage"]), (GroupStatus::Ok, GroupStatus::Partial, GroupStatus::Timeout));
+    let s = parse(&format!("{half}\n@@SAID sh: 51: Syntax error: end of file unexpected\n"), 0);
+    assert_eq!(s.groups["storage"], GroupStatus::Failed);
+    assert!(s.reasons["storage"].contains("Syntax error"), "{:?}", s.reasons);
+}

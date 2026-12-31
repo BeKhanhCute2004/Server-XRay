@@ -441,9 +441,69 @@ fn scripts_only_read() {
         "os",
     ];
     let looks = ids.map(|id| (id, String::from_utf8(plan(&Ask::new(id), "xyz").unwrap()).unwrap()));
-    for (id, s) in looks.iter().map(|(a, b)| (*a, b.as_str())).chain([("scan", xray_core::SCAN_SCRIPT)]) {
+    for (id, s) in looks.iter().map(|(a, b)| (*a, b.as_str())).chain([("scan", xray_core::SCAN_SCRIPT.as_str())]) {
         for l in s.lines().filter(|l| !l.trim_start().starts_with('#')) {
             assert_eq!(harm(l), None, "{id}: {l}");
         }
     }
+}
+
+fn status(d: &Detail, part: &str) -> GroupStatus {
+    d.parts.iter().find(|p| p.id == part).unwrap_or_else(|| panic!("no {part}")).status
+}
+
+/// Sources checked out on Windows had CRLF in some of the scripts, and a server answered half of a question or nothing at all.
+#[test]
+fn no_script_carries_a_windows_line_end() {
+    for id in [
+        "dir:/a",
+        "size:/a",
+        "big:/a",
+        "file:/a",
+        "grep:/a:b",
+        "mnt:/a",
+        "pid:1",
+        "svc:a",
+        "ctr:a",
+        "port:tcp:public:1",
+        "nic:a",
+        "net",
+        "peer:10.0.0.1",
+        "disk:sda",
+        "cpu",
+        "mem",
+        "os",
+    ] {
+        assert!(!plan(&Ask::new(id), "xyz").unwrap().contains(&b'\r'), "{id}");
+    }
+    assert!(!xray_core::SCAN_SCRIPT.contains('\r'));
+}
+
+/// What a shell that got CRLF says: numbers with a CR behind them are still numbers.
+#[test]
+fn an_answer_with_windows_line_ends_is_read() {
+    let raw = include_str!("look/cpu.txt").replace("\n@@xyz end ps 0\n", "\n@@xyz end ps 0\r\n");
+    assert!(raw.contains('\r'));
+    let d = read(&Ask::new("cpu"), "xyz", raw.as_bytes(), 5);
+    assert_eq!(status(&d, "procs"), GroupStatus::Ok);
+}
+
+#[test]
+fn an_answer_that_stops_half_way_says_why() {
+    use xray_core::look::{cut, whole};
+    let raw = include_str!("look/cpu.txt");
+    let half = &raw[..raw.find("\n@@xyz lscpu").unwrap()];
+    // Its time was up: what was not reached is "too slow", and what arrived is shown.
+    let d = read(&Ask::new("cpu"), "xyz", format!("{half}{}", cut("xyz")).as_bytes(), 5);
+    assert_eq!((status(&d, "cores"), status(&d, "procs")), (GroupStatus::Ok, GroupStatus::Timeout));
+    assert!(d.notes.iter().any(|n| n.text.contains("chưa đọc hết")), "{:?}", d.notes);
+    // The shell gave up: no numbers are made out of nothing, and its own words are shown.
+    let mut d = read(&Ask::new("cpu"), "xyz", b"\n@@xyz who\n0\n1798600000 +0700\n12\n\n@@xyz end who 0\n", 5);
+    d.stumbled("\nsh: 134: Syntax error: end of file unexpected (expecting \"}\")\n");
+    assert_eq!(status(&d, "procs"), GroupStatus::Failed);
+    assert!(d.facts.is_empty(), "{:?}", d.facts);
+    assert!(d.notes[0].text.contains("Syntax error: end of file unexpected"), "{:?}", d.notes);
+    assert!(
+        whole(b"abc\n@@xyz done\n\n@@xyz end done 0\n", "xyz") && !whole(b"abc\n@@xyz done\n\n@@xyz end done 2\n", "xyz") && !whole(b"abc", "xyz")
+    );
 }

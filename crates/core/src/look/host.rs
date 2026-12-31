@@ -261,17 +261,12 @@ pub fn cpu(s: &Secs, d: &mut Detail) {
     let dt = (b.at - a.at).max(0.01);
     let hz = num(s.line("hz")).max(1.0);
     let cores = b.cpu.len().saturating_sub(1).max(1) as f64;
+    // A number made out of nothing would look like an answer.
+    let counted = b.cpu.len() > 1;
     d.some("Model", info.get("Model name").copied().unwrap_or(""));
-    d.fact(
-        "Số nhân",
-        format!(
-            "{cores}{}",
-            match info.get("Thread(s) per core") {
-                Some(&"2") => " (mỗi nhân thật tính là 2)",
-                _ => "",
-            }
-        ),
-    );
+    if counted {
+        d.fact("Số nhân", format!("{cores}{}", if info.get("Thread(s) per core") == Some(&"2") { " (mỗi nhân thật tính là 2)" } else { "" }));
+    }
     d.some("Ảo hóa", info.get("Hypervisor vendor").copied().unwrap_or(""));
     let load: Vec<f64> = s.line("load").split(' ').take(3).map(num).collect();
     // Shares of the time between the two samples: user, system, iowait, irq, steal, idle
@@ -308,7 +303,7 @@ pub fn cpu(s: &Secs, d: &mut Detail) {
             );
         }
     }
-    if load.len() == 3 {
+    if load.len() == 3 && counted {
         d.fact("Tải 1, 5, 15 phút", format!("{} / {} / {} trên {cores} nhân", load[0], load[1], load[2])).severity = if load[0] > cores * 2.0 {
             Crit
         } else if load[0] > cores {
@@ -332,8 +327,10 @@ pub fn cpu(s: &Secs, d: &mut Detail) {
         d.fact("Có việc phải chờ CPU", format!("{p:.0}% thời gian trong 10 giây qua"));
     }
     let o = |t: &Tick, k: &str| t.other.get(k).copied().unwrap_or(0.0);
-    d.fact("Chuyển việc", format!("{:.0} lần mỗi giây", (o(&b, "ctxt") - o(&a, "ctxt")) / dt));
-    d.fact("Đang chạy, đang kẹt", format!("{} chạy, {} kẹt chờ ổ đĩa", o(&b, "procs_running"), o(&b, "procs_blocked")));
+    if counted {
+        d.fact("Chuyển việc", format!("{:.0} lần mỗi giây", (o(&b, "ctxt") - o(&a, "ctxt")) / dt));
+        d.fact("Đang chạy, đang kẹt", format!("{} chạy, {} kẹt chờ ổ đĩa", o(&b, "procs_running"), o(&b, "procs_blocked")));
+    }
 
     let rows = shares.iter().skip(1).map(|(n, t)| {
         let busy = 100.0 - t[5] - t[2];

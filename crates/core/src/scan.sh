@@ -1,7 +1,7 @@
 # server-xray: read-only scan. Sent over stdin, never written to disk.
 # Every section is framed as: @@XRAY <name> / output / @@END <name> <exit code>
 LC_ALL=C; export LC_ALL
-PATH="$PATH:/usr/sbin:/sbin"; export PATH
+PATH="$PATH:/usr/sbin:/sbin:/usr/local/bin:/usr/local/sbin:/snap/bin"; export PATH
 # Old BusyBox wants "timeout -t 2". Tried once here, so a wrong form cannot break every command below.
 if timeout -k 1 1 true >/dev/null 2>&1; then LIM="timeout -k 1 ${W:-2}"; elif timeout 1 true >/dev/null 2>&1; then LIM="timeout ${W:-2}"
 elif timeout -t 1 true >/dev/null 2>&1; then LIM="timeout -t ${W:-2}"; else LIM=""; fi
@@ -16,6 +16,7 @@ T=limit
 b() { printf '\n@@XRAY %s\n' "$1"; }
 e() { printf '\n@@END %s %s\n' "$1" "$2"; }
 has() { command -v "$1" >/dev/null 2>&1; }
+trap 'Z=$?; b "done"; e "done" $Z' 0
 
 # Counters are read at the start and again at the end; the difference is the current speed.
 counters() { grep '^cpu' /proc/stat; echo "now $(cat /proc/uptime)"; cat /proc/net/dev; echo "@disk"; cat /proc/diskstats; echo "@proc"

@@ -101,7 +101,7 @@ async fn run() -> Result<()> {
                 let s = xray_core::look::plan(&Ask { raw, ..Ask::new(&id) }, "NGẪU_NHIÊN").map_err(|e| anyhow!(e))?;
                 give(String::from_utf8_lossy(&s).into_owned())?
             }
-            None => give(xray_core::SCAN_SCRIPT.into())?,
+            None => give(xray_core::SCAN_SCRIPT.clone())?,
         },
         "parse" => give(serde_json::to_string_pretty(&work::parse(&std::fs::read_to_string(need()?)?)?)? + "\n")?,
         "open" => {

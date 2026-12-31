@@ -31,9 +31,16 @@ pub const WAIT: u64 = 2;
 pub const PATIENT: u64 = 10;
 
 pub async fn scan_raw(c: &Conn, wait: u64) -> Result<String> {
-    let script = format!("W={wait}\n{}", xray_core::SCAN_SCRIPT);
-    let out = c.run(script.as_bytes(), Duration::from_secs(10 + wait * 5)).await?;
-    Ok(String::from_utf8_lossy(&out).into_owned())
+    let script = format!("W={wait}\n{}", *xray_core::SCAN_SCRIPT);
+    let whole = |o: &[u8]| String::from_utf8_lossy(&o[o.len().saturating_sub(400)..]).contains("\n@@END done 0");
+    let o = c.run(script.as_bytes(), Duration::from_secs(10 + wait * 5), false, whole).await?;
+    let mut raw = String::from_utf8_lossy(&o.out).into_owned();
+    if o.cut {
+        raw.push_str("\n@@CUT\n");
+    } else if !whole(&o.out) {
+        raw.push_str(&format!("\n@@SAID {}\n", o.err.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("")));
+    }
+    Ok(raw)
 }
 
 /// Scans, and once more with patience when something did not answer in time. Gives what the server said and what it means.
@@ -67,8 +74,15 @@ pub async fn look(c: &Conn, ask: &Ask, names: &Names) -> Result<Detail> {
     let n = nonce();
     let script = look::plan(ask, &n).map_err(|e| fail("bad_request", e))?;
     let t = Instant::now();
-    let out = c.run(&script, Duration::from_secs(40)).await?;
-    let mut d = look::read(ask, &n, &out, t.elapsed().as_millis() as u64);
+    let mut o = c.run(&script, Duration::from_secs(40), look::heavy(ask), |o| look::whole(o, &n)).await?;
+    let took = t.elapsed().as_millis() as u64;
+    if o.cut {
+        o.out.extend_from_slice(look::cut(&n).as_bytes());
+    }
+    let mut d = look::read(ask, &n, &o.out, took);
+    if !o.cut && !look::whole(&o.out, &n) {
+        d.stumbled(&o.err);
+    }
     d.name_containers(names);
     Ok(d)
 }

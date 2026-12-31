@@ -62,6 +62,8 @@ public static class Win {
 '@
 [void][Win]::SetProcessDPIAware()
 function Mine { Get-Process server-xray -ErrorAction SilentlyContinue | ForEach-Object { [Win]::Of($_.Id) } }
+# Only one program at a time may have the clipboard open, and whatever watches it has a look after every change.
+function Held([scriptblock]$do) { foreach ($i in 1..5) { try { return & $do } catch { if ($i -eq 5) { throw }; Start-Sleep -Milliseconds 200 } } }
 while ($null -ne ($line = [Console]::In.ReadLine())) {
   $r = $null
   try {
@@ -72,8 +74,8 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
       'front' { $w = Mine | Where-Object { $_.Value -like $c.title } | Select-Object -First 1; $r = if ($w) { [Win]::Front($w.Key) } else { $false } }
       'keys' { [Win]::Press([int[]]$c.keys, 40) }
       'write' { [Win]::Type($c.text) }
-      'copy' { [System.Windows.Forms.Clipboard]::SetText($c.text) }
-      'pasted' { $r = [System.Windows.Forms.Clipboard]::GetText() }
+      'copy' { Held { [System.Windows.Forms.Clipboard]::SetText($c.text) } }
+      'pasted' { $r = Held { [System.Windows.Forms.Clipboard]::GetText() } }
       'click' { $w = Mine | Where-Object { $_.Value -like '*server-xray' } | Select-Object -First 1; $p = [Win]::Corner($w.Key); [Win]::Click($p.X + $c.x, $p.Y + $c.y, $c.right, $c.times) }
       'ports' { $r = @(Get-NetTCPConnection -State Listen -OwningProcess $c.pid -ErrorAction SilentlyContinue).Count }
       'shot' {

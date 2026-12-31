@@ -1,0 +1,135 @@
+
+@@xyz who
+0
+1798735137 +0000
+6544
+WEB01
+
+@@xyz end who 0
+
+@@xyz show
+Invalid query
+
+@@xyz end show 1
+
+@@xyz ties
+needs	RPCSS	Running	Remote Procedure Call (RPC)
+for	UmRdpService	Running	Remote Desktop Services UserMode Port Redirector
+
+@@xyz end ties 0
+
+@@xyz ps
+0	0	1798732918	8192	61440	8	0	0	8564406	0	0	System Idle Process		
+4	0	1798732918	151552	40960	181	3157	0	13969	3099776	557536243	System		
+124	4	1798732915	20824064	970752	4	0	0	3531	16384	83202052	Registry		
+500	4	1798732918	1347584	1163264	2	57	0	94	4548	225444	smss.exe		
+636	624	1798732926	6119424	2473984	12	782	0	484	197130	0	csrss.exe		
+760	624	1798732928	7278592	1667072	3	166	0	47	36868	196608	wininit.exe		
+852	760	1798732928	10289152	5451776	8	673	0	2391	8308	39480	services.exe		
+880	760	1798732929	28069888	11558912	11	1655	0	2859	83280	8861304	lsass.exe	C:\Windows\system32\lsass.exe	C:\Windows\system32\lsass.exe
+1192	852	1798732932	16445440	5529600	36	627	0	203	0	0	svchost.exe	C:\Windows\System32\svchost.exe	C:\Windows\System32\svchost.exe -k termsvcs -s TermService
+2020	852	1798732933	16637952	5681152	9	403	0	859	6	6955544	svchost.exe	C:\Windows\system32\svchost.exe	C:\Windows\system32\svchost.exe -k netsvcs -p -s Schedule
+3572	852	1798732933	8613888	1916928	2	148	0	16	15612	4764	sqlwriter.exe	C:\Program Files\Microsoft SQL Server\90\Shared\sqlwriter.exe	"C:\Program Files\Microsoft SQL Server\90\Shared\sqlwriter.exe"
+3588	852	1798732933	84332544	64065536	43	1038	0	1328	37050158	8661987	WaAppAgent.exe	C:\WindowsAzure\GuestAgent_2.7.41491.1243_2026-12-13_211148\WaAppAgent.exe	C:\WindowsAzure\GuestAgent_2.7.41491.1243_2026-12-13_211148\WaAppAgent.exe
+3796	852	1798732933	46649344	63635456	13	259	0	1031	95002	137414	dockerd.exe	C:\Windows\system32\dockerd.exe	C:\Windows\system32\dockerd.exe --run-service --service-name docker
+6128	3588	1798732946	4345856	1142784	2	75	0	0	0	2796	WaSecAgentProv.exe	C:\WindowsAzure\SecAgent\WaSecAgentProv.exe	"C:\WindowsAzure\SecAgent\WaSecAgentProv.exe" -startPoll C:\WindowsAzure\Logs\ 192.168.1.2 5248000 3600000 21600000
+6108	6128	1798732946	10477568	6373376	2	86	0	16	0	0	conhost.exe	C:\Windows\system32\conhost.exe	\??\C:\Windows\system32\conhost.exe 0x4
+1184	852	1798732974	166297600	258117632	9	640	0	5141	225333676	269206005	MsMpEng.exe		
+4172	1296	1798732981	105070592	29216768	26	1639	2	3422	2803734	887323	explorer.exe	C:\Windows\Explorer.EXE	C:\Windows\Explorer.EXE
+2076	2020	1798733026	16240640	54669312	15	350	2	3859	44268445	44283205	dongbo	D:\DongBo\dongbo	"D:\DongBo\dongbo"
+3832	2076	1798733026	9265152	7200768	4	183	2	47	60	0	conhost.exe	C:\Windows\system32\conhost.exe	\??\C:\Windows\system32\conhost.exe 0x4
+6204	852	1798733189	8089600	2600960	2	139	0	62	14937	27982	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe
+1088	6204	1798733222	8626176	2560000	1	132	0	16	13049	12641	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -R
+6280	1088	1798733222	8777728	2596864	1	139	0	16	2580	6144	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -z
+5624	6280	1798733222	4370432	2408448	1	98	0	0	0	0	cmd.exe	c:\windows\system32\cmd.exe	"c:\windows\system32\cmd.exe" /c "powershell -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())""
+8040	5624	1798733222	80265216	72994816	8	519	0	391	2234871	120	powershell.exe	C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe	powershell  -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())"
+5084	6204	1798733853	8712192	2560000	1	132	0	16	13047	12615	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -R
+1904	5084	1798733853	8798208	2621440	1	139	0	16	2579	6144	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -z
+5688	1904	1798733853	4378624	2408448	1	98	0	0	0	0	cmd.exe	c:\windows\system32\cmd.exe	"c:\windows\system32\cmd.exe" /c "powershell -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())""
+7844	5688	1798733853	80465920	73244672	8	522	0	281	2352928	120	powershell.exe	C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe	powershell  -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())"
+6728	6204	1798735137	8798208	2691072	4	135	0	16	13049	12641	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -R
+5784	6728	1798735137	8790016	2547712	4	140	0	16	2854	16101	sshd.exe	C:\Windows\System32\OpenSSH\sshd.exe	"C:\Windows\System32\OpenSSH\sshd.exe" -z
+5764	5784	1798735137	4493312	4513792	3	98	0	0	0	0	cmd.exe	c:\windows\system32\cmd.exe	"c:\windows\system32\cmd.exe" /c "powershell -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())""
+6544	5764	1798735137	111800320	98410496	22	613	0	516	2268564	394	powershell.exe	C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe	powershell  -NoProfile -NonInteractive -Command "[Console]::InputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding 0;iex ([Console]::In.ReadToEnd())"
+
+@@xyz end ps 0
+
+@@xyz sv
+1192	TermService	C:\Windows\System32\svchost.exe -k termsvcs	Remote Desktop Services
+
+@@xyz end sv 0
+
+@@xyz log
+
+
+@@xyz end log 0
+
+@@xyz listen
+2	::	49664	::	0	880	1798732931
+2	::	5985	::	0	4	1798732934
+2	::	3389	::	0	1192	1798732933
+2	::	445	::	0	4	1798732934
+2	::	135	::	0	940	1798732931
+2	::	80	::	0	4	1798732934
+2	::	22	::	0	6204	1798733189
+5	127.0.0.1	52130	127.0.0.1	22	4576	1798735137
+5	192.168.1.20	52117	203.0.113.23	443	2076	1798735119
+5	192.168.1.20	52073	192.168.1.2	80	3588	1798735049
+5	192.168.1.20	50985	203.0.113.41	443	6944	1798733141
+5	192.168.1.20	50982	203.0.113.21	443	6944	1798733140
+5	192.168.1.20	50981	203.0.113.41	443	2496	1798733140
+5	192.168.1.20	50979	203.0.113.41	443	2496	1798733139
+
+@@xyz end listen 0
+
+@@xyz udp
+::	62104	1976
+::	60637	1976
+::	5355	1976
+::	5353	1976
+::	3389	1192
+::	123	3388
+127.0.0.1	50188	3420
+0.0.0.0	5355	1976
+0.0.0.0	5353	1976
+0.0.0.0	3389	1192
+172.18.160.1	138	4
+192.168.1.20	138	4
+172.18.160.1	137	4
+192.168.1.20	137	4
+0.0.0.0	123	3388
+172.18.160.1	53	3796
+
+@@xyz end udp 0
+
+@@xyz web
+
+Snapshot of HTTP service state (Request Queue View): 
+----------------------------------------------------- 
+
+@@xyz end web 0
+
+@@xyz now
+ USERNAME              SESSIONNAME        ID  STATE   IDLE TIME  LOGON TIME
+ an           console             2  Active      none   12/31/2026 4:02 PM
+
+@@xyz end now 0
+
+@@xyz rdp
+0	1
+3389	1	2	3
+
+@@xyz end rdp 0
+
+@@xyz visits
+1798735155	21	WEB01\an	192.168.1.60
+1798731755	24	CTY\ketoan	192.168.1.61
+1798726755	23	CTY\ketoan	
+1798732979	21	WEB01\an	LOCAL
+
+@@xyz end visits 0
+
+@@xyz done
+
+
+@@xyz end done 0

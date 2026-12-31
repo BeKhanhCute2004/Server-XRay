@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { PLACES } from './names';
 import { level } from './place';
 import type { Text } from './types';
 
@@ -17,7 +18,6 @@ export function Copy({ text, label = 'Chép' }: { text: string; label?: string }
 }
 
 // Paths and addresses inside a text lead to the place they name.
-const PLACES = /((?<![\w./:-])\/(?:[\w.@+~-]+\/)*[\w.@+~-]*[\w@+~-]\/?)|(?<![\d.])((?:\d{1,3}\.){3}\d{1,3})(?![\d.]*\d)/g;
 export type Linker = (path: string | null, ip: string | null) => string | null;
 
 function pieces(line: string, find: RegExp | null, link: Linker, go: (id: string) => void): ReactNode[] {

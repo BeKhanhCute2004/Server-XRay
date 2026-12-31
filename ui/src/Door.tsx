@@ -37,12 +37,12 @@ export function Door({ hello, targets, groups, form, setForm, onConnect, onSaved
     <div className="door">
       <div className="inner">
         <h1>{form.id ? `Sửa ${form.name}` : 'Thêm server'}</h1>
-        <p className="lead">Soi server qua SSH, không cài gì lên đó, mặc định chỉ xem.</p>
+        <p className="lead">Soi server Linux và Windows Server qua SSH, không cài gì lên đó, mặc định chỉ xem.</p>
         <form onSubmit={e => { e.preventDefault(); if (typed) tryTo(submit('connect')); }}>
           <label htmlFor="to">Server cần soi</label>
           <div className="find big"><input id="to" type="text" value={form.to} placeholder="user@10.0.0.5 hoặc tên trong ssh config" autoComplete="off" autoCapitalize="off" spellCheck={false} autoFocus onChange={e => setForm({ ...form, to: e.target.value })} /><button className="main" disabled={!typed}>Kết nối</button></div>
           <div className="ticks">
-            <label className="tick"><input type="checkbox" checked={form.sudo} onChange={e => setForm({ ...form, sudo: e.target.checked })} /><span>Đọc bằng sudo<small>Thấy đủ log, port của ai, file của root</small></span></label>
+            <label className="tick"><input type="checkbox" checked={form.sudo} onChange={e => setForm({ ...form, sudo: e.target.checked })} /><span>Đọc bằng sudo<small>Thấy đủ log, port của ai, file của root. Windows không cần</small></span></label>
             <label className="tick"><input type="checkbox" checked={form.production} onChange={e => setForm({ ...form, production: e.target.checked })} /><span>Server production<small>Muốn thao tác phải gõ lại tên server</small></span></label>
           </div>
           <button type="button" className="fold" aria-expanded={more} onClick={() => setMore(!more)}>Khóa riêng, bastion</button>

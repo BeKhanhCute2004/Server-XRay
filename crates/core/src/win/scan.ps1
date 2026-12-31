@@ -65,15 +65,34 @@ function tcp([string]$only) {
   }
 }
 $calls = @{}
+# The ports of databases, which nobody wants to have open to the world
+$risky = '3306', '5432', '6379', '27017', '9200', '11211', '2375'; $open = @{}
 part conn {
   $n = 0
   foreach ($c in tcp '<>100') {
     if ($c.State -eq 3) { $calls.any = 1 }
+    if ($c.State -eq 2 -and $c.LocalAddress -in '0.0.0.0', '::' -and "$($c.LocalPort)" -in $risky) { $open["$($c.LocalPort)"] = 1 }
     if ($c.State -ne 5 -or ++$n -le 5000) { put $c.State $c.LocalAddress $c.LocalPort $c.RemoteAddress $c.RemotePort $c.OwningProcess }
   }
   if ($n -gt 5000) { put 'total' $n }
 }
 part udp { foreach ($c in cim 'SELECT LocalAddress,LocalPort,OwningProcess FROM MSFT_NetUDPEndpoint' 'root/StandardCimv2') { put $c.LocalAddress $c.LocalPort $c.OwningProcess } }
+# Open to the world is such a port only when the firewall lets the world in. Its rules come straight from where Windows keeps them; asking Windows for each takes far longer.
+if ($open.Count) {
+  part wall {
+    $f = New-Object -ComObject HNetCfg.FwPolicy2; put 'now' $f.CurrentProfileTypes
+    foreach ($p in 1, 2, 4) { put 'profile' $p $f.FirewallEnabled($p) $f.DefaultInboundAction($p) $f.BlockAllInboundTraffic($p) }
+    foreach ($at in 'SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules', 'SOFTWARE\Policies\Microsoft\WindowsFirewall\FirewallRules') {
+      $k = key $at; if (!$k) { continue }
+      foreach ($n in $k.GetValueNames()) {
+        $r = "$($k.GetValue($n))"
+        if (!$r.Contains('|Active=TRUE|') -or !$r.Contains('|Dir=In|') -or $r.Contains('|Name=@{') -or $r -match '\|Protocol=(?!6\|)') { continue }
+        if ($r.Contains('|LPort=') -and !$r.Contains('|LPort2_10=') -and !@($open.Keys | Where-Object { $r.Contains("|LPort=$_|") }).Count) { continue }
+        put 'rule' ([Environment]::ExpandEnvironmentVariables($r))
+      }
+    }
+  }
+}
 # Web ports belong to the kernel; only it knows which programs stand behind them. A queue starts at the left edge, its programs and addresses follow.
 part http {
   $q = @(); $urls = @()

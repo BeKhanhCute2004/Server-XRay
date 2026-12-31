@@ -21,7 +21,9 @@ const Context = createContext<Ops | null>(null);
 export const useOps = () => useContext(Context);
 
 /** The command the way it runs, sudo included. */
-export const typed = (info: Info, command: string) => `${info.root && info.user !== 'root' ? 'sudo ' : ''}${command}`;
+export const typed = (info: Info, command: string) => `${info.root && !info.windows && info.user !== 'root' ? 'sudo ' : ''}${command}`;
+/** Whether sudo could open what is closed now. */
+export const rises = (info: Info) => !info.root && !info.windows;
 const nameOf = (id: string) => { const a = split(id)[1]; return id.startsWith('ctr:') && a.includes('/') ? podName(a) : a.replace(/\.service$/, ''); };
 
 function Clock() {
@@ -82,7 +84,7 @@ function Press({ info, id, a, onInfo, onLocked, onDone, onClose }: { info: Info;
         {type && !got && <label>Gõ <b>{type}</b> để xác nhận<input type="text" value={word} autoComplete="off" autoCapitalize="off" spellCheck={false} data-first onChange={e => setWord(e.target.value)} /></label>}
         {got && <><p className="note crit" role="alert">{got.text}</p>{got.said && <pre className="said">{got.said}</pre>}</>}
         <div className="btns">
-          {got?.denied && !info.root && <button type="button" className="main" onClick={() => void raise()}>Dùng sudo</button>}
+          {got?.denied && rises(info) && <button type="button" className="main" onClick={() => void raise()}>Dùng sudo</button>}
           <button className={a.danger ? 'danger' : 'main'} disabled={busy || wrong}>{busy ? <>Đang làm<Clock /></> : got ? 'Thử lại' : a.label}</button>
           <button type="button" disabled={busy} onClick={onClose} {...(type ? {} : { 'data-first': true })}>{got ? 'Đóng' : 'Thôi'}</button>
         </div>

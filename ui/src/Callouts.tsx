@@ -85,7 +85,11 @@ export function Callouts({ world, lit, selected, chapter, host, tide, onPick, on
     if (fresh.current) {
       fresh.current = false;
       const list = narrow ? [] : want.flatMap(p => { const [x, y] = see(p.x, p.y, p.z); return v.z > 1 || x < 4 || y < 4 || x > size.width - 4 || y > size.height - 4 ? [] : [{ item: p, x, y, h: p.sub ? 41 : 24, rank: p.rank }]; });
-      const next = arrange(list, bins(world, see, size, host), GAP, size.height < 560 ? 8 : 12, size.width * 0.56), keep = new Set(next.map(s => `${s.side}|${keyOf(s.item)}`));
+      // The more there is to put right, the less is said about what is fine.
+      const ill = list.filter(w => w.item.tone === 'crit' || w.item.tone === 'warn').length, fine = about || !ill ? Infinity : Math.max(3, 9 - ill);
+      let told = 0;
+      const few = list.filter(w => w.item.tone !== 'plain' || told++ < fine);
+      const next = arrange(few, bins(world, see, size, host), GAP, size.height < 560 ? 8 : 12, size.width * 0.56), keep = new Set(next.map(s => `${s.side}|${keyOf(s.item)}`));
       for (const k of [...shown.current.keys()]) if (!keep.has(k)) drop(k);
       for (const slot of [...next].sort((a, b) => a.top - b.top)) {
         const k = `${slot.side}|${keyOf(slot.item)}`, s = shown.current.get(k) ?? add(k, slot);

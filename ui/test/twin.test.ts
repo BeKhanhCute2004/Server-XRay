@@ -28,6 +28,17 @@ test('what differs is named on both sides, and what only comes and goes is not',
   expect(marksOf(s, s)).toEqual([]);
 });
 
+test('a port on the address of its own machine is the same port on a machine with another address', () => {
+  const at = (ip: string, more: string[] = []): Snapshot => ({ ...s, host: { ...s.host, addresses: [ip, '172.17.0.1'] }, nodes: [...s.nodes, ...[ip, ...more].map((a): XNode => ({ ...s.nodes.find(n => n.kind === 'port')!, id: `port:tcp:${a}:9200`, label: '9200/tcp' }))] });
+  const one = at('10.0.0.5'), two = at('10.0.0.6'), t = twin(one, two);
+  expect(marksOf(one, two)).toEqual([]);
+  // A click still leads to what it is called there.
+  expect([t.real[0].get('port:tcp:own1:9200'), t.real[1].get('port:tcp:own1:9200')]).toEqual(['port:tcp:10.0.0.5:9200', 'port:tcp:10.0.0.6:9200']);
+  expect(t.a.at.has('port:tcp:own1:9200')).toBe(true);
+  // Open towards the containers as well is a difference: every Docker host has that address, so it is not its own.
+  expect(marksOf(one, at('10.0.0.6', ['172.17.0.1'])).map(m => [m.id, m.on])).toEqual([['port:tcp:172.17.0.1:9200', 'b']]);
+});
+
 test('a thing stands at the same place in both models', () => {
   for (const base of [s, stress(s, 200)]) {
     const b = other(base), t = twin(base, b), at = (w: typeof t.a) => [...w.at].filter(([id]) => !/^(nic:|mem|cpu)/.test(id)).map(([id, p]) => [id, p[0].toFixed(3), p[2].toFixed(3)].join(' ')).sort();

@@ -137,6 +137,36 @@ fn the_history_of_the_machine_in_plain_words() {
     assert_eq!(rows(&d, "sudoers").len(), 3);
     assert_eq!(rows(&d, "certs")[0].cells[4], "0.0.0.0:443");
     assert_eq!(row(&d, "errors", "Service Control Manager").link.as_deref(), Some("evt:System"));
+    // Read by value, so it does not matter which language Windows speaks. The first password of a new account is left out.
+    let news: Vec<String> = rows(&d, "changed").iter().filter(|r| matches!(r.tag.as_str(), "user" | "svc")).map(|r| r.cells.join(" | ")).collect();
+    assert_eq!(
+        news,
+        [
+            "quantri vào Administrators | thêm vào nhóm | an",
+            "quantri | tạo tài khoản | an",
+            r"WPD File System driver: \SystemRoot\system32\DRIVERS\WUDFRd.sys | driver mới | ",
+            r"KslD: system32\drivers\wd\KslD.sys | driver mới | ",
+            r#"KeToanSvc: "D:\KeToan\svc.exe" --service --password=*** | service mới | "#,
+            "tài khoản đã xóa (số 1005) khỏi Administrators | bỏ khỏi nhóm | an",
+            "ketoan | đặt lại mật khẩu | an",
+        ]
+    );
+}
+
+#[test]
+fn remote_desktop_tells_who_came_and_from_where() {
+    let d = answer!("rdp", "svc:TermService");
+    let came: Vec<String> = rows(&d, "visits").iter().map(|r| format!("{} {:?}", r.cells.join(" | "), r.link.as_deref())).collect();
+    assert_eq!(
+        came,
+        [
+            r#"an | 192.168.1.60 | vào Some("peer:192.168.1.60")"#,
+            r#"CTY\ketoan | 192.168.1.61 | ngắt, phiên vẫn còn Some("peer:192.168.1.61")"#,
+            r"CTY\ketoan |  | thoát hẳn None",
+            "an | tại máy | vào None",
+        ]
+    );
+    assert_eq!(row(&d, "now", "an").cells[3], "đang dùng");
 }
 
 #[test]
@@ -233,10 +263,13 @@ fn every_topic_of_a_comparison_can_be_read() {
     let d = answer!("cmp-users", "cmp:users");
     has(&d, "groups", "Administrators", "an, installer, quantri");
     has(&d, "keys", "SHA256:AbCd", "an@WEB01");
-    assert!(!all(&d).contains("S-1-5-21"), "the same person has another number on every machine");
+    // The same person has another number on every machine, so only the machine itself is told by one.
+    let me = row(&d, "me", "SID của máy");
+    assert_eq!((me.cells[1].as_str(), me.tag.as_str()), ("S-1-5-21-1111111111-222222222-333333333", "own"));
+    assert_eq!(all(&d).matches("S-1-5-21").count(), 1);
     let d = answer!("cmp-ssh", "cmp:ssh");
     has(&d, "sshd", "port", "22");
-    assert_eq!(row(&d, "host", "ed25519").tag, "own");
+    assert_eq!(row(&d, "host", "Khóa ed25519").tag, "own");
     let d = answer!("cmp-net", "cmp:net");
     has(&d, "dns", "Máy chủ DNS", "192.168.1.2");
     has(&d, "hosts", "WEB01.cty.local", "192.168.1.20");

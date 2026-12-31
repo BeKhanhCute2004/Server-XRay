@@ -1,6 +1,6 @@
 import { call, type Scan } from './api';
 import { gb } from './format';
-import { chat } from './names';
+import { chat, windows } from './names';
 import type { Detail, Entry, Info, Session, Snapshot } from './types';
 
 /** Where details come from: a recorded session, or the xray program on this computer. */
@@ -52,6 +52,9 @@ export async function openFile(f: File): Promise<Source> {
   throw new Error('File này không phải kết quả của xray scan hay xray record, hoặc do bản xray cũ tạo ra. Hãy quét lại bằng bản mới.');
 }
 
+/** With what rights it was read, for saying what would help. */
+export const rights = (x: Source) => ({ root: x.info?.root, windows: windows(x.snapshot) });
+
 /** The place was not recorded. */
 export class Absent extends Error {}
 
@@ -65,7 +68,7 @@ function local(id: string, s: Snapshot): Detail | null {
     ...base,
     facts: [{ label: 'Số tiến trình', value: n.detail.processes ?? String(n.members.length) }, { label: 'RAM', value: n.detail.memory ?? '' }, { label: 'CPU', value: n.detail.cpu ?? '' }, { label: 'Lệnh', value: n.detail.command ?? '' }],
     parts: [{
-      id: 'procs', title: 'Tiến trình', status: 'ok', command: `ps -C ${n.label} -o pid,user,rss,args`,
+      id: 'procs', title: 'Tiến trình', status: 'ok', command: windows(s) ? `Get-Process ${n.label.replace(/\.exe$/, '')}` : `ps -C ${n.label} -o pid,user,rss,args`,
       table: { columns: ['Tên', 'PID', 'User', 'RAM', 'CPU'], rows: n.members.map(m => ({ cells: [m.name, String(m.pid), m.user, gb(m.rss_kb), `${m.cpu}%`], link: `pid:${m.pid}`, weight: m.rss_kb * 1024, tag: m.state })) },
     }],
   };

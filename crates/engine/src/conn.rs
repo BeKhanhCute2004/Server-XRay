@@ -28,6 +28,8 @@ pub struct Conn {
     pub banner: String,
     pub ip: Option<std::net::IpAddr>,
     windows: AtomicBool,
+    /// On Windows: the account is an administrator, which the first scan tells.
+    pub admin: AtomicBool,
     memory: tokio::sync::Mutex<Memory>,
     lines: tokio::sync::Mutex<Arc<Vec<Line>>>,
     gate: Arc<Semaphore>,
@@ -107,6 +109,7 @@ impl Conn {
             banner: lines.last().map(|l| l.banner.clone()).unwrap_or_default(),
             ip: lines.last().and_then(|l| l.ip),
             windows: lines.last().is_some_and(|l| win::greets(&l.name)).into(),
+            admin: false.into(),
             route,
             memory: tokio::sync::Mutex::new(memory),
             lines: tokio::sync::Mutex::new(Arc::new(lines)),
@@ -141,7 +144,7 @@ impl Conn {
         self.sudo.lock().unwrap().is_some()
     }
     pub fn is_root(&self) -> bool {
-        self.user() == "root" || self.by_sudo()
+        self.user() == "root" && !self.windows() || self.by_sudo() || self.admin.load(SeqCst)
     }
 
     /// Replaces a dead line. Several callers may notice at once; only the first one dials.
@@ -355,11 +358,16 @@ impl Conn {
         if self.is_root() {
             return Ok(());
         }
+        let none = || Err(fail("refused", "Windows không có sudo. Muốn thấy đủ thì đăng nhập bằng tài khoản trong nhóm Administrators."));
         if self.windows() {
-            return Err(fail("refused", "Windows không có sudo. Muốn thấy đủ thì đăng nhập bằng tài khoản trong nhóm Administrators."));
+            return none();
         }
         let limit = login::SLOW;
         let r = self.exec("sudo -n true", b"", limit).await?;
+        if win::stranger(&r.err) {
+            self.windows.store(true, SeqCst);
+            return none();
+        }
         if r.code == Some(0) {
             *self.lag.lock().unwrap() = r.took;
             *self.sudo.lock().unwrap() = Some(Sudo::Free);

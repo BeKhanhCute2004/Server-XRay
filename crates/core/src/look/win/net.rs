@@ -2,52 +2,8 @@
 
 use super::run::{ends, near, state, web, web_port};
 use super::*;
+use crate::win::wall::{places, state as wall, way, whom, Rule, Way};
 use std::collections::{BTreeMap, BTreeSet};
-
-/// "4" -> "Public"; the sum of all three is every network there is
-fn places(bits: u32) -> String {
-    let all = [(1, "Domain"), (2, "Private"), (4, "Public")];
-    let on: Vec<&str> = all.iter().filter(|x| bits & x.0 != 0).map(|x| x.1).collect();
-    if on.len() == 3 {
-        "mọi loại mạng".into()
-    } else {
-        on.join(", ")
-    }
-}
-/// From whom a rule takes calls
-fn whom(raw: &str) -> String {
-    match raw {
-        "" | "*" => "mọi máy".into(),
-        "LocalSubnet" => "máy cùng mạng".into(),
-        x => x
-            .split(',')
-            .map(|a| a.trim_end_matches("/255.255.255.255").replace("LocalSubnet", "máy cùng mạng"))
-            .take(6)
-            .collect::<Vec<_>>()
-            .join(", "),
-    }
-}
-
-/// How the firewall stands for the network the machine is in: on, blocks what no rule allows, blocks everything
-#[derive(Clone, Copy, Default)]
-struct Wall {
-    on: bool,
-    closed: bool,
-    sealed: bool,
-}
-/// The networks in use now, and how the firewall stands for all of them
-fn wall(raw: &str) -> (u32, Vec<(u32, Wall)>) {
-    let mut now = 0;
-    let mut all = vec![];
-    for l in lines(raw) {
-        match l.s(0) {
-            "now" => now = l.n(1) as u32,
-            "profile" => all.push((l.n(1) as u32, Wall { on: l.yes(2), closed: l.s(3) == "0", sealed: l.yes(l.0.len() - 1) })),
-            _ => {}
-        }
-    }
-    (now, all)
-}
 
 /// Programs from the store name their rules "@{Microsoft.Windows.Search_1.15.0_neutral?ms-resource://...}".
 pub(super) fn called(rule: &str) -> &str {
@@ -131,34 +87,34 @@ pub fn port(s: &Secs, arg: &str, d: &mut Detail) {
 
     // Which rules let somebody in: they have to fit the network, the program and its service.
     let (now, walls) = wall(s.get("fw"));
-    let exes: Vec<String> = pids.iter().filter_map(|x| p.get(*x)).map(|x| if x.pid == 4 { "system".into() } else { x.path.to_lowercase() }).collect();
+    let exes: Vec<String> =
+        pids.iter().filter_map(|x| p.get(*x)).map(|x| if x.pid == 4 { "system".into() } else { x.path.replace('/', "\\").to_lowercase() }).collect();
     let services: Vec<String> = pids.iter().filter_map(|x| p.services.get(x)).flatten().map(|x| x.0.to_lowercase()).collect();
-    let (mut rules, mut from, mut shut) = (vec![], BTreeSet::new(), false);
-    for l in lines(s.good("fw")).filter(|l| l.s(0) == "rule") {
-        let (blocks, bits, app, svc) = (l.s(1) == "0", l.n(2) as u32, l.s(5).to_lowercase(), l.s(6).to_lowercase());
-        let ours = (app.is_empty() || app == "*" || exes.contains(&app)) && (svc.is_empty() || svc == "*" || services.contains(&svc));
-        if !ours {
-            continue;
-        }
-        let active = now == 0 || bits & now != 0;
-        if active {
-            shut |= blocks && matches!(l.s(4), "" | "*");
-            if !blocks {
-                from.insert(whom(l.s(4)));
-            }
-        }
-        rules.push(
+    let fit: Vec<Rule> = lines(s.good("fw"))
+        .filter(|l| l.s(0) == "rule")
+        .map(|l| Rule {
+            blocks: l.s(1) == "0",
+            bits: l.n(2) as u32,
+            from: l.s(4).into(),
+            app: l.s(5).to_lowercase(),
+            service: l.s(6).to_lowercase(),
+            name: l.s(7).into(),
+        })
+        .filter(|r| r.fits(&exes, &services))
+        .collect();
+    let mut rules: Vec<Row> = fit
+        .iter()
+        .map(|r| {
             Row::new([
-                called(l.s(7)).to_string(),
-                if blocks { "chặn" } else { "cho vào" }.into(),
-                whom(l.s(4)),
-                if active { places(bits) } else { format!("{} (máy đang không ở mạng này)", places(bits)) },
+                r.name.clone(),
+                if r.blocks { "chặn" } else { "cho vào" }.into(),
+                whom(&r.from),
+                if r.counts(now) { places(r.bits) } else { format!("{} (máy đang không ở mạng này)", places(r.bits)) },
             ])
-            .tag(if blocks { "drop" } else { "" }),
-        );
-    }
+            .tag(if r.blocks { "drop" } else { "" })
+        })
+        .collect();
     rules.sort_by_key(|r| (r.cells[3].contains("không ở"), r.tag != "drop"));
-    let guard: Vec<Wall> = walls.iter().filter(|w| now & w.0 != 0).map(|w| w.1).collect();
     if scope != "public" {
         d.fact(
             "Ai vào được",
@@ -168,22 +124,21 @@ pub fn port(s: &Secs, arg: &str, d: &mut Detail) {
                 format!("máy nào tới được địa chỉ {scope}")
             },
         );
-    } else if s.st("fw") == GOT && !guard.is_empty() {
-        let text = if guard.iter().any(|w| !w.on) {
-            "mọi máy có đường mạng tới server (Windows Firewall đang tắt)".to_string()
-        } else if shut || guard.iter().all(|w| w.sealed) || from.is_empty() && guard.iter().all(|w| w.closed) {
-            "không ai từ ngoài, Windows Firewall đang chặn".into()
-        } else if from.is_empty() || from.contains("mọi máy") {
-            "mọi máy có đường mạng tới server, Windows Firewall cho vào".into()
-        } else {
-            format!("chỉ {}", from.iter().cloned().collect::<Vec<_>>().join(", "))
-        };
-        d.fact("Ai vào được", text);
-        if guard.iter().any(|w| !w.on) {
+    } else {
+        let who = way(now, &walls, &fit).filter(|_| s.st("fw") == GOT);
+        d.fact(
+            "Ai vào được",
+            match &who {
+                Some(Way::Off) => "mọi máy có đường mạng tới server (Windows Firewall đang tắt)".to_string(),
+                Some(Way::Shut) => "không ai từ ngoài, Windows Firewall đang chặn".into(),
+                Some(Way::All) => "mọi máy có đường mạng tới server, Windows Firewall cho vào".into(),
+                Some(Way::Some(from)) => format!("chỉ {}", from.join(", ")),
+                None => "mọi máy có đường mạng tới server, trừ khi firewall chặn".into(),
+            },
+        );
+        if who == Some(Way::Off) {
             d.note(Warn, "fw", "Windows Firewall đang tắt cho loại mạng máy đang dùng, nên port này không được che gì.");
         }
-    } else {
-        d.fact("Ai vào được", "mọi máy có đường mạng tới server, trừ khi firewall chặn");
     }
 
     let open = conns.iter().filter(|c| c.s(0) == "5").count();
@@ -459,16 +414,17 @@ pub fn net(s: &Secs, d: &mut Detail) {
                 ("" | "*", p) => format!("mọi port {p}"),
                 (x, p) => format!("{x}/{p}"),
             };
-            let app = l.s(8).rsplit('\\').next().unwrap_or("");
+            let store = l.s(11).starts_with("@{");
+            let app = if store { format!("app {}", called(l.s(11))) } else { l.s(8).rsplit('\\').next().unwrap_or("").to_string() };
             let own = l.s(10).starts_with('@') || l.s(11).starts_with('@') || !l.s(10).is_empty();
             let bits = l.n(3) as u32;
             let idle = now != 0 && bits & now == 0;
             let place = if idle { format!("{} (đang không dùng)", places(bits)) } else { places(bits) };
             let row = Row::new([
-                if matches!(app, "" | "*") { what } else { format!("{what} ({app})") },
+                if matches!(app.as_str(), "" | "*") { what } else { format!("{what} ({app})") },
                 if l.s(2) == "0" { "chặn" } else { "cho vào" }.into(),
                 whom(l.s(7)),
-                format!("{}, {place}", called(l.s(11))),
+                if store { place } else { format!("{}, {place}", l.s(11)) },
             ])
             .tag(if l.s(2) == "0" {
                 "drop"
@@ -477,13 +433,13 @@ pub fn net(s: &Secs, d: &mut Detail) {
             } else {
                 ""
             });
-            (l.s(11).starts_with('@'), row)
+            (store, row)
         })
         .collect();
     rules.sort_by_key(|(store, r)| (["drop", "", "own"].iter().position(|t| *t == r.tag), *store));
     d.table(
         "ufw",
-        "Luật Windows Firewall đang bật (chiều vào)",
+        "Luật Windows Firewall",
         "Get-NetFirewallRule -Enabled True -Direction Inbound",
         s.st("fw"),
         &["Tới", "Làm gì", "Từ", "Ghi chú"],
@@ -523,7 +479,7 @@ pub fn net(s: &Secs, d: &mut Detail) {
     d.table("states", "Kết nối theo trạng thái", "netstat -an", s.st("listen"), &["Trạng thái", "Số lượng", "Tên gốc"], rows);
     let hosts = s.good("hosts").lines().map(|l| l.split('#').next().unwrap_or("").trim()).filter(|l| !l.is_empty());
     let hosts = hosts.map(|l| l.split_once(char::is_whitespace).unwrap_or((l, ""))).map(|(ip, names)| Row::new([ip, names.trim()])).collect();
-    d.table("hosts", "Tên khai tay trong file hosts", "type C:\\Windows\\System32\\drivers\\etc\\hosts", s.st("hosts"), &["IP", "Tên"], hosts);
+    d.table("hosts", "File hosts", "type C:\\Windows\\System32\\drivers\\etc\\hosts", s.st("hosts"), &["IP", "Tên"], hosts);
     let cache = lines(s.good("cache"))
         .filter(|l| !l.s(1).is_empty())
         .map(|l| {
@@ -605,7 +561,7 @@ pub fn peer(s: &Secs, ip: &str, d: &mut Detail) {
         &["Hướng", "Trạng thái", "Tiến trình"],
         rows,
     );
-    let host = s.get("who").lines().nth(3).unwrap_or("");
+    let host = s.host();
     let (mut good, mut bad) = (0, 0);
     let mut came: Vec<Row> = lines(s.good("came"))
         .map(|l| {

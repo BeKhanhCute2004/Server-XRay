@@ -6,14 +6,14 @@ import { plan } from '../src/plan';
 import { type Box, type World, MAX_LINKS, build, stress } from '../src/world';
 import type { Detail, Part } from '../src/types';
 import { lack } from '../src/words';
-import { session, shares } from './sample';
+import { session, shares, windows } from './sample';
 
 const s = session.snapshot;
 const numbers = (w: World) => [...w.boxes.flatMap(b => [b.x, b.y, b.z, b.w, b.h, b.d]), ...w.cyls.flatMap(c => [c.x, c.y, c.z, c.r, c.h]), ...w.decals.flatMap(d => [d.x, d.y, d.z, d.size, d.max]), ...w.pins.flatMap(p => [p.x, p.y, p.z]), ...Object.values(w.zones).flatMap(z => [z!.x, z!.z, z!.w, z!.d])];
 const cross = (a: Box, b: Box) => Math.min(a.x + a.w / 2, b.x + b.w / 2) - Math.max(a.x - a.w / 2, b.x - b.w / 2) > 0.01 && Math.min(a.z + a.d / 2, b.z + b.d / 2) - Math.max(a.z - a.d / 2, b.z - b.d / 2) > 0.01;
 
 test('every item of a scan has a place in the scene, and two never share one', () => {
-  for (const x of [s, shares, stress(s)]) {
+  for (const x of [s, shares, stress(s), windows.snapshot]) {
     const w = build(x), trays = w.boxes.filter(b => ['service', 'container', 'process'].includes(b.tone) && !b.glass);
     expect(x.nodes.filter(n => !w.at.has(n.id)).map(n => n.id)).toEqual([]);
     expect(numbers(w).every(Number.isFinite)).toBe(true);
@@ -35,8 +35,8 @@ test('an almost empty server is no problem', () => {
 });
 test('every recorded place can be drawn', () => {
   let drawn = 0;
-  for (const d of Object.values(session.details!)) {
-    const w = buildPlace(d, {}, s);
+  for (const [d, at] of [session, windows].flatMap(x => Object.values(x.details!).map(d => [d, x.snapshot] as const))) {
+    const w = buildPlace(d, {}, at);
     if (!w) continue;
     drawn++;
     expect(numbers(w).every(Number.isFinite), d.id).toBe(true);
@@ -81,13 +81,18 @@ test('nothing found proves nothing when nobody could look', () => {
   const doors = step('Cửa nào mở cho mọi nơi?'), net = (status: string): Detail => ({ ...os(status), id: 'net', parts: [{ ...os(status).parts[0], id: 'fw' }] });
   expect(['missing', 'denied'].map(x => judge(doors, [net(x)], s).gap)).toEqual([undefined, 'denied']);
   // Every part a step rests on is one that the core really makes: the names are taken from its source.
-  const core = new URL('../../crates/core/src/look/', import.meta.url), source = readdirSync(core).filter(f => f.endsWith('.rs')).map(f => readFileSync(new URL(f, core), 'utf8')).join('');
-  const ids = new Set([...source.matchAll(/\.(?:table|text)\(\s*"([a-z]+)"/g)].map(m => m[1]));
-  expect(CASES.flatMap(c => c.steps).flatMap(t => t.on ?? []).filter(x => (x[0] === '@' ? !(x.slice(1) in s.groups) : !ids.has(x.replace('?', ''))))).toEqual([]);
-  expect([lack('denied'), lack('denied', true), lack('timeout'), lack('partial', true)]).toEqual(['Không có quyền đọc: dùng tài khoản có sudo thì thấy đủ hơn.', 'Không có quyền đọc.', 'Quá giờ.', 'Chỉ đọc được một phần.']);
+  const made = (folder: string) => {
+    const at = new URL(`../../crates/core/src/look/${folder}`, import.meta.url), source = readdirSync(at).filter(f => f.endsWith('.rs')).map(f => readFileSync(new URL(f, at), 'utf8')).join('');
+    return new Set([...source.matchAll(/\.(?:table|text)\(\s*"([a-z]+)"/g)].map(m => m[1]));
+  };
+  for (const [system, ids] of [['linux', made('')], ['windows', made('win/')]] as const) {
+    const asked = CASES.flatMap(c => c.steps).filter(t => !t.os || t.os === system);
+    expect(asked.flatMap(t => t.on ?? []).filter(x => (x[0] === '@' ? !(x.slice(1) in s.groups) : !ids.has(x.replace('?', '')))), system).toEqual([]);
+  }
+  expect([lack('denied'), lack('denied', { root: true }), lack('timeout'), lack('partial', { root: true }), lack('denied', { windows: true })]).toEqual(['Không có quyền đọc: dùng tài khoản có sudo thì thấy đủ hơn.', 'Không có quyền đọc.', 'Quá giờ.', 'Chỉ đọc được một phần.', 'Không có quyền đọc: đăng nhập bằng tài khoản trong nhóm Administrators thì thấy đủ hơn.']);
 });
 test('whoever may use sudo is named, with or without a group', () => {
-  const st = CASES.flatMap(c => c.steps).find(t => /^Tài khoản nào/.test(t.ask))!;
+  const st = CASES.flatMap(c => c.steps).find(t => t.os === 'linux' && /^Tài khoản nào/.test(t.ask))!;
   const part = (id: string, status: string, rows: { cells: string[]; tag?: string }[]) => ({ id, title: '', status, command: '', table: { columns: [], rows } });
   const os = (...parts: ReturnType<typeof part>[]): Detail => ({ id: 'os', kind: 'os', title: '', found: true, taken_at: 1, took_ms: 1, facts: [], notes: [], parts });
   const says = (d: Detail) => judge(st, [d], s).clues.map(k => [k.text, k.note].filter(Boolean).join(': '));

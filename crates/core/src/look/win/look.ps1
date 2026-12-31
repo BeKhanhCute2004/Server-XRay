@@ -16,6 +16,12 @@ function events([string]$log, [string]$only, [int]$max = 100, [string]$more = ''
     }
   } finally { $from.Dispose() }
 }
+# The values of events, where text would not do: it is in the language of Windows, and finding its words is slow
+function values([string]$log, [string]$only, [int]$max, [scriptblock]$row) {
+  $q = New-Object Diagnostics.Eventing.Reader.EventLogQuery $log, 'LogName', "*[System[$only]]"; $q.ReverseDirection = $true
+  $from = New-Object Diagnostics.Eventing.Reader.EventLogReader $q; $n = 0
+  try { while ($n -lt $max -and ($e = $from.ReadEvent())) { $n++; & $row $e $e.Properties } } finally { $from.Dispose() }
+}
 # Every process: pid, parent, start, RAM, private memory, threads, handles, session, processor time, read, written, name, path, command line
 function processes {
   part ps {

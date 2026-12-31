@@ -1,11 +1,14 @@
 import { type RefObject, useMemo, useState } from 'react';
 import { Icon } from './icons';
 import { type Go, kindName } from './Side';
-import { PLACE, clean, meant, nameOf, split } from './names';
+import { PLACE, clean, meant, nameOf, split, windows } from './names';
 import { inPod } from './pods';
 import { type Source } from './source';
 import { type Topic, topics } from './topics';
 import type { Snapshot, XNode } from './types';
+
+/** Not every service is in the scan: those that rest are not, and what Windows runs for itself stands there as one. Whoever knows the name can still go there. */
+const named = (t: string, hits: XNode[], live: boolean) => (live && /^[A-Za-z][\w@.$-]{2,60}$/.test(t) && !hits.some(n => n.kind === 'service' && [n.id.slice(4), n.label].some(x => x.replace(/\.service$/, '').toLowerCase() === t.toLowerCase().replace(/\.service$/, ''))) ? [{ id: `svc:${t}` }] : []);
 
 type Deep = { text: string; from: string; id: string; part: string };
 export type Found = { q: string; hits: XNode[]; list: { id: string; part?: string; topic?: string }[]; deep: Deep[] };
@@ -25,7 +28,7 @@ export function useFind(query: string, src: Source, shown: Snapshot, can: (id: s
     if (!q) return [];
     const ids = meant(query, hits.map(n => n.id), src.live, id => !!src.peek(id)), sure = ids.filter(id => { const n = hits.find(x => x.id === id); return !n || n.label.toLowerCase() === q || id.startsWith('port:') && id.endsWith(`:${q}`); });
     const some = topics(query, s, (id, part) => { const d = src.peek(id); return can(id) && (!d || !part || d.parts.some(p => p.id === part && p.status !== 'missing')); });
-    return [...sure.map(id => ({ id })), ...some.map((t: Topic) => ({ id: t.id, part: t.part, topic: t.name })), ...ids.filter(id => !sure.includes(id)).map(id => ({ id }))].slice(0, 14);
+    return [...sure.map(id => ({ id })), ...some.map((t: Topic) => ({ id: t.id, part: t.part, topic: t.name })), ...ids.filter(id => !sure.includes(id)).map(id => ({ id }))].slice(0, 13).concat(named(query.trim(), hits, src.live));
   }, [q, query, hits, src, s, can]);
   const deep = useMemo(() => {
     if (q.length < 3) return [];
@@ -57,10 +60,10 @@ export function Seek({ id, box, query, set, found: { q, hits, list, deep }, src,
         }} />
       <kbd aria-hidden>Ctrl K</kbd>
       {on && <div className="pop found" onPointerDown={e => e.preventDefault()}>
-        {!q ? <p className="hint">Tên service, container, tiến trình. Hoặc gõ thẳng port <b>5432</b>, đường dẫn <b>/etc/nginx</b>, PID, IP, hay thứ cần xem: <b>cron</b>, <b>firewall</b>, <b>user</b>.</p> : <>
+        {!q ? <p className="hint">Tên service, container, tiến trình. Hoặc gõ thẳng port <b>5432</b>, đường dẫn <b>{windows(s) ? 'C:\\inetpub' : '/etc/nginx'}</b>, PID, IP, hay thứ cần xem: <b>{windows(s) ? 'event log' : 'cron'}</b>, <b>firewall</b>, <b>user</b>.</p> : <>
           {!all.length && <h4>Không tìm thấy</h4>}
           {port && ['ok', 'partial'].includes(s.groups.network) && <p className="hint">Không có chương trình nào nghe ở port {q} lúc quét.</p>}
-          <ul>{list.map((x, i) => { const n = hits.find(y => y.id === x.id); return row(i, x.topic ?? n?.label ?? nameOf(x.id, s), x.topic ? x.id.startsWith('case:') ? 'Điều tra' : x.part || nameOf(x.id, s) !== x.topic ? nameOf(x.id, s) : '' : n ? kindName(n) : src.live && x.id.startsWith('file:') ? 'mở file hoặc thư mục' : PLACE[split(x.id)[0]]); })}</ul>
+          <ul>{list.map((x, i) => { const n = hits.find(y => y.id === x.id); return row(i, x.topic ?? n?.label ?? nameOf(x.id, s), x.topic ? x.id.startsWith('case:') ? 'Điều tra' : x.part || nameOf(x.id, s) !== x.topic ? nameOf(x.id, s) : '' : n ? kindName(n) : src.live && x.id.startsWith('svc:') ? 'mở service tên này' : src.live && x.id.startsWith('file:') ? 'mở file hoặc thư mục' : PLACE[split(x.id)[0]]); })}</ul>
           {deep.length > 0 && <><h4>Trong những chỗ đã đọc</h4><ul>{deep.map((x, i) => row(list.length + i, clean(x.text).slice(0, 90), x.from))}</ul></>}
         </>}
       </div>}

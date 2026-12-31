@@ -44,7 +44,7 @@ const ANYBODY: [&str; 4] = ["S-1-1-0", "S-1-5-11", "S-1-5-32-545", "S-1-5-7"];
 
 /// Who owns it and who may do what. Tells the ones that can change it although they are nobody in particular.
 fn rights(s: &Secs, path: &str, d: &mut Detail) -> Vec<String> {
-    let host = s.get("who").lines().nth(3).unwrap_or("");
+    let host = s.host();
     let short = |who: &str| person(who, host).replace("BUILTIN\\", "");
     let (mut rows, mut open) = (vec![], vec![]);
     for l in lines(s.good("acl")) {
@@ -88,7 +88,7 @@ const HEAD: [&str; 3] = ["Tên", "Dung lượng", "Thuộc tính"];
 
 fn drives(s: &Secs, d: &mut Detail) {
     d.title = "Các ổ đĩa".into();
-    let rows = lines(s.good("drives"))
+    let rows: Vec<Row> = lines(s.good("drives"))
         .map(|l| {
             let (all, free) = (l.n(2), l.n(3));
             let letter = l.s(0).trim_end_matches('\\');
@@ -109,6 +109,11 @@ fn drives(s: &Secs, d: &mut Detail) {
                 .sev(if full >= 90.0 && l.s(4) == "Fixed" { Crit } else { FINE })
         })
         .collect();
+    for r in rows.iter().filter(|r| !r.cells[1].is_empty()) {
+        let letter = r.cells[0].split(' ').next().unwrap_or("");
+        let f = d.fact(&format!("Ổ {letter}"), r.cells[1].clone());
+        (f.severity, f.link) = (r.severity, r.cells[2].starts_with("ổ trong máy").then(|| format!("mnt:{letter}")));
+    }
     d.table("entries", "Các ổ đĩa", "Get-PSDrive -PSProvider FileSystem", s.st("drives"), &HEAD, rows);
 }
 
@@ -213,7 +218,7 @@ pub fn big(s: &Secs, path: &str, d: &mut Detail) {
     d.title = back(path);
     let raw = s.get("big");
     d.found = s.st("big") != GroupStatus::Missing;
-    let host = s.get("who").lines().nth(3).unwrap_or("");
+    let host = s.host();
     let rows: Vec<Row> = lines(raw)
         .filter(|l| l.s(0) == "f")
         .map(|l| {

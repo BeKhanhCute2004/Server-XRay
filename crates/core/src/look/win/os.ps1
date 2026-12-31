@@ -66,8 +66,14 @@ part files {
   foreach ($r in "$env:SystemDrive\inetpub", "$sys\Tasks") { try { foreach ($f in (New-Object IO.DirectoryInfo $r).EnumerateFiles($(if ($r -like '*Tasks') { '*' } else { '*.config' }), 'AllDirectories')) { if ($f.LastWriteTimeUtc -gt $since -and ++$n -le 200 -and $f.FullName -notlike "$sys\Tasks\Microsoft\Windows\*") { put $f.LastWriteTimeUtc $f.FullName } } } catch {} }
 }
 # Services that were added, and people
-part news { events 'System' "EventID=7045 and $month" 60 }
-part people { events 'Security' "(EventID=4720 or EventID=4726 or EventID=4732 or EventID=4733 or EventID=4724) and $month" 60 '' 900 }
+part news { values 'System' "EventID=7045 and $month" 60 { param($e, $p) put $e.TimeCreated $p[0].Value $p[1].Value $p[4].Value } }
+# Whom, which group, by whom. Every new account joins the group Users, which says nothing.
+part people {
+  values 'Security' "(EventID=4720 or EventID=4726 or EventID=4732 or EventID=4733 or EventID=4724) and $month" 90 {
+    param($e, $p)
+    if ($e.Id -notin 4732, 4733) { put $e.TimeCreated $e.Id $p[0].Value '' $p[4].Value } elseif ("$($p[4].Value)" -ne 'S-1-5-32-545') { put $e.TimeCreated $e.Id (name "$($p[1].Value)") $p[2].Value $p[6].Value }
+  }
+}
 part units {
   $all = key 'SYSTEM\CurrentControlSet\Services'
   foreach ($x in cim "SELECT Name,DisplayName,State,StartMode,DelayedAutoStart,ExitCode,ServiceSpecificExitCode FROM Win32_Service WHERE StartMode='Auto' AND State<>'Running'") { put $x.Name $x.State $x.StartMode $x.DelayedAutoStart ([int][bool]$all.OpenSubKey("$($x.Name)\TriggerInfo")) 0 $x.ExitCode $x.ServiceSpecificExitCode '' '' $x.DisplayName }

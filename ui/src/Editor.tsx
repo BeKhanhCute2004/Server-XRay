@@ -3,10 +3,12 @@ import { HighlightStyle, StreamLanguage, bracketMatching, indentUnit, syntaxHigh
 import { dockerFile } from '@codemirror/legacy-modes/mode/dockerfile';
 import { json } from '@codemirror/legacy-modes/mode/javascript';
 import { nginx } from '@codemirror/legacy-modes/mode/nginx';
+import { powerShell } from '@codemirror/legacy-modes/mode/powershell';
 import { properties } from '@codemirror/legacy-modes/mode/properties';
 import { python } from '@codemirror/legacy-modes/mode/python';
 import { shell } from '@codemirror/legacy-modes/mode/shell';
 import { toml } from '@codemirror/legacy-modes/mode/toml';
+import { xml } from '@codemirror/legacy-modes/mode/xml';
 import { yaml } from '@codemirror/legacy-modes/mode/yaml';
 import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search';
 import { EditorState } from '@codemirror/state';
@@ -17,8 +19,8 @@ import { Fail, call, talk, why } from './api';
 import { hold } from './desktop';
 import { around, compare } from './lines';
 import { Confirm, Modal } from './Modal';
-import { split } from './names';
-import type { Ops } from './ops';
+import { last, split, written } from './names';
+import { type Ops, rises } from './ops';
 import type { Info, OpenFile, Saved } from './types';
 
 const colours = syntaxHighlighting(HighlightStyle.define([
@@ -47,7 +49,7 @@ const WORDS = EditorState.phrases.of({
 
 /** Colours are a help, not a parser: a file nobody knows is read as "name = value" with # for notes. */
 function language(path: string, text: string) {
-  const name = path.split('/').pop() ?? '', first = text.slice(0, 80).split('\n')[0];
+  const name = last(path), first = text.slice(0, 80).split('\n')[0];
   if (/\.ya?ml$/.test(name)) return yaml;
   if (name.endsWith('.json')) return json;
   if (name.endsWith('.toml')) return toml;
@@ -55,6 +57,8 @@ function language(path: string, text: string) {
   if (name.endsWith('.py') || /^#!.*python/.test(first)) return python;
   if (/\.(sh|bash|zsh)$|^\.(bash|zsh|profile)|^profile$|^crontab$/.test(name) || /^#!.*sh\b/.test(first)) return shell;
   if (path.includes('/nginx/')) return nginx;
+  if (/\.ps[dm]?1$/i.test(name)) return powerShell;
+  if (/\.(xml|config|csproj|xaml|x?html?|svg)$/i.test(name) || /^\ufeff?<\?xml/.test(first)) return xml;
   return properties;
 }
 
@@ -72,7 +76,7 @@ function Field({ file, text, box, onDirty, onSave }: { file: OpenFile; text: str
         lineNumbers(), history(), drawSelection(), highlightActiveLine(), highlightActiveLineGutter(), bracketMatching(), highlightSelectionMatches(), search({ top: true }), StreamLanguage.define(language(file.path, file.text)), colours, look,
         highlightSpecialChars({ addSpecialChars: /[\u{10fe00}-\u{10feff}]/gu, render: (code, _, plain) => { const s = document.createElement('span'); s.className = 'cm-specialChar'; s.textContent = code >= 0x10fe00 ? `\\x${(code - 0x10fe00).toString(16).padStart(2, '0')}` : code === 13 ? '␍' : plain; s.title = code >= 0x10fe00 ? 'Byte không phải UTF-8, sẽ được giữ nguyên' : ''; return s; } }),
         EditorView.clipboardInputFilter.of(t => (windows ? t : t.replace(/\r\n?/g, '\n'))),
-        EditorView.contentAttributes.of({ 'aria-label': `Nội dung của ${file.path}` }),
+        EditorView.contentAttributes.of({ 'aria-label': `Nội dung của ${written(file.path)}` }),
         keymap.of([{ key: 'Mod-s', preventDefault: true, run: () => { save.current(); return true; } }, ...searchKeymap, ...historyKeymap, ...defaultKeymap, indentWithTab]),
         EditorView.updateListener.of(u => { if (u.docChanged) onDirty(u.state.doc.toString() !== file.text); }),
         EditorState.readOnly.of(!file.writable),
@@ -107,7 +111,7 @@ export function Editor({ path, ops, onInfo, onSaved, onClose, say }: Props) {
     setBusy('');
   }, [info.id, path]);
   useEffect(() => { void read(); }, [read]);
-  useEffect(() => { hold('edit', dirty ? `Chữ bạn vừa sửa trong ${path} chưa được ghi vào server.` : null); return () => hold('edit', null); }, [dirty, path]);
+  useEffect(() => { hold('edit', dirty ? `Chữ bạn vừa sửa trong ${written(path)} chưa được ghi vào server.` : null); return () => hold('edit', null); }, [dirty, path]);
   const text = () => box.current?.state.doc.toString() ?? draft;
   const review = () => { const t = text(); if (t === file!.text) return; setDraft(t); setGot(null); setView('check'); };
   const act = async (what: string, job: () => Promise<Saved>, then: (r: Saved) => void) => {
@@ -129,10 +133,10 @@ export function Editor({ path, ops, onInfo, onSaved, onClose, say }: Props) {
   };
   const lost = got && !got.ok, unsure = lost && !got.back && !got.conflict && got.sum !== '' && got.sum !== file?.sum;
   return (
-    <Modal wide title={<>{path.split('/').pop()}<small className="path">{path}{file && ` · ${file.owner} · ${file.mode}`} · {info.word}</small></>} onClose={bye}>
+    <Modal wide title={<>{last(path)}<small className="path">{[written(path), file?.owner, file?.mode, info.word].filter(Boolean).join(' · ')}</small></>} onClose={bye}>
       <div className="editor">
         {error && <p className="note crit" role="alert">{error}</p>}
-        {file && !file.writable && <p className="note warn">Tài khoản này không ghi được file này, nên chỉ xem được. {!info.root && <button className="mini" onClick={() => void raise()}>Dùng sudo</button>}</p>}
+        {file && !file.writable && <p className="note warn">Tài khoản này không ghi được file này, nên chỉ xem được. {rises(info) && <button className="mini" onClick={() => void raise()}>Dùng sudo</button>}</p>}
         {!file ? <p className="read" role="status">{busy}</p>
           : view === 'write' ? <Field file={file} text={draft} box={box} onDirty={setDirty} onSave={review} />
           : view === 'check' ? <>
@@ -149,18 +153,18 @@ export function Editor({ path, ops, onInfo, onSaved, onClose, say }: Props) {
       <div className="btns">
         {file && view === 'write' && <><button className="main" disabled={!dirty || !!busy || !file.writable} onClick={review}>Xem lại rồi ghi</button><button onClick={bye}>Đóng</button><span className="hint">Đang hiện nội dung thật, gồm cả mật khẩu nếu file có. Ctrl+F tìm và thay.</span></>}
         {file && view === 'check' && <>
-          {got?.denied && !info.root && <button className="main" onClick={() => void raise()}>Dùng sudo</button>}
+          {got?.denied && rises(info) && <button className="main" onClick={() => void raise()}>Dùng sudo</button>}
           {got?.conflict ? <button className="main" disabled={!!busy} onClick={() => void read(draft)}>Mở bản mới, giữ chữ của tôi</button> : unsure ? <button className="main" disabled={!!busy} onClick={() => void undo()}>Hoàn tác</button> : <button className="main" data-first disabled={!!busy} onClick={() => void save()}>{busy || (lost ? 'Thử lại' : 'Ghi vào server')}</button>}
           {got?.checked && !got.ok && <button className="danger" disabled={!!busy} onClick={() => void save(true)}>Vẫn ghi dù báo sai</button>}
           <button disabled={!!busy} onClick={() => setView('write')}>Sửa tiếp</button>
         </>}
         {file && view === 'done' && <>
-          {got?.next && <button className="main" onClick={() => void next()}>{got.next[1] === 'daemon-reload' ? 'Nạp lại file unit' : `Nạp lại ${split(got.next[0])[1].replace(/\.service$/, '')}`}</button>}
+          {got?.next && <button className="main" onClick={() => void next()}>{got.next[1] === 'daemon-reload' ? 'Nạp lại file unit' : `${got.next[1] === 'restart' ? 'Khởi động lại' : 'Nạp lại'} ${split(got.next[0])[1].replace(/\.service$/, '')}`}</button>}
           <button disabled={!!busy} onClick={() => void undo()}>{busy || 'Hoàn tác'}</button><button disabled={!!busy} onClick={() => { setGot(null); setView('write'); }}>Sửa tiếp</button><button data-first onClick={onClose}>Đóng</button>
         </>}
         {!file && !busy && <button onClick={onClose}>Đóng</button>}
       </div>
-      {leave && <Confirm title="Bỏ những gì đã sửa?" yes="Bỏ" danger onYes={onClose} onClose={() => setLeave(false)}><p>Chữ bạn vừa sửa trong {path.split('/').pop()} chưa được ghi vào server.</p></Confirm>}
+      {leave && <Confirm title="Bỏ những gì đã sửa?" yes="Bỏ" danger onYes={onClose} onClose={() => setLeave(false)}><p>Chữ bạn vừa sửa trong {last(path)} chưa được ghi vào server.</p></Confirm>}
     </Modal>
   );
 }

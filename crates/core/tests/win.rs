@@ -89,6 +89,33 @@ fn what_is_wrong_is_said_in_plain_words() {
     assert_eq!((d(&s, "peer:192.168.1.77", "unanswered"), has(&s, "peer:192.168.1.78")), ("1", false));
 }
 
+/// "Open to every address" is worth a warning only when the firewall lets every address in.
+#[test]
+fn the_firewall_is_asked_about_databases() {
+    let with = |wall: &str| parse(&ADMIN.replacen("\n@@XRAY http\n", &format!("\n@@XRAY wall\n{wall}\n@@END wall 0\n\n@@XRAY http\n"), 1), 0);
+    let warned = |s: &Snapshot| s.health.findings.iter().find(|f| f.title.starts_with("PostgreSQL")).map(|f| f.title.clone());
+    let (id, on) = ("port:tcp:public:5432", "now\t4\nprofile\t1\t1\t0\t0\nprofile\t2\t1\t0\t0\nprofile\t4\t1\t0\t0\n");
+    let rule = |more: &str| format!("{on}rule\tv2.31|Action=Allow|Active=TRUE|Dir=In|Protocol=6|{more}|Name=x|");
+    assert_eq!(warned(&parse(ADMIN, 0)).as_deref(), Some("PostgreSQL (port 5432) mở ra mọi địa chỉ"), "nothing is known about the firewall");
+
+    let s = with(on);
+    assert_eq!((warned(&s), d(&s, id, "firewall"), node(&s, id).severity), (None, "Windows Firewall chặn từ ngoài vào", Severity::Ok));
+    assert!(s.health.score > parse(ADMIN, 0).health.score);
+    // Rules for other ports, other programs and other networks change nothing.
+    for x in ["LPort=5433", r"App=C:\Windows\System32\other.exe", "Profile=Domain|LPort=5432"] {
+        assert_eq!(warned(&with(&rule(x))), None, "{x}");
+    }
+    for x in ["LPort=5432", r"App=C:\Program Files\PostgreSQL\14\bin\postgres.exe", "LPort2_10=5000-6000"] {
+        assert_eq!(warned(&with(&rule(x))).as_deref(), Some("PostgreSQL (port 5432) mở ra mọi địa chỉ, Windows Firewall cho mọi máy vào"), "{x}");
+    }
+    let s = with(&rule("LPort=5432|RA4=192.168.1.31"));
+    assert_eq!((warned(&s), d(&s, id, "firewall")), (None, "Windows Firewall chỉ cho 192.168.1.31 vào"));
+    assert_eq!(
+        warned(&with(&on.replace("profile\t4\t1", "profile\t4\t0"))).as_deref(),
+        Some("PostgreSQL (port 5432) mở ra mọi địa chỉ, Windows Firewall đang tắt")
+    );
+}
+
 #[test]
 fn programs_of_people_are_not_lost_among_those_of_windows() {
     let s = parse(ADMIN, 0);

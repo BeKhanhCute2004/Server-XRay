@@ -50,29 +50,31 @@ function settle<T>(list: Slot<T>[], bin: Bin, gap: number) {
   list.forEach((s, i) => { s.top = Math.min(last, Math.max(bin.from, at[i])) + lead[i]; });
 }
 
-const span = <T,>(s: Slot<T>, bin: Bin) => Math.hypot(s.x - bin.edge, s.y - s.top - s.h);
+/** A line that climbs counts for more than a level one of the same length: it cuts across more of what lies between. */
+const STEEP = 2.4;
+const span = <T,>(s: Slot<T>, bin: Bin) => Math.hypot(s.x - bin.edge, (s.y - s.top - s.h) * STEEP);
 
 /** `far`: a line longer than this, from one side of the stage to the other, explains nothing. */
 export function arrange<T>(want: Want<T>[], bins: Bin[], gap: number, most: number, far = Infinity, each = 6): Slot<T>[] {
-  const got = bins.map(b => ({ b, list: [] as Slot<T>[], used: 0 }));
+  type Col = { b: Bin; list: Slot<T>[] };
+  const got = bins.map((b): Col => ({ b, list: [] })), used = (g: Col) => g.list.reduce((a, s) => a + s.h + gap, 0);
+  const fits = (g: Col, w: Want<T>) => g.list.length < each && used(g) + w.h <= g.b.to - g.b.from && Math.abs(w.x - g.b.edge) <= far;
   let n = 0;
   for (const w of [...want].sort((a, b) => b.rank - a.rank)) {
     if (n >= most) break;
-    let best: (typeof got)[number] | null = null, low = Infinity;
+    let best: Col | null = null, low = Infinity;
     for (const g of got) {
-      if (g.list.length >= each || g.used + w.h > g.b.to - g.b.from || Math.abs(w.x - g.b.edge) > far) continue;
-      const y = Math.min(g.b.to, Math.max(g.b.from + w.h, w.y)), cost = Math.hypot(w.x - g.b.edge, (w.y - y) * 1.3) + g.used * 0.7;
+      if (!fits(g, w)) continue;
+      const y = Math.min(g.b.to, Math.max(g.b.from + w.h, w.y)), cost = Math.hypot(w.x - g.b.edge, (w.y - y) * STEEP) + used(g) * 0.7;
       if (cost < low) { low = cost; best = g; }
     }
     if (!best) continue;
-    best.list.push({ ...w, side: best.b.side, top: 0 }); best.used += w.h + gap; n++;
+    best.list.push({ ...w, side: best.b.side, top: 0 }); n++;
   }
-  for (const g of got) {
-    g.list.sort((a, b) => a.y - b.y);
-    settle(g.list, g.b, gap);
-  }
+  const order = (g: Col) => { g.list.sort((a, b) => a.y - b.y); settle(g.list, g.b, gap); };
+  got.forEach(order);
   // Two lines that cross are longer than the same two lines swapped, so making them shorter also untangles them.
-  const total = (g: (typeof got)[number]) => g.list.reduce((a, s) => a + span(s, g.b), 0);
+  const total = (g: Col) => g.list.reduce((a, s) => a + span(s, g.b), 0);
   for (let round = 0, better = true; better && round < 12; round++) {
     better = false;
     for (const g of got) for (const o of got) {
@@ -87,6 +89,16 @@ export function arrange<T>(want: Want<T>[], bins: Bin[], gap: number, most: numb
         g.list[i] = a; o.list[j] = b;
         settle(g.list, g.b, gap); if (g !== o) settle(o.list, o.b, gap);
       }
+    }
+    // Whatever was swapped into a poor place may still find a better one elsewhere.
+    for (const g of got) for (const s of [...g.list]) for (const o of got) {
+      if (o === g || !g.list.includes(s) || !fits(o, s)) continue;
+      const was = total(g) + total(o), there = { ...s, side: o.b.side }, here = [...g.list], other = [...o.list];
+      g.list = g.list.filter(x => x !== s); o.list = [...o.list, there];
+      settle(g.list, g.b, gap); order(o);
+      if (total(g) + total(o) < was - 0.5) { better = true; continue; }
+      g.list = here; o.list = other;
+      settle(g.list, g.b, gap); settle(o.list, o.b, gap);
     }
   }
   return got.flatMap(g => g.list);

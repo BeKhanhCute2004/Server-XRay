@@ -5,7 +5,7 @@ use crate::{fail, now};
 use anyhow::Result;
 use serde::Serialize;
 use std::collections::{BTreeMap, BinaryHeap, HashMap, HashSet};
-use std::sync::Arc;
+use std::sync::{atomic::Ordering::SeqCst, Arc};
 use std::time::{Duration, Instant};
 use xray_core::look::{self, Ask, Detail};
 use xray_core::win;
@@ -68,6 +68,7 @@ pub async fn scan(c: &Conn, say: impl Fn(String)) -> Result<(String, Snapshot)> 
         raw = scan_raw(c, PATIENT).await?;
         s = parse(&raw)?;
     }
+    c.admin.store(c.windows() && raw.contains("\nadmin=1\n"), SeqCst);
     Ok((raw, s))
 }
 

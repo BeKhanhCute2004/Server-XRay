@@ -59,7 +59,7 @@ function Ask({ q, end }: { q: Question; end: (a: string[] | null) => void }) {
     <Modal title={`Lần đầu nối tới ${q.host}`} onClose={() => end(null)}>
       <p>Máy này chưa có trong danh sách server bạn đã tin. So vân tay dưới đây với vân tay của server rồi hãy đi tiếp.</p>
       <p className="finger"><code>{q.fingerprint}</code><Copy text={q.fingerprint} /></p>
-      <p className="hint">Khóa {q.algorithm}, port {q.port}. Muốn xem ngay trên server thì gõ <code>ssh-keygen -lf</code> với file <code>/etc/ssh/ssh_host_*_key.pub</code>.</p>
+      <p className="hint">Khóa {q.algorithm}, port {q.port}. Muốn xem ngay trên server thì gõ <code>ssh-keygen -lf</code> với file <code>/etc/ssh/ssh_host_*_key.pub</code>, trên Windows là <code>C:\ProgramData\ssh\ssh_host_*_key.pub</code>.</p>
       <div className="btns"><button className="main" onClick={() => end(['save'])}>Đúng máy này, nhớ lại</button><button onClick={() => end(['once'])}>Chỉ tin lần này</button><button onClick={() => end(null)}>Hủy</button></div>
     </Modal>
   );

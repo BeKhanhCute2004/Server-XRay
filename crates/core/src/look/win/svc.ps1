@@ -55,7 +55,7 @@ switch -Regex ($arg) {
   '^TermService$' {
     part now { foreach ($l in quser) { put $l } }
     part rdp { $k = key 'SYSTEM\CurrentControlSet\Control\Terminal Server'; put $k.GetValue('fDenyTSConnections') $k.GetValue('fSingleSessionPerUser'); $w = $k.OpenSubKey('WinStations\RDP-Tcp'); put $w.GetValue('PortNumber') $w.GetValue('UserAuthentication') $w.GetValue('SecurityLayer') $w.GetValue('MinEncryptionLevel') }
-    part visits { events 'Microsoft-Windows-TerminalServices-LocalSessionManager/Operational' "(EventID=21 or EventID=23 or EventID=24 or EventID=25) and $('TimeCreated[timediff(@SystemTime) <= 2592000000]')" 80 }
+    part visits { values 'Microsoft-Windows-TerminalServices-LocalSessionManager/Operational' "(EventID=21 or EventID=23 or EventID=24 or EventID=25) and $('TimeCreated[timediff(@SystemTime) <= 2592000000]')" 80 { param($e, $p) put $e.TimeCreated $e.Id $p[0].Value $p[2].Value } }
   }
   '^vmms$' { part vms { foreach ($v in cim "SELECT Name,ElementName,EnabledState,HealthState,OnTimeInMilliseconds,TimeOfLastStateChange FROM Msvm_ComputerSystem WHERE Name<>'$env:COMPUTERNAME'" 'root/virtualization/v2') { put $v.ElementName $v.EnabledState $v.HealthState $v.OnTimeInMilliseconds $v.Name } } }
   '^WinDefend$' {

@@ -159,19 +159,18 @@ S-1-5-32-544	Administrators	an
 @@xyz end files 0
 
 @@xyz news
-1798733002	4	Service Control Manager	7045	A service was installed in the system. Service Name:  WPD File System driver Service File Name:  \SystemRoot\system32\DRIVERS\WUDFRd.sys Service Type:  kernel mode driver Service Start Type:  demand start Service Account:  
-1798732976	4	Service Control Manager	7045	A service was installed in the system. Service Name:  KslD Service File Name:  system32\drivers\wd\KslD.sys Service Type:  kernel mode driver Service Start Type:  demand start Service Account:  
-1798732938	4	Service Control Manager	7045	A service was installed in the system. Service Name:  Microsoft Azure Network Adapter Service File Name:  \SystemRoot\System32\drivers\mana.sys Service Type:  kernel mode driver Service Start Type:  demand start Service Account:  
-1798732938	4	Service Control Manager	7045	A service was installed in the system. Service Name:  Microsoft Azure Network Adapter Virtual Bus Service File Name:  \SystemRoot\System32\drivers\mana_bus.sys Service Type:  kernel mode driver Service Start Type:  demand start Service Account:  
+1798733002	WPD File System driver	\SystemRoot\system32\DRIVERS\WUDFRd.sys	
+1798732976	KslD	system32\drivers\wd\KslD.sys	
+1798700000	KeToanSvc	"D:\KeToan\svc.exe" --service --password=SieuBiMat123	.\ketoan
 
 @@xyz end news 0
 
 @@xyz people
-1798733185	0	Microsoft-Windows-Security-Auditing	4732	A member was added to a security-enabled local group. Subject: Security ID: S-1-5-21-1111111111-222222222-333333333-500 Account Name: an Account Domain: WEB01 Logon ID: 0xE0B51 Member: Security ID: S-1-5-21-1111111111-222222222-333333333-1004 Account Name: - Group: Security ID: S-1-5-32-544 Group Name: Administrators Group Domain: Builtin Additional Information: Privileges: -
-1798733185	0	Microsoft-Windows-Security-Auditing	4732	A member was added to a security-enabled local group. Subject: Security ID: S-1-5-21-1111111111-222222222-333333333-500 Account Name: an Account Domain: WEB01 Logon ID: 0xE0B51 Member: Security ID: S-1-5-21-1111111111-222222222-333333333-1004 Account Name: - Group: Security ID: S-1-5-32-545 Group Name: Users Group Domain: Builtin Additional Information: Privileges: -
-1798733185	0	Microsoft-Windows-Security-Auditing	4732	A member was added to a security-enabled local group. Subject: Security ID: S-1-5-21-1111111111-222222222-333333333-500 Account Name: an Account Domain: WEB01 Logon ID: 0xE0B51 Member: Security ID: S-1-5-21-1111111111-222222222-333333333-1003 Account Name: - Group: Security ID: S-1-5-32-545 Group Name: Users Group Domain: Builtin Additional Information: Privileges: -
-1798733185	0	Microsoft-Windows-Security-Auditing	4724	An attempt was made to reset an account's password. Subject: Security ID: S-1-5-21-1111111111-222222222-333333333-500 Account Name: an Account Domain: WEB01 Logon ID: 0xE0B51 Target Account: Security ID: S-1-5-21-1111111111-222222222-333333333-1004 Account Name: quantri Account Domain: WEB01
-1798733185	0	Microsoft-Windows-Security-Auditing	4720	A user account was created. Subject: Security ID: S-1-5-21-1111111111-222222222-333333333-500 Account Name: an Account Domain: WEB01 Logon ID: 0xE0B51 New Account: Security ID: S-1-5-21-1111111111-222222222-333333333-1004 Account Name: quantri Account Domain: WEB01 Attributes: SAM Account Name: quantri Display Name: <value not set> User Principal Name: - Home Directory: <value not set> Home Drive: <value not set> Script Path: <value not set> Profile Path: <value not set> User Workstations: <value not set> Password Last Set: <never> Account Expires: <never> Primary Group ID: 513 Allowed To Delegate To: - Old UAC Value: 0x0 New UAC Value: 0x15 User Account Control: Account Disabled 'Password Not Required' - Enabled 'Normal Account' - Enabled User Parameters: <value not set> SID History: - Logon Hours: All Additional Information: Privileges -
+1798733185	4732	WEB01\quantri	Administrators	an
+1798733185	4724	quantri		an
+1798733185	4720	quantri		an
+1798690000	4733	S-1-5-21-1111111111-222222222-333333333-1005	Administrators	an
+1798680000	4724	ketoan		an
 
 @@xyz end people 0
 

@@ -267,7 +267,7 @@ impl<'a> Procs<'a> {
         for l in lines(s.good("sv")) {
             services.entry(l.n(0) as u32).or_default().push((l.s(1), l.s(2), l.s(3)));
         }
-        let host = s.get("who").lines().nth(3).unwrap_or("");
+        let host = s.host();
         let users = lines(s.good("us")).map(|l| (l.n(0) as u32, person(l.s(1), host))).collect();
         let mut out = Procs { list, at, services, users, visit: HashSet::new() };
         let mut step = s.me.parse().ok();

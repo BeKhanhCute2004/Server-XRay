@@ -1,5 +1,5 @@
 import { gb, moment, rate, span } from './format';
-import { NET, byDrive, chat, drives, room } from './names';
+import { NET, byDrive, chat, diskName, drives, mainIp, room, windows } from './names';
 import { inPod, spaces } from './pods';
 import type { Severity, Snapshot, XNode } from './types';
 import { shortAlert } from './world';
@@ -58,7 +58,7 @@ export function plan(s: Snapshot, title = false): Plan {
   // ---- The machine itself, across the top
   let y = 20;
   if (title) {
-    words.push({ x: L, y: y + 32, text: h.hostname, size: 36, bold: true }, { x: L, y: y + 60, text: `${h.os}, nhân Linux ${h.kernel}, chạy được ${span(h.uptime_s)}`, size: 15, dim: true });
+    words.push({ x: L, y: y + 32, text: h.hostname, size: 36, bold: true }, { x: L, y: y + 60, text: `${h.os}, ${windows(s) ? 'bản dựng' : 'nhân Linux'} ${h.kernel}, chạy được ${span(h.uptime_s)}`, size: 15, dim: true });
     const right = [`Quét lúc ${moment(h.now || s.taken_at).slice(0, 16)}`, `Điểm sức khỏe ${s.health.score} trên 100`];
     right.forEach((t, i) => words.push({ x: R, y: y + 22 + i * 22, text: t, size: 15, bold: i === 1, end: true }));
     y += 82;
@@ -69,13 +69,13 @@ export function plan(s: Snapshot, title = false): Plan {
     if (parts.length) gauges.push({ id, x: x + 12, y: top + 55, w: w - 24, h: 8, parts });
   };
   const nics = h.nics.slice(0, 3), wide3 = [236, 396], nx = L + wide3[0] + wide3[1] + 24, nw = (R - nx + 12) / Math.max(1, nics.length) - 12;
-  card('cpu', L, wide3[0], `CPU ${h.cores} nhân${h.cpu_pct === null ? '' : `, đang dùng ${Math.round(h.cpu_pct)}%`}`, `tải ${h.load1}`, h.cpu_pct === null ? [] : [{ v: h.cpu_pct / 100, ink: 'chip' }]);
-  card('mem', L + wide3[0] + 12, wide3[1], `RAM ${gb(h.mem_total_kb)}, còn dùng được ${gb(h.mem_available_kb)}`, `giữ ${gb(used)}, đệm ${gb(h.mem_cache_kb)}${h.swap_total_kb ? `, swap ${gb(h.swap_total_kb - h.swap_free_kb)} trên ${gb(h.swap_total_kb)}` : ''}`, [{ v: used / total, ink: 'chip' }, { v: h.mem_cache_kb / total, ink: 'store' }]);
-  nics.forEach((n, i) => card(`nic:${n.name}`, nx + i * (nw + 12), nw, `${n.name}  ${n.addresses[0] ?? ''}`, `vào ${rate(n.rx_bps)}, ra ${rate(n.tx_bps)}`, []));
+  card('cpu', L, wide3[0], `CPU ${h.cores} nhân${h.cpu_pct === null ? '' : `, đang dùng ${Math.round(h.cpu_pct)}%`}`, windows(s) ? '' : `tải ${h.load1}`, h.cpu_pct === null ? [] : [{ v: h.cpu_pct / 100, ink: 'chip' }]);
+  card('mem', L + wide3[0] + 12, wide3[1], `RAM ${gb(h.mem_total_kb)}, còn dùng được ${gb(h.mem_available_kb)}`, `giữ ${gb(used)}, đệm ${gb(h.mem_cache_kb)}${h.swap_total_kb ? `, ${windows(s) ? 'pagefile' : 'swap'} ${gb(h.swap_total_kb - h.swap_free_kb)} trên ${gb(h.swap_total_kb)}` : ''}`, [{ v: used / total, ink: 'chip' }, { v: h.mem_cache_kb / total, ink: 'store' }]);
+  nics.forEach((n, i) => card(`nic:${n.name}`, nx + i * (nw + 12), nw, `${n.name}  ${mainIp(n)}`, `vào ${rate(n.rx_bps)}, ra ${rate(n.tx_bps)}`, []));
   y += 74 + 32;
 
   // ---- What runs, one row each, with its ports on the left and its data on the right
-  const heads: [number, string][] = [[PEER.x, 'Bên ngoài'], [PORT.x, 'Port'], [APP.x, 'Phần mềm'], [VOL.x, 'Volume'], [DISK.x, 'Phân vùng, ổ đĩa']];
+  const heads: [number, string][] = [[PEER.x, 'Bên ngoài'], [PORT.x, 'Port'], [APP.x, 'Phần mềm'], ...(of('volume').length ? [[VOL.x, 'Volume'] as [number, string]] : []), [DISK.x, 'Phân vùng, ổ đĩa']];
   heads.forEach(([x, t]) => words.push({ x, y, text: t, size: 17, bold: true }));
   y += 14;
   const start = y, chip = (n: XNode, x: number, cy: number, w: number, ink: Ink, label = n.label) => put({ id: n.id, x, y: cy, w, h: CHIP, label: cut(label, 14, w - 20), ink, severity: n.severity, small: true });
@@ -83,7 +83,7 @@ export function plan(s: Snapshot, title = false): Plan {
   const orphans = of('port').filter(p => !homed.has(p.id)).sort((a, b) => number(a) - number(b));
   if (orphans.length) {
     const rows = orphans.length;
-    put({ x: APP.x, y, w: APP.w, h: Math.max(46, rows * STEP - 6), label: 'Chưa rõ chương trình nào', sub: s.groups.network === 'ok' ? 'kernel giữ, hoặc nằm ngoài tầm nhìn' : 'cần quyền root để biết ai mở', ink: 'none', severity: 'ok' });
+    put({ x: APP.x, y, w: APP.w, h: Math.max(46, rows * STEP - 6), label: 'Chưa rõ chương trình nào', sub: s.groups.network === 'ok' ? windows(s) ? 'chương trình vừa thoát' : 'kernel giữ, hoặc nằm ngoài tầm nhìn' : windows(s) ? 'cần quyền quản trị để biết ai mở' : 'cần quyền root để biết ai mở', ink: 'none', severity: 'ok' });
     orphans.forEach((p, i) => portChip(p, y + i * STEP));
     y += Math.max(46, rows * STEP - 6) + GAP;
   }
@@ -125,7 +125,7 @@ export function plan(s: Snapshot, title = false): Plan {
   const mounts = of('mount').sort((a, b) => a.id.localeCompare(b.id)), plates = [...new Set(mounts.map(m => drives(m)[0]))].sort(byDrive);
   for (const name of plates) {
     const own = mounts.filter(m => drives(m)[0] === name), away = name === NET, disk = h.disks.find(d => d.name === name), hh = 34 + own.length * (MOUNT + 8);
-    put({ id: name && !away ? `disk:${name}` : undefined, x: DISK.x, y: dy, w: DISK.w, h: hh, label: away ? 'Ổ mạng' : name ? `Ổ ${name}${disk ? `, bận ${Math.round(disk.busy_pct)}%` : ''}` : 'Ổ khác', ink: 'none', severity: 'ok', small: true });
+    put({ id: name && !away ? `disk:${name}` : undefined, x: DISK.x, y: dy, w: DISK.w, h: hh, label: away ? 'Ổ mạng' : name ? `${windows(s) ? diskName(name) : `Ổ ${name}`}${disk ? `, bận ${Math.round(disk.busy_pct)}%` : ''}` : 'Ổ khác', ink: 'none', severity: 'ok', small: true });
     own.forEach((m, i) => {
       put({ id: m.id, x: DISK.x + 10, y: dy + 32 + i * (MOUNT + 8), w: DISK.w - 20, h: MOUNT, label: cut(m.label, 15, DISK.w - 44), sub: cut(room(m), THIN, DISK.w - 38), ink: 'metal', severity: m.severity, fill: (m.load ?? 0) / 100 });
     });

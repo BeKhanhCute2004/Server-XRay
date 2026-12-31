@@ -592,10 +592,6 @@ fn day(x: &str) -> i64 {
 }
 
 /// One thing said by a drawer of events: "A service was installed in the system. Service Name: X Service File Name: Y ..."
-fn between<'a>(text: &'a str, from: &str, to: &str) -> &'a str {
-    text.split_once(from).map(|x| x.1.split_once(to).map_or(x.1, |y| y.0)).unwrap_or("").trim()
-}
-
 pub fn os(s: &Secs, d: &mut Detail) {
     d.title = "Hệ điều hành và lịch sử".into();
     let o = values(s.get("os"));
@@ -643,6 +639,7 @@ pub fn os(s: &Secs, d: &mut Detail) {
         d.note(Info, "changed", format!("Có {files} file chờ lần khởi động tới mới được thay."));
     }
 
+    let host = s.host();
     // What changed lately: the first question in most incidents
     let mut log: Vec<Row> = lines(s.good("files"))
         .map(|l| {
@@ -672,34 +669,30 @@ pub fn os(s: &Secs, d: &mut Detail) {
             .map(|r| Row { at: r.at, ..Row::new([format!("{} {}", r.cells[0], r.cells[1]), "cài chương trình".into(), String::new()]) }.tag("pkg")),
     );
     for l in lines(s.good("news")) {
-        let (name, path) = (between(l.s(4), "Service Name:", "Service File Name:"), between(l.s(4), "Service File Name:", "Service Type:"));
-        if !name.is_empty() {
-            log.push(Row::new([format!("{name}: {}", redact::args(path)), "service mới".into(), String::new()]).at(l.t(0)).tag("svc"));
-        }
+        let driver = l.s(2).to_ascii_lowercase().ends_with(".sys");
+        let what = if driver { "driver mới" } else { "service mới" };
+        log.push(Row::new([format!("{}: {}", l.s(1), redact::args(l.s(2))), what.into(), String::new()]).at(l.t(0)).tag("svc"));
     }
-    for l in lines(s.good("people")) {
-        let what = match l.s(3) {
-            "4720" => "tạo tài khoản",
-            "4726" => "xóa tài khoản",
-            "4732" => "thêm vào nhóm",
-            "4733" => "bỏ khỏi nhóm",
-            _ => "đặt lại mật khẩu",
+    let people: Vec<Line> = lines(s.good("people")).collect();
+    let born: Vec<(i64, &str)> = people.iter().filter(|l| l.s(1) == "4720").map(|l| (l.t(0), l.s(2))).collect();
+    for l in people {
+        // The first password of a new account is no news of its own.
+        if l.s(1) == "4724" && born.iter().any(|b| b.1 == l.s(2) && (l.t(0) - b.0).abs() < 5) {
+            continue;
+        }
+        // An account that is gone has only its number left.
+        let whom = match l.s(2).strip_prefix("S-1-") {
+            Some(x) => format!("tài khoản đã xóa (số {})", x.rsplit('-').next().unwrap_or("")),
+            None => person(l.s(2), host),
         };
-        let t = l.s(4);
-        let by = between(t, "Account Name:", "Account Domain:");
-        let rest = t.split_once("Logon ID:").map_or("", |x| x.1);
-        let who = between(rest, "Account Name:", "Account Domain:");
-        let group = between(rest, "Group Name:", "Group Domain:");
-        let whom = if who.is_empty() || who == "-" { between(rest, "Security ID:", "Account Name:") } else { who };
-        log.push(
-            Row::new([
-                format!("{whom} {}", if group.is_empty() { String::new() } else { format!("vào {group}") }).trim().to_string(),
-                what.into(),
-                by.into(),
-            ])
-            .at(l.t(0))
-            .tag("user"),
-        );
+        let (what, whom) = match l.s(1) {
+            "4720" => ("tạo tài khoản", whom),
+            "4726" => ("xóa tài khoản", whom),
+            "4732" => ("thêm vào nhóm", format!("{whom} vào {}", l.s(3))),
+            "4733" => ("bỏ khỏi nhóm", format!("{whom} khỏi {}", l.s(3))),
+            _ => ("đặt lại mật khẩu", whom),
+        };
+        log.push(Row::new([whom, what.into(), l.s(4).into()]).at(l.t(0)).tag("user"));
     }
     log.sort_by_key(|r| std::cmp::Reverse(r.at));
     log.truncate(400);
@@ -751,7 +744,6 @@ pub fn os(s: &Secs, d: &mut Detail) {
             left.entry(pid).or_insert(at);
         }
     }
-    let host = s.get("who").lines().nth(3).unwrap_or("");
     for l in lines(s.good("came")) {
         let how = match l.s(1) {
             "10" => "Remote Desktop",
@@ -796,7 +788,7 @@ pub fn os(s: &Secs, d: &mut Detail) {
     came.truncate(300);
     d.table(
         "logins",
-        "Ai đã đăng nhập, máy bật tắt lúc nào",
+        "Đăng nhập, bật tắt máy",
         "Get-WinEvent Security | ? Id -eq 4624",
         s.st("came"),
         &["User", "Từ máy", "Vào bằng", "Ở lại"],
@@ -821,14 +813,7 @@ pub fn os(s: &Secs, d: &mut Detail) {
     if let Some(r) = bad.first().filter(|r| r.weight >= 5.0) {
         d.note(Warn, "failed", format!("{} đã thử đăng nhập không được {} lần trong 24 giờ qua.", r.cells[0], r.cells[1]));
     }
-    d.table(
-        "failed",
-        "Đăng nhập không được (24 giờ)",
-        "Get-WinEvent Security | ? Id -eq 4625",
-        s.st("failed"),
-        &["Từ máy", "Số lần", "User đã thử"],
-        bad,
-    );
+    d.table("failed", "Đăng nhập sai (24 giờ)", "Get-WinEvent Security | ? Id -eq 4625", s.st("failed"), &["Từ máy", "Số lần", "User đã thử"], bad);
 
     // Accounts, and who can do more than others
     let mut power: HashMap<String, Vec<&str>> = HashMap::new();
@@ -868,14 +853,7 @@ pub fn os(s: &Secs, d: &mut Detail) {
     if server {
         d.note(Info, "users", "Đây là domain controller, tài khoản nằm trong Active Directory nên không liệt kê ở đây.");
     }
-    d.table(
-        "users",
-        "Tài khoản trên máy này",
-        "Get-LocalUser",
-        s.st("users"),
-        &["User", "Trạng thái", "Nhóm quyền cao", "Mật khẩu", "Ghi chú"],
-        users,
-    );
+    d.table("users", "Tài khoản", "Get-LocalUser", s.st("users"), &["User", "Trạng thái", "Nhóm quyền cao", "Mật khẩu", "Ghi chú"], users);
     d.table("sudoers", "Ai có quyền cao", "net localgroup Administrators", s.st("groups"), &["Ai", "Được làm gì", "Nhóm"], may);
 
     let mut jobs: Vec<Row> = lines(s.good("tasks"))
@@ -905,14 +883,7 @@ pub fn os(s: &Secs, d: &mut Detail) {
         lines(s.good("start"))
             .map(|l| Row::new([l.s(0).to_string(), "khi có người đăng nhập".into(), redact::args(l.s(1)), String::new(), l.s(2).into()]).tag("cron")),
     );
-    d.table(
-        "jobs",
-        "Việc chạy theo giờ và lúc khởi động",
-        "Get-ScheduledTask",
-        s.st("tasks"),
-        &["Việc", "Khi nào", "Chạy gì", "Kết quả", "Bằng tài khoản"],
-        jobs,
-    );
+    d.table("jobs", "Việc tự chạy", "Get-ScheduledTask", s.st("tasks"), &["Việc", "Khi nào", "Chạy gì", "Kết quả", "Bằng tài khoản"], jobs);
 
     let mut down = Vec::new();
     for l in lines(s.good("units")) {
@@ -960,7 +931,7 @@ pub fn os(s: &Secs, d: &mut Detail) {
     errors.sort_by_key(|r| (std::cmp::Reverse(r.severity), std::cmp::Reverse(r.at)));
     d.table(
         "errors",
-        "Lỗi trong Event Log (24 giờ)",
+        "Lỗi trong 24 giờ",
         "Get-WinEvent -FilterHashtable @{ LogName='System','Application'; Level=1,2 }",
         s.st("logSystem"),
         &["Nguồn", "Mã", "Số lần", "Nội dung"],
@@ -1007,7 +978,7 @@ pub fn os(s: &Secs, d: &mut Detail) {
     }
     d.table(
         "certs",
-        "Chứng chỉ của máy, theo ngày hết hạn",
+        "Chứng chỉ",
         "Get-ChildItem Cert:\\LocalMachine\\My",
         s.st("certs"),
         &["Cấp cho", "Bên cấp", "Có khóa riêng", "Dùng cho tên", "Đang dùng ở"],
@@ -1033,7 +1004,7 @@ pub fn os(s: &Secs, d: &mut Detail) {
     d.table("fixes", "Bản vá đã cài", "Get-HotFix", s.st("fixes"), &["Mã", "Loại", "Ai cài"], fixes);
     d.table(
         "roles",
-        "Vai trò và tính năng đã bật",
+        "Vai trò, tính năng",
         "Get-WindowsFeature | ? Installed",
         s.st("roles"),
         &["Tên"],

@@ -8,17 +8,18 @@ import { Waiting } from './look';
 import { useOld } from './MapView';
 import { Menu } from './Menu';
 import { Modal } from './Modal';
-import { type Group, type How, KITS, type Kit, type Line, TOPICS, type Text, clocks, closer, copies, count, deeper, differs, fits, groups, known, middle, newer, report, selves, topicOf, UNREAD } from './pair';
+import { brief, last as lastOf, whole, written } from './names';
+import { type Group, type How, KITS, type Kit, type Line, TOPICS, type Text, clocks, closer, copies, count, deeper, differs, fits, foldersOf, groups, known, middle, newer, report, selves, system, topicOf, UNREAD } from './pair';
 import { usePalette } from './palette';
 import { spoken } from './pods';
 import { copy } from './Reader';
 import { saveAs } from './save';
 import Scene, { type Api, type Entry, type Pose } from './Scene';
-import type { Source } from './source';
+import { type Source, rights } from './source';
 import { twin } from './twin';
 import type { Detail, Row, Snapshot } from './types';
 import { WEBGL, recall, remember, useView } from './view';
-import { lack, plain } from './words';
+import { type Rights, lack, plain } from './words';
 
 /** A server that can stand on one side: open, known from an old scan, or only saved. */
 export type Stand = { id: string; name: string; group: string; state: 'shut' | 'wait' | 'open' | 'bad'; key?: string; src?: Source; target?: string; busy?: boolean; /** Why it could not be opened. */ error?: string };
@@ -38,13 +39,16 @@ const own = (): Kit[] => { try { return (JSON.parse(recall('kits') ?? '[]') as K
 const kin: Record<string, string> = { service: 'service', container: 'container', port: '', volume: 'volume', mount: 'phân vùng', host: '' };
 const alike = (p: Pose, q: Pose) => [...p.p, ...p.t].every((v, i) => Math.abs(v - [...q.p, ...q.t][i]) < 1e-3);
 /** A folder as it is asked for: absolute, without what only looks different. */
-export const folder = (t: string) => { const p = `/${t.trim()}`.replace(/\/{2,}/g, '/').replace(/(.)\/$/, '$1'); return /(^|\/)\.\.?(\/|$)/.test(p) ? null : p; };
+export const folder = (t: string) => { const w = whole(t.trim()), p = (w && w[0] !== '/' ? w : `/${t.trim()}`.replace(/\/{2,}/g, '/')).replace(/([^:])\/$/, '$1'); return /(^|\/)\.\.?(\/|$)/.test(p) ? null : p; };
+/** Several of them in one field, where a name may hold spaces: a new one starts at "/" or "C:\". */
+export const foldersIn = (t: string) => t.split(/[,;\n]+|\s+(?=\/|[A-Za-z]:[\\/])/).map(x => x.trim()).filter(Boolean).map(folder);
 
-const entriesOf = (k: Kit, more: string[]): Entry_[] => k.topics.flatMap((id): Entry_[] => {
-  const t = topicOf(id);
-  if (!t) return [];
-  if (id !== 'tree') return [{ ...t, ask: id === 'ports' ? null : `cmp:${id}` }];
-  return [...new Set([...k.folders, ...more])].map(f => ({ id: `tree:${f}`, title: f, hint: 'so từng file trong thư mục này', team: t.team, ask: `tree:${f}` }));
+type Snaps = (Snapshot | null | undefined)[];
+const entriesOf = (k: Kit, more: string[], both: Snaps): Entry_[] => k.topics.flatMap((id): Entry_[] => {
+  const kind = system(both), t = topicOf(id, kind === 'windows');
+  if (!t || !fits(id, both)) return [];
+  if (id !== 'tree') return [{ ...t, ask: id === 'ports' || kind === 'mixed' ? null : `cmp:${id}` }];
+  return [...new Set([...foldersOf(k, both), ...more])].map(f => ({ id: `tree:${f}`, title: written(f), hint: 'so từng file trong thư mục này', team: t.team, ask: `tree:${f}` }));
 });
 
 // ---- One line over both panes
@@ -127,7 +131,7 @@ type Only = 'any' | 'a' | 'b' | 'diff' | 'all';
 const passes = (how: How, only: Only) => (only === 'all' ? true : only === 'any' ? how === 'diff' || how === 'a' || how === 'b' : how === only);
 
 /** Everything one topic has to say: what differs first, and one quiet line about the rest. */
-function Compared({ list, names, without, roots, only, words, go, can, onHover, plainly }: { list: Group[]; names: Two<string>; without?: string; roots: Two<boolean>; only: Only; words: string[]; go: (l: Line) => void; can: (l: Line) => boolean; onHover?: (id: string | null) => void; plainly?: boolean }) {
+function Compared({ list, names, without, roots, only, words, go, can, onHover, plainly }: { list: Group[]; names: Two<string>; without?: string; roots: Two<Rights>; only: Only; words: string[]; go: (l: Line) => void; can: (l: Line) => boolean; onHover?: (id: string | null) => void; plainly?: boolean }) {
   const [calm, setCalm] = useState<Set<string>>(new Set());
   const hit = (t: string) => words.every(w => plain(t).includes(w)), has = (l: Line) => !words.length || hit([l.key, ...(l.a?.cells ?? []), ...(l.b?.cells ?? [])].join(' '));
   const shown = list.map(g => ({ g, lines: g.lines.filter(l => passes(l.how, only) && has(l)), quiet: only === 'any' ? g.lines.filter(l => (l.how === 'calm' || l.how === 'veiled') && has(l)) : [], text: g.text && (only === 'all' || g.text.some(t => passes(t.how, only))) && (!words.length || g.text.some(t => hit(`${t.a ?? ''} ${t.b ?? ''}`))) ? g.text : undefined }));
@@ -178,10 +182,10 @@ function Choose({ all, at, not, now, seen, onPick }: { all: Stand[]; at: string 
     </>
   );
 }
-function KitForm({ kit, onSave, onDrop, onClose }: { kit: Kit; onSave: (k: Kit) => void; onDrop?: () => void; onClose: () => void }) {
-  const [title, setTitle] = useState(kit.mine ? kit.title : ''), [topics, setTopics] = useState(kit.topics), [folders, setFolders] = useState(kit.folders.join(' ')), [error, setError] = useState('');
+function KitForm({ kit, win, onSave, onDrop, onClose }: { kit: Kit; win: boolean; onSave: (k: Kit) => void; onDrop?: () => void; onClose: () => void }) {
+  const [title, setTitle] = useState(kit.mine ? kit.title : ''), [topics, setTopics] = useState(kit.topics), [folders, setFolders] = useState(kit.folders.map(written).join(', ')), [error, setError] = useState('');
   const save = () => {
-    const list = folders.split(/[\s,]+/).filter(Boolean).map(folder);
+    const list = foldersIn(folders);
     if (!title.trim()) return setError('Đặt cho mẫu này một cái tên nha.');
     if (!topics.length) return setError('Chọn ít nhất một chủ đề.');
     if (list.includes(null)) return setError('Đường dẫn thư mục không dùng được dấu "..".');
@@ -191,8 +195,8 @@ function KitForm({ kit, onSave, onDrop, onClose }: { kit: Kit; onSave: (k: Kit) 
     <Modal title={kit.mine ? `Sửa mẫu ${kit.title}` : 'Tạo mẫu so sánh'} onClose={onClose}>
       <form onSubmit={e => { e.preventDefault(); save(); }}>
         <label>Tên mẫu<input type="text" value={title} data-first autoComplete="off" placeholder="ví dụ: web server phải giống nhau" onChange={e => setTitle(e.target.value)} /></label>
-        <div className="picks">{TOPICS.map(t => <label key={t.id} className="tick"><input type="checkbox" checked={topics.includes(t.id)} onChange={e => setTopics(l => (e.target.checked ? TOPICS.map(x => x.id).filter(x => x === t.id || l.includes(x)) : l.filter(x => x !== t.id)))} /><span>{t.title}<small>{t.hint}</small></span></label>)}</div>
-        {topics.includes('tree') && <label>Các thư mục cần so<input type="text" value={folders} autoComplete="off" spellCheck={false} placeholder="/etc /opt/app" onChange={e => setFolders(e.target.value)} /></label>}
+        <div className="picks">{TOPICS.map(x => topicOf(x.id, win)!).map(t => <label key={t.id} className="tick"><input type="checkbox" checked={topics.includes(t.id)} onChange={e => setTopics(l => (e.target.checked ? TOPICS.map(x => x.id).filter(x => x === t.id || l.includes(x)) : l.filter(x => x !== t.id)))} /><span>{t.title}<small>{t.hint}</small></span></label>)}</div>
+        {topics.includes('tree') && <label>Các thư mục cần so<input type="text" value={folders} autoComplete="off" spellCheck={false} placeholder={win ? 'C:\\inetpub, D:\\app' : '/etc, /opt/app'} onChange={e => setFolders(e.target.value)} /></label>}
         {error && <p className="note crit" role="alert">{error}</p>}
         <div className="btns"><button className="main">Lưu mẫu</button><button type="button" onClick={onClose}>Thôi</button>{onDrop && <button type="button" className="risky" onClick={onDrop}>Xóa mẫu này</button>}</div>
       </form>
@@ -240,8 +244,8 @@ export function PairView({ active, stands, targets, last, wish, onOpen, onConnec
   const swap = () => setWho(([x, y]) => [y, x]);
 
   // ---- What there is to compare, and what was read of it
-  const kits = [...KITS, ...mine], kit = kits.find(k => k.id === kitId) ?? KITS[0], cluster = fits('kube', [a?.snap, b?.snap]), entries = useMemo(() => entriesOf(kit, more).filter(e => cluster || e.id !== 'kube'), [kit, more, cluster]);
-  const takeKit = (k: Kit) => { setKitId(k.id); remember('kit', k.id); setMore([]); if (at !== 'all' && !entriesOf(k, []).some(e => e.id === at)) setAt('all'); setDeep(null); };
+  const kits = [...KITS, ...mine], kit = kits.find(k => k.id === kitId) ?? KITS[0], kind = system([a?.snap, b?.snap]), win = kind === 'windows', entries = useMemo(() => entriesOf(kit, more, [a?.snap, b?.snap]), [kit, more, a?.snap, b?.snap]);
+  const takeKit = (k: Kit) => { setKitId(k.id); remember('kit', k.id); setMore([]); if (at !== 'all' && !entriesOf(k, [], [a?.snap, b?.snap]).some(e => e.id === at)) setAt('all'); setDeep(null); };
   const keep = (l: Kit[]) => { setMine(l); remember('kits', JSON.stringify(l)); };
   const key = (x: Half, id: string) => `${x.it.key ?? x.it.id}|${id}`;
   const read = useCallback(async (x: Half, id: string, fresh = false) => {
@@ -309,11 +313,11 @@ export function PairView({ active, stands, targets, last, wish, onOpen, onConnec
 
   const say = (s: Stand) => { if (s.state === 'wait') return 'đang kết nối'; if (s.src) return s.src.live ? '' : `quét ${ago(s.src.snapshot.taken_at, clock)}`; const t = targets.find(x => x.target === s.target); return t ? ago(t.last.taken, clock) : s.state === 'bad' ? 'không vào được' : ''; };
   const under = (x: Half) => (x.it.state === 'wait' ? 'đang kết nối...' : x.it.error ? 'chưa vào được, đang xem lần quét cũ' : x.past ? `theo lần quét ${ago(x.past, clock)}` : x.snap?.host.os ?? '');
-  const title = deep ? deep.name ?? deep.id.slice(deep.id.indexOf(':') + 1) : entry?.title ?? 'Toàn cảnh', warn = [...(got && !deep ? copies(got.list) : []), ...(both && !deep && (!got || at === 'os') ? [clocks(a!.snap!, b!.snap!)] : [])].filter(t => t !== null), asked = live && !!spot?.ask;
+  const title = deep ? deep.name ?? written(deep.id.slice(deep.id.indexOf(':') + 1)) : entry?.title ?? 'Toàn cảnh', warn = [...(got && !deep ? copies(got.list) : []), ...(both && !deep && (!got || at === 'os') ? [clocks(a!.snap!, b!.snap!)] : [])].filter(t => t !== null), asked = live && !!spot?.ask;
   const words = plain(query).split(/\s+/).filter(Boolean);
   const chips: [Only, string, number][] = [['any', 'Chỗ khác nhau', sum], ['a', `Chỉ có ở ${names[0]}`, n.a], ['b', `Chỉ có ở ${names[1]}`, n.b], ['diff', 'Cùng có nhưng khác', n.diff], ['all', 'Cả chỗ giống', sum + n.same + tally('calm') + tally('veiled')]];
   const reread = () => { if (asked) void readBoth(spot!, true); else onScan(h.flatMap(x => (x?.it.src?.live ? [x.it] : []))); }, scanning = h.some(x => x?.it.busy), reading = asked ? SIDES.some(i => h[i] && cells.current.get(key(h[i]!, (i && spot!.other) || spot!.ask!))?.busy) : scanning;
-  const teams = kit.id === 'all' || kit.mine ? [...new Set(entries.map(e => e.team))] : [''], addFolder = () => { const f = folder(path); if (!f || f === '/') return setSaid('Chọn một thư mục cụ thể, ví dụ /opt/app.'); if (!kit.folders.includes(f)) setMore(l => [...new Set([...l, f])]); setAt(`tree:${f}`); setDeep(null); setPath(''); };
+  const teams = kit.id === 'all' || kit.mine ? [...new Set(entries.map(e => e.team))] : [''], addFolder = () => { const f = folder(path); if (!f || lastOf(f) === '' || (f[0] !== '/') !== win || /^.:\/$/.test(f)) return setSaid(`Chọn một thư mục cụ thể, ví dụ ${win ? 'D:\\app' : '/opt/app'}.`); if (!foldersOf(kit, [a?.snap, b?.snap]).includes(f)) setMore(l => [...new Set([...l, f])]); setAt(`tree:${f}`); setDeep(null); setPath(''); };
 
   return (
     <div className="app duo">
@@ -331,9 +335,9 @@ export function PairView({ active, stands, targets, last, wish, onOpen, onConnec
 
       <nav className="topics" aria-label="So cái gì">
         <Menu label={<><span>{kit.id === 'all' ? 'Mẫu so sánh' : kit.title}</span><Icon is="down" /></>} name="Chọn mẫu so sánh">
-          {kits.map(k => <button key={k.id} className="check" aria-current={k.id === kit.id || undefined} onClick={() => takeKit(k)}><span>{k.title}{(k.hint || k.mine) && <em>{k.hint || k.topics.map(t => topicOf(t)?.title).filter(Boolean).slice(0, 4).join(', ')}</em>}</span></button>)}
+          {kits.map(k => <button key={k.id} className="check" aria-current={k.id === kit.id || undefined} onClick={() => takeKit(k)}><span>{k.title}{(k.hint || k.mine) && <em>{k.hint || k.topics.map(t => topicOf(t, win)?.title).filter(Boolean).slice(0, 4).join(', ')}</em>}</span></button>)}
           <hr />
-          <button onClick={() => setForm({ ...kit, mine: false })}>Tạo mẫu riêng</button>
+          <button onClick={() => setForm({ ...kit, folders: foldersOf(kit, [a?.snap, b?.snap]), mine: false })}>Tạo mẫu riêng</button>
           {kit.mine && <button onClick={() => setForm(kit)}>Sửa mẫu đang dùng</button>}
         </Menu>
         <div className="items">
@@ -343,7 +347,7 @@ export function PairView({ active, stands, targets, last, wish, onOpen, onConnec
             {t && <h4>{t}</h4>}
             {entries.filter(e => !t || e.team === t).map(e => {
               const x = answer(e), c = x.state === 'ok' ? count(x.list) : 0;
-              return <button key={e.id} title={e.hint} aria-pressed={at === e.id} className={x.state === 'busy' ? 'wait' : x.state === 'far' ? 'far' : undefined} onClick={() => { setAt(e.id); setDeep(null); }}><span>{e.title}</span>{x.state === 'busy' ? <i className="block" aria-label="đang đọc" /> : x.state === 'bad' ? <small className="crit">lỗi</small> : x.state === 'ok' ? c ? <small>{c}</small> : x.list.some(blind) ? <small title="chưa đọc được hết" aria-label="chưa đọc được hết">?</small> : ALIKE : null}</button>;
+              return <button key={e.id} title={e.id.startsWith('tree:') ? e.title : e.hint} aria-pressed={at === e.id} className={x.state === 'busy' ? 'wait' : x.state === 'far' ? 'far' : undefined} onClick={() => { setAt(e.id); setDeep(null); }}><span>{e.id.startsWith('tree:') ? brief(e.title, 26) : e.title}</span>{x.state === 'busy' ? <i className="block" aria-label="đang đọc" /> : x.state === 'bad' ? <small className="crit">lỗi</small> : x.state === 'ok' ? c ? <small>{c}</small> : x.list.some(blind) ? <small title="chưa đọc được hết" aria-label="chưa đọc được hết">?</small> : ALIKE : null}</button>;
             })}
             {(!t || t === 'File') && kit.topics.includes('tree') && live && <form className="with" onSubmit={e => { e.preventDefault(); addFolder(); }}><input type="text" value={path} spellCheck={false} autoComplete="off" placeholder="thư mục khác" aria-label="So thêm một thư mục" onChange={e => setPath(e.target.value)} /></form>}
           </div>
@@ -359,14 +363,14 @@ export function PairView({ active, stands, targets, last, wish, onOpen, onConnec
             : <><h2>{h[i]!.it.name}</h2><p className="kind">{h[i]!.it.state === 'wait' ? 'Đang kết nối và đọc máy này...' : old.error ? old.error : h[i]!.it.error ? h[i]!.it.error : h[i]!.it.state === 'bad' ? 'Chưa vào được máy này.' : old.left ? 'Đang nạp lần quét cũ...' : 'Máy này chưa mở lần nào nên chưa có gì để so.'}</p>{h[i]!.it.state !== 'wait' && !old.left && <div className="btns"><button className="main" onClick={() => onConnect(h[i]!.it)}>Kết nối</button></div>}</>}</div>
         ))}</div> : <>
           {!got && pair && <Models key={`${who.join('|')}`} active={active} pair={pair} names={names} tag={who.join('|')} paper={paper} setPaper={setPaper} go={id => { const l = wide[0].lines.find(x => (x.a ?? x.b)!.link === id); if (l && can(l)) go(l); else if (!l && live && /^(svc|ctr):/.test(id)) dive(id, id, spoken(id)); }}>
-            {over => <div className="under pairs">{tools()}<div className="scroll" ref={body}>{warn.map(t => <p key={t} className="note warn">{t}</p>)}{marks.length ? <Compared plainly list={wide} names={names} roots={[true, true]} only={only} words={words} go={go} can={can} onHover={over} /> : <p className="none">Theo lần quét thì hai máy chạy cùng những thứ như nhau. Mở từng chủ đề bên trái để so kỹ hơn.</p>}</div></div>}
+            {over => <div className="under pairs">{tools()}<div className="scroll" ref={body}>{warn.map(t => <p key={t} className="note warn">{t}</p>)}{marks.length ? <Compared plainly list={wide} names={names} roots={[{ root: true }, { root: true }]} only={only} words={words} go={go} can={can} onHover={over} /> : <p className="none">Theo lần quét thì hai máy chạy cùng những thứ như nhau. Mở từng chủ đề bên trái để so kỹ hơn.</p>}</div></div>}
           </Models>}
           {got && <div className="part pairs">
             {tools()}
             <div className="scroll" ref={body}>
               {warn.map(t => <p key={t} className="note warn">{t}</p>)}
               {got.errors.map(t => <p key={t} className="note crit" role="alert">{t}</p>)}
-              {got.state === 'ok' ? <Guard on={got.list}>{!sum && !words.length && !got.list.some(blind) && <p className="lead">{got.list.every(g => !g.lines.length && !g.text?.length) ? 'Cả hai máy đều không có phần này.' : 'Hai máy giống nhau ở phần này.'}</p>}<Compared key={at + deep?.id} list={got.list} names={names} without={deep ? undefined : topicOf(at)?.without} roots={[!!a!.it.src?.info?.root, !!b!.it.src?.info?.root]} only={only} words={words} go={go} can={can} /></Guard>
+              {got.state === 'ok' ? <Guard on={got.list}>{!sum && !words.length && !got.list.some(blind) && <p className="lead">{got.list.every(g => !g.lines.length && !g.text?.length) ? 'Cả hai máy đều không có phần này.' : 'Hai máy giống nhau ở phần này.'}</p>}<Compared key={at + deep?.id} list={got.list} names={names} without={deep ? undefined : topicOf(at, win)?.without} roots={[a!, b!].map(x => (x.it.src ? rights(x.it.src) : {})) as Two<Rights>} only={only} words={words} go={go} can={can} /></Guard>
                 : got.state === 'far' ? <div className="note">Lần quét không giữ phần này. {h.filter(x => x && !x.it.src?.live).map(x => <button key={x!.it.id} className="link" onClick={() => onConnect(x!.it)}>Kết nối vào {x!.it.name}</button>).flatMap((x, i) => (i ? [' và ', x] : [x]))} để so.</div>
                 : got.state === 'bad' ? <div className="btns"><button onClick={() => void readBoth(spot!, true)}>Thử lại</button></div> : <Waiting what={`${title} trên cả hai máy`} />}
             </div>
@@ -374,7 +378,7 @@ export function PairView({ active, stands, targets, last, wish, onOpen, onConnec
         </>}
         {said && <p className="toast" role="status">{said}</p>}
       </main>
-      {form && <KitForm kit={form} onClose={() => setForm(null)} onSave={k => { keep(kits.some(x => x.id === k.id) ? mine.map(x => (x.id === k.id ? k : x)) : [...mine, k]); takeKit(k); setForm(null); }} onDrop={form.mine ? () => { keep(mine.filter(x => x.id !== form.id)); takeKit(KITS[0]); setForm(null); } : undefined} />}
+      {form && <KitForm kit={form} win={win} onClose={() => setForm(null)} onSave={k => { keep(kits.some(x => x.id === k.id) ? mine.map(x => (x.id === k.id ? k : x)) : [...mine, k]); takeKit(k); setForm(null); }} onDrop={form.mine ? () => { keep(mine.filter(x => x.id !== form.id)); takeKit(KITS[0]); setForm(null); } : undefined} />}
     </div>
   );
 

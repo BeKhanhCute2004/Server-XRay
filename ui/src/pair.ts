@@ -1,5 +1,6 @@
 import { gb, span } from './format';
 import { type Line as Step, compare } from './lines';
+import { windows, written } from './names';
 import { anyCopy, inPod, roams } from './pods';
 import type { Detail, Fact, Part, Row, Snapshot, Table, XNode } from './types';
 
@@ -8,26 +9,36 @@ import type { Detail, Fact, Part, Row, Snapshot, Table, XNode } from './types';
  * next to each other. Nothing is read before somebody opens its topic.
  */
 
-export type Topic = { id: string; title: string; hint: string; team: string; /** What to say of a server that has nothing of the kind */ without?: string };
+export type Topic = { id: string; title: string; hint: string; team: string; /** What to say of a server that has nothing of the kind */ without?: string; /** What it is about on Windows */ win?: { title?: string; hint: string } };
 export const TOPICS: Topic[] = [
-  { id: 'os', title: 'Hệ điều hành', hint: 'bản, kernel, múi giờ, đồng bộ giờ, tham số khởi động', team: 'Máy' },
-  { id: 'hw', title: 'Phần cứng và ổ đĩa', hint: 'CPU, RAM, phân vùng và tùy chọn mount', team: 'Máy' },
-  { id: 'kernel', title: 'Tham số kernel', hint: 'sysctl, giới hạn, THP, module', team: 'Máy' },
-  { id: 'pkgs', title: 'Phần mềm đã cài', hint: 'gói, snap, nguồn cài đặt, đồ cài tay', team: 'Phần mềm' },
+  { id: 'os', title: 'Hệ điều hành', hint: 'bản, kernel, múi giờ, đồng bộ giờ, tham số khởi động', team: 'Máy', win: { hint: 'bản dựng, vai trò, múi giờ, đồng bộ giờ, biến môi trường' } },
+  { id: 'hw', title: 'Phần cứng và ổ đĩa', hint: 'CPU, RAM, phân vùng và tùy chọn mount', team: 'Máy', win: { hint: 'CPU, RAM, ổ đĩa, phân vùng, card mạng' } },
+  { id: 'kernel', title: 'Tham số kernel', hint: 'sysctl, giới hạn, THP, module', team: 'Máy', win: { title: 'Cấu hình hệ thống', hint: 'TLS, đăng nhập, SMB, Remote Desktop, driver' } },
+  { id: 'pkgs', title: 'Phần mềm đã cài', hint: 'gói, snap, nguồn cài đặt, đồ cài tay', team: 'Phần mềm', win: { hint: 'chương trình, vai trò và tính năng, bản vá' } },
   { id: 'units', title: 'Service', hint: 'có tự chạy không, đang chạy không', team: 'Phần mềm' },
   { id: 'ctrs', title: 'Container', hint: 'image, biến môi trường, volume, giới hạn', team: 'Phần mềm', without: 'không có Docker hay Podman' },
   { id: 'kube', title: 'Kubernetes', hint: 'kubelet, nhãn và taint, pod trên node, image', team: 'Phần mềm', without: 'không phải node Kubernetes' },
-  { id: 'cron', title: 'Lịch chạy', hint: 'cron và systemd timer', team: 'Phần mềm' },
+  { id: 'cron', title: 'Lịch chạy', hint: 'cron và systemd timer', team: 'Phần mềm', win: { hint: 'Task Scheduler, việc chạy khi có người đăng nhập' } },
   { id: 'ports', title: 'Port đang mở', hint: 'mở cho ai, chương trình nào', team: 'Mạng' },
-  { id: 'net', title: 'Mạng và DNS', hint: 'đường đi, DNS, /etc/hosts, MTU', team: 'Mạng' },
-  { id: 'fw', title: 'Tường lửa', hint: 'nft, iptables, ufw', team: 'Mạng', without: 'không có nftables, iptables hay ufw' },
-  { id: 'users', title: 'Người dùng và quyền', hint: 'tài khoản, nhóm, sudo, khóa SSH', team: 'Ai vào được' },
+  { id: 'net', title: 'Mạng và DNS', hint: 'đường đi, DNS, /etc/hosts, MTU', team: 'Mạng', win: { hint: 'đường đi, DNS, proxy, file hosts, MTU' } },
+  { id: 'fw', title: 'Tường lửa', hint: 'nft, iptables, ufw', team: 'Mạng', without: 'không có nftables, iptables hay ufw', win: { hint: 'Windows Firewall: từng loại mạng và từng luật' } },
+  { id: 'users', title: 'Người dùng và quyền', hint: 'tài khoản, nhóm, sudo, khóa SSH', team: 'Ai vào được', win: { hint: 'tài khoản, nhóm, khóa SSH' } },
   { id: 'ssh', title: 'Cách đăng nhập SSH', hint: 'cấu hình đang có hiệu lực của sshd', team: 'Ai vào được' },
   { id: 'tree', title: 'File và thư mục', hint: 'so từng file trong một thư mục', team: 'File' },
 ];
-export const topicOf = (id: string) => TOPICS.find(t => t.id === id);
-/** Nobody has to see the topic of Kubernetes between two machines that have nothing to do with it. */
-export const fits = (id: string, both: (Snapshot | null | undefined)[]) => id !== 'kube' || both.some(s => s?.nodes.some(inPod));
+type Known = (Snapshot | null | undefined)[];
+/** What the two run: both Windows, both Linux, or one of each. Without a scan nobody knows, and Linux is the likelier. */
+export const system = (both: Known): 'linux' | 'windows' | 'mixed' => { const w = both.flatMap(s => (s ? [windows(s)] : [])); return !w.some(Boolean) ? 'linux' : w.every(Boolean) ? 'windows' : 'mixed'; };
+export const topicOf = (id: string, win = false): Topic | undefined => { const t = TOPICS.find(x => x.id === id); return t && win ? { ...t, ...t.win, without: undefined } : t; };
+/**
+ * Nobody has to see the topic of Kubernetes between two machines that have nothing to do with it. Windows and Linux answer in words of
+ * their own, so between those two only what every scan tells in the same words is worth comparing.
+ */
+export const fits = (id: string, both: Known) => {
+  const s = system(both);
+  if (s !== 'linux') return s === 'mixed' ? ['os', 'hw', 'ports'].includes(id) : id !== 'kube' && id !== 'ctrs';
+  return id !== 'kube' || both.some(x => x?.nodes.some(inPod));
+};
 
 /** Which topics answer one question, in the order they are worth looking at. */
 export type Kit = { id: string; title: string; hint: string; topics: string[]; folders: string[]; mine?: boolean };
@@ -38,6 +49,14 @@ export const KITS: Kit[] = [
   { id: 'twins', title: 'Hai máy phải giống nhau', hint: 'các node trong một cụm', topics: ['os', 'pkgs', 'units', 'ctrs', 'kube', 'kernel', 'cron', 'ports', 'fw', 'users', 'ssh', 'tree', 'hw'], folders: ['/etc'] },
   { id: 'safe', title: 'Bảo mật', hint: 'ai vào được, qua đâu, bằng cách nào', topics: ['users', 'ssh', 'fw', 'ports', 'cron', 'tree', 'pkgs'], folders: ['/etc/ssh', '/etc/sudoers.d'] },
 ];
+
+/** The folders worth looking through. A template names those of Linux; on Windows it depends on what the two are there for. */
+export const foldersOf = (k: Kit, both: Known): string[] => {
+  const win = system(both) === 'windows', own = k.folders.filter(f => (f[0] !== '/') === win);
+  if (!win || k.mine || own.length) return own;
+  const iis = k.id !== 'safe' && both.some(s => s?.nodes.some(n => n.id === 'svc:W3SVC'));
+  return [...(iis ? ['C:/inetpub', 'C:/Windows/System32/inetsrv/config'] : []), 'C:/ProgramData/ssh', ...(k.id === 'safe' ? [] : ['C:/Windows/System32/drivers/etc'])];
+};
 
 /** `calm`: different, but by nature or from one minute to the next, so nobody has to look. `veiled`: a secret, or something that one side may not read, so nobody can tell. */
 export type How = 'same' | 'diff' | 'a' | 'b' | 'calm' | 'veiled';
@@ -64,7 +83,7 @@ const alone = (r: Row): boolean => CALM.has(r.tag ?? '') || r.tag === 'idle';
 /** How each of the two is called: by its name and its addresses. A setting in which each machine names itself says the same on both. */
 export type Selves = [RegExp | null, RegExp | null];
 export const selves = (a: Snapshot, b: Snapshot): Selves => [a, b].map(({ host: h }) => {
-  const all = [...new Set([h.hostname, h.hostname.split('.')[0], ...(h.addresses ?? [])])].filter(x => x.length > 1 && !/^(127\.|::1$|localhost$)/.test(x)).sort((x, y) => y.length - x.length);
+  const all = [...new Set([h.hostname, h.hostname.split('.')[0], ...(h.domain ? [`${h.hostname}.${h.domain}`] : []), ...(h.addresses ?? [])])].filter(x => x.length > 1 && !/^(127\.|::1$|localhost$)/.test(x)).sort((x, y) => y.length - x.length);
   return all.length ? new RegExp(`(?<![\\w.-])(?:${all.map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\w-]|\\.\\w)`, 'gi') : null;
 }) as Selves;
 const itself = (x: string, y: string, me?: Selves) => !!me?.[0] && !!me[1] && x.replace(me[0], '\0') === y.replace(me[1], '\0');
@@ -80,15 +99,16 @@ function weigh(key: string, a: Row, b: Row, me?: Selves): Line {
   return { key, a, b, cols, how: cols.length ? (calm ? 'calm' : 'diff') : veiled ? 'veiled' : 'same' };
 }
 
-/** Puts the rows of two tables next to each other by their first cell. The order is that of the first, with the others in between where they stood. */
-export function pairs(a: Table, b: Table, me?: Selves): Line[] {
-  const by = (t: Table) => { const m = new Map<string, Row[]>(); for (const r of t.rows) { const k = r.cells[0] ?? '', l = m.get(k); if (l) l.push(r); else m.set(k, [r]); } return m; };
+/** Puts the rows of two tables next to each other by their first cell. The order is that of the first, with the others in between where they stood. `loose`: "Web.config" and "web.config" are one name. */
+export function pairs(a: Table, b: Table, me?: Selves, loose = false): Line[] {
+  const by = (t: Table) => { const m = new Map<string, Row[]>(); for (const r of t.rows) { const c = r.cells[0] ?? '', k = loose ? c.toLowerCase() : c, l = m.get(k); if (l) l.push(r); else m.set(k, [r]); } return m; };
   const x = by(a), y = by(b), after = new Map<string | null, string[]>();
   let last: string | null = null;
   for (const k of y.keys()) { if (x.has(k)) last = k; else { const l = after.get(last); if (l) l.push(k); else after.set(last, [k]); } }
   const out: Line[] = [];
-  const add = (k: string) => {
-    let p = x.get(k) ?? [], q = y.get(k) ?? [];
+  const add = (at: string) => {
+    let p = x.get(at) ?? [], q = y.get(at) ?? [];
+    const k = (p[0] ?? q[0]).cells[0] ?? '';
     if (p.length > 1 || q.length > 1) {
       // The same name several times: what is the same on both sides belongs together, the rest in the order it came.
       const rest: Row[] = [], left = [...q];
@@ -149,7 +169,7 @@ export function newer(a: string, b: string): number {
 }
 
 /** Files that every machine writes for itself */
-const OWN_FILE = /^\/etc\/(machine-id|hostname|mtab|ld\.so\.cache|\.pwd\.lock|\.updated|(passwd|shadow|group|gshadow|subuid|subgid)-|ssh\/ssh_host_.*|ssl\/(private|certs)\/ssl-cert-snakeoil\..*)$/;
+const OWN_FILE = /^C:\/ProgramData\/ssh\/(ssh_host_.*|sshd\.pid|logs\/.*)$|^\/etc\/(machine-id|hostname|mtab|ld\.so\.cache|\.pwd\.lock|\.updated|(passwd|shadow|group|gshadow|subuid|subgid)-|ssh\/ssh_host_.*|ssl\/(private|certs)\/ssl-cert-snakeoil\..*)$/;
 /** What a folder holds that only one side has says nothing new, so the folder speaks for it. Everything stands right below its folder. */
 function folded(base: string, lines: Line[]): Line[] {
   const out: Line[] = [], tops = new Map<string, Line>(), order = (l: Line) => l.key.replaceAll('/', '\0'), sorted = lines.map(l => [order(l), l] as const).sort((x, y) => (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0)).map(x => x[1]);
@@ -161,6 +181,9 @@ function folded(base: string, lines: Line[]): Line[] {
   }
   return out;
 }
+
+/** Paths of Windows the way they are written there. Until here every step of a path is told by "/". */
+const turned = (l: Line): Line => { const f = (r?: Row) => r && { ...r, cells: [r.cells[0].replaceAll('/', '\\'), ...r.cells.slice(1)] }; return { ...l, key: l.key.replaceAll('/', '\\'), a: f(l.a), b: f(l.b) }; };
 
 const NONE: Part = { id: '', title: '', status: 'missing', command: '' };
 /** Everything that was read on both sides, part by part. What only one side could read says so instead of looking like a difference. */
@@ -181,7 +204,9 @@ export function groups(a: Detail | null, b: Detail | null, me?: Selves): Group[]
       s = { ...s, rows: s.rows.filter(r => r.cells[0] <= end) }; t = { ...t, rows: t.rows.filter(r => r.cells[0] <= end) };
       g.upto = end;
     }
-    return { ...g, lines: any.id === 'tree' ? folded((a ?? b)!.id.slice(5), pairs(s, t)) : pairs(s, t, me) };
+    if (any.id !== 'tree') return { ...g, lines: pairs(s, t, me) };
+    const base = (a ?? b)!.id.slice(5), win = base[0] !== '/', lines = folded(base, pairs(s, t, undefined, win));
+    return win ? { ...g, lines: lines.map(turned), upto: g.upto?.replaceAll('/', '\\') } : { ...g, lines };
   });
   // A container that only one of them has says so once, not again with each of its settings.
   const alone = new Set(out.find(g => g.id === 'ctrs')?.lines.filter(l => l.how === 'a' || l.how === 'b').map(l => l.key));
@@ -196,6 +221,7 @@ export function copies(list: Group[]): string[] {
   const own = list.flatMap(g => g.lines).filter(l => l.how === 'same' && l.a?.tag === 'own' && l.a.cells[1]), has = (k: RegExp) => own.some(l => k.test(l.key));
   return [
     has(/^machine-id$/) && 'Hai máy trùng machine-id, thường do nhân bản máy ảo mà chưa tạo lại. DHCP có thể cấp trùng địa chỉ, log gom về một chỗ thì lẫn vào nhau.',
+    has(/^SID của máy$/) && 'Hai máy trùng SID, thường do nhân bản máy ảo mà chưa chạy Sysprep. Từ các bản cập nhật cuối tháng 8/2025, Windows Server 2025 và Windows 11 mới từ chối đăng nhập (Kerberos, NTLM) giữa hai máy trùng SID.',
     has(/^Khóa /) && 'Hai máy dùng chung khóa SSH của máy chủ, thường do nhân bản máy ảo. Ai lấy được khóa của máy này thì giả được máy kia.',
     has(/^Tên máy$/) && 'Hai máy cùng một tên.',
   ].filter(x => typeof x === 'string');
@@ -226,11 +252,13 @@ export function portsOf(s: Snapshot): Part {
   }
   // A high number that only this machine can reach was picked at random when the program started.
   const chance = (k: string, to: string[]) => parseInt(k) >= 32768 && to.every(t => t === 'chỉ trong máy');
-  const p = part('ports', 'Port đang mở', ['Port', 'Mở cho ai', 'Chương trình'], [...told].map(([k, x]) => row([k, [...new Set(x.to)].sort().join(', '), [...x.who].sort().join(', ')], x.link, x.crit ? { severity: 'crit' } : chance(k, x.to) ? { tag: 'live' } : {})), s.groups.network === 'partial' ? 'ok' : s.groups.network, 'ss -tunlp');
+  const p = part('ports', 'Port đang mở', ['Port', 'Mở cho ai', 'Chương trình'], [...told].map(([k, x]) => row([k, [...new Set(x.to)].sort().join(', '), [...x.who].sort().join(', ')], x.link, x.crit ? { severity: 'crit' } : chance(k, x.to) ? { tag: 'live' } : {})), s.groups.network === 'partial' ? 'ok' : s.groups.network, windows(s) ? 'netstat -ano' : 'ss -tunlp');
   p.table!.rows.sort((a, b) => parseInt(a.cells[0]) - parseInt(b.cells[0]) || a.cells[0].localeCompare(b.cells[0]));
   return p;
 }
 
+/** Of a service, in a scan */
+export const stands = (n: XNode) => (n.severity === 'crit' ? 'hỏng' : n.detail.state === 'stopped' ? 'đang dừng' : 'đang chạy');
 const STATE: Record<string, string> = { running: 'đang chạy', exited: 'đã dừng', restarting: 'cứ chạy lên rồi chết', paused: 'bị tạm dừng', created: 'đã tạo, chưa chạy' };
 /** The same topics from two scans. Coarser than what a server answers itself, but there at once, and it also works for a server that is not open. */
 export function known(topic: string, s: Snapshot): Detail | null {
@@ -241,7 +269,7 @@ export function known(topic: string, s: Snapshot): Detail | null {
     parts.push(part('mounts', 'Phân vùng', ['Gắn ở', 'Dung lượng', 'Ghi được không'], of('mount').map(n => row([n.label, n.detail.size, n.detail.read_only ? 'chỉ đọc' : 'ghi được'], n.id, bad(n)))));
   }
   // Only what runs or has failed is in a scan, so a service that is missing may just not be running.
-  if (topic === 'units') parts.push(part('units', 'Service đang chạy hoặc bị lỗi', ['Service', 'Bây giờ'], of('service').map(n => row([n.label, n.severity === 'crit' ? 'hỏng' : 'đang chạy'], n.id, bad(n))), s.groups.services === 'missing' ? 'missing' : 'ok'));
+  if (topic === 'units') parts.push(part('units', 'Service đang chạy hoặc bị lỗi', ['Service', 'Bây giờ'], of('service').map(n => row([n.label, stands(n)], n.id, bad(n))), s.groups.services === 'missing' ? 'missing' : 'ok'));
   if (topic === 'ctrs') parts.push(part('ctrs', 'Container', ['Container', 'Image', 'Trạng thái'], of('container').filter(n => !inPod(n)).map(n => row([n.label, n.detail.image, STATE[n.detail.state] ?? n.detail.state], n.id, bad(n))), s.groups.containers === 'partial' ? 'ok' : s.groups.containers));
   if (topic === 'kube') parts.push(part('load', 'Pod đang chạy trên node', ['Pod', 'Image', 'Trạng thái'], of('container').filter(inPod).map(n => row([`${n.detail.namespace}/${anyCopy(n)}`, n.detail.image || UNREAD, n.detail.state === 'waiting' ? 'chưa chạy được container nào' : n.detail.state ? STATE[n.detail.state] ?? n.detail.state : UNREAD], n.id, { ...bad(n), tag: roams(n) ? 'idle' : '' })), s.nodes.some(inPod) ? 'ok' : 'missing'));
   if (topic === 'ports') parts.push(portsOf(s));
@@ -249,7 +277,7 @@ export function known(topic: string, s: Snapshot): Detail | null {
     parts.push(part('users', 'Tài khoản đăng nhập được', ['User', 'UID', 'Shell'], Object.entries(s.marks.users).map(([u, v]) => row([u, ...v.split(' ')]))));
     parts.push(part('groups', 'Nhóm có quyền cao', ['Nhóm', 'Thành viên'], Object.entries(s.marks.groups).map(([g, m]) => row([g, [...m].sort().join(', ')]))));
   }
-  if (topic === 'tree' && s.marks) parts.push(part('files', 'File quan trọng', ['File', 'Cỡ', 'Quyền', 'Chủ', 'Nội dung'], Object.entries(s.marks.files).filter(([, f]) => f.sum !== null).map(([p, f]) => row([p, `${f.size} byte`, f.mode, f.owner, f.sum!.toString(16)], `file:${p}`))));
+  if (topic === 'tree' && s.marks) parts.push(part('files', 'File quan trọng', ['File', 'Cỡ', 'Quyền', 'Chủ', 'Nội dung'], Object.entries(s.marks.files).filter(([p, f]) => f.sum !== null && p[0] !== '@').map(([p, f]) => row([written(p), `${f.size} byte`, f.mode, f.owner, f.sum!.toString(16)], `file:${p}`))));
   return parts.length ? { id: `scan:${topic}`, kind: 'scan', title: topicOf(topic)?.title ?? topic, taken_at: s.taken_at, took_ms: 0, found: true, facts: [], notes: [], parts } : null;
 }
 
@@ -257,14 +285,17 @@ export function known(topic: string, s: Snapshot): Detail | null {
 
 /** What a process does right now says nothing about how two servers are set up. */
 const PASSING = new Set(['Pod', 'IP của pod', 'Tiến trình chính', 'RAM', 'RAM cao nhất', 'CPU đã dùng', 'Đã tự khởi động lại', 'Đã khởi động lại', 'Kết nối đang mở bên trong', 'File bên trong container', 'File log trên server', 'Lần lỗi gần nhất']);
-const LEFT_OUT = new Set(['procs', 'log', 'diff', 'top', 'stuck', 'why', 'writers', 'near', 'prev', 'kubelet', 'mates']);
+const LEFT_OUT = new Set(['procs', 'log', 'diff', 'top', 'stuck', 'why', 'writers', 'near', 'prev', 'kubelet', 'mates', 'now', 'visits', 'opened', 'guests', 'caught', 'sqllog', 'time']);
+/** Columns that say something else from one minute to the next */
+const FLEETING = new Set(['PID', 'RAM', 'CPU', 'CPU trung bình', 'Đang mở', 'Đã chạy']);
+const lasting = (t: Table): Table => { const keep = t.columns.map((c, i) => !i || !FLEETING.has(c)); return keep.every(Boolean) ? t : { columns: t.columns.filter((_, i) => keep[i]), rows: t.rows.map(r => ({ ...r, cells: r.cells.filter((_, i) => keep[i]) })) }; };
 /** A view that was made for one server, as tables that two servers can be compared by. */
 export function closer(d: Detail | null): Detail | null {
   if (!d) return null;
   const say = (f: Fact): Row => row([f.label, f.at ? new Date(f.at * 1000).toISOString().slice(0, 16).replace('T', ' ') : f.value], undefined, f.at || PASSING.has(f.label) ? { tag: 'live' } : {});
   const facts: Part = { id: 'facts', title: 'Tóm tắt', status: 'ok', command: '', table: { columns: ['Mục', 'Giá trị'], rows: d.facts.map(say) } };
   // Addresses inside a container are handed out anew at every start.
-  const parts = d.parts.filter(p => !LEFT_OUT.has(p.id)).map(p => (d.kind === 'ctr' && p.id === 'nets' && p.table ? { ...p, table: { columns: p.table.columns, rows: p.table.rows.map(r => (r.tag === 'net' ? { ...r, tag: 'live' } : r)) } } : p));
+  const parts = d.parts.filter(p => !LEFT_OUT.has(p.id)).map(p => (d.kind === 'ctr' && p.id === 'nets' && p.table ? { ...p, table: { columns: p.table.columns, rows: p.table.rows.map(r => (r.tag === 'net' ? { ...r, tag: 'live' } : r)) } } : p.table ? { ...p, table: lasting(p.table) } : p));
   return { ...d, parts: [facts, ...(d.kind === 'file' ? parts.filter(p => p.text) : parts)] };
 }
 /** What can be opened on both sides to see the difference inside it, by its name on each. The copies of one pod go by names of their own. */

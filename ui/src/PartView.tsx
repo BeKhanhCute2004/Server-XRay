@@ -3,8 +3,8 @@ import { why } from './api';
 import Grid from './Grid';
 import Reader, { Copy, type Linker } from './Reader';
 import type { Go } from './Side';
-import { inside, needle, split } from './names';
-import { type Source } from './source';
+import { inside, needle, pointed, split, windows } from './names';
+import { type Source, rights } from './source';
 import type { Detail, Part, Severity, Text } from './types';
 import { lack } from './words';
 
@@ -23,8 +23,9 @@ export function PartView({ p, d, src, go, can }: { p: Part; d: Detail; src: Sour
   const s = src.snapshot, box = inside(d.kind === 'grep' ? needle(split(d.id)[1])[0] : split(d.id)[1], s), root = box?.top ?? (d.kind === 'ctr' ? d.facts.find(f => f.link?.endsWith('/root'))?.link?.slice(4) ?? '' : '');
   // A path written inside a container means a path in that container.
   const link: Linker = useCallback((path, ip) => {
-    const ids = ip ? [`peer:${ip}`] : path ? [`file:${root}${path.replace(/\/$/, '')}`, `dir:${root}${path.replace(/\/$/, '')}`, ...(root ? [] : [`mnt:${path}`])] : [];
-    if (ip === '0.0.0.0' || ip?.startsWith('127.') || path === '/' || (path && src.live && !/^\/(etc|var|opt|srv|home|root|usr|data|tmp|run|mnt|media|boot|app|proc|sys|dev|backup|lib)\b/.test(path))) return null;
+    const win = windows(src.snapshot), at = path && pointed(path, win);
+    if (ip === '0.0.0.0' || ip?.startsWith('127.') || (path && !at) || (at && src.live && !win && !/^\/(etc|var|opt|srv|home|root|usr|data|tmp|run|mnt|media|boot|app|proc|sys|dev|backup|lib)\b/.test(at))) return null;
+    const ids = ip ? [`peer:${ip}`] : at ? [`file:${root}${at}`, `dir:${root}${at}`, ...(root ? [] : [`mnt:${at.replace(/:\/$/, ':')}`])] : [];
     return ids.find(i => can(i)) ?? null;
   }, [root, src, can]);
   const text = page?.text ?? p.text;
@@ -32,7 +33,7 @@ export function PartView({ p, d, src, go, can }: { p: Part; d: Detail; src: Sour
     <div className="part">
       <p className="cmd"><span>Tự gõ thì là</span><code>{p.command}</code><Copy text={p.command} /></p>
       {error && <p className="note crit" role="alert">{error}</p>}
-      {p.status !== 'ok' && <p className="note warn">{lack(p.status, src.info?.root)}</p>}
+      {p.status !== 'ok' && <p className="note warn">{lack(p.status, rights(src))}</p>}
       {text ? <Reader text={text} link={link} go={go} busy={busy} raw={page?.raw} onPage={src.live && d.kind === 'file' ? n => void read(n, !!page?.raw) : undefined} mark={d.kind === 'grep' ? needle(d.id)[1] : undefined} onRaw={src.live && !page?.raw ? () => void read(String(text.page), true) : undefined} />
         : p.table && (filled(p) || p.status === 'ok') ? <Grid key={d.id + p.id} table={p.table} now={d.taken_at} go={go} can={can} /> : p.status === 'ok' && <p className="none">Không có gì ở đây.</p>}
     </div>

@@ -111,7 +111,7 @@ impl Session {
     fn info(&self) -> Value {
         json!({
             "id": self.id, "name": self.name, "profile": self.profile, "address": self.conn.name(), "ip": self.conn.ip, "target": self.target, "user": self.conn.user(),
-            "root": self.conn.is_root(), "production": self.production, "operate": self.operating(), "word": self.word(), "shells": self.shells.count(), "banner": self.conn.banner,
+            "root": self.conn.is_root(), "windows": self.conn.windows(), "production": self.production, "operate": self.operating(), "word": self.word(), "shells": self.shells.count(), "banner": self.conn.banner,
             "via": self.conn.route.iter().rev().skip(1).rev().map(|h| h.alias.clone()).collect::<Vec<_>>(),
         })
     }
@@ -515,8 +515,8 @@ impl Engine {
         let me = self.clone();
         self.talk(move |ask| async move {
             let conn = Conn::open(route, &ask).await?;
-            // Without sudo the visit goes on, with less to see.
-            let sudo = if c.sudo { conn.elevate(&ask).await.err().map(|e| explain(&e).text) } else { None };
+            // Without sudo the visit goes on, with less to see. Windows has none, and an administrator sees everything there.
+            let sudo = if c.sudo && !conn.windows() { conn.elevate(&ask).await.err().map(|e| explain(&e).text) } else { None };
             let s = Arc::new(Session {
                 id: work::nonce(),
                 name: name.unwrap_or_else(|| conn.server().alias.clone()),

@@ -1,5 +1,5 @@
 import { gb, rate } from './format';
-import { NET, byDrive, chat, drives, tip } from './names';
+import { NET, byDrive, chat, diskName, drives, mainIp, tip, windows } from './names';
 import { type Pod, inPod, spaces } from './pods';
 import type { Chapter, Snapshot, XNode } from './types';
 
@@ -72,7 +72,7 @@ export function shelf<T>(items: { item: T; w: number; d: number }[], maxW: numbe
 export const shortAlert = (n: XNode): string => {
   const d = n.detail;
   if (n.kind === 'mount') return d.problem ? (d.problem.length < 16 ? d.problem : 'báo lỗi') : d.read_only === 'locked' ? 'bị khóa ghi' : `đầy ${d.used}`;
-  if (n.kind === 'service') return 'bị lỗi';
+  if (n.kind === 'service') return n.detail.state === 'stopped' ? 'đang dừng' : 'bị lỗi';
   if (n.kind === 'port') return d.waiting ? 'đầy hàng chờ' : 'mở ra mọi địa chỉ';
   if (n.kind === 'peer') return 'gọi mà không ai trả lời';
   if (d.status?.includes('(unhealthy)')) return 'báo không khỏe';
@@ -152,8 +152,8 @@ export function build(s: Snapshot, beside?: Beside): World {
 
   const D = Math.max(sum(need) + GAP * (decks.length + 1), storeD, 11), W = deckW + GAP * 2, slack = (D - sum(need) - GAP * (decks.length + 1)) / Math.max(1, decks.length), KY = 0.75, DY = KY + MAT;
   boxes.push({ x: 0, y: 0, z: 0, w: W, h: KY, d: D, tone: 'kernel', id: 'os' });
-  tips.set('os', `Nhân Linux ${h.kernel}\nbấm để xem hệ điều hành, đăng nhập, những gì vừa thay đổi`);
-  decals.push({ text: `Linux ${h.kernel}`, x: -W / 2 + 0.6, y: KY / 2 - 0.02, z: D / 2, size: 0.52, face: 'front', max: W - 1.5, on: 'kernel', id: 'os' });
+  tips.set('os', `${windows(s) ? `Windows, bản dựng ${h.kernel}` : `Nhân Linux ${h.kernel}`}\nbấm để xem hệ điều hành, đăng nhập, những gì vừa thay đổi`);
+  decals.push({ text: windows(s) ? h.os : `Linux ${h.kernel}`, x: -W / 2 + 0.6, y: KY / 2 - 0.02, z: D / 2, size: 0.52, face: 'front', max: W - 1.5, on: 'kernel', id: 'os' });
   /** The processes of one program on its tray, whose top is at `y`. Gives how high they reach. */
   const crowd = (n: XNode, x: number, y: number, z: number, w: number) => {
     const cols = Math.min(Math.ceil(Math.sqrt(Math.max(1, n.members.length))), Math.max(1, Math.floor((w - 0.3) / CELL))), rows = Math.ceil(n.members.length / cols), pinsHere: Pin[] = [];
@@ -280,15 +280,15 @@ export function build(s: Snapshot, beside?: Beside): World {
     at.set(n.id, [x + 0.1, MAT + 0.75, z]);
   });
   plates.forEach((p, i) => {
-    const x0 = SX - SW / 2 + VW + 0.5, z = D / 2 - head - PLATE / 2 - i * PLATE, y = MAT * 2, away = p.name === NET, id = p.name && !away ? `disk:${p.name}` : '#disk', name = away ? 'Ổ mạng' : p.name || 'Ổ khác';
-    if (p.disk) tips.set(id, `Ổ ${p.name}, bận ${Math.round(p.disk.busy_pct)}%\nđọc ${rate(p.disk.read_bps)}, ghi ${rate(p.disk.write_bps)}`);
+    const x0 = SX - SW / 2 + VW + 0.5, z = D / 2 - head - PLATE / 2 - i * PLATE, y = MAT * 2, away = p.name === NET, id = p.name && !away ? `disk:${p.name}` : '#disk', name = away ? 'Ổ mạng' : diskName(p.name) || 'Ổ khác', said = windows(s) ? name : `Ổ ${p.name}`;
+    if (p.disk) tips.set(id, `${said}, bận ${Math.round(p.disk.busy_pct)}%\nđọc ${rate(p.disk.read_bps)}, ghi ${rate(p.disk.write_bps)}`);
     at.set(id, [x0 + 1.5, y + 1.7, z - 0.4]);
     mat(x0 + plateW / 2, z, plateW, PLATE - 0.5, 'deck', id, MAT);
     for (let k = 0; k < 3; k++) cyls.push({ x: x0 + 1.5, y: y + k * 0.5, z: z - 0.35, r: 0.95, h: 0.42, tone: k === 1 ? (away ? 'net' : 'store') : 'metal', id });
     decals.push({ text: name, x: x0 + 0.4, y, z: z + 1.45, size: 0.56, face: 'top', max: 3, on: 'deck', id });
     if (p.disk) {
       const d = p.disk;
-      if (d.busy_pct >= 5) pins.push({ text: `Ổ ${p.name} bận ${Math.round(d.busy_pct)}%`, sub: `đọc ${rate(d.read_bps)}, ghi ${rate(d.write_bps)}`, x: x0 + 1.5, y: y + 1.5, z: z - 0.35, id, tone: d.busy_pct > 90 ? 'crit' : d.busy_pct > 70 ? 'warn' : 'plain', rank: 40 + d.busy_pct / 5 });
+      if (d.busy_pct >= 5) pins.push({ text: `${said} bận ${Math.round(d.busy_pct)}%`, sub: `đọc ${rate(d.read_bps)}, ghi ${rate(d.write_bps)}`, x: x0 + 1.5, y: y + 1.5, z: z - 0.35, id, tone: d.busy_pct > 90 ? 'crit' : d.busy_pct > 70 ? 'warn' : 'plain', rank: 40 + d.busy_pct / 5 });
       const flow = (b: number) => (b > 1e3 ? Math.max(1, Math.log10(b) * 3 - 14) : 0), up = KY - 0.2;
       links.push({ a: [x0, up, z - 0.7], b: [W / 2, up, z - 0.7], from: '#disk', to: '#app', flow: flow(d.read_bps), tone: 'store', flat: true });
       links.push({ a: [W / 2, up, z], b: [x0, up, z], from: '#app', to: '#disk', flow: flow(d.write_bps), tone: 'store', flat: true });
@@ -321,7 +321,7 @@ export function build(s: Snapshot, beside?: Beside): World {
     boxes.push({ x, y: MAT + 0.42, z, w: cs * 0.78, h: 0.14 + p * 0.022, d: cs * 0.78, tone: 'metal', heat: p / 100, id: 'cpu' });
   }
   decals.push({ text: 'CPU', x: cx - CW / 2, y: MAT, z: bt, size: title('CPU', CW + 0.6), face: 'top', max: CW + 1, on: 'slab', id: 'cpu' });
-  if (h.cpu_pct !== null) pins.push({ text: `CPU ${Math.round(h.cpu_pct)}%`, sub: `${nCores} nhân, tải ${h.load1}`, id: 'cpu', x: cx, y: MAT + 0.6 + h.cpu_pct * 0.022, z: cz, tone: h.cpu_pct > 90 ? 'crit' : 'plain', rank: h.cpu_pct > 90 ? 94 : 72 });
+  if (h.cpu_pct !== null) pins.push({ text: `CPU ${Math.round(h.cpu_pct)}%`, sub: `${nCores} nhân${windows(s) ? '' : `, tải ${h.load1}`}`, id: 'cpu', x: cx, y: MAT + 0.6 + h.cpu_pct * 0.022, z: cz, tone: h.cpu_pct > 90 ? 'crit' : 'plain', rank: h.cpu_pct > 90 ? 94 : 72 });
 
   // RAM as one long module, cut into who holds it
   const rx0 = cx + CW / 2 + 1.3, rz = cz, total = Math.max(1, h.mem_total_kb), RW = (x1 - 0.9 - rx0) * Math.min(1, total / Math.max(1, beside?.mem_kb ?? 0));
@@ -361,7 +361,7 @@ export function build(s: Snapshot, beside?: Beside): World {
     const sw = Math.min(RW * 0.5, (h.swap_total_kb / total) * RW), su = sw * (1 - h.swap_free_kb / h.swap_total_kb), sz = bt, sx = rx0 + RW - sw;
     boxes.push({ x: sx + sw / 2, y: MAT, z: sz, w: sw, h: 0.14, d: 0.7, tone: 'local', id: 'mem' });
     if (su > 0.05) boxes.push({ x: sx + su / 2, y: MAT + 0.02, z: sz, w: su, h: 0.42, d: 0.62, tone: 'warn', id: 'mem' });
-    decals.push({ text: `Swap ${gb(h.swap_total_kb - h.swap_free_kb)} trên ${gb(h.swap_total_kb)}`, x: sx - 5.6, y: MAT, z: sz, size: 0.46, face: 'top', max: 5.3, on: 'slab', id: 'mem' });
+    decals.push({ text: `${windows(s) ? 'Pagefile' : 'Swap'} ${gb(h.swap_total_kb - h.swap_free_kb)} trên ${gb(h.swap_total_kb)}`, x: sx - 5.6, y: MAT, z: sz, size: 0.46, face: 'top', max: 5.3, on: 'slab', id: 'mem' });
   }
 
   // Network cards: below the ports, on the edge that faces the world
@@ -372,7 +372,7 @@ export function build(s: Snapshot, beside?: Beside): World {
     tips.set(id, `Card mạng ${n.name}\n${n.addresses.join(', ')}`);
     boxes.push({ x: PX, y: MAT, z, w: NW, h: 0.34, d: 1.9, tone: 'chip', id });
     decals.push({ text: n.name, x: PX - NW / 2 + 0.3, y: MAT + 0.34, z: z - 0.32, size: 0.56, face: 'top', max: NW - 0.4, on: 'chip', id });
-    decals.push({ text: n.addresses[0]?.replace(/\/\d+$/, '') ?? '', x: PX - NW / 2 + 0.3, y: MAT + 0.34, z: z + 0.42, size: 0.42, face: 'top', max: NW - 0.4, on: 'chip', id });
+    decals.push({ text: mainIp(n), x: PX - NW / 2 + 0.3, y: MAT + 0.34, z: z + 0.42, size: 0.42, face: 'top', max: NW - 0.4, on: 'chip', id });
     at.set(id, [PX, MAT + 0.5, z]);
     pins.push({ text: n.name, sub: `vào ${rate(n.rx_bps)}, ra ${rate(n.tx_bps)}`, x: PX - NW / 2 + 0.4, y: MAT + 0.4, z, tone: 'plain', id, rank: 44 + Math.min(9, Math.log10(1 + n.rx_bps + n.tx_bps)) });
     const flow = (b: number) => (b > 0 ? Math.max(1, Math.log10(b) * 3 - 8) : 0), far = (peers.length ? EX - EW / 2 : l0 - 7) + 0.3;

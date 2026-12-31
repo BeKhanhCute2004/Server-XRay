@@ -383,8 +383,12 @@ fn sessions(raw: &str) -> Vec<Row> {
             // Whoever is not connected has no name for the session.
             let id = w.iter().position(|x| x.parse::<u32>().is_ok())?;
             let way = if id > 1 { w[1] } else { "" };
-            let state = w.get(id + 1).copied().unwrap_or("");
-            let idle = w.get(id + 2).copied().unwrap_or("").trim_start_matches('.');
+            let state = match w.get(id + 1).copied().unwrap_or("") {
+                "Active" => "đang dùng",
+                "Disc" => "đã ngắt, phiên vẫn còn",
+                other => other,
+            };
+            let idle = Some(w.get(id + 2).copied().unwrap_or("").trim_start_matches('.')).filter(|x| *x != "none").unwrap_or("");
             Some(
                 Row::new([
                     w[0].to_string(),
@@ -427,18 +431,14 @@ fn remote(s: &Secs, d: &mut Detail) {
     );
     let visits = lines(s.good("visits"))
         .map(|l| {
-            let what = match l.s(3) {
+            let what = match l.s(1) {
                 "21" => "vào",
                 "23" => "thoát hẳn",
                 "24" => "ngắt, phiên vẫn còn",
                 _ => "nối lại phiên cũ",
             };
-            // The words are Windows' own, the values stand after the colons.
-            let v: Vec<&str> = l.s(4).split(": ").skip(1).collect();
-            let g = |i: usize| v.get(i).and_then(|x| x.split_whitespace().next()).unwrap_or("");
-            let ip = g(3);
-            let user = v.get(1).map(|x| x.split(" Session").next().unwrap_or("")).unwrap_or("");
-            Row::new([user, ip, what])
+            let ip = if l.s(3) == "LOCAL" { "tại máy" } else { l.s(3) };
+            Row::new([person(l.s(2), s.host()), ip.into(), what.into()])
                 .at(l.t(0))
                 .link(if ip.parse::<std::net::IpAddr>().is_ok_and(|x| !x.is_loopback()) { format!("peer:{ip}") } else { String::new() })
                 .tag("login")
@@ -974,7 +974,7 @@ pub fn evt(s: &Secs, log: &str, d: &mut Detail) {
     rows.sort_by(|a, b| b.severity.cmp(&a.severity).then(b.weight.total_cmp(&a.weight)));
     d.table(
         "errors",
-        "Lỗi và cảnh báo trong 7 ngày, gom theo loại",
+        "Lỗi, cảnh báo (7 ngày)",
         format!("Get-WinEvent -FilterHashtable @{{ LogName='{log}'; Level=1,2,3 }}"),
         s.st("bad"),
         &["Nguồn", "Mã", "Số lần", "Nội dung"],

@@ -6,29 +6,30 @@ import { Editor } from './Editor';
 import { Export } from './Export';
 import { Guard } from './Guard';
 import { FILTERS, chain, filtered, part as only_ } from './filter';
-import { CASES } from './cases';
+import { CASES, caseName } from './cases';
 import { mark, merge, signs, useSince, useVersus } from './compare';
 import { gb, moment, setZone, span } from './format';
 import { CompareSide, Since } from './History';
 import { Waiting, absent, useLook } from './look';
 import { Overview } from './Overview';
-import { Journal, Mode, Operator, type Ops, type Wish } from './ops';
+import { Journal, Mode, Operator, type Ops, type Wish, rises } from './ops';
 import { usePalette } from './palette';
 import { CHAPTERS } from './Panels';
 import { PartView, filled, worst } from './PartView';
 import { plan } from './plan';
-import { type Extra, LEGEND, READ, buildPlace } from './place';
+import { type Extra, LEGEND, READ, buildPlace, readOf } from './place';
 import { Seek, useFind } from './Search';
 import { Icon } from './icons';
 import { Keys } from './Keys';
 import { Menu } from './Menu';
 import Scene, { type Api, type Entry, type Pose } from './Scene';
 import { CaseSide, type Go, PlaceSide } from './Side';
-import { PLACE, clean, nameOf, placeOf, split, dead } from './names';
+import { PLACE, clean, dead, last as lastOf, nameOf, placeOf, rootOf, split, whole as asPath, windows } from './names';
 import { type Source, live, openFile, past } from './source';
 import { Term } from './Term';
 import type { Chapter, Info, Part, Session, Snapshot } from './types';
 import { WEBGL, recall, remember, useView } from './view';
+import { lacking } from './words';
 import { build, stress } from './world';
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -100,7 +101,9 @@ export default function App({ own, active, first, onChange, onInfo, onOpen, orde
 
   // ---- What is known about the place on screen
   const { d, error: failed, busy } = useLook(src, place, place ? rounds[place] : 0);
-  const folder = kind === 'dir' || kind === 'mnt', dirId = kind === 'mnt' ? `dir:${arg}` : null, sizeId = `size:${arg}`, bigId = `big:${arg}`;
+  const win = windows(s), from = rootOf(arg);
+  // The drives of Windows lie in no folder, so there is nothing to walk through.
+  const folder = kind === 'mnt' || (kind === 'dir' && !(win && arg === '/')), dirId = kind === 'mnt' ? `dir:${from}` : null, sizeId = `size:${from}`, bigId = `big:${from}`;
   const dir = useLook(src, dirId, place ? rounds[place] : 0), size = useLook(src, folder && (asked.includes(sizeId) || src.peek(sizeId)) ? sizeId : null), big = useLook(src, folder && (asked.includes(bigId) || src.peek(bigId)) ? bigId : null);
   const parts = useMemo((): Part[] => {
     if (!d) return [];
@@ -109,10 +112,10 @@ export default function App({ own, active, first, onChange, onInfo, onOpen, orde
     if (kind === 'mnt' && dir.d) own.unshift(...dir.d.parts);
     if (folder) {
       const blank = (id: string, title: string, command: string): Part => ({ id, title, status: 'ask', command });
-      own.push(size.d?.parts[0] ?? blank('sizes', 'Dung lượng từng thư mục', `du -xh --max-depth=2 ${arg} | sort -rh`), big.d?.parts[0] ?? blank('big', 'File nặng nhất', `find ${arg} -xdev -type f -size +50M`));
+      own.push(size.d?.parts[0] ?? blank('sizes', 'Dung lượng từng thư mục', ''), big.d?.parts[0] ?? blank('big', 'File lớn nhất', ''));
     }
     return own;
-  }, [d, dir.d, size.d, big.d, kind, folder, arg]);
+  }, [d, dir.d, size.d, big.d, kind, folder]);
   // What was listed or measured afterwards may have found something wrong too.
   const whole = useMemo(() => {
     const more = [dir.d, size.d, big.d].flatMap(x => x?.notes.filter(n => n.severity === 'crit' || n.severity === 'warn') ?? []);
@@ -200,7 +203,8 @@ export default function App({ own, active, first, onChange, onInfo, onOpen, orde
   const lit = useMemo(() => {
     if (place) return only && entries ? new Set(entries.filter(r => LEGEND.find(l => l.tone === only)!.tags.includes(r.tag ?? '')).map(r => r.link ?? '')) : null;
     if (theCase) return caseLit.size && [...caseLit].some(id => root.at.has(id)) ? caseLit : null;
-    if (found.q) return new Set(found.hits.map(n => n.id));
+    // What the first answers lead to lights up as well. An answer that has no place in the scene, such as a log, leaves it as it is.
+    if (found.q) { const ids = new Set([...found.hits.map(n => n.id), ...found.list.slice(0, 5).map(x => x.id)].filter(id => root.at.has(id))); return ids.size || !found.list.length ? ids : null; }
     if (near && shown.nodes.some(n => n.id === near)) return new Set([near, ...shown.edges.flatMap(e => (e.from === near ? [e.to] : e.to === near ? [e.from] : []))]);
     if (versus !== null && moved.size) return moved;
     if (tied) return tied;
@@ -288,22 +292,22 @@ export default function App({ own, active, first, onChange, onInfo, onOpen, orde
   };
 
   const crumb = (id: string, i: number) => {
-    if (id.startsWith('case:')) return CASES.find(c => c.id === id.slice(5))?.name ?? '';
+    if (id.startsWith('case:')) { const c = CASES.find(c => c.id === id.slice(5)); return c ? caseName(c, s) : ''; }
     if (id.startsWith('diff:')) return cmp.v ? `So với ${moment(cmp.v.taken).slice(0, 16)}` : 'So sánh';
-    const [k, a] = split(id), before = split(trail[i - 1] ?? '')[1];
+    const [k, a] = split(id), before = split(trail[i - 1] ?? '')[1], trunk = `${before.replace(/\/$/, '')}/`;
     // Going down a tree, only the new part of the path is worth repeating.
-    if ((k === 'dir' || k === 'file') && before.startsWith('/') && a.startsWith(before === '/' ? '/' : `${before}/`)) return clean(a.slice(before === '/' ? 1 : before.length + 1));
+    if ((k === 'dir' || k === 'file') && asPath(before) && a.startsWith(trunk) && a.length > trunk.length) return clean(a.slice(trunk.length)).replaceAll('/', win ? '\\' : '/');
     const name = nameOf(id, s);
     // Of a long path it is the end that says what this is.
-    return name.startsWith('/') && name.length > 32 ? name.slice(name.lastIndexOf('/') + 1) : name;
+    return asPath(name) && name.length > 32 ? lastOf(a) : name;
   };
   // A long way in: the last steps are what a person goes back to, the first ones wait behind "…".
   const far = trail.length > 3 ? trail.length - 2 : 0;
   const tip = hovered && (world.tips.get(hovered) ?? (hovered[0] === '#' ? CHAPTERS.find(c => c.id === hovered.slice(1))?.name : undefined));
   const present = folder && d ? LEGEND.map(l => ({ ...l, n: entries?.filter(r => l.tags.includes(r.tag ?? '')).length ?? 0 })).filter(l => l.n) : [];
   const measure = part?.id === 'sizes' ? { look: size, id: sizeId, text: 'Đo dung lượng từng thư mục phải đi qua mọi file bên dưới.' } : { look: big, id: bigId, text: 'Tìm file nặng phải đi qua mọi file bên dưới.' };
-  const count = (v: string) => shown.health.findings.filter(f => f.severity === v).length, crit = count('crit'), warn = count('warn'), lacking = Object.values(shown.groups).filter(v => v !== 'ok').length;
-  const verdict = crit || warn ? [crit && `${crit} chỗ cần xử lý ngay`, warn && `${warn} chỗ nên xem`].filter(Boolean).join(', ') : lacking ? 'Chưa thấy gì bất thường' : 'Không thấy gì bất thường';
+  const count = (v: string) => shown.health.findings.filter(f => f.severity === v).length, crit = count('crit'), warn = count('warn'), gaps = lacking(shown).length;
+  const verdict = crit || warn ? [crit && `${crit} chỗ cần xử lý ngay`, warn && `${warn} chỗ nên xem`].filter(Boolean).join(', ') : gaps ? 'Chưa thấy gì bất thường' : 'Không thấy gì bất thường';
   const panel = !heavy && (here !== null || chapter !== 'all' || told);
 
   const page = (ops: Ops | null) => (
@@ -317,7 +321,7 @@ export default function App({ own, active, first, onChange, onInfo, onOpen, orde
             {trail.map((id, i) => i >= far && <span key={id}><i aria-hidden>/</i>{i === trail.length - 1 ? <b title={nameOf(id, s)}>{crumb(id, i)}</b> : <button onClick={() => up(i + 1)}>{crumb(id, i)}</button>}</span>)}
           </div>
         ) : <h1>{heavy ? 'Cảnh thử tải' : h.hostname}</h1>}
-        <span className="tags">{info && <Tags production={info.production} root={info.root} />}{!src.live && !heavy && <em className="tag">{src.sample ? 'máy ảo mẫu' : `lưu lúc ${moment(now)}`}</em>}</span>
+        <span className="tags">{info && <Tags production={info.production} root={info.root} windows={info.windows} />}{!src.live && !heavy && <em className="tag">{src.sample ? 'máy ảo mẫu' : `lưu lúc ${moment(now)}`}</em>}</span>
         <i className="gap" />
         {!heavy && <Seek id={active ? 'q' : undefined} box={search} query={query} set={setQuery} found={found} src={src} go={go} />}
         {src.now && <button className="main" onClick={() => onOpen(src.now!)}>Về lúc này</button>}
@@ -329,7 +333,7 @@ export default function App({ own, active, first, onChange, onInfo, onOpen, orde
           {onPair && <button onClick={onPair}>So với máy khác</button>}
           <button onClick={() => setOut(true)}>Xuất file</button>
           {ops && <button onClick={() => setDid(true)}>Nhật ký thao tác</button>}
-          {src.live && info && (info.root && info.user !== 'root' ? <button disabled={scanning} onClick={() => void rights('lower')}>Thôi dùng sudo</button> : !info.root && <button disabled={scanning} onClick={() => void rights('elevate')}>Đọc bằng sudo</button>)}
+          {src.live && info && (info.root && info.user !== 'root' && !info.windows ? <button disabled={scanning} onClick={() => void rights('lower')}>Thôi dùng sudo</button> : rises(info) && <button disabled={scanning} onClick={() => void rights('elevate')}>Đọc bằng sudo</button>)}
           <hr />
           {MODE === 'page' && <button onClick={() => file.current?.click()}>Mở file đã lưu</button>}
           {!paper && <button disabled={bench?.startsWith('Đang')} onClick={() => void run()}>Đo độ mượt trên máy này</button>}
@@ -352,7 +356,7 @@ export default function App({ own, active, first, onChange, onInfo, onOpen, orde
           <div className="view">
           {!here && !heavy && chapter === 'all' && <div className="plate" data-keep>
             <p>{h.os}, {h.cores} nhân, {gb(h.mem_total_kb)} RAM, chạy được {span(h.uptime_s)}{h.boxed && '. Đây là container nên số liệu phần cứng có thể của máy chứa nó'}{info && <span className="by">{info.address}{info.via.length > 0 && ` qua ${info.via.join(', ')}`}</span>}</p>
-            <button className={`verdict ${crit ? 'crit' : warn ? 'warn' : ''}`} aria-expanded={told} onClick={() => setTold(!told)}><b>{verdict}</b><span>điểm sức khỏe {shown.health.score} trên 100{lacking > 0 && `, ${lacking} phần chưa đọc được hết`}</span></button>
+            <button className={`verdict ${crit ? 'crit' : warn ? 'warn' : ''}`} aria-expanded={told} onClick={() => setTold(!told)}><b>{verdict}</b><span>điểm sức khỏe {shown.health.score} trên 100{gaps > 0 && `, ${gaps} phần chưa đọc được hết`}</span></button>
             {last && <button className="since" onClick={() => go(`diff:${last.entry.id}`)}>{last.diff.changes.length || 'Không có gì'} thay đổi từ lần quét {span(last.diff.to - last.entry.taken)} trước</button>}
           </div>}
           <Guard on={sheet ?? world} more={!paper && <button onClick={() => setPaper(true)}>Dùng bản vẽ 2D</button>}>{sheet ? <Blueprint plan={sheet} paper={palette} lit={lit} near={theCase ? null : near} focus={focus} signs={marks} onPick={pick} onHover={hover} />
@@ -364,7 +368,7 @@ export default function App({ own, active, first, onChange, onInfo, onOpen, orde
             <div className="ways">
               {!place && !theCase && versus === null && !heavy && <>
                 {CHAPTERS.map(c => <button key={c.id} aria-pressed={chapter === c.id} onClick={() => turn(c.id)}>{c.name}</button>)}
-                <Menu up label={<>Điều tra<Icon is="down" /></>} className="hunt"><h4>Đang gặp chuyện gì?</h4>{CASES.map(c => <button key={c.id} onClick={() => go(`case:${c.id}`)}>{c.name}</button>)}</Menu>
+                <Menu up label={<>Điều tra<Icon is="down" /></>} className="hunt"><h4>Đang gặp chuyện gì?</h4>{CASES.map(c => <button key={c.id} onClick={() => go(`case:${c.id}`)}>{caseName(c, s)}</button>)}</Menu>
               </>}
               {place && present.map(l => <button key={l.tone} className="chip" aria-pressed={only === l.tone} onClick={() => setOnly(only === l.tone ? null : l.tone)}><i style={{ background: `var(--${l.tone})` }} />{l.name}<small>{l.n}</small></button>)}
               {place && folder && !size.d && src.live && <button disabled={size.busy} onClick={() => setAsked(a => [...a, sizeId])}>{size.busy ? 'Đang đo...' : 'Đo dung lượng thư mục con'}</button>}
@@ -382,7 +386,7 @@ export default function App({ own, active, first, onChange, onInfo, onOpen, orde
                 {!paper && <button className="check" aria-pressed={!playing} onClick={() => setPlaying(!playing)}>Đứng yên</button>}
                 {!here && sieve.length > 0 && <><h4>Chỉ hiện</h4>{sieve.map(f => <button key={f.id} className="check" aria-pressed={only === f.id} onClick={() => { setOnly(only === f.id ? null : f.id); setFocus(null); }}>{f.name}<small>{f.n}</small></button>)}</>}
                 {!paper && <><h4>Đọc cảnh này thế nào</h4>
-                  <p>{place ? (d && dead(d) ? READ.dead : folder && !size.d ? 'Thư mục chưa đo nên vẽ rộng bằng nhau. File càng rộng càng nặng, càng cao càng mới sửa.' : READ[kind]) : CHAPTERS.find(c => c.id === chapter)!.read}</p>
+                  <p>{place ? (d && dead(d) ? READ.dead : folder && !size.d ? 'Thư mục chưa đo nên vẽ rộng bằng nhau. File càng rộng càng nặng, càng cao càng mới sửa.' : readOf(win && place === 'dir:/' ? 'drives' : kind, win)) : CHAPTERS.find(c => c.id === chapter)!.read}</p>
                   {!place && <p className="heat">CPU ít<i />nhiều</p>}</>}
               </Menu>
             </div>
@@ -414,7 +418,7 @@ export default function App({ own, active, first, onChange, onInfo, onOpen, orde
           : <Overview src={src} shown={shown} chapter={chapter} go={go} scanning={scanning} onPatient={() => void rescan(true)} onElevate={() => void rights('elevate')} since={last && <Since diff={last.diff} taken={last.entry.taken} go={go} can={can} onAll={() => go(`diff:${last.entry.id}`)} />} />}
         </Guard>
       </aside>}
-      {ops && <Guard on={term}><Term info={ops.info} wish={wish} shown={term} onShow={setTerm} onEnd={() => soon(300)} go={go} say={say} count={setTerms} /></Guard>}
+      {ops && <Guard on={term}><Term info={ops.info} build={win ? Number(h.kernel.split('.')[2]) || 20348 : undefined} wish={wish} shown={term} onShow={setTerm} onEnd={() => soon(300)} go={go} say={say} count={setTerms} /></Guard>}
       {ops && editing && <Editor key={editing} path={editing} ops={ops} onInfo={know} onSaved={changed} say={say} onClose={() => setEditing(null)} />}
       {did && info && <Journal target={info.target} name={h.hostname} onClose={() => setDid(false)} />}
       {out && <Export shown={shown} session={session} signs={marks} shoot={paper || flat ? undefined : shoot} onClose={() => setOut(false)} />}

@@ -1,5 +1,6 @@
 //! The scan of a Windows Server, read into the same kind of snapshot as that of a Linux one.
 
+use super::wall::{self, way, Rule, Way};
 use crate::model::*;
 use crate::parse::{self, float, mb, scope, set, Graph, Section, CUT, MAX_CONNECTIONS, SAID};
 use crate::{health, redact, talk};
@@ -391,7 +392,17 @@ pub(crate) fn parse(raw: &str, taken_at: u64) -> Snapshot {
     for l in body("addr").lines() {
         let f: Vec<&str> = l.splitn(5, '\t').collect();
         let [name, about, state, _speed, ips] = f[..] else { continue };
-        let ips: Vec<String> = ips.split_whitespace().map(String::from).collect();
+        let mut ips: Vec<String> = ips.split_whitespace().map(String::from).collect();
+        // Windows names the address that only counts on this cable first.
+        ips.sort_by_key(|a| {
+            if !a.contains(':') {
+                0
+            } else if a.starts_with("fe80") {
+                2
+            } else {
+                1
+            }
+        });
         let hidden = ["Teredo", "ISATAP", "6to4", "WAN Miniport", "Pseudo-Interface"].iter().any(|x| about.contains(x));
         if hidden || state != "Up" {
             continue;
@@ -638,6 +649,30 @@ pub(crate) fn parse(raw: &str, taken_at: u64) -> Snapshot {
         }
         if proto == "tcp" {
             listening.entry(port.into()).or_default().push((if sc == "public" { String::new() } else { addr.into() }, id));
+        }
+    }
+    // Databases that listen on every address: does the firewall let anybody come that far?
+    let (now, walls) = wall::state(body("wall"));
+    for (_, addr, port, pid) in tcp.iter().filter(|f| f[0] == "2").map(|f| ("tcp", f[1], f[2], f[5])) {
+        let (Ok(number), Ok(pid)) = (port.parse::<u32>(), pid.parse::<u32>()) else { continue };
+        let Some(n) = g.nodes.get_mut(&format!("port:tcp:public:{port}")).filter(|_| scope(addr) == "public" && health::risky(port)) else {
+            continue;
+        };
+        let exes: Vec<String> =
+            at.get(&pid).map(|p| if pid == 4 { "system".into() } else { p.path.replace('/', "\\").to_lowercase() }).into_iter().collect();
+        let names: Vec<String> = services.iter().filter(|s| s.runs() && s.pid == pid).map(|s| s.name.to_lowercase()).collect();
+        let rules: Vec<Rule> =
+            body("wall").lines().filter_map(|l| Rule::kept(l.strip_prefix("rule\t")?, number)).filter(|r| r.fits(&exes, &names)).collect();
+        let (text, guarded) = match way(now, &walls, &rules) {
+            None => continue,
+            Some(Way::Off) => ("Windows Firewall đang tắt".to_string(), false),
+            Some(Way::All) => ("Windows Firewall cho mọi máy vào".into(), false),
+            Some(Way::Shut) => ("Windows Firewall chặn từ ngoài vào".into(), true),
+            Some(Way::Some(from)) => (format!("Windows Firewall chỉ cho {} vào", from.join(", ")), true),
+        };
+        set(n, "firewall", text);
+        if guarded {
+            set(n, "guarded", "yes");
         }
     }
     if let Some(n) = g.nodes.get_mut(OWN).filter(|_| !rpc.is_empty()) {

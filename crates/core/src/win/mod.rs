@@ -3,6 +3,7 @@
 pub mod act;
 pub mod edit;
 mod scan;
+pub(crate) mod wall;
 
 pub(crate) use scan::{inside, parse, person, slashes, stands_for, title, why, Service, OWN, PROGRAMS};
 

@@ -13,6 +13,11 @@ const SENSITIVE_PORTS: [(&str, &str); 7] = [
     ("2375", "Docker API"),
 ];
 
+/// Whether nobody wants this port to be open to the world
+pub(crate) fn risky(port: &str) -> bool {
+    SENSITIVE_PORTS.iter().any(|x| x.0 == port)
+}
+
 /// A container that keeps restarting looks healthy for a few seconds each time, so its state alone does not tell.
 pub(crate) fn looping(n: &Node) -> bool {
     let d = |k: &str| n.detail.get(k).map(String::as_str).unwrap_or("");
@@ -90,10 +95,12 @@ pub fn score(host: &Host, nodes: &mut BTreeMap<String, Node>, groups: &BTreeMap<
                     add(Warn, 5, format!("Container {name} từng khởi động lại {r} lần"), Some(&n.id));
                 }
             }
-            Kind::Port if n.id.starts_with("port:tcp:public:") => {
+            // "guarded": it listens on every address, but the firewall lets nobody come that far.
+            Kind::Port if n.id.starts_with("port:tcp:public:") && d("guarded").is_empty() => {
                 let port = n.id.rsplit(':').next().unwrap_or("");
                 if let Some((_, name)) = SENSITIVE_PORTS.iter().find(|x| x.0 == port) {
-                    add(Warn, 8, format!("{name} (port {port}) mở ra mọi địa chỉ"), Some(&n.id));
+                    let wall = if d("firewall").is_empty() { String::new() } else { format!(", {}", d("firewall")) };
+                    add(Warn, 8, format!("{name} (port {port}) mở ra mọi địa chỉ{wall}"), Some(&n.id));
                 }
             }
             _ => {}
@@ -119,5 +126,16 @@ pub fn score(host: &Host, nodes: &mut BTreeMap<String, Node>, groups: &BTreeMap<
         score: 100u32.saturating_sub(lost),
         findings: out,
         not_assessed: groups.iter().filter(|(_, s)| **s != GroupStatus::Ok).map(|(k, _)| k.clone()).collect(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// Which ports these are is written down twice: here, and in the script that asks Windows about its firewall.
+    #[test]
+    fn windows_is_asked_about_the_same_ports() {
+        let line = include_str!("win/scan.ps1").lines().find(|l| l.starts_with("$risky = ")).unwrap();
+        let said: Vec<&str> = line.split(';').next().unwrap().split('\'').skip(1).step_by(2).collect();
+        assert_eq!(said, super::SENSITIVE_PORTS.map(|x| x.0));
     }
 }

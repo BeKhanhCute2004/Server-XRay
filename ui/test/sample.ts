@@ -11,3 +11,6 @@ export const shares: Snapshot = { ...session.snapshot, nodes: [...session.snapsh
 
 /** Two nodes of a Kubernetes cluster, and what the first says when its cluster, a port and a Service are opened. */
 export const cluster: { node: Snapshot; work: Snapshot; details: Record<string, Detail> } = JSON.parse(gunzipSync(readFileSync(new URL('../../samples/kube.json.gz', import.meta.url))).toString());
+
+/** A Windows Server 2022, with what it says when its places are opened. Read from a real one, the names are invented. */
+export const windows: Session = JSON.parse(gunzipSync(readFileSync(new URL('../../samples/windows.json.gz', import.meta.url))).toString());

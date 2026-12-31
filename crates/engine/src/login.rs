@@ -264,7 +264,9 @@ async fn tcp(host: &str, port: u16, limit: Duration) -> Result<tokio::net::TcpSt
             }
         }
         let text = match last.as_ref().map(|e| e.kind()) {
-            Some(std::io::ErrorKind::ConnectionRefused) => format!("{place} từ chối kết nối: sshd chưa chạy, sai port, hoặc firewall chặn."),
+            Some(std::io::ErrorKind::ConnectionRefused) => format!(
+                "{place} từ chối kết nối: sshd chưa chạy, sai port, hoặc firewall chặn. Nếu là Windows Server thì cần bật OpenSSH Server trước."
+            ),
             Some(std::io::ErrorKind::NetworkUnreachable | std::io::ErrorKind::HostUnreachable) => {
                 format!("Không có đường mạng tới {place}. Kiểm tra VPN hoặc địa chỉ.")
             }

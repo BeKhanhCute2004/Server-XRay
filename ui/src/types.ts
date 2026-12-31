@@ -7,6 +7,8 @@ export type Finding = { severity: Severity; penalty: number; title: string; node
 export type Nic = { name: string; addresses: string[]; rx_bps: number; tx_bps: number };
 export type Disk = { name: string; read_bps: number; write_bps: number; busy_pct: number; mounts: string[] };
 export type Host = {
+  /** "windows", or nothing for Linux. */
+  system?: string; /** The Windows domain it belongs to. */ domain?: string;
   hostname: string; os: string; kernel: string; uptime_s: number; cores: number; load1: number; cpu_pct: number | null; core_pct: number[];
   mem_total_kb: number; mem_available_kb: number; mem_free_kb: number; mem_cache_kb: number; swap_total_kb: number; swap_free_kb: number;
   nics: Nic[]; disks: Disk[]; states: Record<string, number>; threads: number;
@@ -41,7 +43,7 @@ export type Session = { schema: number; target?: string; snapshot: Snapshot; det
 // ---- What the engine keeps on this computer
 
 /** One open connection. */
-export type Info = { id: string; name: string; /** The saved server it was opened from. */ profile: number | null; address: string; /** The address at the other end of the line, where that is known. */ ip: string | null; target: string; user: string; root: boolean; production: boolean; banner: string; via: string[];
+export type Info = { id: string; name: string; /** The saved server it was opened from. */ profile: number | null; address: string; /** The address at the other end of the line, where that is known. */ ip: string | null; target: string; user: string; /** Root, or an administrator of Windows. */ root: boolean; windows: boolean; production: boolean; banner: string; via: string[];
   /** May things be changed right now, what has to be typed to allow it where that matters, and how many terminals are open. */
   operate: boolean; word: string; shells: number };
 export type Profile = { id: number; name: string; host: string; user: string | null; port: number | null; key: string | null; jump: string | null; sudo: boolean; production: boolean; group: string; note: string; used: number };

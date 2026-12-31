@@ -424,6 +424,11 @@ pub(crate) struct Secs {
 }
 
 impl Secs {
+    /// What the machine is called. Windows says so, because it puts that name in front of its own accounts.
+    pub fn host(&self) -> &str {
+        self.get("who").lines().nth(3).unwrap_or("")
+    }
+
     pub fn new(raw: &str, nonce: &str) -> Self {
         let mark = format!("\n@@{nonce} ");
         let slow = format!("\n@@{nonce} slow\n");

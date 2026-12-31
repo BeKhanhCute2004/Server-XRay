@@ -70,12 +70,16 @@ fn plain(name: &str) -> (String, bool) {
 }
 
 pub fn cmp(s: &Secs, topic: &str, d: &mut Detail) {
-    let host = s.get("who").lines().nth(3).unwrap_or("");
+    let host = s.host();
     d.title = TOPICS.iter().find(|t| t.0 == topic).map_or(topic, |t| t.1).into();
     match topic {
         "os" => os(s, d),
         "hw" => hw(s, d),
-        "kernel" => kernel(s, d),
+        "kernel" => {
+            // There is no sysctl here: what is worth comparing lies in the registry.
+            d.title = "Cấu hình hệ thống".into();
+            kernel(s, d)
+        }
         "pkgs" => pkgs(s, d),
         "units" => units(s, d),
         "cron" => cron(s, host, d),
@@ -369,6 +373,10 @@ fn users(s: &Secs, host: &str, d: &mut Detail) {
         &["User", "Trạng thái", "Loại", "Mật khẩu", "Phải có mật khẩu", "Ghi chú"],
         rows,
     );
+    // Every account of this machine carries its number in front of its own. Copies of a virtual machine share it until Sysprep gives out a new one.
+    let own = lines(s.good("users")).find_map(|l| l.s(1).strip_suffix("-500").filter(|x| x.starts_with("S-1-5-21-")).map(String::from));
+    let own = own.into_iter().map(|x| Row::new(["SID của máy".to_string(), x]).tag("own")).collect();
+    d.table("me", "Danh tính của máy", "Get-LocalUser | select SID", s.st("users"), &["Mục", "Giá trị"], own);
     let mut by: BTreeMap<&str, Vec<String>> = BTreeMap::new();
     for l in lines(s.good("groups")) {
         by.entry(l.s(1)).or_default().push(person(l.s(2), host));
@@ -417,7 +425,7 @@ fn ssh(s: &Secs, d: &mut Detail) {
     let host = lines(s.good("host"))
         .map(|l| {
             let kind = l.s(0).rsplit('\\').next().unwrap_or("").trim_start_matches("ssh_host_").trim_end_matches("_key.pub");
-            Row::new([kind, l.s(1).split(' ').nth(1).unwrap_or("")]).tag("own")
+            Row::new([format!("Khóa {kind}"), l.s(1).split(' ').nth(1).unwrap_or("").into()]).tag("own")
         })
         .collect();
     d.table("host", "Khóa của chính máy này", "ssh-keygen -lf ssh_host_*_key.pub", s.st("host"), &["Khóa", "Dấu vân tay"], host);

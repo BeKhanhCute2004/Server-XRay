@@ -12,7 +12,7 @@ type Tile = { id: string; label: string; tone: Tone; x: number; z: number; w: nu
 export type Block = { s: Spot; x: number; z: number; w: number; d: number; tiles: Tile[] };
 export type Desk = { blocks: Block[]; idle: number | null; w: number; d: number };
 
-const PAD = 0.7, HEAD = 2.5, ROW = 1.4, TALL = 1.1, DOOR = 2.1, LANE = 1.4, BIG = 1, SMALL = 0.58, APP = 0.62, ALLEY = 4.4, BETWEEN = 1.4;
+const PAD = 0.7, HEAD = 2.5, ROW = 1.4, TALL = 1.1, DOOR = 2.4, LANE = 1.4, BIG = 1, SMALL = 0.58, APP = 0.62, ALLEY = 4.4, BETWEEN = 1.4;
 /** Up to this many machines the names on the model itself can be read, so nothing beside it has to repeat them. */
 const FEW = 12;
 const tw = (s: string, size: number) => s.length * size * 0.6;
@@ -108,7 +108,7 @@ export function atlas(f: Fleet): World {
   for (const c of f.calls) {
     const by = c.by.length ? c.by : [c.from], tone: Tone = c.stuck ? 'warn' : c.open ? 'net' : 'store';
     for (const b of by) w.links.push({ a: edge(b, 1), b: edge(c.door, -1), from: b, to: c.door, flow: c.open ? Math.log2(c.open / by.length + 1) : 0, tone });
-    if (c.stuck) { const p = edge(by[0], 1); w.pins.push({ text: `${name.get(c.from)} gọi ${name.get(c.to)}`, sub: `port ${c.port}, ${lost(c.stuck)}`, x: p[0], y: p[1], z: p[2], tone: 'warn', id: c.door, rank: 95 }); }
+    if (c.stuck) { const p = edge(by[0], 1); w.pins.push({ text: `${name.get(c.from)} gọi ${name.get(c.to)}`, sub: `port ${c.port}, ${c.stuck > 1 ? lost(c.stuck) : 'không ai trả lời'}`, x: p[0], y: p[1], z: p[2], tone: 'warn', id: c.door, rank: 95 }); }
   }
   const x = blocks.flatMap(b => [b.x - b.w / 2, b.x + b.w / 2]), z = blocks.flatMap(b => [b.z - b.d / 2, b.z + b.d / 2]);
   if (blocks.length) { const [l, r, k, n] = [Math.min(...x) - 1, Math.max(...x) + 1, Math.min(...z) - 1, Math.max(...z) + 1]; w.zones.all = { x: (l + r) / 2, y: 0.4, z: (k + n) / 2, w: r - l, d: n - k, from: [(r - l) / (n - k) > 2 ? 0.5 : 0.3, 1.05, 1] }; }

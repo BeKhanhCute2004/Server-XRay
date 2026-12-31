@@ -33,7 +33,7 @@ function Arriving({ w, onStop, onAgain, onEdit }: { w: Wait; onStop: () => void;
         <div className="btns"><button className="main" onClick={onAgain}>Thử lại</button>{onEdit && <button onClick={onEdit}>Sửa địa chỉ</button>}<button onClick={onStop}>Bỏ qua</button></div>
       </> : <>
         <p role="status">{w.scanning ? 'Đang quét' : 'Đang đăng nhập'}{s > 1 && `, ${s} giây`}...</p>
-        {s > 9 && <p className="hint">Server trả lời rất chậm, app vẫn đang chờ. Thường là máy quá tải, hoặc systemd-logind, DNS, LDAP trên đó trục trặc.</p>}
+        {s > 9 && <p className="hint">Server trả lời rất chậm, app vẫn đang chờ. Thường là máy quá tải, hoặc DNS, domain, LDAP trên đó trục trặc.</p>}
         <div className="btns"><button onClick={onStop}>Hủy</button></div>
       </>}
     </div>

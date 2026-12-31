@@ -146,3 +146,17 @@ Gõ "cron", "tường lửa" hay "dmesg" là tìm chủ đề chứ không phả
 
 ## File khóa gõ sai đường dẫn thì dừng ngay
 `ssh` bỏ qua file khóa không có và đi hỏi mật khẩu, làm người ta tưởng server từ chối khóa. App nói thẳng là không có file đó. Khóa ghi trong `~/.ssh/config` thì vẫn theo cách của `ssh`.
+
+## Bản đồ nhiều server chỉ ghép những gì mỗi máy tự thấy
+Không quét mạng, không cài gì để nghe lén. Mỗi lần quét ghi lại máy đó đang nối với ai, ở port nào, chương trình nào. Ghép nhiều lần quét lại thì ra ai gọi ai, và khi cả hai đầu đều đang mở thì biết luôn chương trình ở cả hai đầu.
+- Kết nối của container không hiện trong `ss` của máy chứa, vì container có mạng riêng. Nhưng `/proc/PID/net/tcp` ai cũng đọc được và số inode của nó cho biết đó là mạng nào, nên đọc được mà không cần root và không cần chui vào container.
+- TIME-WAIT là cuộc gọi đã xong trong một phút vừa rồi, nên thấy được cả kiểu gọi ngắn như API. SYN-SENT đã phải gửi lại ít nhất một lần là gọi mà không ai trả lời: vẽ màu cam vì đây là thứ người trực cần nhất.
+- Hai máy ở hai nơi có thể cùng một địa chỉ riêng như 172.17.0.1. Chỉ nhận là máy đó khi chính nó cũng thấy cuộc gọi, không thì để là máy lạ. Bốn địa chỉ lạ trở lên cùng một dải thì gom thành một ô.
+- Kết nối SSH của chính app không vẽ lên bản đồ.
+
+## Bản đồ đọc từ trái sang phải
+Bên trái gọi, bên phải được gọi. Trong mỗi máy chỉ hiện port có người gọi và chương trình nằm trên đường đi, không phải mọi thứ. Máy đang mở là mô hình đầy đủ, máy theo lần quét cũ chỉ là tấm mỏng, địa chỉ chưa biết là một thẻ. Bấm vào đâu cũng có câu "nếu cái này ngừng thì ai bị ảnh hưởng", tính cả những máy gọi vòng.
+Trên bản 2D dây đi vòng qua khe giữa các máy, vì dây chui sau lưng một máy nhìn như đi ra từ máy đó.
+
+## Port đầy hàng chờ là lỗi nặng
+Khi chương trình không nhận kết nối nữa, kernel giữ người gọi trong hàng chờ, đầy thì bỏ luôn. Port vẫn mở, `systemctl` vẫn báo đang chạy, chỉ có người gọi là treo. `ss` có đủ số để biết nên app nói thẳng ra. Bảng của kernel (khi không có `ss`) không ghi hàng chờ dài bao nhiêu, nên khi đó chỉ ghi số đang chờ.

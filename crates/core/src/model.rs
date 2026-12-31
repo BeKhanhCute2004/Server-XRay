@@ -87,6 +87,29 @@ pub struct Edge {
     pub count: usize,
 }
 
+/// Talks with one far address about one port, as far as this machine can tell. The port is the one that answers:
+/// there when this machine called, here when it was called.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Talk {
+    pub ip: String,
+    pub port: u16,
+    /// This machine called.
+    pub out: bool,
+    /// The program that called, or what was called here. Empty when this account may not know.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub who: String,
+    /// Connections open now, closed within the last minute, and asked for without any answer.
+    #[serde(default, skip_serializing_if = "none")]
+    pub open: usize,
+    #[serde(default, skip_serializing_if = "none")]
+    pub past: usize,
+    #[serde(default, skip_serializing_if = "none")]
+    pub stuck: usize,
+}
+fn none(n: &usize) -> bool {
+    *n == 0
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(default)]
 pub struct Host {
@@ -116,6 +139,8 @@ pub struct Host {
     pub addresses: Vec<String>,
     pub process_count: usize,
     pub connection_count: usize,
+    /// The address this very visit came from, as the server sees it.
+    pub visitor: String,
     /// The server is itself a container (Docker, LXC), so hardware numbers may be those of the machine around it.
     pub boxed: bool,
 }
@@ -170,6 +195,9 @@ pub struct Snapshot {
     pub reasons: BTreeMap<String, String>,
     pub nodes: Vec<Node>,
     pub edges: Vec<Edge>,
+    /// Every machine this one talks to, also those that `nodes` folds together.
+    #[serde(default)]
+    pub talks: Vec<Talk>,
     pub health: Health,
     #[serde(default)]
     pub marks: Marks,

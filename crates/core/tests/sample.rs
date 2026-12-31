@@ -172,3 +172,51 @@ fn a_scan_that_stops_half_way_says_why() {
     assert_eq!(s.groups["storage"], GroupStatus::Failed);
     assert!(s.reasons["storage"].contains("Syntax error"), "{:?}", s.reasons);
 }
+
+#[test]
+fn containers_have_a_network_of_their_own() {
+    let api = "1".repeat(12);
+    let raw = RAW
+        .replace(&format!("{}|0|", "2".repeat(64)), &format!("{}|0 172.18.0.7|", "2".repeat(64)))
+        // Without the proxy of Docker nothing out here listens on the port that leads into the container.
+        .replace("tcp   LISTEN 0 511 0.0.0.0:8080 0.0.0.0:* \n", "")
+        + &format!(
+            "\n@@XRAY talk\n2 {api} 01 out 050012AC 0BB8 070012AC\n3 {api} 02 out 050012AC 1538 1E00140A\n4 {api} 01 in 050012AC 1F90 0600140A\n\n@@END talk 0\n"
+        );
+    let s = parse(&raw, 0);
+    for (f, t, k) in [
+        ("ctr:shop-api", "ctr:shop-web", "calls"),
+        ("ctr:shop-api", "peer:10.20.0.30", "connects"),
+        ("port:tcp:public:8080", "ctr:shop-api", "listens"),
+        ("peer:10.20.0.6", "port:tcp:public:8080", "connects"),
+    ] {
+        assert!(has(&s, f, t, k), "{f} -{k}-> {t}");
+    }
+    let of = |id: &str, k: &str| s.nodes.iter().find(|n| n.id == id).unwrap().detail.get(k).cloned().unwrap_or_default();
+    assert_eq!((of("ctr:shop-api", "ip"), of("ctr:shop-web", "ip")), ("172.18.0.5".into(), "172.18.0.7".into()));
+    assert_eq!(of("ctr:shop-web", "restarts"), "0");
+    assert_eq!(of("peer:10.20.0.30", "unanswered"), "3");
+    assert!(s.health.findings.iter().any(|f| f.title == "shop-api gọi 10.20.0.30:5432 mà không ai trả lời" && f.severity == Severity::Warn));
+    // The list keeps them all apart: which program, which port, how many.
+    let talk = s.talks.iter().find(|t| t.ip == "10.20.0.6" && t.port == 8080).unwrap();
+    assert_eq!((talk.out, talk.who.as_str(), talk.open), (false, "port:tcp:public:8080", 4));
+}
+
+#[test]
+fn a_program_that_takes_no_more_callers_is_found() {
+    let line = "tcp   LISTEN 0 511 0.0.0.0:8080 0.0.0.0:* \n";
+    assert!(RAW.contains(line));
+    let of = |wait: &str| {
+        let s = parse(&RAW.replace(line, &line.replace(" 0 511", wait)), 0);
+        let p = s.nodes.iter().find(|n| n.id == "port:tcp:public:8080").unwrap().clone();
+        (
+            p.severity,
+            p.detail.get("waiting").cloned().unwrap_or_default(),
+            s.health.findings.iter().any(|f| f.title.contains("Port 8080 đã đầy hàng chờ (512 kết nối)")),
+        )
+    };
+    assert_eq!(of(" 0 511"), (Severity::Ok, "".into(), false));
+    // Some wait for a moment on every busy server. One more than there is room for means that nobody picks them up.
+    assert_eq!(of(" 511 511"), (Severity::Ok, "511".into(), false));
+    assert_eq!(of(" 512 511"), (Severity::Crit, "512, đã đầy".into(), true));
+}

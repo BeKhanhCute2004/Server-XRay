@@ -10,12 +10,16 @@ export type Host = {
   hostname: string; os: string; kernel: string; uptime_s: number; cores: number; load1: number; cpu_pct: number | null; core_pct: number[];
   mem_total_kb: number; mem_available_kb: number; mem_free_kb: number; mem_cache_kb: number; swap_total_kb: number; swap_free_kb: number;
   nics: Nic[]; disks: Disk[]; states: Record<string, number>; threads: number;
+  /** Where the visit that made this scan came from. */
+  visitor?: string;
   addresses: string[]; process_count: number; connection_count: number; now: number; tz: string; boxed?: boolean;
 };
 export type FileMark = { mtime: number; size: number; mode: string; owner: string; sum: number | null };
 export type Marks = { files: Record<string, FileMark>; users: Record<string, string>; groups: Record<string, string[]> };
+/** Talks with one far address about one port, the one that answers. `out`: this machine called. */
+export type Talk = { ip: string; port: number; out: boolean; /** The program that called, or what was called here. */ who?: string; open?: number; /** Ended within the last minute. */ past?: number; /** Asked for, and nobody answers. */ stuck?: number };
 export type Snapshot = {
-  schema: number; taken_at: number; host: Host; groups: Record<string, string>; reasons?: Record<string, string>; nodes: XNode[]; edges: XEdge[];
+  schema: number; taken_at: number; host: Host; groups: Record<string, string>; reasons?: Record<string, string>; nodes: XNode[]; edges: XEdge[]; talks?: Talk[];
   health: { score: number; findings: Finding[]; not_assessed: string[] }; marks?: Marks;
 };
 export type Chapter = 'all' | 'net' | 'app' | 'hw' | 'disk';
@@ -36,7 +40,7 @@ export type Session = { schema: number; target?: string; snapshot: Snapshot; det
 // ---- What the engine keeps on this computer
 
 /** One open connection. */
-export type Info = { id: string; name: string; /** The saved server it was opened from. */ profile: number | null; address: string; target: string; user: string; root: boolean; production: boolean; banner: string; via: string[];
+export type Info = { id: string; name: string; /** The saved server it was opened from. */ profile: number | null; address: string; /** The address at the other end of the line, where that is known. */ ip: string | null; target: string; user: string; root: boolean; production: boolean; banner: string; via: string[];
   /** May things be changed right now, what has to be typed to allow it where that matters, and how many terminals are open. */
   operate: boolean; word: string; shells: number };
 export type Profile = { id: number; name: string; host: string; user: string | null; port: number | null; key: string | null; jump: string | null; sudo: boolean; production: boolean; group: string; note: string; used: number };

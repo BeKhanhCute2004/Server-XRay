@@ -59,12 +59,17 @@ export const drives = (m: XNode) => (m.detail.disks ?? m.detail.disk ?? (isShare
 /** Drives by name, then the shares, then what lies on none that is known. */
 export const byDrive = (a: string, b: string) => Number(a === '') - Number(b === '') || Number(a === NET) - Number(b === NET) || a.localeCompare(b);
 
+/** What goes on with a machine at the other end. It may have hung up already, or never have answered. */
+export const chat = (n: XNode) => {
+  const d = n.detail;
+  return [d.unanswered && `${d.unanswered} lần gọi không ai trả lời`, d.connections && `${d.connections} kết nối`, !d.connections && d.recent && `vừa gọi ${d.recent} lần`].filter(Boolean).join(', ') || 'vừa ghé qua';
+};
 /** What the scan said about a node, for the small box that follows the mouse. */
 export function tip(n: XNode): string {
   const d = n.detail;
   const say: Record<string, (string | undefined | false)[]> = {
-    port: [d.address && `nghe ở ${d.address}`, d.connections && `${d.connections} kết nối`],
-    peer: [`${d.connections} kết nối`],
+    port: [d.address && `nghe ở ${d.address}`, d.connections && `${d.connections} kết nối`, d.waiting && `hàng chờ ${d.waiting}`],
+    peer: [chat(n)],
     service: [d.description, d.memory && `RAM ${d.memory}, CPU ${d.cpu}`],
     container: [d.image, d.status, d.memory && `RAM ${d.memory}, CPU ${d.cpu}`],
     process: [d.memory && `RAM ${d.memory}, CPU ${d.cpu}`],

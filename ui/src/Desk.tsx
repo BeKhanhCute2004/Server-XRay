@@ -1,18 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import packed from '../../samples/session.json.gz?inline';
 import { Fail, type Hello, MODE, call, enter, ipc, talk, wanted, why } from './api';
-import App from './App';
+import App, { type Order } from './App';
+import { MapView } from './MapView';
 import { BLANK, Door, type Form, type Targets, called, formFrom, formOf } from './Door';
 import { CLOSING, hold } from './desktop';
 import { Icon } from './icons';
 import { Confirm, Modal, Questions } from './Modal';
+import type { Machine } from './fleet';
 import { type Item, Rail, grouped, items, own } from './Rail';
 import { type Source, live, openFile, past, recorded, unpack } from './source';
 import type { Info } from './types';
 import { narrow, onNarrow, recall, remember } from './view';
 
 /** One server on the desk. `id` is its line in the list, `n` changes when something else is shown in its place. */
-type Open = { key: string; id: string; n: number; src: Source };
+type Open = { key: string; id: string; n: number; src: Source; order?: Order };
 /** A server on its way: logging in, being read for the first time, or stuck on the way. */
 type Wait = { key: string; id: string; name: string; args: object; scanning: boolean; error: string; off: AbortController };
 
@@ -38,7 +40,7 @@ function Arriving({ w, onStop, onAgain, onEdit }: { w: Wait; onStop: () => void;
 }
 
 /** Everything on one desk: the list of servers, and whatever is being looked at beside it. */
-export default function Shell() {
+export default function Desk() {
   const [hello, setHello] = useState<Hello | null>(null), [targets, setTargets] = useState<Targets>([]), [fatal, setFatal] = useState('');
   const [opens, setOpens] = useState<Open[]>([]), [waits, setWaits] = useState<Wait[]>([]), [view, setView] = useState('door'), [form, setForm] = useState<Form>(BLANK);
   const [rail, setRail] = useState(() => recall('rail') !== '0' && !narrow()), [ask, setAsk] = useState<{ title: string; text: string; yes: string; act: () => Promise<unknown> } | null>(null), [team, setTeam] = useState<{ title: string; was: string; ids: number[] } | null>(null);
@@ -53,9 +55,9 @@ export default function Shell() {
   }, []);
 
   /** Puts a server on the desk, in the place of the one it was opened from, or of what was waited for. */
-  const place = useCallback((src: Source, id: string, instead?: string) => {
+  const place = useCallback((src: Source, id: string, instead?: string, to?: string) => {
     const key = src.info ? `s:${src.info.id}` : `f:${++count.current}`, n = ++count.current;
-    setOpens(l => [...l.filter(o => o.key !== key), { key, id, n, src }]);
+    setOpens(l => [...l.filter(o => o.key !== key), { key, id, n, src, order: to ? { n, to } : undefined }]);
     if (instead) setWaits(l => l.filter(w => w.key !== instead));
     if (!instead || now.current.view === instead) go(key);
   }, [go]);
@@ -166,6 +168,31 @@ export default function Shell() {
   };
   useEffect(() => { const f = (e: KeyboardEvent) => keys.current(e); addEventListener('keydown', f, true); return () => removeEventListener('keydown', f, true); }, []);
 
+  // ---- The map: every server that is open, and the last scan of the others
+  const [mapped, setMapped] = useState(false), [busy, setBusy] = useState<Record<string, boolean>>({});
+  if (view === 'map' && !mapped) setMapped(true);
+  const machines = useMemo(() => opens.map((o): Machine => {
+    const s = o.src.now ?? o.src, x = known.find(y => y.key === o.key);
+    return { key: o.key, name: x?.name ?? s.snapshot.host.hostname, group: x && !own(x.group) ? x.group : '', at: s.info?.ip ? [s.info.ip] : [], snapshot: s.snapshot, past: s.live ? undefined : s.snapshot.taken_at };
+  }), [opens, known]);
+  const closed = useMemo(() => {
+    const on = new Set(opens.map(o => (o.src.now ?? o.src).info?.target));
+    return targets.filter(t => !on.has(t.target)).map(t => { const p = hello?.profiles.find(x => x.target === t.target), h = hello?.hosts.find(x => x.target === t.target); return { target: t.target, name: p?.name ?? h?.name ?? (t.last.hostname || t.target), group: p?.group ?? '' }; });
+  }, [opens, targets, hello]);
+  const order = (key: string, x: Omit<Order, 'n'>) => setOpens(l => l.map(o => (o.key === key ? { ...o, order: { ...x, n: ++count.current } } : o)));
+  const visit = (m: Machine, to?: string) => {
+    if (!m.key.startsWith('t:')) { if (to) order(m.key, { to }); return go(m.key); }
+    const target = m.key.slice(2), t = targets.find(x => x.target === target);
+    if (t) void call('snapshot', { id: t.last.id }).then(x => place(past(x.entry, x.target, x.snapshot), `past:${target}`, undefined, to), e => setFatal(why(e)));
+  };
+  /** A server known from an old scan: straight in when it is on the list, otherwise its address is filled in. */
+  const dial = (m: Machine) => {
+    const target = m.key.startsWith('t:') ? m.key.slice(2) : opens.find(o => o.key === m.key)?.src.target ?? '', p = hello?.profiles.find(x => x.target === target), h = hello?.hosts.find(x => x.target === target), x = known.find(y => (p ? y.profile === p.id : h ? y.id === `h:${h.name}` : false));
+    if (x) return pick(x);
+    const [to, jump = ''] = target.split(/ qua (.*)/), user = targets.find(t => t.target === target)?.last.user;
+    edit({ ...BLANK, to: user ? `${user}@${to}` : to, jump: jump.split(' qua ').reverse().join(',') });
+  };
+
   // Terminals that no page shows any more still run something.
   const other = (hello?.sessions ?? []).filter(s => s.shells > 0 && !opens.some(o => o.key === `s:${s.id}` && o.src.live)), away = other.reduce((n, s) => n + s.shells, 0), where = other.map(s => s.name).join(', ');
   useEffect(() => hold('term-away', away ? `Đang mở ${away} terminal trên ${where}.` : null), [away, where]);
@@ -183,11 +210,15 @@ export default function Shell() {
         {!side && MODE !== 'page' && <button className="unrail" aria-label="Hiện danh sách server" title="Hiện danh sách server" onClick={() => railed(true)}><Icon is="rail" /></button>}
         {opens.map(o => (
           <div key={o.key} className="seat" hidden={view !== o.key}>
-            <App key={o.n} own={o.key} active={view === o.key} first={o.src}
+            <App key={o.n} own={o.key} active={view === o.key} first={o.src} order={o.order} onBusy={on => setBusy(b => (!!b[o.key] === on ? b : { ...b, [o.key]: on }))}
               onChange={src => change(o.key, x => ({ ...x, src }))} onInfo={info => change(o.key, x => ({ ...x, src: { ...x.src, info } }))}
-              onOpen={src => { change(o.key, x => ({ ...x, src, n: ++count.current })); if (MODE !== 'page') void refresh().catch(() => {}); }} />
+              onOpen={src => { change(o.key, x => ({ ...x, src, order: undefined, n: ++count.current })); if (MODE !== 'page') void refresh().catch(() => {}); }} />
           </div>
         ))}
+        {mapped && <div className="seat" hidden={view !== 'map'}>
+          <MapView active={view === 'map'} live={machines} targets={targets} shut={closed} scanning={opens.filter(o => busy[o.key]).length} onRescan={() => opens.filter(o => o.src.live && !busy[o.key]).forEach(o => order(o.key, { scan: true }))}
+            onOpen={visit} onConnect={dial} onAdd={ip => edit({ ...BLANK, to: ip })} onPair={() => go('pair')} />
+        </div>}
         {waiting && <Arriving key={waiting.key} w={waiting} onStop={() => stop(waiting)} onAgain={() => connect(waiting, waiting.args)} onEdit={waiting.id.startsWith('p:') || waiting.id.startsWith('t:') ? () => { const p = hello?.profiles.find(y => `p:${y.id}` === waiting.id); setWaits(l => l.filter(x => x !== waiting)); edit(p ? formOf(p) : { ...BLANK, to: waiting.name }); } : undefined} />}
         {view === 'door' && hello && <Door key={form.id} hello={hello} targets={targets} groups={teams} form={form} setForm={setForm} onSaved={async () => { await refresh(); }}
           onConnect={(who, args) => { setForm(BLANK); connect(who, args); }}

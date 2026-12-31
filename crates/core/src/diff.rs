@@ -471,7 +471,12 @@ fn peers(a: &Snapshot, b: &Snapshot, o: &mut Out) {
         return o.add(How::Added, Group::Peer, Severity::Info, None, format!("{} máy {since}", new.len()), "", format!("{}...", some.join(", ")));
     }
     for (id, n) in new {
-        o.add(How::Added, Group::Peer, Severity::Info, Some(id), n.label.clone(), "", format!("{since}, {} kết nối", d(n, "connections")));
+        let what = match (d(n, "connections"), d(n, "unanswered")) {
+            ("", "") => "vừa gọi tới".into(),
+            ("", _) => "đang gọi mà không ai trả lời".into(),
+            (c, _) => format!("{c} kết nối"),
+        };
+        o.add(How::Added, Group::Peer, Severity::Info, Some(id), n.label.clone(), "", format!("{since}, {what}"));
     }
 }
 

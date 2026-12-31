@@ -8,6 +8,7 @@ pub mod look;
 pub mod model;
 mod parse;
 pub mod redact;
+mod talk;
 
 pub use model::{GroupStatus, Kind, Severity, Snapshot};
 pub use parse::{other_system, parse};

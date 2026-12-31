@@ -199,3 +199,6 @@ Những gì server tự ghi, ngoài tầm của app: dòng đăng nhập trong l
 - **J1 tới J4** xong. Khung mới, cảnh 3D mới, bản vẽ 2D cùng kiểu, nền sáng và tối, tìm theo chủ đề. Nguồn tham khảo ở mục 5 của `RESEARCH.md`, lý do ở `DECISIONS.md`.
   Viết lại test trên trình duyệt cho khớp giao diện mới thì lộ ra ba lỗi thật và đã sửa: bấm một mục trong menu không có gì xảy ra, file khóa gõ sai đường dẫn thì app đi hỏi mật khẩu, icon của nút thu danh sách bị vẽ lệch.
 - **K1, K2** xong. `tests/ui/desk.mjs`: ba server cùng mở, chia nhóm, đổi tên nhóm, mở cả nhóm, tìm không dấu, đổi bằng phím, terminal vẫn chạy khi xem server khác, tải lại trang vẫn còn đủ, ngắt kết nối thì server không còn shell nào của app.
+- **K3** xong. `tests/ui/map.mjs`: hai server gọi nhau thật, một chương trình treo không nhận kết nối, một địa chỉ chưa biết là máy nào. Bản đồ chỉ đúng chỗ treo và vì sao treo, mở máy lạ ngay từ bản đồ, đóng rồi vẫn vẽ theo lần quét cũ, quét lại tất cả thì tình trạng đổi theo.
+  Cách xếp được thử với tới 30 máy gọi nhau ngẫu nhiên, có cả gọi vòng: không máy nào đè lên máy nào, không dây nào chạy sau lưng máy khác (`ui/test/atlas.test.ts`).
+  Được thêm cho cả màn một server: thấy kết nối của container mà không cần sudo, cuộc gọi vừa xong trong một phút, cuộc gọi không ai trả lời, và port đã đầy hàng chờ vì chương trình không nhận thêm.

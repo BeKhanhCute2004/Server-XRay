@@ -20,7 +20,7 @@ export type Palette = Record<Tone | 'panel' | 'text' | 'dim' | 'rule' | 'line' |
 /** How this scene was reached: going deeper, coming back out (with the view that was left), or neither. */
 export type Entry = { pose?: Pose; from: 'in' | 'out' | null };
 type Props = {
-  world: World; palette: Palette; lit: Set<string> | null; selected: string | null; chapter: Chapter; /** Seen from straight above. */ above: boolean; playing: boolean; entry: Entry; tag: string;
+  world: World; palette: Palette; lit: Set<string> | null; /** The links to light, as FROM>TO, where being lit at both ends is not enough. */ way?: Set<string> | null; selected: string | null; chapter: Chapter; /** Seen from straight above. */ above: boolean; playing: boolean; entry: Entry; tag: string;
   /** Moves the camera so that these items fill the view. */
   focus: Set<string> | null;
   onPick: (id: string | null) => void; onHover: (id: string | null, x: number, y: number) => void; hovered: string | null; api: Ref<Api>; labels: HTMLDivElement | null;
@@ -129,22 +129,22 @@ const curveOf = (l: Link) => {
 };
 
 /** Cables, and packets running along them. More open connections or bytes means more packets. */
-function Links({ world, palette, lit, selected, playing, tide }: Pick<Props, 'world' | 'palette' | 'lit' | 'selected' | 'playing'> & { tide: Tide }) {
+function Links({ world, palette, lit, way, selected, playing, tide }: Pick<Props, 'world' | 'palette' | 'lit' | 'way' | 'selected' | 'playing'> & { tide: Tide }) {
   const tubes = useRef<THREE.InstancedMesh>(null!), dots = useRef<THREE.InstancedMesh>(null!);
   const { invalidate } = useThree();
   const { segs, runs } = useMemo(() => {
     const segs: { p: THREE.Vector3; q: THREE.Vector3; l: Link; on: boolean; thin: number }[] = [], runs: { curve: THREE.Curve<THREE.Vector3>; phase: number; speed: number; l: Link }[] = [];
     let free = 0;
     for (const l of world.links) {
-      const on = selected !== null ? l.from === selected || l.to === selected : !!lit && lit.has(l.from) && lit.has(l.to);
-      if (!l.flat && !on && (lit || !l.flow || free++ >= MAX_LINKS)) continue;
+      const on = world.web ? !!way?.has(`${l.from}>${l.to}`) : selected !== null ? l.from === selected || l.to === selected : !!lit && lit.has(l.from) && lit.has(l.to);
+      if (world.web ? way && !on : !l.flat && !on && (lit || !l.flow || free++ >= MAX_LINKS)) continue;
       const curve = curveOf(l), n = l.flat ? (l.fade ? 8 : 1) : 16, pts = curve.getPoints(n);
       for (let i = 0; i < n; i++) segs.push({ p: pts[i], q: pts[i + 1], l, on, thin: l.fade ? Math.max(0, 1 - (l.fade === 'a' ? i : n - 1 - i) / 5) : 0 });
       const k = Math.min(6, Math.ceil(l.flow)), len = curve.getLength();
       if (runs.length < 420) for (let i = 0; i < k; i++) runs.push({ curve, phase: i / k, speed: 4.2 / Math.max(3, len), l });
     }
     return { segs, runs };
-  }, [world, lit, selected]);
+  }, [world, lit, way, selected]);
   useLayoutEffect(() => {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), dir = new THREE.Vector3(), c = new THREE.Color(), bg = new THREE.Color(palette.deck), paper = new THREE.Color(palette.bg);
     segs.forEach((s, i) => {
@@ -382,7 +382,7 @@ export default function Scene(p: Props) {
       <Rim items={marked} color={b => p.palette[b.line as Tone]} grow={0.06} tide={tide} />
       <Rim items={under} color={p.palette.net} />
       <Decals world={p.world} palette={p.palette} lit={p.lit} tide={tide} />
-      <Links world={p.world} palette={p.palette} lit={p.lit} selected={p.selected} playing={p.playing} tide={tide} />
+      <Links world={p.world} palette={p.palette} lit={p.lit} way={p.way} selected={p.selected} playing={p.playing} tide={tide} />
       {glass.length > 0 && <Boxes key={`g${glass.length}`} items={glass} palette={p.palette} lit={p.lit} glass {...up} {...touch} />}
       <Rig world={p.world} api={p.api} entry={p.entry} tag={p.tag} chapter={p.chapter} above={p.above} focus={p.focus} playing={p.playing} onLost={p.onLost} onSlow={p.onSlow} tide={tide} />
       {p.labels && <Callouts world={p.world} lit={p.lit} selected={p.selected} chapter={p.chapter} host={p.labels} tide={tide} {...touch} />}

@@ -31,8 +31,8 @@ export function Callouts({ world, lit, selected, chapter, host, tide, onPick, on
   const want = useMemo(() => {
     // Looking at one part, only what stands in that part has something to say.
     const z = chapter === 'all' ? null : world.zones[chapter], near = (p: Pin) => !z || (Math.abs(p.x - z.x) <= z.w / 2 && Math.abs(p.z - z.z) <= z.d / 2);
-    const base = about ? world.pins.filter(p => p.id && about.has(p.id)) : world.pins.filter(p => (!p.chapter || p.chapter === chapter) && near(p)), said = new Set(base.map(p => p.id));
-    const names = [...(about ?? [])].flatMap((id): Pin[] => { const p = world.at.get(id), t = world.tips.get(id)?.split('\n'); return p && t && !said.has(id) ? [{ text: t[0], sub: t[1], x: p[0], y: p[1], z: p[2], tone: 'plain', id, rank: 35 }] : []; });
+    const base = about ? world.pins.filter(p => !p.slim && p.id && about.has(p.id)) : world.pins.filter(p => !p.slim && (!p.chapter || p.chapter === chapter) && near(p)), said = new Set(base.map(p => p.id));
+    const names = [...(about ?? [])].filter(id => !world.names || world.names.has(id)).flatMap((id): Pin[] => { const p = world.at.get(id), t = world.tips.get(id)?.split('\n'); return p && t && !said.has(id) ? [{ text: t[0], sub: t[1], x: p[0], y: p[1], z: p[2], tone: 'plain', id, rank: 35 }] : []; });
     return [...base, ...names].sort((a, b) => b.rank - a.rank).slice(0, 60);
   }, [world, about, chapter]);
   /** Names that show up beside the things themselves, as long as the mouse is there. */
@@ -112,7 +112,7 @@ export function Callouts({ world, lit, selected, chapter, host, tide, onPick, on
     // Beside the things themselves, the more important first, and none over another.
     const used: number[][] = [];
     let n = 0;
-    for (const p of narrow ? [...close, ...want] : close) {
+    for (const p of narrow ? [...close, ...want, ...world.pins.filter(p => p.slim)] : close) {
       if (n >= tags.current.length) break;
       const [x, y] = see(p.x, p.y, p.z), w = p.text.length * 7 + 14, b = [x - w / 2, y - 28, x + w / 2, y - 6];
       if (v.z > 1 || b[0] < 0 || b[2] > size.width || b[1] < 0 || y > size.height || used.some(u => b[0] < u[2] && b[2] > u[0] && b[1] < u[3] && b[3] > u[1])) continue;

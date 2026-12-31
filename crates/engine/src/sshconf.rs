@@ -15,6 +15,12 @@ pub fn local_user() -> String {
     ["USER", "LOGNAME", "USERNAME"].iter().find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty())).unwrap_or_default()
 }
 
+/// What past scans are filed under: the machine and the way to it, whoever logs in.
+pub fn target(route: &[Hop]) -> String {
+    let at = |h: &Hop| if h.port == 22 { h.host.to_lowercase() } else { format!("{}:{}", h.host.to_lowercase(), h.port) };
+    route.iter().rev().map(at).collect::<Vec<_>>().join(" qua ")
+}
+
 /// What a person asks for. Everything but the host may be left to ~/.ssh/config.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(default)]

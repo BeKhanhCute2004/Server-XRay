@@ -25,6 +25,7 @@ enum Sudo {
 pub struct Conn {
     pub route: Vec<Hop>,
     pub banner: String,
+    pub ip: Option<std::net::IpAddr>,
     memory: tokio::sync::Mutex<Memory>,
     lines: tokio::sync::Mutex<Arc<Vec<Line>>>,
     gate: Arc<Semaphore>,
@@ -102,6 +103,7 @@ impl Conn {
         let lines = login::open(&route, &mut memory, ask).await?;
         Ok(Conn {
             banner: lines.last().map(|l| l.banner.clone()).unwrap_or_default(),
+            ip: lines.last().and_then(|l| l.ip),
             route,
             memory: tokio::sync::Mutex::new(memory),
             lines: tokio::sync::Mutex::new(Arc::new(lines)),
@@ -114,10 +116,8 @@ impl Conn {
         })
     }
 
-    /// What past scans are filed under: the machine and the way to it, whoever logs in.
     pub fn target(&self) -> String {
-        let at = |h: &Hop| if h.port == 22 { h.host.to_lowercase() } else { format!("{}:{}", h.host.to_lowercase(), h.port) };
-        self.route.iter().rev().map(at).collect::<Vec<_>>().join(" qua ")
+        crate::sshconf::target(&self.route)
     }
     pub fn server(&self) -> &Hop {
         self.route.last().expect("a route ends at the server")

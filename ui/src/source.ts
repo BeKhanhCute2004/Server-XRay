@@ -1,5 +1,6 @@
 import { call, type Scan } from './api';
 import { gb } from './format';
+import { chat } from './names';
 import type { Detail, Entry, Info, Session, Snapshot } from './types';
 
 /** Where details come from: a recorded session, or the xray program on this computer. */
@@ -59,7 +60,7 @@ function local(id: string, s: Snapshot): Detail | null {
   const n = s.nodes.find(x => x.id === id);
   if (!n || (n.kind !== 'process' && id !== 'peer:others')) return null;
   const base = { id, kind: 'proc', title: n.label, taken_at: s.host.now || s.taken_at, took_ms: 0, found: true, notes: [] };
-  if (id === 'peer:others') return { ...base, facts: [{ label: 'Kết nối', value: n.detail.connections ?? '' }], parts: [] };
+  if (id === 'peer:others') return { ...base, facts: [{ label: 'Kết nối', value: chat(n) }], parts: [] };
   return {
     ...base,
     facts: [{ label: 'Số tiến trình', value: n.detail.processes ?? String(n.members.length) }, { label: 'RAM', value: n.detail.memory ?? '' }, { label: 'CPU', value: n.detail.cpu ?? '' }, { label: 'Lệnh', value: n.detail.command ?? '' }],

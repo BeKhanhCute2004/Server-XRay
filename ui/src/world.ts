@@ -1,5 +1,5 @@
 import { gb, rate } from './format';
-import { NET, byDrive, drives, tip } from './names';
+import { NET, byDrive, chat, drives, tip } from './names';
 import type { Chapter, Snapshot, XNode } from './types';
 
 /**
@@ -17,7 +17,7 @@ export type Box = { x: number; y: number; z: number; w: number; h: number; d: nu
 export type Cyl = { x: number; y: number; z: number; r: number; h: number; tone: Tone; id?: string };
 /** "on" is the surface the text is printed on, so that the text gets a colour that can be read there. */
 export type Decal = { text: string; x: number; y: number; z: number; size: number; face: 'top' | 'front'; max: number; on?: Tone; ink?: Tone; px?: number; id?: string };
-export type Pin = { text: string; /** A second, quieter line. */ sub?: string; x: number; y: number; z: number; tone: 'plain' | 'warn' | 'crit' | 'name' | 'mark'; id?: string; rank: number; chapter?: Chapter };
+export type Pin = { text: string; /** A second, quieter line. */ sub?: string; x: number; y: number; z: number; tone: 'plain' | 'warn' | 'crit' | 'name' | 'mark'; id?: string; rank: number; chapter?: Chapter; /** Only where there is no room for columns beside the scene. */ slim?: boolean };
 export type V3 = [number, number, number];
 /** `fade`: that end comes out of nowhere. */
 export type Link = { a: V3; b: V3; from: string; to: string; flow: number; tone: Tone; flat?: boolean; fade?: 'a' | 'b' };
@@ -28,6 +28,10 @@ export type World = {
   at: Map<string, V3>; members: Map<string, Pin[]>; zones: Partial<Record<Chapter, Zone>> & { all: Zone };
   /** What to say when the mouse rests on something. */
   tips: Map<string, string>;
+  /** The links are what this scene is about: all of them are drawn, and whatever is lit lights the way between. */
+  web?: boolean;
+  /** Which of the lit things get a reading beside the scene; all of them when nothing is said. */
+  names?: Set<string>;
 };
 
 /** How many live connections are drawn when nothing is chosen. The rest come with what they belong to. */
@@ -68,7 +72,8 @@ export const shortAlert = (n: XNode): string => {
   const d = n.detail;
   if (n.kind === 'mount') return d.problem ? (d.problem.length < 16 ? d.problem : 'báo lỗi') : d.read_only === 'locked' ? 'bị khóa ghi' : `đầy ${d.used}`;
   if (n.kind === 'service') return 'bị lỗi';
-  if (n.kind === 'port') return 'mở ra mọi địa chỉ';
+  if (n.kind === 'port') return d.waiting ? 'đầy hàng chờ' : 'mở ra mọi địa chỉ';
+  if (n.kind === 'peer') return 'gọi mà không ai trả lời';
   if (d.status?.includes('(unhealthy)')) return 'báo không khỏe';
   if (d.state === 'exited') return 'đã dừng vì lỗi';
   return Number(d.restarts) > 0 ? `khởi động lại ${d.restarts} lần` : 'cần xem';
@@ -201,8 +206,9 @@ export function build(s: Snapshot): World {
     decals.push({ text: n.label, x: x + 0.62, y, z: z + 0.28, size: 0.5, face: 'top', max: 3.2, on: 'bg', id: n.id });
     at.set(n.id, [x, y + 1.35, z]);
   });
-  const busy = [...peers].sort((a, b) => Number(b.detail.connections ?? 0) - Number(a.detail.connections ?? 0))[0];
-  if (busy) { const [x, y, z] = at.get(busy.id)!; pins.push({ text: peers.length > 1 ? `${peers.length} máy đang nối vào` : busy.label, sub: peers.length > 1 ? `nhiều nhất là ${busy.label}` : `${busy.detail.connections ?? 1} kết nối`, x, y, z, tone: 'plain', id: busy.id, rank: 58 }); }
+  const guests = peers.filter(n => Number(n.detail.connections) > 0).sort((a, b) => Number(b.detail.connections) - Number(a.detail.connections)), busy = guests[0];
+  if (busy) { const [x, y, z] = at.get(busy.id)!; pins.push({ text: guests.length > 1 ? `Đang nối với ${guests.length} máy` : busy.label, sub: guests.length > 1 ? `nhiều nhất là ${busy.label}` : chat(busy), x, y, z, tone: 'plain', id: busy.id, rank: 58 }); }
+  peers.forEach(n => alert(n, ...at.get(n.id)!));
 
   // ---- Storage strip on the right side
   const vCols = Math.max(vols.length ? 1 : 0, Math.ceil(vols.length / Math.max(6, Math.floor((D - head) / 1.6)))), VW = vCols * 4, SW = VW + plateW + 1, SX = W / 2 + GAP + SW / 2, st = title('Lưu trữ', SW - 0.8);
@@ -322,7 +328,8 @@ export function build(s: Snapshot): World {
 
   // ---- Who talks to whom
   const all = s.edges.filter(e => at.has(e.from) && at.has(e.to)).sort((a, b) => b.count - a.count || (a.from + a.to).localeCompare(b.from + b.to));
-  for (const e of all) links.push({ a: at.get(e.from)!, b: at.get(e.to)!, from: e.from, to: e.to, flow: e.count ? Math.log2(e.count + 1) : 0, tone: e.count ? 'net' : e.kind === 'listens' ? 'store' : 'crate' });
+  const silent = new Set(peers.filter(n => n.detail.unanswered).map(n => n.id));
+  for (const e of all) links.push({ a: at.get(e.from)!, b: at.get(e.to)!, from: e.from, to: e.to, flow: e.count ? Math.log2(e.count + 1) : 0, tone: e.count ? 'net' : silent.has(e.to) ? 'warn' : e.kind === 'listens' ? 'store' : 'crate' });
 
   const left = peers.length ? EX - EW / 2 : l;
   const box = (x0: number, x1_: number, z0_: number, z1: number, y = 0.6): Zone => ({ x: (x0 + x1_) / 2, y, z: (z0_ + z1) / 2, w: x1_ - x0, d: z1 - z0_ });

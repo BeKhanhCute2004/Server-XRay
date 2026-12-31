@@ -12,7 +12,7 @@ export type Sign = { text: string; tone: 'mark' | 'warn' | 'crit' };
 const FONT = '"IBM Plex Sans", "Segoe UI", system-ui, sans-serif';
 const WIRE: Record<string, { ink: keyof Paper; w: number; dash?: string }> = { listens: { ink: 'dim', w: 1.4 }, calls: { ink: 'net', w: 1.6, dash: '6 4' }, connects: { ink: 'net', w: 1.8 }, uses: { ink: 'crate', w: 1.4 }, stored_on: { ink: 'store', w: 1.2, dash: '2 4' } };
 
-type Props = { plan: Plan; paper: Paper; lit?: Set<string> | null; signs?: Map<string, Sign>; onPick?: (id: string) => void; onHover?: (id: string | null, x: number, y: number) => void; near?: string | null; zoom?: number };
+type Props = { plan: Plan; paper: Paper; lit?: Set<string> | null; /** The wires to keep, as FROM>TO, where being lit at both ends is not enough. */ way?: Set<string> | null; signs?: Map<string, Sign>; onPick?: (id: string) => void; onHover?: (id: string | null, x: number, y: number) => void; near?: string | null; zoom?: number };
 
 /** Black or white, whichever can be read on a colour written as #rrggbb or rgb(...). */
 const over = (c: string) => {
@@ -22,7 +22,7 @@ const over = (c: string) => {
 };
 
 /** Draws a plan. With no handlers it is a still picture, ready to be saved. */
-export function Drawing({ plan: p, paper: c, lit, signs, onPick, onHover, near = null, zoom = 1 }: Props) {
+export function Drawing({ plan: p, paper: c, lit, way, signs, onPick, onHover, near = null, zoom = 1 }: Props) {
   const line = (s: Severity) => (s === 'crit' ? c.crit : s === 'warn' ? c.warn : null);
   // Many calls between programs share one narrow lane; they only stand out when someone points at an end.
   const crowd = p.wires.filter(w => w.kind === 'calls').length > 14;
@@ -36,7 +36,8 @@ export function Drawing({ plan: p, paper: c, lit, signs, onPick, onHover, near =
         onClick={act ? () => onPick(k.id!) : undefined} onKeyDown={act ? e => { if (e.key === 'Enter') onPick(k.id!); } : undefined}
         onPointerMove={onHover && k.id ? e => { if (e.pointerType !== 'touch') onHover(k.id!, e.clientX, e.clientY); } : undefined} onPointerLeave={onHover ? () => onHover(null, 0, 0) : undefined}>
         <rect x={k.x} y={k.y} width={k.w} height={k.h} rx={4} fill={c.panel} />
-        <rect x={k.x} y={k.y} width={k.w} height={k.h} rx={4} fill={tint} fillOpacity={k.ink === 'none' ? 0 : solid ? 1 : 0.14} stroke={edge ?? (k.ink === 'none' ? c.rule : tint)} strokeWidth={edge || (near && near === k.id) ? 2.5 : 1.3} />
+        <rect x={k.x} y={k.y} width={k.w} height={k.h} rx={4} fill={tint} fillOpacity={k.ink === 'none' ? 0 : solid ? 1 : 0.14} stroke={edge ?? (k.ink === 'none' ? c.rule : tint)} strokeWidth={edge || (near && near === k.id) ? 2.5 : 1.3} strokeDasharray={k.faint ? '5 4' : undefined} />
+        {k.mark && line(k.mark) && <rect x={k.x + k.w - 21} y={k.y + 12} width={9} height={9} rx={2} fill={line(k.mark)!} />}
         {k.fill !== undefined && <><rect x={left} y={k.y + k.h - 14} width={k.w - 24} height={6} rx={2} fill={c.rule} /><rect x={left} y={k.y + k.h - 14} width={(k.w - 24) * Math.min(1, k.fill)} height={6} rx={2} fill={edge ?? c.store} /></>}
         {!solid && k.ink !== 'none' && k.fill === undefined && <rect x={k.x} y={k.y} width={5} height={k.h} rx={2} fill={edge ?? tint} />}
         <text x={left} y={one} fontSize={size} fontWeight={600} fill={text}>{k.label}</text>
@@ -50,9 +51,10 @@ export function Drawing({ plan: p, paper: c, lit, signs, onPick, onHover, near =
     <svg xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${p.w} ${p.h}`} width={p.w * zoom} height={p.h * zoom} fontFamily={FONT} role={onPick ? 'group' : 'img'} aria-label="Bản vẽ server">
       <rect width={p.w} height={p.h} fill={c.bg} />
       {p.frames.map((f, i) => <rect key={i} x={f.x} y={f.y} width={f.w} height={f.h} rx={4} fill={c.panel} stroke={c.rule} />)}
+      {p.under?.map(box)}
       {p.wires.map((w, i) => {
-        const s = WIRE[w.kind], on = near !== null && (w.from === near || w.to === near), hide = (near !== null && !on) || faded(lit, w.from) || faded(lit, w.to);
-        return <path key={i} d={w.d} fill="none" stroke={c[s.ink]} strokeWidth={on ? s.w + 1.4 : s.w + Math.min(1.6, Math.log10(1 + w.count) * 0.7)} strokeDasharray={s.dash} opacity={on ? 1 : hide ? 0.12 : crowd && w.kind === 'calls' ? 0.16 : 0.62} />;
+        const s = WIRE[w.kind], on = way ? way.has(`${w.from}>${w.to}`) : near !== null && (w.from === near || w.to === near), hide = way ? !on : (near !== null && !on) || faded(lit, w.from) || faded(lit, w.to);
+        return <path key={i} d={w.d} fill="none" stroke={(w.severity && line(w.severity)) || c[s.ink]} strokeWidth={on ? s.w + 1.4 : s.w + Math.min(1.6, Math.log10(1 + w.count) * 0.7)} strokeDasharray={s.dash} opacity={on ? 1 : hide ? 0.12 : crowd && w.kind === 'calls' ? 0.16 : 0.62} />;
       })}
       {p.cells.map(box)}
       {p.gauges.map(g => {
@@ -81,7 +83,7 @@ export default function Blueprint(p: Omit<Props, 'zoom'> & { focus?: string | nu
   }, [fit]);
   // Brings the thing someone asked for into the middle.
   useEffect(() => {
-    const e = room.current!, c = p.focus ? p.plan.cells.find(x => x.id === p.focus) : undefined;
+    const e = room.current!, c = p.focus ? [...(p.plan.under ?? []), ...p.plan.cells].find(x => x.id === p.focus) : undefined;
     if (c) e.scrollTo({ left: (c.x + c.w / 2) * zoom - e.clientWidth / 2, top: (c.y + c.h / 2) * zoom - e.clientHeight / 2 });
   }, [p.focus, p.plan]); // eslint-disable-line
   const { onHover } = p, hover = useMemo(() => onHover && ((id: string | null, x: number, y: number) => { const r = room.current!.getBoundingClientRect(); onHover(id, x - r.left, y - r.top); }), [onHover]);

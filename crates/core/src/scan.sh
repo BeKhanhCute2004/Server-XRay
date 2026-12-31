@@ -33,6 +33,8 @@ echo "loadavg=$(cat /proc/loadavg)"
 echo "uid=$(id -u)"
 # Everything the scan starts shares its session id, so it can leave itself out of the process list.
 read -r X < /proc/$$/stat; X=${X##*) }; X=${X#* * * }; echo "sid=${X%% *}"
+# Where this visit comes from, as the server sees it. sudo forgets that, but the shell that started sudo still knows.
+X=${SSH_CONNECTION:-$(tr '\0' '\n' 2>/dev/null < /proc/$PPID/environ | sed -n 's/^SSH_CONNECTION=//p')}; echo "visitor=${X%% *}"
 echo "now=$(date '+%s %z')"
 echo "hz=$(getconf CLK_TCK 2>/dev/null || echo 100)"
 grep '^PRETTY_NAME=' /etc/os-release 2>/dev/null || echo "PRETTY_NAME=$(head -n 1 /etc/redhat-release 2>/dev/null)"
@@ -48,6 +50,26 @@ b listen; if has ss; then $T ss -tunlp 2>&1; e listen $?; else e listen 127; fi
 # A crowd is cut to 5000 lines, with the full count below them.
 b conn; if has ss; then $T ss -tnp state established 2>&1 | awk 'NR < 5002; END { if (NR > 5001) print "total ESTAB", NR - 1 }'; e conn 0; else e conn 127; fi
 has ss || socks 't ~ /tcp/ ? $4 ~ /01|0A/ : $4 == "07"'
+# What that list leaves out: calls that ended within the last minute, calls nobody answers, and everything inside containers, which have a network
+# of their own. The kernel's tables show it to everybody, and the number of the file tells which ones share a network. Counted here, by
+# who calls whom, so that a crowd stays small: COUNT CONTAINER STATE DIRECTION HERE PORT THERE, the port being the one that answers.
+b talk
+C=$(grep -HoE '[0-9a-f]{64}' /proc/[0-9]*/cgroup 2>/dev/null | awk -F'[/:]' '!s[$NF]++ { print $3, $NF }' | head -n 300)
+N=$({ ls -i /proc/self/net/tcp; [ -z "$C" ] || ls -i $(printf '%s\n' "$C" | sed 's|^\([0-9]*\).*|/proc/\1/net/tcp|'); } 2>/dev/null)
+O=$({ printf '%s\n' "$C" "$N"; $LIM grep -HE '^ *[0-9]+: [0-9A-F]+:[0-9A-F]+ [0-9A-F]+:[0-9A-F]+ (01|02|06|0A) ' $(printf '%s\n' "$N" | awk '$2 && !s[$1]++ { print $2; print $2 "6" }' | head -n 122) 2>/dev/null 3>&-; } | awk '
+  NF == 2 && $2 !~ /^\// { id[$1] = substr($2, 1, 12); next }
+  NF == 2 { split($2, a, "/"); p = a[3]; if (!($1 in net)) { net[$1] = p; who[p] = p == "self" ? "-" : id[p] } else if (net[$1] != "self") who[net[$1]] = who[net[$1]] "," id[p]; next }
+  NF < 8 { next }
+  { sub(/:/, " "); split($1, a, "/"); p = a[3]; split($3, h, ":"); split($4, t, ":") }
+  $5 == "0A" { open[$1, h[2]]; next }
+  # This machine to itself, what the list above has, and a call that was only just made
+  h[1] == t[1] || ($5 == "01" && p == "self") || ($5 == "02" && $8 == "00000000") { next }
+  # A visitor may outlive the program that let it in.
+  { y = (($1, h[2]) in open) || (h[2] < "8000" && "8000" <= t[2]); c[who[p] " " $5 " " (y ? "in " h[1] " " h[2] : "out " h[1] " " t[2]) " " t[1]]++ }
+  END { near = "(0A|A8C0|1[0-9A-F]AC)$|^......F[CD]"
+    for (r = 1; r < 4; r++) for (k in c) { split(k, f, " "); if ((f[3] == "out" ? 1 : f[6] ~ near ? 2 : 3) == r && n++ < 1500) print c[k], k } }')
+[ -z "$O" ] || printf '%s\n' "$O"; e talk 0
+case "$O" in (*' - 02 '*) if has ss; then b wait; $T ss -tnp state syn-sent 2>/dev/null | head -n 300; e wait 0; fi;; esac
 b proc; pl sid pid ppid user stat pcpu rss nlwp cgroup args | cut -c 1-800; e proc $?
 b svc; if has systemctl; then $T systemctl list-units --type=service --all --no-legend --plain --no-pager 2>&1; e svc $?
 elif has rc-status; then
@@ -84,7 +106,7 @@ if [ -n "$D" ]; then
   # Starting the docker command is the most expensive step of the scan, so the ids come from the list above.
   I=$(printf '%s\n' "$O" | cut -d '|' -f 1 | grep -E '^[0-9a-f]{12,}$' | head -n 300)
   # Environment variables are never requested: they often hold secrets.
-  if [ -n "$I" ]; then $T $D inspect --type container --format '{{.Id}}|{{.RestartCount}}|{{json .NetworkSettings.Ports}}|{{json .Mounts}}' $I 2>/dev/null; fi
+  if [ -n "$I" ]; then $T $D inspect --type container --format '{{.Id}}|{{.RestartCount}}{{range .NetworkSettings.Networks}} {{.IPAddress}}{{end}}|{{json .NetworkSettings.Ports}}|{{json .Mounts}}' $I 2>/dev/null; fi
   e ctrx $?
 else e ctrx 127; fi
 

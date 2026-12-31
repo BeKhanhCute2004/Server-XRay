@@ -199,6 +199,8 @@ impl client::Handler for Watch {
 pub struct Line {
     pub handle: Handle<Watch>,
     pub banner: String,
+    /// The address at the other end, where that is known: only the machine in between can tell what it made of a name.
+    pub ip: Option<std::net::IpAddr>,
     /// Something has been opened on it, so the server is done with letting this login in.
     pub worked: AtomicBool,
     /// The program from ProxyCommand; it ends with the line.
@@ -315,6 +317,7 @@ async fn dial(hop: &Hop, via: Option<&Line>, m: &HopMemory, seen: &Arc<Mutex<See
     });
     let place = format!("{}:{}", hop.host, hop.port);
     let mut proxy = None;
+    let mut ip = hop.host.parse().ok();
     let work = async {
         if let Some(l) = via {
             let open = l.handle.channel_open_direct_tcpip(hop.host.clone(), hop.port.into(), "127.0.0.1", 0);
@@ -361,7 +364,9 @@ async fn dial(hop: &Hop, via: Option<&Line>, m: &HopMemory, seen: &Arc<Mutex<See
             proxy = Some(child);
             shake(config, pipe, watch, &place, limit + GREETING).await
         } else {
-            shake(config, tcp(&hop.host, hop.port, limit).await?, watch, &place, GREETING).await
+            let line = tcp(&hop.host, hop.port, limit).await?;
+            ip = line.peer_addr().ok().map(|a| a.ip().to_canonical());
+            shake(config, line, watch, &place, GREETING).await
         }
     };
     let r = work.await;
@@ -374,7 +379,7 @@ async fn dial(hop: &Hop, via: Option<&Line>, m: &HopMemory, seen: &Arc<Mutex<See
         _ if hop.proxy.is_some() => fail("network", format!("ProxyCommand không mở được đường tới {place}: {e}")),
         _ => fail("network", format!("{place} đóng kết nối lúc bắt tay SSH: {e}")),
     })?;
-    Ok(Line { handle, banner: String::new(), worked: false.into(), _proxy: proxy })
+    Ok(Line { handle, banner: String::new(), ip, worked: false.into(), _proxy: proxy })
 }
 
 #[derive(Clone)]

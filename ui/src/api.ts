@@ -109,7 +109,7 @@ type Calls = {
   shell_close: [{ session: string; id: string }, object];
 };
 export type Hello = {
-  version: string; user: string; profiles: Profile[]; hosts: { name: string; host: string; user: string; port: number }[]; sessions: Info[];
+  version: string; user: string; /** `target`: what past scans of it are filed under. */ profiles: (Profile & { target: string | null })[]; hosts: { name: string; host: string; user: string; port: number; target: string | null }[]; sessions: Info[];
   store: string | null; store_trouble: string | null;
 };
 /** `replaced`: a scan that showed the same and made way for this one. */

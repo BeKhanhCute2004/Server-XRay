@@ -6,13 +6,13 @@ import { why } from './api';
 import { Drawing, type Sign, WHITE } from './Blueprint';
 import { moment } from './format';
 import { Modal } from './Modal';
-import { plan } from './plan';
+import { type Plan, plan } from './plan';
 import { png, rasterize, saveAs } from './save';
 import type { Session, Snapshot } from './types';
 
-/** The drawing as a file of its own, dark on white, with its name and date on it. */
-function draw(s: Snapshot, signs?: Map<string, Sign>) {
-  const p = plan(s, true), box = document.createElement('div'), root = createRoot(box);
+/** A drawing as a file of its own, dark on white. */
+export function still(p: Plan, signs?: Map<string, Sign>) {
+  const box = document.createElement('div'), root = createRoot(box);
   flushSync(() => root.render(<Drawing plan={p} paper={WHITE} signs={signs} />));
   const svg = `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(box.querySelector('svg')!)}`;
   root.unmount();
@@ -50,7 +50,7 @@ export function Export({ shown, session, signs, shoot, onClose }: Props) {
     } catch (e) { setError(why(e)); }
     setBusy(false);
   };
-  const flat = (s: Snapshot, m: ReturnType<typeof masker> | null) => draw(s, signs && m ? new Map([...signs].map(([id, v]) => [m.text(id), v])) : signs);
+  const flat = (s: Snapshot, m: ReturnType<typeof masker> | null) => still(plan(s, true), signs && m ? new Map([...signs].map(([id, v]) => [m.text(id), v])) : signs);
   return (
     <Modal title="Xuất ra file" onClose={onClose}>
       <p>Mật khẩu và token đã được che từ lúc đọc. Tên server, người dùng và IP thì vẫn còn, nên bật ẩn danh trước khi gửi cho người ngoài.</p>

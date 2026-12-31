@@ -42,10 +42,13 @@ type Props = {
   /** The name this view goes by in the history of the page, and whether it is the one on screen. The others stay as they are, terminals included. */
   own: string; active: boolean;
   first: Source; onChange: (s: Source) => void; onInfo: (i: Info) => void; onOpen: (s: Source) => void;
+  /** What another view asks of this one: go to a place, or read the server again. */
+  order?: Order; onBusy?: (busy: boolean) => void;
 };
+export type Order = { n: number; to?: string; scan?: boolean };
 
 /** Everything about one server: the whole of it in 3D, and every place inside it. */
-export default function App({ own, active, first, onChange, onInfo, onOpen }: Props) {
+export default function App({ own, active, first, onChange, onInfo, onOpen, order, onBusy }: Props) {
   const [src, setSrc] = useState(first), [heavy, setHeavy] = useState(false), [bench, setBench] = useState<string | null>(null), [error, setError] = useState('');
   const [trail, setTrail] = useState<string[]>([]), [entry, setEntry] = useState<Entry>({ from: null }), [tabs, setTabs] = useState<Record<string, string>>({});
   const [rounds, setRounds] = useState<Record<string, number>>({}), [asked, setAsked] = useState<string[]>([]), [only, setOnly] = useState<string | null>(null);
@@ -224,6 +227,12 @@ export default function App({ own, active, first, onChange, onInfo, onOpen }: Pr
     await (method === 'elevate' ? talk<{ session: Info }>('elevate', { session: info!.id }) : call('lower', { session: info!.id }));
     return anew();
   });
+  useEffect(() => { onBusy?.(scanning); }, [scanning]); // eslint-disable-line
+  useEffect(() => {
+    if (order?.scan && src.live && !scanning) void rescan();
+    // Someone comes from outside, so this starts from the whole server and not from where this view was left.
+    if (order?.to) { const id = placeOf(order.to, s); if (can(id)) travel([id], 'in'); else if (s.nodes.some(n => n.id === order.to)) show(order.to); }
+  }, [order?.n]); // eslint-disable-line
   const know = (i: Info) => { const other = i.root !== info?.root; setInfo(i); if (other) void work(anew); };
 
   // ---- After something was done the picture catches up by itself, at most every 5 seconds and never twice at once

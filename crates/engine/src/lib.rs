@@ -110,7 +110,7 @@ pub struct Session {
 impl Session {
     fn info(&self) -> Value {
         json!({
-            "id": self.id, "name": self.name, "profile": self.profile, "address": self.conn.name(), "target": self.target, "user": self.conn.user(),
+            "id": self.id, "name": self.name, "profile": self.profile, "address": self.conn.name(), "ip": self.conn.ip, "target": self.target, "user": self.conn.user(),
             "root": self.conn.is_root(), "production": self.production, "operate": self.operating(), "word": self.word(), "shells": self.shells.count(), "banner": self.conn.banner,
             "via": self.conn.route.iter().rev().skip(1).rev().map(|h| h.alias.clone()).collect::<Vec<_>>(),
         })
@@ -475,19 +475,25 @@ impl Engine {
 
     fn hello(&self) -> Result<Value> {
         let conf = Config::load();
+        // Tells the page which past scans belong to which line of its list.
+        let target = |s: &Spec| conf.route(s).ok().map(|r| sshconf::target(&r));
         let hosts: Vec<Value> = conf
             .names
             .iter()
             .take(500)
             .map(|n| {
                 let h = conf.summary(n);
-                json!({ "name": n, "host": h.host, "user": h.user, "port": h.port })
+                json!({ "name": n, "host": h.host, "user": h.user, "port": h.port, "target": target(&Spec { host: n.clone(), ..Default::default() }) })
             })
             .collect();
+        let mut profiles = json!(self.store.profiles()?);
+        for (v, p) in profiles.as_array_mut().into_iter().flatten().zip(self.store.profiles()?) {
+            v["target"] = json!(target(&p.spec));
+        }
         Ok(json!({
             "version": VERSION,
             "user": sshconf::local_user(),
-            "profiles": self.store.profiles()?,
+            "profiles": profiles,
             "hosts": hosts,
             "sessions": self.sessions.lock().unwrap().values().map(|s| s.info()).collect::<Vec<_>>(),
             "store": self.store.path,

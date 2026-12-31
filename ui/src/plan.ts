@@ -1,5 +1,5 @@
 import { gb, moment, rate, span } from './format';
-import { NET, byDrive, drives, room } from './names';
+import { NET, byDrive, chat, drives, room } from './names';
 import type { Severity, Snapshot, XNode } from './types';
 import { shortAlert } from './world';
 
@@ -9,13 +9,13 @@ import { shortAlert } from './world';
  */
 export type Ink = 'chip' | 'service' | 'container' | 'process' | 'net' | 'local' | 'crate' | 'store' | 'metal' | 'none';
 /** `sub` is the second line, `note` stands at its right end. */
-export type Cell = { id?: string; x: number; y: number; w: number; h: number; label: string; sub?: string; note?: string; ink: Ink; severity: Severity; fill?: number; small?: boolean };
-export type Wire = { from: string; to: string; d: string; kind: 'listens' | 'calls' | 'connects' | 'uses' | 'stored_on'; count: number };
+export type Cell = { id?: string; x: number; y: number; w: number; h: number; label: string; sub?: string; note?: string; ink: Ink; severity: Severity; fill?: number; small?: boolean; /** A small sign in the corner, for what has nothing to do with the line around it. */ mark?: Severity; /** Not known first hand: from an old scan, or only through others. */ faint?: boolean };
+export type Wire = { from: string; to: string; d: string; kind: 'listens' | 'calls' | 'connects' | 'uses' | 'stored_on'; count: number; severity?: Severity };
 export type Word = { x: number; y: number; text: string; size: number; dim?: boolean; bold?: boolean; end?: boolean; severity?: Severity };
 export type Frame = { x: number; y: number; w: number; h: number };
 /** Pieces of one bar, 0 to 1. */
 export type Gauge = { id: string; x: number; y: number; w: number; h: number; parts: { v: number; ink: Ink }[] };
-export type Plan = { w: number; h: number; cells: Cell[]; wires: Wire[]; words: Word[]; frames: Frame[]; gauges: Gauge[] };
+export type Plan = { w: number; h: number; /** Lies below the wires. */ under?: Cell[]; cells: Cell[]; wires: Wire[]; words: Word[]; frames: Frame[]; gauges: Gauge[] };
 
 /** About how wide a text is drawn, letter by letter, because the drawing is laid out before any font is loaded. */
 export const wide = (t: string, size: number) => {
@@ -135,13 +135,13 @@ export function plan(s: Snapshot, title = false): Plan {
   if (!peers.length) (s.groups.connections === 'ok' ? ['Không có kết nối', 'nào lúc quét'] : ['Chưa đọc được', 'các kết nối']).forEach((text, i) => words.push({ x: L, y: start + 22 + i * 20, text, size: 14, dim: true }));
   for (const p of peers) {
     const cy = Math.max(py, Math.min(p.y - 20, start + 2000));
-    put({ id: p.n.id, x: PEER.x, y: Number.isFinite(cy) && p.y < 1e6 ? cy : py, w: PEER.w, h: 40, label: cut(p.n.label, 14, PEER.w - 20), sub: `${p.n.detail.connections ?? 0} kết nối`, ink: 'metal', severity: 'ok', small: true });
+    put({ id: p.n.id, x: PEER.x, y: Number.isFinite(cy) && p.y < 1e6 ? cy : py, w: PEER.w, h: 40, label: cut(p.n.label, 14, PEER.w - 20), sub: cut(chat(p.n), THIN, PEER.w - 20), ink: 'metal', severity: p.n.severity, small: true });
     py = (p.y < 1e6 ? cy : py) + 48;
   }
 
   // ---- Lines
   const curve = (x0: number, y0: number, x1: number, y1: number, bow = Math.max(26, Math.abs(x1 - x0) * 0.45)) => `M${x0} ${y0.toFixed(1)}C${x0 + (x1 >= x0 ? bow : -bow)} ${y0.toFixed(1)} ${x1 - (x1 >= x0 ? bow : -bow)} ${y1.toFixed(1)} ${x1} ${y1.toFixed(1)}`;
-  const mid = (c: Cell) => c.y + c.h / 2;
+  const mid = (c: Cell) => c.y + c.h / 2, silent = new Set(s.nodes.filter(n => n.detail.unanswered).map(n => n.id)), mute = (e: Snapshot['edges'][number]) => e.kind === 'connects' && !e.count && silent.has(e.to);
   for (const e of s.edges) {
     const a = at.get(e.from), b = at.get(e.to);
     if (!a || !b) continue;
@@ -152,7 +152,7 @@ export function plan(s: Snapshot, title = false): Plan {
     else if (e.kind === 'connects') d = a.x < b.x ? curve(a.x + a.w, mid(a), b.x, mid(b)) : curve(a.x, mid(a) - 8, b.x + b.w, mid(b));
     else if (e.kind === 'uses') d = curve(a.x + a.w, Math.min(a.y + a.h - 8, Math.max(a.y + 8, mid(b))), b.x, mid(b));
     else if (e.kind === 'stored_on') d = curve(a.x + a.w, mid(a), b.x, mid(b));
-    if (d) wires.push({ from: e.from, to: e.to, d, kind: e.kind as Wire['kind'], count: e.count });
+    if (d) wires.push({ from: e.from, to: e.to, d, kind: e.kind as Wire['kind'], count: e.count, severity: mute(e) ? 'warn' : undefined });
   }
 
   y = Math.max(y, dy, py) + 16;

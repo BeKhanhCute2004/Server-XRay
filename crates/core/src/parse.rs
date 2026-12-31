@@ -1,6 +1,6 @@
 use crate::health;
 use crate::model::*;
-use crate::redact;
+use crate::{redact, talk};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 const MAX_PEERS: usize = 12;
@@ -130,7 +130,7 @@ pub(crate) fn kernel_ip(ip: std::net::IpAddr) -> String {
 }
 
 /// "0100007F:1F90" -> "127.0.0.1:8080"
-fn kernel_addr(s: &str) -> Option<String> {
+pub(crate) fn kernel_addr(s: &str) -> Option<String> {
     let (a, p) = s.split_once(':')?;
     let port = u16::from_str_radix(p, 16).ok()?;
     let words: Vec<u32> = a.as_bytes().chunks(8).map(|c| u32::from_str_radix(std::str::from_utf8(c).ok()?, 16).ok()).collect::<Option<_>>()?;
@@ -357,8 +357,8 @@ impl Graph {
     fn edge(&mut self, from: &str, to: &str, kind: &str) {
         self.edges.entry((from.into(), to.into(), kind.into())).or_default();
     }
-    fn traffic(&mut self, from: &str, to: &str, kind: &str) {
-        *self.edges.entry((from.into(), to.into(), kind.into())).or_default() += 1;
+    fn traffic(&mut self, from: &str, to: &str, kind: &str, n: usize) {
+        *self.edges.entry((from.into(), to.into(), kind.into())).or_default() += n;
     }
 }
 
@@ -433,6 +433,7 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
                 "loadavg" => host.load1 = v.split_whitespace().next().and_then(float).unwrap_or(0.0),
                 "uid" => uid = v.into(),
                 "sid" => me = v,
+                "visitor" => host.visitor = v.strip_prefix("::ffff:").unwrap_or(v).into(),
                 "init" => {
                     own_box = v.split(|c: char| !c.is_ascii_hexdigit()).filter(|p| p.len() == 64).collect();
                     host.boxed = !own_box.is_empty() || v.contains(":/lxc");
@@ -516,7 +517,10 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
     // Containers first: processes and ports are attached to them.
     let mut ctr_status = status("ctr");
     let mut by_id: HashMap<String, String> = HashMap::new();
-    let mut published: HashMap<(String, String), String> = HashMap::new();
+    let mut published: HashMap<(String, String), (String, String)> = HashMap::new();
+    // The same doors from the inside: container and its port, to the port out here.
+    let mut doors: HashMap<(String, String), String> = HashMap::new();
+    let mut ips: HashMap<String, String> = HashMap::new();
     let mut sources: Vec<(String, String)> = Vec::new();
     if ctr_status == GroupStatus::Ok {
         for l in body("ctr").lines() {
@@ -540,14 +544,20 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
                 continue;
             }
             if let Some(n) = g.nodes.get_mut(&id) {
-                set(n, "restarts", f[1]);
+                // How often it was started again, then the addresses it has.
+                let mut w = f[1].split_whitespace();
+                set(n, "restarts", w.next().unwrap_or(""));
+                ips.extend(w.map(|ip| (ip.to_string(), id.clone())));
             }
             if let Ok(serde_json::Value::Object(ports)) = serde_json::from_str(f[2]) {
                 for (inner, binds) in ports {
-                    let proto = inner.rsplit('/').next().unwrap_or("tcp").to_string();
+                    let (port, proto) = inner.split_once('/').unwrap_or((&inner, "tcp"));
                     for b in binds.as_array().into_iter().flatten() {
-                        if let Some(p) = b["HostPort"].as_str() {
-                            published.insert((proto.clone(), p.into()), id.clone());
+                        if let Some(p) = b["HostPort"].as_str().filter(|p| !p.is_empty()) {
+                            published.insert((proto.into(), p.into()), (id.clone(), scope(b["HostIp"].as_str().unwrap_or(""))));
+                            if proto == "tcp" {
+                                doors.insert((id.clone(), port.into()), p.into());
+                            }
                         }
                     }
                 }
@@ -702,13 +712,18 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
     // Listening ports
     let mut listening: HashMap<String, Vec<(String, String)>> = HashMap::new();
     let mut listen_status = status("listen");
+    let reach = |sc: &str| match sc {
+        "public" => "mọi địa chỉ".to_string(),
+        "local" => "chỉ trong máy (localhost)".to_string(),
+        a => a.to_string(),
+    };
     for l in body("listen").lines() {
         let Some(x) = socket(l).filter(|x| matches!(x.state, "LISTEN" | "UNCONN")) else { continue };
         let Some((addr, port)) = split_addr(x.here) else { continue };
         let (proto, sc) = (x.proto, scope(&addr));
         let id = format!("port:{proto}:{sc}:{port}");
         let owners: BTreeSet<String> = match published.get(&(proto.into(), port.clone())) {
-            Some(c) => [c.clone()].into(),
+            Some((c, _)) => [c.clone()].into(),
             None => {
                 // Behind ssh.socket and the like, systemd opened the port and still holds it. Who answers there is the service.
                 let mut who = pids(l);
@@ -719,15 +734,22 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
             }
         };
         let n = g.node(&id, Kind::Port, &format!("{port}/{proto}"));
-        set(
-            n,
-            "address",
-            match sc.as_str() {
-                "public" => "mọi địa chỉ".to_string(),
-                "local" => "chỉ trong máy (localhost)".to_string(),
-                a => a.to_string(),
-            },
-        );
+        set(n, "address", reach(&sc));
+        // Whom the kernel has let in and the program has not picked up yet. Once there is no room left, every new caller is dropped.
+        // The kernel's own table does not say how much room there is.
+        let (wait, room) = x.queue;
+        if x.state == "LISTEN" && wait > 0.0 {
+            let full = room > 0.0 && wait > room;
+            set(n, "waiting", format!("{wait}{}", if full { ", đã đầy" } else { "" }));
+            if full {
+                findings.push(Finding {
+                    severity: Severity::Crit,
+                    penalty: 15,
+                    title: format!("Port {port} đã đầy hàng chờ ({wait} kết nối): chương trình không nhận thêm, ai gọi vào cũng bị treo"),
+                    node: Some(id.clone()),
+                });
+            }
+        }
         if owners.is_empty() && uid != "0" {
             set(n, "owner", "Thiếu quyền đọc chi tiết");
             if listen_status == GroupStatus::Ok {
@@ -742,77 +764,99 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
             listening.entry(port).or_default().push((addr, id));
         }
     }
+    // Docker may lead visitors into a container without any program listening out here.
+    for ((proto, port), (c, sc)) in published {
+        if g.nodes.values().any(|n| n.kind == Kind::Port && n.label == format!("{port}/{proto}")) {
+            continue;
+        }
+        let id = format!("port:{proto}:{sc}:{port}");
+        set(g.node(&id, Kind::Port, &format!("{port}/{proto}")), "address", reach(&sc));
+        used.insert(c.clone());
+        g.edge(&id, &c, "listens");
+        if proto == "tcp" {
+            listening.entry(port).or_default().push((if sc == "public" { String::new() } else { sc }, id));
+        }
+    }
     groups.insert("network".into(), listen_status);
 
     // Connections: who talks to whom
-    let own = |a: &str| a.starts_with("127.") || a == "::1" || host.addresses.iter().any(|x| x == a);
-    let mut remote: BTreeMap<String, Vec<(String, bool, String)>> = BTreeMap::new();
-    let mut calls: Vec<(String, String)> = Vec::new();
-    let mut per_port: BTreeMap<String, usize> = BTreeMap::new();
-    let mut crowd = None;
-    for l in body("conn").lines() {
-        if let Some(n) = l.strip_prefix("total ESTAB ") {
-            crowd = n.parse().ok();
-        }
-        let Some(x) = socket(l).filter(|x| matches!(x.state, "" | "ESTAB")) else { continue };
-        let (Some((la, lp)), Some((pa, pp))) = (split_addr(x.here), split_addr(x.there)) else { continue };
-        host.connection_count += 1;
-        let target = |port: &str, addr: &str| {
-            listening
-                .get(port)
-                .and_then(|v| v.iter().find(|(a, _)| a == addr).or_else(|| v.iter().find(|(a, _)| scope(a) == "public")).map(|(_, id)| id.clone()))
+    let heard = {
+        // Containers of one pod share a network. The one that only holds it open is the smallest and never the one that talks.
+        let boxed = |ids: &str| {
+            let known = |id: &str| by_id.iter().find(|(k, _)| k.starts_with(id)).map(|(_, v)| v.clone());
+            let node = |id: &str| known(id).or_else(|| Some(format!("ctr:{id}")).filter(|x| g.nodes.contains_key(x)));
+            ids.split(',').filter_map(node).max_by_key(|id| usage.get(id).map_or(0, |u| u.0))
         };
-        if let Some(port) = target(&lp, &la) {
-            *per_port.entry(port.clone()).or_default() += 1;
-            if !own(&pa) {
-                remote.entry(pa).or_default().push((port, true, String::new()));
-            }
-            continue;
-        }
-        let Some(owner) = pids(l).first().and_then(|p| procs.get(p)).cloned() else { continue };
-        if own(&pa) {
-            if let Some(port) = target(&pp, &pa) {
-                calls.push((owner, port));
-            }
-        } else {
-            remote.entry(pa).or_default().push((owner, false, pp));
-        }
-    }
-    if let Some(n) = crowd.filter(|n| *n > host.connection_count) {
+        let known = talk::Known { own: &host.addresses, procs: &procs, listening: &listening, published: &doors, ips };
+        talk::read(body("conn"), body("wait"), body("talk"), known, boxed)
+    };
+    host.connection_count = heard.count;
+    if let Some(n) = heard.crowd.filter(|n| *n > host.connection_count) {
         let title =
             format!("Đang có {n} kết nối cùng lúc. Cảnh chỉ vẽ theo {} cái đầu, nên số của từng máy và từng port còn thiếu", host.connection_count);
         findings.push(Finding { severity: Severity::Info, penalty: 0, title, node: None });
         host.connection_count = n;
     }
-    for (o, p) in calls {
-        used.insert(o.clone());
-        g.traffic(&o, &p, "calls");
+    for (ip, c) in heard.ips {
+        if let Some(n) = g.nodes.get_mut(&c) {
+            let ip = n.detail.get("ip").map_or(ip.clone(), |have| format!("{have}, {ip}"));
+            set(n, "ip", ip);
+        }
     }
-    for (p, c) in per_port {
+    for ((from, to), n) in heard.near {
+        used.insert(from.clone());
+        g.traffic(&from, &to, "calls", n);
+    }
+    for (p, c) in heard.per_port {
         if let Some(n) = g.nodes.get_mut(&p) {
             set(n, "connections", c);
         }
     }
-    let mut ranked: Vec<_> = remote.into_iter().collect();
-    ranked.sort_by(|a, b| b.1.len().cmp(&a.1.len()).then(a.0.cmp(&b.0)));
-    let others = ranked.len().saturating_sub(MAX_PEERS);
-    for (i, (ip, links)) in ranked.into_iter().enumerate() {
-        let (id, label) = if i < MAX_PEERS { (format!("peer:{ip}"), ip) } else { ("peer:others".into(), format!("{others} máy khác")) };
+    let mut talks = heard.far;
+    // Somebody who came by a minute ago is worth a line in the list, but no place in the picture.
+    let mut order: HashMap<&str, usize> = HashMap::new();
+    for t in talks.iter().filter(|t| t.out || t.open > 0) {
+        let next = order.len();
+        order.entry(&t.ip).or_insert(next);
+    }
+    let others = order.len().saturating_sub(MAX_PEERS);
+    for t in talks.iter().filter(|t| t.out || t.open > 0) {
+        let (id, label) = if order[t.ip.as_str()] < MAX_PEERS {
+            (format!("peer:{}", t.ip), t.ip.clone())
+        } else {
+            ("peer:others".into(), format!("{others} máy khác"))
+        };
         let n = g.node(&id, Kind::Peer, &label);
-        let c: usize = n.detail.get("connections").and_then(|x| x.parse().ok()).unwrap_or(0);
-        set(n, "connections", c + links.len());
-        for (other, inbound, port) in links {
-            if inbound {
-                g.traffic(&id, &other, "connects");
-            } else {
-                if let Some(n) = g.nodes.get_mut(&id) {
-                    set(n, "remote_port", port);
-                }
-                used.insert(other.clone());
-                g.traffic(&other, &id, "connects");
+        for (k, more) in [("connections", t.open), ("recent", if t.out { t.past } else { 0 }), ("unanswered", t.stuck)] {
+            let had: usize = n.detail.get(k).and_then(|x| x.parse().ok()).unwrap_or(0);
+            if had + more > 0 {
+                set(n, k, had + more);
             }
         }
+        if t.out {
+            set(n, "remote_port", t.port);
+        }
+        if !t.who.is_empty() {
+            let (from, to) = if t.out { (&t.who, &id) } else { (&id, &t.who) };
+            g.traffic(from, to, "connects", t.open);
+            used.insert(t.who.clone());
+        }
     }
+    // Asked for and never answered: a firewall that swallows it, a wrong address, or a machine that is off.
+    let mut mute: BTreeMap<(&str, u16), BTreeSet<&str>> = BTreeMap::new();
+    for t in talks.iter().filter(|t| t.stuck > 0) {
+        mute.entry((&t.ip, t.port)).or_default().extend(g.nodes.get(&t.who).map(|n| n.label.as_str()));
+    }
+    for ((ip, port), who) in mute.into_iter().take(5) {
+        let who = if who.is_empty() { "Có chương trình".to_string() } else { who.into_iter().collect::<Vec<_>>().join(", ") };
+        findings.push(Finding {
+            severity: Severity::Warn,
+            penalty: 5,
+            title: format!("{who} gọi {ip}:{port} mà không ai trả lời"),
+            node: Some(format!("peer:{ip}")),
+        });
+    }
+    talks.truncate(talk::MAX_TALKS);
     groups.insert("connections".into(), status("conn"));
 
     // Processes outside any service: keep those on the network and the largest few
@@ -986,6 +1030,7 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
         marks: if status("marks") == GroupStatus::Ok { marks(body("marks")) } else { Marks::default() },
         nodes: g.nodes.into_values().collect(),
         edges: g.edges.into_iter().map(|((from, to, kind), count)| Edge { from, to, kind, count }).collect(),
+        talks,
         health,
     }
 }

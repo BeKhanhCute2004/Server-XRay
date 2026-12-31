@@ -219,7 +219,9 @@ try {
   stage('Dấu vết');
   const j = await call('journal', { target: a.target }); check(j.some(x => /CuaHangSvc/.test(x.what) && x.ok) && j.some(x => x.what === 'Sửa file' && !x.ok), `nhật ký ${j.length} dòng, có cả lần không thành`);
   await call('disconnect', { session: a.id }); await call('disconnect', { session: b.id }); await sleep(2500); check(guests() === '0', `không để lại PowerShell nào: ${guests()}`);
-  const left = files().filter(x => !before.includes(x) && !/ConsoleHost_history|\\AppData\\Local\\Microsoft\\|\\AppData\\Local\\Temp\\|\\AppData\\Roaming\\Microsoft\\Protect\\/.test(x)); check(!left.length, `không để lại file nào${left.length ? `:\n${left.slice(0, 20).join('\n')}` : ''}`);
+  // Windows goes on filling the folder of a new user long after the first login, with copies of what lies in the one it keeps for that.
+  const given = x => existsSync(x.replace(/^C:\\Users\\[^\\]+\\/i, 'C:\\Users\\Default\\'));
+  const left = files().filter(x => !before.includes(x) && !given(x) && !/ConsoleHost_history|\\AppData\\Local\\Microsoft\\|\\AppData\\Local\\Temp\\|\\AppData\\Roaming\\Microsoft\\Protect\\/.test(x)); check(!left.length, `không để lại file nào${left.length ? `:\n${left.slice(0, 20).join('\n')}\n${left.length} file` : ''}`);
   if (process.env.KEEP) {
     const also = all(A).filter(id => !/^(size|big|cmp|tree|grep)/.test(id)).slice(0, 90).flatMap(id => ['--also', id]);
     try { execFileSync(XRAY, ['record', `quantri@${HOST}`, '-i', key, '--accept-new', '--only', ...also, '-o', `${process.env.KEEP}\\session.json`], { env: { ...process.env, USERPROFILE: run.home, XRAY_DATA: `${OUT}\\record` }, stdio: 'inherit' }); } catch (e) { console.log(`       ghi phiên: ${e.message}`); }

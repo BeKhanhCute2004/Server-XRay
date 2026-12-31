@@ -158,6 +158,23 @@ Không máy nào còn file hay tiến trình sau khi quét, kể cả khi ngắt
   - Phần chưa đọc được hiện số "?" trên nút và "Chưa đọc được" trong cảnh, bản vẽ 2D cũng vậy. Trước đó ghi "0" và "Không có tiến trình nào".
   - Bài thử hộp hỏi "Đóng server-xray?" trượt một lần trên Windows mà không rõ vì sao: ảnh chụp cho thấy hộp hỏi đúng như thiết kế. Giờ bài thử chờ thay vì nhìn một lần, nói rõ điều kiện nào sai, và thử thêm lúc đang gõ dở một lệnh trong terminal.
 
+- **A4, G2, G4** xong. GitHub Actions build bản cài và `xray.exe` trên Windows Server 2025, cài, bấm thử như người dùng với một Ubuntu trong WSL, gỡ, rồi để hai file ở bản phát hành nháp. Từ nay chỉ chạy khi có người bấm; nút đó hiện ra ở trang Actions sau khi nhánh này được gộp vào `main`.
+  Lỗi thật chỉ Windows mới lộ ra đã ghi ở mục tự soi lại bên trên.
+- **G5, G6** xong. Kiểm toán bảo mật ở cuối file này, README viết cho người cài bản Windows, code thừa đã dọn.
+  Tải lại giao diện sau một lỗi thì app từng đăng nhập thêm lần nữa, lúc đóng vẫn hỏi về việc dở của trang cũ. Giờ về đúng phiên đang mở.
+
+### Bản Windows (máy của GitHub: 2 nhân, không có card đồ họa)
+
+| Đo được | Kết quả |
+| --- | --- |
+| Mở app lần đầu tiên sau khi cài | cửa sổ sau 7,4 giây, trang sau 15,5 giây, vì WebView2 phải tự dựng lần đầu |
+| Mở lại | cửa sổ sau 0,3 giây, trang sau 3,0 giây |
+| Từ lúc đồng ý vân tay tới khi thấy cảnh 3D | 1,4 giây |
+| Chọn Vẫn đóng khi còn terminal | app thoát sau 2,5 giây, server không còn shell nào của app |
+| Bấm thử như người dùng (`tests/ui/desktop.mjs`) | 36 kiểm tra, đạt hết |
+| Đăng nhập bằng file khóa, ssh-agent của Windows, Pageant | đạt cả ba |
+| Gỡ cài đặt | app hết sạch, dữ liệu còn nguyên; chọn xóa cả dữ liệu thì dữ liệu cũng hết |
+
 ### Kiểm toán bảo mật (G5)
 
 | Câu hỏi | Kết quả | Kiểm bằng |

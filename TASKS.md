@@ -44,7 +44,7 @@ Làm từ trên xuống. Một task chỉ được đánh dấu xong khi test, c
 - [x] G3. Phần riêng của Windows: khóa `.ppk` của PuTTY, ssh-agent và Pageant, file cấu hình có BOM và CRLF, tên người dùng có dấu, chuột phải để dán, phím của trình duyệt không cướp phím của terminal, không nháy cửa sổ console
 - [x] G4. Mở bản cài trên Windows thật và chạy hết luồng lõi
 - [x] G5. Kiểm toán bảo mật: dấu vết trên server, bí mật trong SQLite và file xuất, trần thời gian và dung lượng
-- [ ] G6. README đầy đủ, dọn code thừa, Release Report
+- [x] G6. README đầy đủ, dọn code thừa, Release Report
 
 ## H. Tự soi lại như người trực lúc 3 giờ sáng
 - [x] H1. Server quá tải, lệnh treo giữa chừng, quá đông kết nối: nói "chưa đọc hết", không bao giờ nói "không có"

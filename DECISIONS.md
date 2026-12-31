@@ -102,7 +102,7 @@ Dấu `>` của Windows PowerShell ghi UTF-16 và làm hỏng chữ tiếng Vi�
 ## Kiểm bản Windows bằng ba cách
 Bản biên dịch chéo chạy qua Wine ngay trên máy Linux có các container test (đăng nhập, quét, thao tác). App có cửa sổ thì cần WebView2 nên chạy trên máy Windows của GitHub Actions, nối tới một Linux trong WSL, bấm bằng phím và chuột thật.
 Trang của app được điều khiển thẳng qua cổng gỡ lỗi của WebView2, không qua EdgeDriver: driver phải đúng phiên bản với WebView2, và nó truyền cấu hình bằng biến môi trường, thứ WebView2 bỏ qua khi app chạy bằng quyền administrator như trên máy của GitHub.
-Phút chạy trên máy Windows của GitHub đắt hơn máy Linux (0,010 so với 0,006 đô mỗi phút, 12/2026), nên bản Windows chỉ dựng khi có người bấm chạy tay (Actions, Windows, Run workflow), xong thì để lại một bản phát hành nháp chờ bấm Publish. Phần kiểm tra thường ngày chạy trên Linux.
+Phút chạy trên máy Windows của GitHub đắt hơn máy Linux (0,010 so với 0,006 đô mỗi phút, 12/2026), nên bản Windows chỉ dựng khi có người bấm chạy tay (Actions, Windows, Run workflow; GitHub chỉ hiện nút đó khi file workflow đã có trên `main`), xong thì để lại một bản phát hành nháp chờ bấm Publish. Phần kiểm tra thường ngày chạy trên Linux.
 
 ## Server chậm thì chờ, không đăng nhập lại
 Máy hỏng systemd-logind, DNS hay LDAP cần khoảng 25 giây mới cho vào, mà đó lại đúng là máy người ta mở app ra để xem. Đăng nhập lần nữa cũng phải chờ ngần ấy, còn làm nó nặng thêm và bị fail2ban để ý.

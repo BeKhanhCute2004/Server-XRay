@@ -42,7 +42,8 @@ function cim([string]$q, [string]$at = 'root/cimv2', [int]$s = 8) {
 # every Windows. Through WMI the first question for these takes ten seconds and more on a machine that was just started. Each row is a name
 # and then the values. The number of times that belongs to an average goes by the same number as the average, here with a minus in front.
 function tally([int]$what, [int[]]$want) {
-  $b = try { [Microsoft.Win32.Registry]::PerformanceData.GetValue("$what") } catch [UnauthorizedAccessException] { throw (New-Object UnauthorizedAccessException 'Windows chỉ cho tài khoản trong nhóm Administrators hoặc Performance Monitor Users xem số đo này') }
+  # Taken inside the braces: what comes out of them would be a list of single bytes, and every look into that costs a copy of all of it.
+  try { $b = [Microsoft.Win32.Registry]::PerformanceData.GetValue("$what") } catch [UnauthorizedAccessException] { throw (New-Object UnauthorizedAccessException 'Windows chỉ cho tài khoản trong nhóm Administrators hoặc Performance Monitor Users xem số đo này') }
   $o = [BitConverter]::ToInt32($b, 24); $k = [BitConverter]::ToInt32($b, 28)
   while ($k -gt 0 -and [BitConverter]::ToInt32($b, $o + 12) -ne $what) { $k--; $o += [BitConverter]::ToInt32($b, $o) }
   if ($k -le 0) { throw (New-Object IO.FileNotFoundException 'Bộ đếm này của Windows đang tắt') }

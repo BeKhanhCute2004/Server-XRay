@@ -10,7 +10,7 @@ import { browser, page, pick, visible } from './lib.mjs';
 
 const { SERVER, IDENTITY, XRAY = 'target/release/xray', DOCS = 'docs' } = process.env, b = await browser(), look = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: 'dark' };
 const p = await page(b, look), wait = ms => p.waitForTimeout(ms), shot = (q, name) => q.screenshot({ path: join(DOCS, `${name}.png`) });
-const to = async t => { await p.fill('#q', t); await p.keyboard.press('Enter'); await p.fill('#q', ''); await wait(2500); };
+const to = async t => { await p.fill('#q', t); await p.keyboard.press('Enter'); await p.locator('#q').blur(); await wait(2500); };
 const home = async () => { for (let i = 0; i < 3; i++) await p.keyboard.press('Escape'); };
 
 await p.goto(`file://${process.cwd()}/ui/dist/index.html`);
@@ -39,7 +39,7 @@ if (SERVER) {
 }
 
 if (process.env.FLEET) {
-  const FLEET = { 'web-01': 'debian12', 'app-01': 'ubuntu2404', 'app-02': 'ubuntu2604', 'db-01': 'rockylinux9', 'cache-01': 'debian11' }, ip = name => IPS[FLEET[name]];
+  const FLEET = { 'web-01': 'ubuntu2404', 'app-01': 'debian11', 'app-02': 'debian12', 'db-01': 'rockylinux9', 'cache-01': 'ubuntu2604' }, ip = name => IPS[FLEET[name]];
   const CALLS = [['web-01', 'nginx', '443', `${ip('app-01')}:8081:6`, `${ip('app-02')}:8081:5`], ['db-01', 'postgres', '5433'], ['cache-01', 'redis-server', '6380'], ['cache-01', 'rabbitmq', '5672:deaf'],
     ['app-01', 'checkout', '8081', `${ip('db-01')}:5433:4`, `${ip('cache-01')}:6380:3`], ['app-01', 'mail-worker', `${ip('cache-01')}:5672:5`], ['app-02', 'checkout', '8081', `${ip('db-01')}:5433:4`, `${ip('cache-01')}:6380:3`]];
   for (const [name, ...a] of CALLS) talk(FLEET[name], ...a);
@@ -53,7 +53,7 @@ if (process.env.FLEET) {
   await press('Bản đồ server'); await sleep(3500); await shot(q, 'ban-do');
   await q.locator('.racks li', { hasText: 'app-01' }).locator('.go').click(); await pick(q, 'Việc khác', 'So với máy khác');
   await visible(q.getByRole('button', { name: /máy bên phải/ })).click(); await visible(q.locator('.pop').getByRole('button', { name: /app-02/ })).click();
-  await sleep(4000); await shot(q, 'so-hai-may');
+  await visible(q.locator('button', { hasText: 'Phần mềm đã cài' })).click(); await sleep(6000); await shot(q, 'so-hai-may');
   for (const [name, program] of CALLS) hush(FLEET[name], program);
   await q.close(); await run.stop();
 }

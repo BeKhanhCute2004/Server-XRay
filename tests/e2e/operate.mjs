@@ -70,7 +70,7 @@ try {
   r = await press(u, `pid:${stubborn}`, 'TERM'); check(!r.ok && /vẫn còn sau 2 giây/.test(r.text), r.text);
   r = await press(u, `pid:${stubborn}`, 'KILL'); check(r.ok, `buộc dừng: ${r.text}`);
   check(await verbs(u, 'pid:1') === '', 'PID 1 không có nút nào');
-  const master = await call('look', { session: u.id, id: `pid:${sh(BOX, "ps -eo pid=,ppid=,args= | awk '$2 == 1 && /ld-linux/ { print $1; exit }'").trim()}` });
+  const master = await call('look', { session: u.id, id: `pid:${sh(BOX, "ss -Hltnp 'sport = :22' | grep -o 'pid=[0-9]*' | head -1 | cut -c5-").trim()}` });
   check(master.acts.every(a => a.danger === 2 || a.verb === 'HUP') && /kết nối SSH của bạn/.test(master.acts[0].warn), 'sshd đang giữ phiên này được cảnh báo riêng');
 
   console.log('OpenRC, sudo bằng mật khẩu, tài khoản không có quyền');
@@ -86,8 +86,8 @@ try {
   check(!r.ok && r.denied, `không có quyền: ${r.text}`);
 
   console.log('Docker');
-  execFileSync('sh', ['-c', `docker rm -f xe-docker xe-toy >/dev/null 2>&1; docker run -d --name xe-toy alpine:3.20 sleep infinity >/dev/null; mkdir -p ${OUT}/dockercli/lib; cp $(which docker) ${OUT}/dockercli/docker.bin; ldd $(which docker) | grep -o '/[^ ]*' | while read -r l; do cp -L "$l" ${OUT}/dockercli/lib/; done; printf '#!/bin/sh\\nexec /cli/lib/ld-linux-x86-64.so.2 --library-path /cli/lib /cli/docker.bin "$@"\\n' > ${OUT}/dockercli/docker; chmod +x ${OUT}/dockercli/docker; docker run -d --name xe-docker --hostname e2e-docker --network xray-e2e --ip 10.77.0.60 --init --pid host -v /var/run/docker.sock:/var/run/docker.sock -v ${OUT}/dockercli:/cli:ro -v ${OUT}/sshd:/xsshd:ro geerlingguy/docker-ubuntu2404-ansible sh -c 'ln -s /cli/docker /usr/local/bin/docker; sh /xsshd/fixture.sh; sleep infinity' >/dev/null; sleep 4`]);
-  IPS.docker = '10.77.0.60';
+  execFileSync('sh', ['-c', `docker rm -f xe-docker xe-toy >/dev/null 2>&1; docker run -d --name xe-toy alpine:3.20 sleep infinity >/dev/null; mkdir -p ${OUT}/dockercli/lib; cp $(which docker) ${OUT}/dockercli/docker.bin; ldd $(which docker) | grep -o '/[^ ]*' | while read -r l; do cp -L "$l" ${OUT}/dockercli/lib/; done; printf '#!/bin/sh\\nexec /cli/lib/ld-linux-x86-64.so.2 --library-path /cli/lib /cli/docker.bin "$@"\\n' > ${OUT}/dockercli/docker; chmod +x ${OUT}/dockercli/docker; docker run -d --name xe-docker --hostname e2e-docker --network xray-e2e --ip 10.77.0.70 --init --pid host -v /var/run/docker.sock:/var/run/docker.sock -v ${OUT}/dockercli:/cli:ro -v ${OUT}/sshd:/xsshd:ro geerlingguy/docker-ubuntu2404-ansible sh -c 'ln -s /cli/docker /usr/local/bin/docker; sh /xsshd/fixture.sh; sleep infinity' >/dev/null; sleep 4`]);
+  IPS.docker = '10.77.0.70';
   const k = await into('docker'); await call('operate', { session: k.id, on: true });
   const toy = () => execFileSync('docker', ['inspect', '--format', '{{.State.Status}}', 'xe-toy'], { encoding: 'utf8' }).trim();
   for (const [verb, want] of [['pause', 'paused'], ['unpause', 'running'], ['restart', 'running'], ['kill', 'exited'], ['start', 'running'], ['stop', 'exited']]) { r = await press(k, 'ctr:xe-toy', verb); check(r.ok && toy() === want, `container ${verb}: ${r.text}`); }

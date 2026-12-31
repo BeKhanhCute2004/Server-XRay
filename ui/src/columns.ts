@@ -54,6 +54,9 @@ function settle<T>(list: Slot<T>[], bin: Bin, gap: number) {
 const STEEP = 2.4;
 const span = <T,>(s: Slot<T>, bin: Bin) => Math.hypot(s.x - bin.edge, (s.y - s.top - s.h) * STEEP);
 
+/** A thing that stands behind the edge is reached by a line that turns back, over every reading in between. */
+const over = <T,>(s: Slot<T>, bin: Bin, list: Slot<T>[]) => (bin.side ? s.x > bin.edge : s.x < bin.edge) ? list.filter(o => o !== s && o.top < Math.max(s.y, s.top) && o.top + o.h > Math.min(s.y, s.top + s.h)).length * 400 : 0;
+
 /** `far`: a line longer than this, from one side of the stage to the other, explains nothing. */
 export function arrange<T>(want: Want<T>[], bins: Bin[], gap: number, most: number, far = Infinity, each = 6): Slot<T>[] {
   type Col = { b: Bin; list: Slot<T>[] };
@@ -74,7 +77,7 @@ export function arrange<T>(want: Want<T>[], bins: Bin[], gap: number, most: numb
   const order = (g: Col) => { g.list.sort((a, b) => a.y - b.y); settle(g.list, g.b, gap); };
   got.forEach(order);
   // Two lines that cross are longer than the same two lines swapped, so making them shorter also untangles them.
-  const total = (g: Col) => g.list.reduce((a, s) => a + span(s, g.b), 0);
+  const total = (g: Col) => g.list.reduce((a, s) => a + span(s, g.b) + over(s, g.b, g.list), 0);
   for (let round = 0, better = true; better && round < 12; round++) {
     better = false;
     for (const g of got) for (const o of got) {

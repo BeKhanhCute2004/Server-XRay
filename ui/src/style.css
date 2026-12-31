@@ -24,7 +24,7 @@ section{margin-top:24px}section.first{margin-top:0}section>h3:first-child{margin
 .kind,.lead{margin:2px 0 0;color:var(--dim)}.lead{font-size:15px}.read{margin:6px 0 0}.hint{margin:8px 0 0;color:var(--dim);font-size:13px}.hint b{color:var(--text);font-weight:500}
 code,.lines{font:13px/1.6 var(--mono)}
 kbd{padding:1px 5px;border:1px solid var(--rule);border-radius:4px;background:var(--wash);color:var(--text);font:12px/1.5 var(--mono)}
-.tag{display:inline-block;padding:0 6px;border-radius:4px;background:var(--pick);color:var(--text);font:500 12px/1.6 var(--sans);white-space:nowrap}.tag+.tag{margin-left:5px}.tag.prod{background:var(--crit);color:#fff}
+.tag{display:inline-block;padding:0 6px;border-radius:4px;background:var(--pick);color:var(--text);font:500 12px/1.6 var(--sans);white-space:nowrap}.tag+.tag{margin-left:5px}b+.tag{margin-left:6px}.tag.prod{background:var(--crit);color:#fff}
 .icon{flex:none;display:block}
 
 /* ---- Hands: most buttons are words that light up; only what goes ahead with something looks like a button */

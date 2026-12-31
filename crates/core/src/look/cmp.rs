@@ -1124,11 +1124,22 @@ fn ssh(s: &Secs, d: &mut Detail) {
     if !full && !rows.is_empty() {
         d.note(Info, "sshd", "Chỉ đọc được phần ghi trong file cấu hình, chưa thấy các giá trị mặc định. Có quyền root thì so được đủ.");
     }
+    // Nothing at all: the files are closed to this user, or there is no OpenSSH here to have any.
+    let st = match (full, rows.is_empty()) {
+        (true, _) => GOT,
+        (_, false) => Partial,
+        _ if !s.get("shut").trim().is_empty() => GroupStatus::Denied,
+        _ if s.st("eff") == GroupStatus::Missing => {
+            d.note(Info, "sshd", "Không thấy OpenSSH ở chỗ quen thuộc (lệnh sshd, file /etc/ssh/sshd_config). Máy này có thể dùng Dropbear, hoặc một bản sshd để ở chỗ khác.");
+            GroupStatus::Missing
+        }
+        _ => Some(s.st("eff")).filter(|x| *x != GOT).unwrap_or(Failed),
+    };
     d.table(
         "sshd",
         "Cấu hình sshd",
         if full { "sshd -T" } else { "cat /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*" },
-        if full { GOT } else { Partial },
+        st,
         &["Mục", "Giá trị"],
         rows,
     );

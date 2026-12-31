@@ -5,7 +5,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { Chapter } from './types';
 import { Callouts, NARROW, stamp } from './Callouts';
 import { Boxes, Cylinders, Rim, Shade, type Tide, lifts } from './solids';
-import { MAX_LINKS, type Decal, type Link, type Tone, type World, type Zone, faded } from './world';
+import { MAX_LINKS, type Decal, type Link, type Tone, type V3, type World, type Zone, faded } from './world';
 
 export type Pose = { p: [number, number, number]; t: [number, number, number] };
 export type Api = {
@@ -123,6 +123,7 @@ function Decals({ world, palette, lit, tide }: Pick<Props, 'world' | 'palette' |
   return <mesh geometry={made.geo} renderOrder={1} raycast={() => null}><meshBasicMaterial map={made.map} transparent vertexColors depthWrite={false} side={THREE.DoubleSide} onBeforeCompile={fade} /></mesh>;
 }
 
+const within = (p: V3, z: Zone) => Math.abs(p[0] - z.x) <= z.w / 2 && Math.abs(p[2] - z.z) <= z.d / 2;
 const curveOf = (l: Link) => {
   const a = new THREE.Vector3(...l.a), b = new THREE.Vector3(...l.b);
   if (l.flat) return new THREE.LineCurve3(a, b) as THREE.Curve<THREE.Vector3>;
@@ -217,6 +218,11 @@ function Rig({ world, api, entry, tag, chapter, above: up, focus, playing, onLos
     } else fly.current = { p0: cam.position.clone(), p1: pos, t0: controls.current.target.clone(), t1: target, at: performance.now() };
     invalidate();
   };
+  /** Where the words over the scene stand. The line about the last scan comes a moment later, so its place is kept. */
+  const corner = () => {
+    const o = gl.domElement.getBoundingClientRect(), all = [...(gl.domElement.closest('.view')?.querySelectorAll('.plate > *') ?? [])].map(e => e.getBoundingClientRect()).filter(r => r.width > 0);
+    return all.map((r, i) => ({ x0: r.left - o.left - 10, x1: r.right - o.left + 10, y0: r.top - o.top - 6, y1: r.bottom - o.top + (i === all.length - 1 && i < 2 ? 34 : 6) }));
+  };
   /** Fits a floor area in view from the front right, like an isometric drawing, or from straight above, like a map. */
   const frame = (z: Zone, now = false, above = false) => {
     const dir = (above ? new THREE.Vector3(0, 1, 0.001) : size.width < size.height && !z.fixed ? new THREE.Vector3(1.3, 1.15, 0.6) : new THREE.Vector3(...(z.from ?? [0.62, 0.95, 1]))).normalize(), target = new THREE.Vector3(z.x, z.y, z.z);
@@ -239,6 +245,26 @@ function Rig({ world, api, entry, tag, chapter, above: up, focus, playing, onLos
         l = Math.min(l, x / deep); r = Math.max(r, x / deep); lo = Math.min(lo, y / deep); hi = Math.max(hi, y / deep);
       }
       target.addScaledVector(right, ((l + r) / 2) * dist).addScaledVector(up, ((lo + hi - top + low) / 2) * dist);
+    }
+    // The words in the corner stay free of shapes and lines. The scene moves into the room that is left on the right and below, and steps back when that is not enough.
+    const words = corner();
+    if (words.length) {
+      const all = [...pts, ...world.links.filter(l => within(l.a, z) && within(l.b, z)).flatMap(l => curveOf(l).getPoints(10))].map(q => { v.copy(q).sub(target); return [v.dot(right), v.dot(up), v.dot(dir)]; });
+      let best = { hits: Infinity, dist, x: 0, y: 0 };
+      search: for (const k of [1, 1.03, 1.06, 1.09, 1.12, 1.15, 1.18]) {
+        const far = dist * k; let r = -9, lo = 9;
+        for (const [x, y, n] of all.slice(0, pts.length)) { r = Math.max(r, x / (far - n)); lo = Math.min(lo, y / (far - n)); }
+        for (const part of [0, 0.35, 0.7, 1]) {
+          const dx = Math.max(0, tx - r) * part, dy = Math.max(0, low + lo) * part; let hits = 0;
+          for (const [x, y, n] of all) {
+            const px = ((x / (far - n) + dx) / (half * (size.width / size.height)) + 1) * size.width / 2, py = (1 - (y / (far - n) - dy) / half) * size.height / 2;
+            if (words.some(w => px > w.x0 && px < w.x1 && py > w.y0 && py < w.y1)) hits++;
+          }
+          if (hits < best.hits) best = { hits, dist: far, x: dx, y: dy };
+          if (!hits) break search;
+        }
+      }
+      dist = best.dist; target.addScaledVector(right, -best.x * dist).addScaledVector(up, best.y * dist);
     }
     move(target.clone().add(dir.multiplyScalar(dist)), target, now);
   };

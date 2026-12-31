@@ -310,6 +310,15 @@ fn sshd_is_asked_first_and_its_files_only_where_it_does_not_answer() {
     let d = see("cmp:ssh", &[("eff", &eff), ("conf", conf)]);
     assert_eq!((status(&d, "sshd"), lines(&d, "sshd").len()), (GroupStatus::Ok, 31));
     has(&d, "sshd", "acceptenv | LANG, LC_*");
+    // Neither the program nor its files: said so. Files that only root may read are another matter.
+    let without = |shut: &str| {
+        let raw = String::from_utf8(made("1000", &[("eff", ""), ("conf", ""), ("shut", shut)])).unwrap();
+        read(&Ask::new("cmp:ssh"), "xyz", raw.replace("end eff 0", "end eff 127").as_bytes(), 5)
+    };
+    let d = without("");
+    assert!(status(&d, "sshd") == GroupStatus::Missing && d.notes.iter().any(|n| n.text.contains("Dropbear")));
+    let d = without("/etc/ssh/sshd_config");
+    assert!(status(&d, "sshd") == GroupStatus::Denied && d.notes.is_empty());
 }
 
 #[test]

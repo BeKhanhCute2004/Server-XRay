@@ -35,7 +35,8 @@ async function one(name) {
   const bare = ['alpine', 'openrc'].includes(name), row = { name };
   // What a visit may leave behind: only the login records that sshd itself keeps.
   sh(name, 'touch /tmp/mark; sleep 1');
-  const files = () => sh(name, "find / -xdev \\( -path /proc -o -path /sys \\) -prune -o -newer /tmp/mark -type f -print 2>/dev/null; find /tmp /run /dev/shm -xdev -newer /tmp/mark -type f 2>/dev/null").split('\n').filter(f => f && !/^\/(run\/xsshd.log|run\/utmp|var\/run\/utmp|var\/log\/|tmp\/mark|run\/systemd|run\/log|run\/dbus|srv\/app)/.test(f));
+  // The greeting is written by the server's own PAM whenever anybody signs in.
+  const files = () => sh(name, "find / -xdev \\( -path /proc -o -path /sys \\) -prune -o -newer /tmp/mark -type f -print 2>/dev/null; find /tmp /run /dev/shm -xdev -newer /tmp/mark -type f 2>/dev/null").split('\n').filter(f => f && !/^\/(run\/xsshd.log|run\/utmp|var\/run\/utmp|var\/log\/|tmp\/mark|run\/systemd|run\/log|run\/dbus|run\/motd|home\/\w+\/\.cache\/motd|srv\/app)/.test(f));
 
   const root = await run(['scan', ...on('root')]), ops = await run(['scan', ...on('ops')]);
   check(root.ok && ops.ok, `quét được: ${root.err}${ops.err}`);

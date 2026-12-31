@@ -187,7 +187,7 @@ Không máy nào còn file hay tiến trình sau khi quét, kể cả khi ngắt
 | Lệnh treo hay trả về quá nhiều? | Mọi lệnh có giới hạn thời gian, mỗi câu trả lời tối đa 16 MB, tối đa 4 kênh, terminal giữ 1 MB cuối | `crates/engine/tests`, `tests/e2e/hard.mjs` |
 | Server giả mạo? | Vân tay đổi là từ chối nối, không có nút bỏ qua | `crates/engine/tests` |
 | `xray open` có bị trang web khác hay người khác trên máy lợi dụng? | Chỉ nghe trên 127.0.0.1, vé trong đường dẫn dùng một lần, mọi yêu cầu phải có khóa riêng của phiên và đúng tên máy | `tests/e2e/connect.mjs` |
-| App desktop mở ra những gì? | Không mở port. Trang chỉ gọi được tám lệnh, không tự đọc file, không ra mạng được (CSP) | `tests/ui/desktop.mjs`, `crates/desktop/capabilities` |
+| App desktop mở ra những gì? | Không mở port nào, trừ khi bạn tự bấm chuyển tiếp một port: lúc đó nghe đúng port ấy ở 127.0.0.1, ngắt kết nối là đóng. Trang chỉ gọi được tám lệnh, không tự đọc file, không ra mạng được (CSP) | `tests/ui/desktop.mjs`, `crates/desktop/capabilities` |
 | Thư viện có lỗ hổng đã biết? | `cargo audit` và `npm audit` không còn mục nào, ngày 29/12/2026 | chạy tay |
 
 Những gì server tự ghi, ngoài tầm của app: dòng đăng nhập trong log của sshd, dòng `sudo` trong log và một file 112 byte ở `/run/sudo/ts` (RAM), `.bash_history` khi dùng terminal.
@@ -211,3 +211,6 @@ Những gì server tự ghi, ngoài tầm của app: dòng đăng nhập trong l
   Chạy trên máy thật lộ ra sáu lỗi mà dữ liệu ghi sẵn không thấy được: đăng nhập bằng mật khẩu luôn hỏng, tài khoản quản trị không được nhận ra, một service hỏng bị báo hai lần, service trỏ vào chương trình không tồn tại không nói lý do, phần đọc hỏng không kèm câu server báo, terminal không biết lệnh vừa hỏng. Đã sửa hết.
 - **N1, N2** xong. `tests/e2e/carry.mjs` thử với server thật (Ubuntu, Debian 11, Rocky 9, Alpine chỉ có BusyBox), qua cả sudo: so từng byte, đứt giữa chừng, ổ đầy, bấm dừng, file cùng tên, tên lạ, log đang ghi dở. Tải về 444 MB mỗi giây, tải lên 41 MB mỗi giây, port chuyển tiếp 129 MB mỗi giây.
   `tests/ui/carry.mjs` làm lại đường đó trên trình duyệt: nút bấm, kéo thả, hỏi khi trùng tên, tải lại trang giữa chừng, thu danh sách, mở port của máy khác qua server này.
+- **O1** kiểm thử lại toàn bộ với mã cuối. 19 bản Linux đều đạt, lần quét từ 0,69 tới 0,83 giây, 12 tới 18 KB, bằng v1.0 dù đọc thêm nhiều thứ, không máy nào còn file hay tiến trình của app (`tests/e2e/matrix.mjs`).
+  Đạt hết: `connect`, `diff`, `hard`, `operate`, `carry` trong `tests/e2e`, mười hai bài trình duyệt trong `tests/ui`, và cả cửa sổ app bấm bằng chuột, bàn phím thật (`tests/ui/desktop.mjs`).
+  Lần kiểm này lộ ra và đã sửa: lý do một pod chưa có node nhận lấy từ sự kiện nên có lúc cũ, giờ hỏi thẳng pod; máy không cài OpenSSH thì màn so cách đăng nhập chỉ nói "đọc được một phần", giờ nói rõ là không thấy OpenSSH; đường nối trong cảnh 3D vẽ đè lên câu kết luận ở góc trái; đường kẻ của nhãn chạy ngang qua nhãn khác.

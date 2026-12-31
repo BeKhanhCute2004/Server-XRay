@@ -351,7 +351,7 @@ async fn dial(hop: &Hop, via: Option<&Line>, m: &HopMemory, seen: &Arc<Mutex<See
     let limit = Duration::from_secs(hop.timeout);
     let watch = Watch { host, port, files: known_files(hop), pinned: m.pinned.clone(), seen: seen.clone() };
     let config = Arc::new(client::Config {
-        client_id: russh::SshId::Standard("SSH-2.0-ServerXray_1.0".into()),
+        client_id: russh::SshId::Standard(concat!("SSH-2.0-ServerXray_", env!("CARGO_PKG_VERSION")).into()),
         keepalive_interval: Some(Duration::from_secs(20)),
         nodelay: true,
         preferred: algorithms(hop, m.old_crypto),

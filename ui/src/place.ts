@@ -136,7 +136,7 @@ function plots(d: Detail, x: Extra, windows: boolean): { list: Plot[]; more: num
     const name = r.cells[0].split(' → ')[0], dir = r.tag === 'dir' || r.tag === 'mount', w = dir ? size.get(name) : r.weight, age = Math.max(60, d.taken_at - (r.at ?? 0));
     const kids = dir && size.size ? [...size].filter(([k]) => k.startsWith(`${name}/`)).map(([k, v]) => ({ label: clean(k.slice(name.length + 1)), id: `dir:${here}/${k}`, v: v ** 0.6, tip: `${clean(k)}\n${bytes(v)}` })) : [];
     return {
-      label: clean(name), short: tail.get(clean(name)), sub: w ? bytes(w) : undefined, id: r.link ?? '', tone: TONE[r.tag ?? ''] ?? 'metal',
+      label: clean(name), short: tail.get(clean(name)), sub: r.tag === 'broken' ? 'trỏ tới chỗ không còn' : w ? bytes(w) : undefined, id: r.link ?? '', tone: TONE[r.tag ?? ''] ?? 'metal',
       v: w ? ground(w) : dir ? blank : 1, fresh: r.at ? Math.max(0, 1 - Math.log10(age / 3600 + 1) / Math.log10(24 * 120)) : 0, severity: r.severity, kids,
       tip: `${clean(r.cells[0])}\n${FAMILY[r.tag ?? ''] ?? ''}${w ? `, ${bytes(w)}` : ''}${r.at ? `\nsửa ${ago(r.at, d.taken_at)}` : ''}\n${[r.cells[2], r.cells[3]].filter(Boolean).join('  ')}`,
     };

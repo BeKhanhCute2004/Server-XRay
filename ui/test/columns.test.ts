@@ -38,3 +38,9 @@ test('what matters most gets a place first, and nothing is reached by a line acr
   expect(arrange([at('xa', 90, 1100), at('gần', 1, 300)], one, 14, 12, 800).map(s => s.item)).toEqual(['gần']);
   expect(arrange([], one, 14, 12)).toEqual([]);
 });
+test('a line that has to turn back does not run over the readings of others', () => {
+  const at = (item: string, x: number, y: number): Want<string> => ({ item, x, y, h: 41, rank: 1 }), order = (l: Slot<string>[]) => [...l].sort((a, b) => a.top - b.top).map(s => s.item);
+  const low: Bin[] = [{ side: 0, edge: 198, from: 460, to: 800 }], high: Bin[] = [{ side: 1, edge: 1232, from: 60, to: 380 }];
+  expect(order(arrange([at('port', 270, 260), at('eth0', 205, 300), at('máy ngoài', 90, 200), at('RAM', 460, 400)], low, 14, 12))[0]).toBe('máy ngoài');
+  expect(order(arrange([at('port', 1160, 560), at('ổ đĩa', 1225, 520), at('khuất', 1340, 620)], high, 14, 12)).at(-1)).toBe('khuất');
+});

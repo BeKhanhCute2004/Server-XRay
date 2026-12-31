@@ -40,6 +40,19 @@ await part('Mở cửa sổ', async () => {
   await w.front('*server-xray'); await w.shot('desktop-1');
 });
 
+// With the very scripts this program carries. Built on Windows it once sent them with the line ends of Windows, and two screens stayed empty that no test had opened.
+await part('Mở từng chỗ, xem từng phần', async () => {
+  const ask = (method, args = {}) => w.run(`(method, args) => __TAURI_INTERNALS__.invoke('call', { method, args })`, method, args), t = Date.now();
+  const session = (await ask('hello')).sessions[0].id, { nodes, host } = await w.run(`async session => { const s = (await __TAURI_INTERNALS__.invoke('call', { method: 'scan', args: { session } })).snapshot; return { nodes: s.nodes.map(n => n.id), host: s.host }; }`, session);
+  const ids = ['os', 'net', 'cpu', 'mem', ...nodes.filter(id => /^(svc|port|peer|mnt|ctr|pid):/.test(id) && id !== 'peer:others'), ...host.disks.map(d => `disk:${d.name}`), ...host.nics.map(n => `nic:${n.name}`), 'pid:1', 'dir:/', 'dir:/etc', 'file:/etc/hosts', 'file:/etc/passwd',
+    'size:/etc', 'big:/usr/lib', 'grep:/etc\nroot', ...['os', 'hw', 'kernel', 'pkgs', 'units', 'ctrs', 'cron', 'users', 'ssh', 'net', 'fw'].map(x => `cmp:${x}`), 'tree:/etc'], seen = [];
+  while (ids.length) seen.push(...await w.run(`(session, ids) => Promise.all(ids.map(id => __TAURI_INTERNALS__.invoke('call', { method: 'look', args: { session, id } }).then(
+    d => ({ id, found: d.found, parts: d.parts.length, bad: d.parts.filter(p => /failed|timeout/.test(p.status)).map(p => p.id + ' ' + p.status + ' ' + d.notes.filter(n => n.part === p.id).map(n => n.text).join(' ')) }), e => ({ id, found: false, parts: 0, bad: [e.text] }))))`, session, ids.splice(0, 3)));
+  const bad = seen.filter(x => !x.found || x.bad.length || !x.parts);
+  for (const x of bad) console.log(`       ${x.id.replace('\n', ' ? ')}: ${x.found ? '' : 'không thấy '}${x.bad.join('; ')}`);
+  check(!bad.length && seen.length > 25, `${seen.length} chỗ, ${seen.reduce((n, x) => n + x.parts, 0)} phần, không phần nào "không đọc được", ${Date.now() - t} ms`);
+});
+
 await part('Phóng to, thu nhỏ, quét lại', async () => {
   const wide = () => w.run('() => innerWidth'), was = await wide();
   await w.keys('ctrl+equal'); await w.keys('ctrl+equal');

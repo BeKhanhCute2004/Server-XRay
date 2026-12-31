@@ -2,7 +2,7 @@
 name = "server-xray"
 version.workspace = true
 edition = "2021"
-description = "Soi và thao tác một server Linux qua SSH, bằng cảnh 3D"
+description = "Soi và thao tác server Linux và Windows Server qua SSH, bằng cảnh 3D"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

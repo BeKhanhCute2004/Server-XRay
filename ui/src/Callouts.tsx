@@ -22,7 +22,7 @@ const say = (el: HTMLElement, p: Pin) => {
 };
 
 export function Callouts({ world, lit, selected, chapter, host, tide, onPick, onHover }: Props) {
-  const { invalidate } = useThree(), hands = useRef({ onPick, onHover }), shown = useRef(new Map<string, Shown>()), tags = useRef<HTMLSpanElement[]>([]), fresh = useRef(true), rest = useRef(0), last = useRef(new THREE.Matrix4()), v = useMemo(() => new THREE.Vector3(), []);
+  const { invalidate } = useThree(), hands = useRef({ onPick, onHover }), shown = useRef(new Map<string, Shown>()), tags = useRef<HTMLSpanElement[]>([]), fresh = useRef(true), taken = useRef<number[][]>([]), rest = useRef(0), last = useRef(new THREE.Matrix4()), v = useMemo(() => new THREE.Vector3(), []);
   hands.current = { onPick, onHover };
   // While the mouse rests on something the columns stay as they are: what has nothing to do with it only steps back.
   const steady = useRef<Set<string> | null>(null);
@@ -84,6 +84,7 @@ export function Callouts({ world, lit, selected, chapter, host, tide, onPick, on
 
     if (fresh.current) {
       fresh.current = false;
+      taken.current = kept(host).map(r => [r.x0, r.y0, r.x1, r.y1]);
       const list = narrow ? [] : want.flatMap(p => { const [x, y] = see(p.x, p.y, p.z); return v.z > 1 || x < 4 || y < 4 || x > size.width - 4 || y > size.height - 4 ? [] : [{ item: p, x, y, h: p.sub ? 41 : 24, rank: p.rank }]; });
       // The more there is to put right, the less is said about what is fine.
       const ill = list.filter(w => w.item.tone === 'crit' || w.item.tone === 'warn').length, fine = about || !ill ? Infinity : Math.max(3, 9 - ill);
@@ -114,7 +115,7 @@ export function Callouts({ world, lit, selected, chapter, host, tide, onPick, on
     if (moving) invalidate();
 
     // Beside the things themselves, the more important first, and none over another.
-    const used: number[][] = [];
+    const used = [...taken.current];
     let n = 0;
     for (const p of narrow ? [...close, ...want, ...world.pins.filter(p => p.slim)] : close) {
       if (n >= tags.current.length) break;
@@ -132,10 +133,12 @@ export function Callouts({ world, lit, selected, chapter, host, tide, onPick, on
   return null;
 }
 
+/** The words and buttons that lie over the stage. */
+const kept = (host: HTMLElement) => { const o = host.getBoundingClientRect(); return [...host.parentElement!.querySelectorAll('[data-keep]')].map(e => { const r = e.getBoundingClientRect(); return { x0: r.left - o.left, x1: r.right - o.left, y0: r.top - o.top, y1: r.bottom - o.top }; }).filter(r => r.x1 > r.x0); };
+
 /** The free stretches of both columns: beside the model, below the title and above whatever lies at the foot of the stage. */
 function bins(world: World, see: (x: number, y: number, z: number) => P2, size: { width: number; height: number }, host: HTMLElement): Bin[] {
-  const o = host.getBoundingClientRect(), keep = [...host.parentElement!.querySelectorAll('[data-keep]')].map(e => { const r = e.getBoundingClientRect(); return { x0: r.left - o.left, x1: r.right - o.left, y0: r.top - o.top, y1: r.bottom - o.top }; }).filter(r => r.x1 > r.x0);
-  const pts: P2[] = [];
+  const keep = kept(host), pts: P2[] = [];
   for (const b of world.boxes) {
     if (b.glass) continue;
     for (const kx of [-0.5, 0.5]) for (const kz of [-0.5, 0.5]) pts.push(see(b.x + kx * b.w, b.y + b.h, b.z + kz * b.d), see(b.x + kx * b.w, b.y, b.z + kz * b.d));

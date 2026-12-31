@@ -106,6 +106,7 @@ users)
 ssh)
   b eff; X=$(command -v sshd 2>/dev/null); if [ "$(id -u)" = 0 ] && [ -n "$X" ]; then $T "$X" -T 2>&1; e eff $?; else e eff 127; fi
   b conf; said /etc/ssh/sshd_config.d/*.conf /etc/ssh/sshd_config /usr/etc/ssh/sshd_config; e conf 0
+  b shut; for f in /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf; do if [ -e "$f" ] && ! [ -r "$f" ]; then echo "$f"; fi; done; e shut 0
   b host; has ssh-keygen && for f in /etc/ssh/ssh_host_*_key.pub; do [ -r "$f" ] && $T ssh-keygen -lf "$f" 2>/dev/null; done; e host 0;;
 net)
   b name; uname -n; e name 0

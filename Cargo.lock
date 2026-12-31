@@ -3655,7 +3655,7 @@ dependencies = [
 
 [[package]]
 name = "server-xray"
-version = "1.0.0"
+version = "2.0.0"
 dependencies = [
  "base64 0.22.1",
  "rfd",
@@ -5418,7 +5418,7 @@ dependencies = [
 
 [[package]]
 name = "xray"
-version = "1.0.0"
+version = "2.0.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -5433,7 +5433,7 @@ dependencies = [
 
 [[package]]
 name = "xray-core"
-version = "1.0.0"
+version = "2.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -5441,7 +5441,7 @@ dependencies = [
 
 [[package]]
 name = "xray-engine"
-version = "1.0.0"
+version = "2.0.0"
 dependencies = [
  "anyhow",
  "dirs",

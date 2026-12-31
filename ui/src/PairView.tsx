@@ -421,7 +421,7 @@ function Models({ active, pair, names, tag, paper, setPaper, go, children }: { a
         <div key={i} className="view" aria-label={names[i]} onPointerEnter={() => { lead.current = i; }} onPointerDown={() => { lead.current = i; }} onWheel={() => { lead.current = i; }}>
           <Guard on={pair} more={<button onClick={() => setPaper(true)}>Chỉ xem danh sách</button>}>{active && <Scene world={worlds[i]} palette={palette} lit={lit} selected={null} hovered={hovered} chapter="all" above={false} playing={false} focus={null} entry={seat.current.entry} tag={tag} onPick={id => id && go(id)} onHover={hover(i)} api={apis[i]} labels={labels[i]} onPose={() => moved(i)} onLost={() => setPaper(true, true)} onSlow={() => {}} />}</Guard>
           <div className="labels" ref={el => { if (el && labels[i] !== el) setLabels(l => (i ? [l[0], el] : [el, l[1]])); }} />
-          <div className="tip" ref={el => { tips.current[i] = el; }} style={hovered && on === i ? undefined : { visibility: 'hidden' }} aria-hidden>{hovered && (mark ? <><b>{mark.label}</b>{SIDES.map(s => <span key={s}>{names[s]}: {mark.say[s]}</span>)}</> : (worlds[i].tips.get(hovered) ?? '').split('\n').map((t, k) => (k ? <span key={k}>{t}</span> : <b key={k}>{t}</b>)))}</div>
+          <div className="tip" ref={el => { tips.current[i] = el; }} style={hovered && on === i && (mark || worlds[i].tips.has(hovered)) ? undefined : { visibility: 'hidden' }} aria-hidden>{hovered && (mark ? <><b>{mark.label}</b>{SIDES.map(s => <span key={s}>{names[s]}: {mark.say[s]}</span>)}</> : (worlds[i].tips.get(hovered) ?? '').split('\n').map((t, k) => (k ? <span key={k}>{t}</span> : <b key={k}>{t}</b>)))}</div>
         </div>
       ))}</div>}
       {children(setHovered)}

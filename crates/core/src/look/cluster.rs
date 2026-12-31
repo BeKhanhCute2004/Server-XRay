@@ -318,6 +318,13 @@ pub fn cluster(s: &Secs, d: &mut Detail) {
         }
     }
     seen.sort_by_key(|e| std::cmp::Reverse(e.last));
+    let waits: HashMap<(&str, &str), &str> = s
+        .good("waits")
+        .lines()
+        .filter_map(|l| l.split_once('|'))
+        .filter_map(|(ns, l)| Some((ns, l.split_once('|')?)))
+        .map(|(ns, (pod, said))| ((ns, pod), said))
+        .collect();
     let why = |p: &Pod, word: &str| -> String {
         let of = |w: &[&str]| {
             seen.iter()
@@ -325,7 +332,11 @@ pub fn cluster(s: &Secs, d: &mut Detail) {
                 .map(|e| e.text.clone())
         };
         let more = match word {
-            "Pending" => of(&["FailedScheduling"]),
+            "Pending" => waits
+                .get(&(p.ns.as_str(), p.name.as_str()))
+                .filter(|t| !t.is_empty())
+                .map(|t| event("FailedScheduling", t))
+                .or_else(|| of(&["FailedScheduling"])),
             "ImagePullBackOff" | "ErrImagePull" => of(&["Failed"]),
             "ContainerCreating" | "PodInitializing" => of(&["FailedMount", "FailedAttachVolume", "FailedCreatePodSandBox"]),
             "NotReady" => of(&["Unhealthy"]),

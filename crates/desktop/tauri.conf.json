@@ -24,8 +24,8 @@
       "nsis"
     ],
     "category": "Utility",
-    "shortDescription": "Soi và thao tác một server Linux qua SSH, bằng cảnh 3D",
-    "longDescription": "server-xray nối vào một server Linux qua SSH, không cài gì lên đó, rồi vẽ mạng, phần mềm, phần cứng và ổ đĩa thành một cảnh 3D có thể bấm vào từng chỗ để xem kỹ hơn. Mặc định chỉ xem.",
+    "shortDescription": "Soi và thao tác server Linux và Windows Server qua SSH, bằng cảnh 3D",
+    "longDescription": "server-xray nối vào server Linux hoặc Windows Server qua SSH, không cài gì lên đó, rồi vẽ mạng, phần mềm, phần cứng và ổ đĩa thành một cảnh 3D có thể bấm vào từng chỗ để xem kỹ hơn. Mở được nhiều server cùng lúc, xem máy nào gọi máy nào, so hai máy cạnh nhau. Mặc định chỉ xem.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

@@ -23,7 +23,8 @@ try {
   check(statSync(here(hello.store)).size > 0 && (WINE || (statSync(hello.store).mode & 0o777) === 0o600), 'file dữ liệu chỉ chủ máy đọc được');
 
   console.log('Mật khẩu');
-  const none = { key: '/khong/co' };
+  // A key nobody knows here, or the one from the ssh config would be tried.
+  execFileSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-f', `${run.home}/khong-ai-biet`]); const none = { key: `${run.home}/khong-ai-biet` };
   let r = await call.login({ host: D, user: 'ops', ...none }, ['sai', 'Mat-khau-ops-1']);
   check(r.kinds === 'host_key,password,password' && r.asked[2].again, `hỏi ${r.kinds}`);
   const ops = r.session;

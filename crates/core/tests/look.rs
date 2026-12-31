@@ -544,6 +544,10 @@ fn a_cluster_says_what_is_wrong_and_why() {
     assert!(events.contains(&"Cứ chạy lên rồi chết, đang chờ để thử lại | shop/api-7d68cdf879-7pvth | BackOff | 289 lần []".into()), "{events:#?}");
     assert!(events.contains(&"Không tải được image, đang chờ để thử lại | shop/pay-5f9f5998b6-pt2q2 | Failed | 288 lần []".into()));
     assert!(!d.parts.iter().any(|p| p.id == "pods"), "the pods of this node are in the list of all pods already");
+    // The news about a waiting pod can be old. What the pod itself says is not.
+    let now = "\n@@xyz waits\nshop|train-86c7987b7b-prh98|0/2 nodes are available: 2 Insufficient cpu. preemption: 0/2 nodes are available: 2 No preemption victims found.\nshop|pay-1|\n\n@@xyz end waits 0\n";
+    let d = read(&Ask::new("kube"), "xyz", format!("{}{now}", include_str!("look/kube.txt")).as_bytes(), 5);
+    assert!(says(&d, "shop/train: Chưa node nào nhận: 2 node không còn đủ CPU."), "{:?}", d.notes);
 }
 
 #[test]

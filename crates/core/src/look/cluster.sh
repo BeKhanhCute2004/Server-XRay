@@ -52,6 +52,8 @@ S=nodes,deployments,statefulsets,daemonsets,cronjobs,services,ingresses,persiste
 O=$($T $K get $S -A -o wide 2>&1); C=$?; b cluster; printf '%s\n' "$O" | cut -c 1-500 | head -c 900000; e cluster $C
 F=""; [ "${N1:-0}" -le 3000 ] || F="--field-selector status.phase!=Running,status.phase!=Succeeded"
 O=$($T $K get pods -A -o wide $F 2>&1); C=$?; b all; printf '%s\n' "$O" | cut -c 1-400 | head -c 900000; e all $C
+# The scheduler stops sending news about a pod that waits long. What stands on the pod itself is always the latest.
+case "$O" in *" Pending "*) b waits; $T $K get pods -A --field-selector status.phase=Pending -o 'jsonpath={range .items[*]}{.metadata.namespace}|{.metadata.name}|{.status.conditions[?(@.type=="PodScheduled")].message}{"\n"}{end}' 2>&1 | cut -c 1-900 | head -c 300000; e waits 0;; esac
 # How often is only said in the wide form, at the far end of a line that is as long as the longest message of all.
 b events; $T $K get events -A --field-selector type=Warning -o wide 2>&1 | awk 'NR == 1 { m = index($0, "MESSAGE"); w = index($0, "FIRST SEEN") - m }
   !m || w < 9 { print; next } { print substr($0, 1, m - 1) sprintf("%-9s", NR == 1 ? "COUNT" : $(NF - 1)) substr($0, m, w < 600 ? w : 600) }' | head -c 600000; e events 0

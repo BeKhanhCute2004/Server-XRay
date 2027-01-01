@@ -1,26 +1,46 @@
 # PROGRESS
 
-## Baseline, 2026-12-29 (commit 2139f24, trước khi bắt đầu v1.0)
+Đã làm gì và đo được gì, mới nhất ở trên. Ký hiệu như J5, A1 là tên việc trong `TASKS.md`.
 
-| Kiểm tra | Kết quả |
-| --- | --- |
-| `cargo test --locked` | 36 qua, 0 lỗi |
-| `cargo clippy --all-targets -- -D warnings` | **6 lỗi** trong `xray-core` |
-| `cargo fmt --check` | **384 chỗ lệch**, chưa có `rustfmt.toml` |
-| `tsc --noEmit` | sạch |
-| `npm run build` | sạch, một file HTML 2,6 MB (1,3 MB khi nén) |
-| Release binary Linux | 10,4 MB |
+## v2.0
 
-**Đã chạy được**: quét và đọc sâu qua SSH thật, cảnh 3D, bảy bài điều tra, ghi phiên. 39 kiểm tra bằng trình duyệt đều qua.
-Quét máy 111 tiến trình + 5 container: 0,8 giây, 45 KB, 199 ms CPU của server. Máy 1.608 tiến trình, 23.129 socket: 1,4 giây, 1,6 MB, 741 ms CPU.
+- **I1, I2, I3** xong. Hai script `cpu.sh`, `mem.sh` lấy từ thư mục nguồn trên Windows bị xuống dòng kiểu CRLF nên màn CPU và RAM báo "Không đọc được" dù gõ tay vẫn chạy. Giờ bộ gửi tự bỏ ký tự đó, đứt giữa chừng thì đọc lại, hỏng thì hiện đúng câu server báo.
+  Đo trên server kịch CPU: màn RAM từ 19 giây còn 1,4 giây.
+- **J1 tới J4** xong. Khung mới, cảnh 3D mới, bản vẽ 2D cùng kiểu, nền sáng và tối, tìm theo chủ đề. Nguồn tham khảo ở mục 5 của `RESEARCH.md`, lý do ở `DECISIONS.md`.
+  Viết lại test trên trình duyệt cho khớp giao diện mới thì lộ ra ba lỗi thật và đã sửa: bấm một mục trong menu không có gì xảy ra, file khóa gõ sai đường dẫn thì app đi hỏi mật khẩu, icon của nút thu danh sách bị vẽ lệch.
+- **K1, K2** xong. `tests/ui/desk.mjs`: ba server cùng mở, chia nhóm, đổi tên nhóm, mở cả nhóm, tìm không dấu, đổi bằng phím, terminal vẫn chạy khi xem server khác, tải lại trang vẫn còn đủ, ngắt kết nối thì server không còn shell nào của app.
+- **K3** xong. `tests/ui/map.mjs`: hai server gọi nhau thật, một chương trình treo không nhận kết nối, một địa chỉ chưa biết là máy nào. Bản đồ chỉ đúng chỗ treo và vì sao treo, mở máy lạ ngay từ bản đồ, đóng rồi vẫn vẽ theo lần quét cũ, quét lại tất cả thì tình trạng đổi theo.
+  Cách xếp được thử với tới 30 máy gọi nhau ngẫu nhiên, có cả gọi vòng: không máy nào đè lên máy nào, không dây nào chạy sau lưng máy khác (`ui/test/atlas.test.ts`).
+  Được thêm cho cả màn một server: thấy kết nối của container mà không cần sudo, cuộc gọi vừa xong trong một phút, cuộc gọi không ai trả lời, và port đã đầy hàng chờ vì chương trình không nhận thêm.
+- **K4** xong. `tests/ui/pair.mjs`: hai server thật (Ubuntu 24.04 và 26.04) cạnh nhau, xoay mô hình bên này thì bên kia xoay theo, mở chủ đề nào mới đọc chủ đề đó và mỗi máy chỉ một lần, tới từng dòng trong từng file, đổi bên không phải đọc lại, mẫu có sẵn và mẫu tự tạo, chép kết quả ra chữ, một bên ngắt kết nối thì lùi về lần quét cũ rồi nối lại ngay tại chỗ, một bên không có quyền thì ghi rõ là chưa đọc được chứ không gọi là khác.
+  Phần đọc chạy thử trên Ubuntu, Debian, Rocky và Alpine (BusyBox), có root và không root: mỗi chủ đề từ 6 tới 650 ms.
+- **L1, L2, L3** xong. Cụm thật 2 node, Kubernetes v1.34 (`tests/e2e/kube.sh`), có pod chạy tốt, pod cứ lên rồi chết, pod tràn RAM, image không có, pod không node nào nhận, Service không có ai phía sau. `tests/ui/kube.mjs` đi từ cả cụm xuống một container: biến môi trường (mật khẩu bị che), port không ai nghe, restart một container rồi đếm lại bằng `kubectl`, mở terminal trong pod, tài khoản không quyền, so hai node, bản đồ đi qua Service tới đúng node.
+  Lần quét một node 22 pod: 0,9 giây. Màn cả cụm: 1,5 giây.
+  Test bằng dữ liệu cắt ngang lộ ra một lỗi thật: tên bị cắt giữa một chữ có dấu làm hỏng cả lần quét, đã sửa.
+- **M1, M2, M3** xong. Windows Server: quét, 18 màn đọc sâu, 11 chủ đề so sánh, bật tắt service, sửa file, terminal PowerShell. `tests/e2e/winserver.mjs` chạy cả app trên Windows Server 2022 thật có Windows Defender canh, bằng khóa và bằng mật khẩu, tài khoản quản trị và tài khoản thường: 63 mục đều đạt. Lần quét 2,6 giây, 207 màn, xong không còn file hay tiến trình nào của app.
+  Chạy trên máy thật lộ ra sáu lỗi mà dữ liệu ghi sẵn không thấy được: đăng nhập bằng mật khẩu luôn hỏng, tài khoản quản trị không được nhận ra, một service hỏng bị báo hai lần, service trỏ vào chương trình không tồn tại không nói lý do, phần đọc hỏng không kèm câu server báo, terminal không biết lệnh vừa hỏng. Đã sửa hết.
+- **N1, N2** xong. `tests/e2e/carry.mjs` thử với server thật (Ubuntu, Debian 11, Rocky 9, Alpine chỉ có BusyBox), qua cả sudo: so từng byte, đứt giữa chừng, ổ đầy, bấm dừng, file cùng tên, tên lạ, log đang ghi dở. Tải về 444 MB mỗi giây, tải lên 41 MB mỗi giây, port chuyển tiếp 129 MB mỗi giây.
+  `tests/ui/carry.mjs` làm lại đường đó trên trình duyệt: nút bấm, kéo thả, hỏi khi trùng tên, tải lại trang giữa chừng, thu danh sách, mở port của máy khác qua server này.
+- **M4** xong. `tests/e2e/winserver.mjs` chạy cả app trên Windows Server 2022 và 2025 thật, có Windows Defender canh, bằng khóa và mật khẩu, tài khoản quản trị và tài khoản thường: 104 mục đều đạt trên cả hai máy, xong không còn file hay tiến trình nào của app.
+  Những gì chỉ máy thật mới lộ ra và đã sửa: bộ đọc đầu vào có sẵn của .NET chờ mãi khi mạng chậm hoặc đang tải file lên; nén thư mục thẳng ra đường ống thì `zip` hỏng; cờ tự xóa file tạm bị PowerShell hiểu thành cờ khác; OpenSSH nhận lời chuyển tiếp port cả khi đầu kia không có ai.
+  Lượt cuối in ra từng câu app nói về hai máy đó rồi đọc lại hết, lộ thêm ba câu sai: Docker đang tắt mà màn service nói "0 container đang chạy", lại còn đổ cho server chậm; service khởi động trễ như Edge Update bị tính là đáng lẽ phải chạy. Đã sửa, có test.
+- **M5** xong. Máy vừa bật, tài khoản mới tinh: lần quét đầu tiên mất 31 tới 40 giây. Đo tách ra thì 8 tới 36 giây là Windows tạo thư mục người dùng trước khi cho mở phiên, app không làm nhanh hơn được, nên màn chờ giờ nói đúng lý do đó thay vì đoán là máy quá tải.
+  Phần của app: lần hỏi đầu WMI cần 4 tới 11 giây để gom số đo CPU, RAM, ổ đĩa, có lúc quá hạn nên phải quét lại từ đầu. Giờ đọc thẳng `HKEY_PERFORMANCE_DATA`: dưới 0,1 giây, khớp với WMI ở 32 bộ đếm trên cả hai bản Windows. Lần quét đầu còn 3 tới 8 giây, các lần sau khoảng 2 giây. Màn CPU, RAM, ổ đĩa, tiến trình cũng đổi theo.
+- **K5** xong. Máy đang tắt trong cùng mạng thì cuộc gọi hỏng sau 3 giây rồi chương trình gọi lại. Giây đầu của mỗi cuộc gọi app coi là mới gọi nên bỏ qua: 23 lần quét liên tiếp thì 9 lần không thấy. Giờ cuộc gọi mới được nhìn lại ở cuối lần quét (Linux), hoặc tính theo lúc nó bắt đầu (Windows): 128 lần quét chỉ sót 1, đúng lúc chương trình nghỉ giữa hai cuộc gọi. `tests/e2e/matrix.mjs` có thêm một cuộc gọi như vậy ngay trước khi quét, trên cả 19 bản Linux.
+- **I4** xong. `tests/ui/desktop.mjs` mở từng chỗ của server và xem trạng thái từng phần trong app đã cài trên Windows: 53 chỗ, 219 phần, không phần nào "không đọc được". Đúng kiểu lỗi đã lọt ở v1.0.
+- **O1** kiểm thử lại toàn bộ với mã cuối. 19 bản Linux đều đạt, lần quét từ 0,67 tới 0,79 giây, 12 tới 17 KB, bằng v1.0 dù đọc thêm nhiều thứ, không máy nào còn file hay tiến trình của app (`tests/e2e/matrix.mjs`).
+  Đạt hết: `connect`, `diff`, `hard`, `operate`, `carry` trong `tests/e2e`, mười hai bài trình duyệt trong `tests/ui`, và cả cửa sổ app bấm bằng chuột, bàn phím thật (`tests/ui/desktop.mjs`).
+  Lần kiểm này lộ ra và đã sửa: lý do một pod chưa có node nhận lấy từ sự kiện nên có lúc cũ, giờ hỏi thẳng pod; máy không cài OpenSSH thì màn so cách đăng nhập chỉ nói "đọc được một phần", giờ nói rõ là không thấy OpenSSH; đường nối trong cảnh 3D vẽ đè lên câu kết luận ở góc trái; đường kẻ của nhãn chạy ngang qua nhãn khác.
+- **J5** xong. Soi lại bằng mắt ở cỡ 1366x768: góc nhìn Mạng và Lưu trữ rối vì chú thích hai bên đè lên tên máy, port, dây nối, và khi mở khung bên thì chú thích còn giữ chỗ cũ. Giờ chú thích chỉ nằm ở chỗ trống (`ui/src/Callouts.tsx`, `ui/src/columns.ts`), đường dẫn dài quá thì bỏ, hình đổi cỡ là xếp lại. Khung bên của Mạng kể chỗ có vấn đề trước và thêm máy bên ngoài. Ô tìm hiểu "port 22", "service nginx", tên ổ đĩa, tên card mạng.
+- **O2** xong. Hướng dẫn và cả 7 hình viết lại cho v2.0. Bản cài build từ commit `c6019e4` trên máy Windows của GitHub (run 53068609232), cài đè lên v1.0 rồi bấm thử như người dùng: 37 kiểm tra đạt hết, 53 chỗ với 219 phần không phần nào "không đọc được", gỡ thì app hết sạch và dữ liệu còn nguyên, chọn xóa cả dữ liệu thì dữ liệu cũng hết.
+  Mở lần đầu sau khi cài: trang hiện sau 7,7 giây (v1.0 là 15,5). Mở lại: 0,7 giây (v1.0 là 3,0).
 
-**Làm dở hoặc chưa có**: chỉ nối bằng dòng lệnh, chưa có màn hình kết nối, hồ sơ, bastion, OTP; chưa lưu lịch sử, chưa so sánh,
-chưa xuất ảnh; chưa có terminal, sửa file; chưa có bản desktop; chưa có CI. Mới thử trên Ubuntu 24.04 và Alpine.
+  | File | Dung lượng | SHA-256 |
+  | --- | --- | --- |
+  | `server-xray_2.0.0_x64-setup.exe` | 7,9 MB | `1bb33c65b1352608b42589d3bca13b219604a29ee307affe6ea0cfc2ecdfde24` |
+  | `xray.exe` | 23,7 MB | `ef82f680ae2a24a3bff0b23c435000977203bf96c6af54e40a042ab9218f91b8` |
 
-**Điểm yếu đã biết**: thiếu `ss` thì mất hẳn phần mạng (Alpine, máy cũ); `ss -H` không có trên iproute2 đời cũ;
-host key dạng certificate bị từ chối; `ui/src/main.tsx` ôm quá nhiều việc.
-
-## Nhật ký
+## v1.0
 
 - **A1** xong. Clippy 0 lỗi, định dạng một kiểu, 36 test vẫn qua.
 - **Pha 2** xong. Kết quả nghiên cứu ở `RESEARCH.md`, thêm vào TASKS: dấu vân tay cấu hình, đo tốc độ vẽ, gom khối, điều tiết terminal.
@@ -160,7 +180,7 @@ Không máy nào còn file hay tiến trình sau khi quét, kể cả khi ngắt
 
 - **A4, G2, G4** xong. GitHub Actions build bản cài và `xray.exe` trên Windows Server 2025, cài, bấm thử như người dùng với một Ubuntu trong WSL, gỡ, rồi để hai file ở bản phát hành nháp. Từ nay chỉ chạy khi có người bấm; nút đó hiện ra ở trang Actions sau khi nhánh này được gộp vào `main`.
   Lỗi thật chỉ Windows mới lộ ra đã ghi ở mục tự soi lại bên trên.
-- **G5, G6** xong. Kiểm toán bảo mật ở cuối file này, README viết cho người cài bản Windows, code thừa đã dọn.
+- **G5, G6** xong. Kiểm toán bảo mật ở bảng bên dưới, README viết cho người cài bản Windows, code thừa đã dọn.
   Tải lại giao diện sau một lỗi thì app từng đăng nhập thêm lần nữa, lúc đóng vẫn hỏi về việc dở của trang cũ. Giờ về đúng phiên đang mở.
 
 ### Bản Windows (máy của GitHub: 2 nhân, không có card đồ họa)
@@ -192,40 +212,22 @@ Không máy nào còn file hay tiến trình sau khi quét, kể cả khi ngắt
 
 Những gì server tự ghi, ngoài tầm của app: dòng đăng nhập trong log của sshd, dòng `sudo` trong log và một file 112 byte ở `/run/sudo/ts` (RAM), `.bash_history` khi dùng terminal.
 
-## v2.0
+## Bản thử, 2026-12-29 (commit 2139f24)
 
-- **I1, I2, I3** xong. Hai script `cpu.sh`, `mem.sh` lấy từ thư mục nguồn trên Windows bị xuống dòng kiểu CRLF nên màn CPU và RAM báo "Không đọc được" dù gõ tay vẫn chạy. Giờ bộ gửi tự bỏ ký tự đó, đứt giữa chừng thì đọc lại, hỏng thì hiện đúng câu server báo.
-  Đo trên server kịch CPU: màn RAM từ 19 giây còn 1,4 giây.
-- **J1 tới J4** xong. Khung mới, cảnh 3D mới, bản vẽ 2D cùng kiểu, nền sáng và tối, tìm theo chủ đề. Nguồn tham khảo ở mục 5 của `RESEARCH.md`, lý do ở `DECISIONS.md`.
-  Viết lại test trên trình duyệt cho khớp giao diện mới thì lộ ra ba lỗi thật và đã sửa: bấm một mục trong menu không có gì xảy ra, file khóa gõ sai đường dẫn thì app đi hỏi mật khẩu, icon của nút thu danh sách bị vẽ lệch.
-- **K1, K2** xong. `tests/ui/desk.mjs`: ba server cùng mở, chia nhóm, đổi tên nhóm, mở cả nhóm, tìm không dấu, đổi bằng phím, terminal vẫn chạy khi xem server khác, tải lại trang vẫn còn đủ, ngắt kết nối thì server không còn shell nào của app.
-- **K3** xong. `tests/ui/map.mjs`: hai server gọi nhau thật, một chương trình treo không nhận kết nối, một địa chỉ chưa biết là máy nào. Bản đồ chỉ đúng chỗ treo và vì sao treo, mở máy lạ ngay từ bản đồ, đóng rồi vẫn vẽ theo lần quét cũ, quét lại tất cả thì tình trạng đổi theo.
-  Cách xếp được thử với tới 30 máy gọi nhau ngẫu nhiên, có cả gọi vòng: không máy nào đè lên máy nào, không dây nào chạy sau lưng máy khác (`ui/test/atlas.test.ts`).
-  Được thêm cho cả màn một server: thấy kết nối của container mà không cần sudo, cuộc gọi vừa xong trong một phút, cuộc gọi không ai trả lời, và port đã đầy hàng chờ vì chương trình không nhận thêm.
-- **K4** xong. `tests/ui/pair.mjs`: hai server thật (Ubuntu 24.04 và 26.04) cạnh nhau, xoay mô hình bên này thì bên kia xoay theo, mở chủ đề nào mới đọc chủ đề đó và mỗi máy chỉ một lần, tới từng dòng trong từng file, đổi bên không phải đọc lại, mẫu có sẵn và mẫu tự tạo, chép kết quả ra chữ, một bên ngắt kết nối thì lùi về lần quét cũ rồi nối lại ngay tại chỗ, một bên không có quyền thì ghi rõ là chưa đọc được chứ không gọi là khác.
-  Phần đọc chạy thử trên Ubuntu, Debian, Rocky và Alpine (BusyBox), có root và không root: mỗi chủ đề từ 6 tới 650 ms.
-- **L1, L2, L3** xong. Cụm thật 2 node, Kubernetes v1.34 (`tests/e2e/kube.sh`), có pod chạy tốt, pod cứ lên rồi chết, pod tràn RAM, image không có, pod không node nào nhận, Service không có ai phía sau. `tests/ui/kube.mjs` đi từ cả cụm xuống một container: biến môi trường (mật khẩu bị che), port không ai nghe, restart một container rồi đếm lại bằng `kubectl`, mở terminal trong pod, tài khoản không quyền, so hai node, bản đồ đi qua Service tới đúng node.
-  Lần quét một node 22 pod: 0,9 giây. Màn cả cụm: 1,5 giây.
-  Test bằng dữ liệu cắt ngang lộ ra một lỗi thật: tên bị cắt giữa một chữ có dấu làm hỏng cả lần quét, đã sửa.
-- **M1, M2, M3** xong. Windows Server: quét, 18 màn đọc sâu, 11 chủ đề so sánh, bật tắt service, sửa file, terminal PowerShell. `tests/e2e/winserver.mjs` chạy cả app trên Windows Server 2022 thật có Windows Defender canh, bằng khóa và bằng mật khẩu, tài khoản quản trị và tài khoản thường: 63 mục đều đạt. Lần quét 2,6 giây, 207 màn, xong không còn file hay tiến trình nào của app.
-  Chạy trên máy thật lộ ra sáu lỗi mà dữ liệu ghi sẵn không thấy được: đăng nhập bằng mật khẩu luôn hỏng, tài khoản quản trị không được nhận ra, một service hỏng bị báo hai lần, service trỏ vào chương trình không tồn tại không nói lý do, phần đọc hỏng không kèm câu server báo, terminal không biết lệnh vừa hỏng. Đã sửa hết.
-- **N1, N2** xong. `tests/e2e/carry.mjs` thử với server thật (Ubuntu, Debian 11, Rocky 9, Alpine chỉ có BusyBox), qua cả sudo: so từng byte, đứt giữa chừng, ổ đầy, bấm dừng, file cùng tên, tên lạ, log đang ghi dở. Tải về 444 MB mỗi giây, tải lên 41 MB mỗi giây, port chuyển tiếp 129 MB mỗi giây.
-  `tests/ui/carry.mjs` làm lại đường đó trên trình duyệt: nút bấm, kéo thả, hỏi khi trùng tên, tải lại trang giữa chừng, thu danh sách, mở port của máy khác qua server này.
-- **M4** xong. `tests/e2e/winserver.mjs` chạy cả app trên Windows Server 2022 và 2025 thật, có Windows Defender canh, bằng khóa và mật khẩu, tài khoản quản trị và tài khoản thường: 104 mục đều đạt trên cả hai máy, xong không còn file hay tiến trình nào của app.
-  Những gì chỉ máy thật mới lộ ra và đã sửa: bộ đọc đầu vào có sẵn của .NET chờ mãi khi mạng chậm hoặc đang tải file lên; nén thư mục thẳng ra đường ống thì `zip` hỏng; cờ tự xóa file tạm bị PowerShell hiểu thành cờ khác; OpenSSH nhận lời chuyển tiếp port cả khi đầu kia không có ai.
-  Lượt cuối in ra từng câu app nói về hai máy đó rồi đọc lại hết, lộ thêm ba câu sai: Docker đang tắt mà màn service nói "0 container đang chạy", lại còn đổ cho server chậm; service khởi động trễ như Edge Update bị tính là đáng lẽ phải chạy. Đã sửa, có test.
-- **M5** xong. Máy vừa bật, tài khoản mới tinh: lần quét đầu tiên mất 31 tới 40 giây. Đo tách ra thì 8 tới 36 giây là Windows tạo thư mục người dùng trước khi cho mở phiên, app không làm nhanh hơn được, nên màn chờ giờ nói đúng lý do đó thay vì đoán là máy quá tải.
-  Phần của app: lần hỏi đầu WMI cần 4 tới 11 giây để gom số đo CPU, RAM, ổ đĩa, có lúc quá hạn nên phải quét lại từ đầu. Giờ đọc thẳng `HKEY_PERFORMANCE_DATA`: dưới 0,1 giây, khớp với WMI ở 32 bộ đếm trên cả hai bản Windows. Lần quét đầu còn 3 tới 8 giây, các lần sau khoảng 2 giây. Màn CPU, RAM, ổ đĩa, tiến trình cũng đổi theo.
-- **K5** xong. Máy đang tắt trong cùng mạng thì cuộc gọi hỏng sau 3 giây rồi chương trình gọi lại. Giây đầu của mỗi cuộc gọi app coi là mới gọi nên bỏ qua: 23 lần quét liên tiếp thì 9 lần không thấy. Giờ cuộc gọi mới được nhìn lại ở cuối lần quét (Linux), hoặc tính theo lúc nó bắt đầu (Windows): 128 lần quét chỉ sót 1, đúng lúc chương trình nghỉ giữa hai cuộc gọi. `tests/e2e/matrix.mjs` có thêm một cuộc gọi như vậy ngay trước khi quét, trên cả 19 bản Linux.
-- **I4** xong. `tests/ui/desktop.mjs` mở từng chỗ của server và xem trạng thái từng phần trong app đã cài trên Windows: 53 chỗ, 219 phần, không phần nào "không đọc được". Đúng kiểu lỗi đã lọt ở v1.0.
-- **O1** kiểm thử lại toàn bộ với mã cuối. 19 bản Linux đều đạt, lần quét từ 0,67 tới 0,79 giây, 12 tới 17 KB, bằng v1.0 dù đọc thêm nhiều thứ, không máy nào còn file hay tiến trình của app (`tests/e2e/matrix.mjs`).
-  Đạt hết: `connect`, `diff`, `hard`, `operate`, `carry` trong `tests/e2e`, mười hai bài trình duyệt trong `tests/ui`, và cả cửa sổ app bấm bằng chuột, bàn phím thật (`tests/ui/desktop.mjs`).
-  Lần kiểm này lộ ra và đã sửa: lý do một pod chưa có node nhận lấy từ sự kiện nên có lúc cũ, giờ hỏi thẳng pod; máy không cài OpenSSH thì màn so cách đăng nhập chỉ nói "đọc được một phần", giờ nói rõ là không thấy OpenSSH; đường nối trong cảnh 3D vẽ đè lên câu kết luận ở góc trái; đường kẻ của nhãn chạy ngang qua nhãn khác.
-- **J5** xong. Soi lại bằng mắt ở cỡ 1366x768: góc nhìn Mạng và Lưu trữ rối vì chú thích hai bên đè lên tên máy, port, dây nối, và khi mở khung bên thì chú thích còn giữ chỗ cũ. Giờ chú thích chỉ nằm ở chỗ trống (`ui/src/Callouts.tsx`, `ui/src/columns.ts`), đường dẫn dài quá thì bỏ, hình đổi cỡ là xếp lại. Khung bên của Mạng kể chỗ có vấn đề trước và thêm máy bên ngoài. Ô tìm hiểu "port 22", "service nginx", tên ổ đĩa, tên card mạng.
-- **O2** xong. Hướng dẫn và cả 7 hình viết lại cho v2.0. Bản cài build từ commit `c6019e4` trên máy Windows của GitHub (run 53068609232), cài đè lên v1.0 rồi bấm thử như người dùng: 37 kiểm tra đạt hết, 53 chỗ với 219 phần không phần nào "không đọc được", gỡ thì app hết sạch và dữ liệu còn nguyên, chọn xóa cả dữ liệu thì dữ liệu cũng hết.
-  Mở lần đầu sau khi cài: trang hiện sau 7,7 giây (v1.0 là 15,5). Mở lại: 0,7 giây (v1.0 là 3,0).
+| Kiểm tra | Kết quả |
+| --- | --- |
+| `cargo test --locked` | 36 qua, 0 lỗi |
+| `cargo clippy --all-targets -- -D warnings` | **6 lỗi** trong `xray-core` |
+| `cargo fmt --check` | **384 chỗ lệch**, chưa có `rustfmt.toml` |
+| `tsc --noEmit` | sạch |
+| `npm run build` | sạch, một file HTML 2,6 MB (1,3 MB khi nén) |
+| Release binary Linux | 10,4 MB |
 
-  | File | Dung lượng | SHA-256 |
-  | --- | --- | --- |
-  | `server-xray_2.0.0_x64-setup.exe` | 7,9 MB | `1bb33c65b1352608b42589d3bca13b219604a29ee307affe6ea0cfc2ecdfde24` |
-  | `xray.exe` | 23,7 MB | `ef82f680ae2a24a3bff0b23c435000977203bf96c6af54e40a042ab9218f91b8` |
+**Đã chạy được**: quét và đọc sâu qua SSH thật, cảnh 3D, bảy bài điều tra, ghi phiên. 39 kiểm tra bằng trình duyệt đều qua.
+Quét máy 111 tiến trình + 5 container: 0,8 giây, 45 KB, 199 ms CPU của server. Máy 1.608 tiến trình, 23.129 socket: 1,4 giây, 1,6 MB, 741 ms CPU.
+
+**Làm dở hoặc chưa có**: chỉ nối bằng dòng lệnh, chưa có màn hình kết nối, hồ sơ, bastion, OTP; chưa lưu lịch sử, chưa so sánh,
+chưa xuất ảnh; chưa có terminal, sửa file; chưa có bản desktop; chưa có CI. Mới thử trên Ubuntu 24.04 và Alpine.
+
+**Điểm yếu đã biết**: thiếu `ss` thì mất hẳn phần mạng (Alpine, máy cũ); `ss -H` không có trên iproute2 đời cũ;
+host key dạng certificate bị từ chối; `ui/src/main.tsx` ôm quá nhiều việc.

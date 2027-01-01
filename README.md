@@ -7,15 +7,15 @@ Bộ đồ nghề mang theo để điều tra và thao tác trên server Linux v
 - **Dữ liệu ở lại máy bạn.** Không gửi đi đâu, không cần tài khoản, không tự cập nhật ngầm.
 - **Không phải hệ thống giám sát.** Nó không chạy nền và không vẽ biểu đồ theo thời gian. Nó dành cho lúc bạn cần tìm ra chuyện gì đang xảy ra.
 
-![Toàn cảnh máy ảo mẫu: máy bên ngoài, port, service, container, CPU, RAM, ổ đĩa](docs/toan-canh.png)
+![Toàn cảnh máy ảo mẫu: máy bên ngoài, port, service, container, CPU, RAM, ổ đĩa](docs/images/toan-canh.png)
 
 | Vào một thư mục | Vào một container |
 | --- | --- |
-| ![Thư mục /etc vẽ thành các khối, rộng theo dung lượng](docs/thu-muc.png) | ![Container với tiến trình, log, volume và các lớp image](docs/container.png) |
+| ![Thư mục /etc vẽ thành các khối, rộng theo dung lượng](docs/images/thu-muc.png) | ![Container với tiến trình, log, volume và các lớp image](docs/images/container.png) |
 | **Bản đồ nhiều server** | **So hai máy cạnh nhau** |
-| ![Bản đồ các server đang mở, dây nối là ai gọi ai và qua port nào](docs/ban-do.png) | ![Hai server cạnh nhau, chỗ khác nhau được đánh dấu theo từng chủ đề](docs/so-hai-may.png) |
+| ![Bản đồ các server đang mở, dây nối là ai gọi ai và qua port nào](docs/images/ban-do.png) | ![Hai server cạnh nhau, chỗ khác nhau được đánh dấu theo từng chủ đề](docs/images/so-hai-may.png) |
 | **Khác gì so với hôm trước** | **Terminal, cảnh tự cập nhật sau mỗi lệnh** |
-| ![Danh sách thay đổi giữa hai lần quét, đánh dấu luôn trên cảnh 3D](docs/so-sanh.png) | ![Terminal nằm dưới cảnh 3D](docs/terminal.png) |
+| ![Danh sách thay đổi giữa hai lần quét, đánh dấu luôn trên cảnh 3D](docs/images/so-sanh.png) | ![Terminal nằm dưới cảnh 3D](docs/images/terminal.png) |
 
 ## Cài đặt
 
@@ -158,9 +158,10 @@ Bản cài nằm ở `target\release\bundle\nsis`, lệnh dòng lệnh ở `targ
 | `ui` | Giao diện: React, three.js, xterm.js, CodeMirror, đóng thành một file HTML |
 | `tests` | Kiểm thử với 19 server Linux trong container, một cụm Kubernetes, Windows Server thật, và bằng cách bấm giao diện thật |
 | `samples` | Phiên mẫu và cách dựng lại máy ảo mẫu |
+| `docs` | Tài liệu và hình |
 
 Kiểm tra trước khi sửa gì: `cargo test`, `cargo clippy --all-targets -- -D warnings`, và `npm run check` trong `ui`. Cách chạy phần kiểm thử với server thật nằm ở [tests/e2e/README.md](tests/e2e/README.md).
 
-Tài liệu khác: [SPEC](SPEC.md) mô tả sản phẩm và những luật không được phá, [DECISIONS](DECISIONS.md) ghi lý do của từng lựa chọn, [PROGRESS](PROGRESS.md) ghi kết quả đo, [BLOCKED](BLOCKED.md) ghi những gì chưa kiểm được và vì sao.
+Tài liệu khác nằm trong `docs`: [SPEC](docs/SPEC.md) mô tả sản phẩm và những luật không được phá, [DECISIONS](docs/DECISIONS.md) ghi lý do của từng lựa chọn, [RESEARCH](docs/RESEARCH.md) ghi nguồn tham khảo, [PROGRESS](docs/PROGRESS.md) ghi kết quả đo, [TASKS](docs/TASKS.md) ghi việc còn lại và việc đã xong.
 
 Chữ trong giao diện là [IBM Plex](https://github.com/IBM/plex), theo giấy phép [SIL Open Font License 1.1](https://github.com/IBM/plex/blob/master/LICENSE.txt).

@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { hush, IPS, OUT, sleep, start, talk } from '../e2e/lib.mjs';
 import { browser, page, pick, visible } from './lib.mjs';
 
-const { SERVER, IDENTITY, XRAY = 'target/release/xray', DOCS = 'docs' } = process.env, b = await browser(), look = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: 'dark' };
+const { SERVER, IDENTITY, XRAY = 'target/release/xray', DOCS = 'docs/images' } = process.env, b = await browser(), look = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: 'dark' };
 const p = await page(b, look), wait = ms => p.waitForTimeout(ms), shot = (q, name) => q.screenshot({ path: join(DOCS, `${name}.png`) });
 const to = async t => { await p.fill('#q', t); await p.keyboard.press('Enter'); await p.locator('#q').blur(); await wait(2500); };
 const home = async () => { for (let i = 0; i < 3; i++) await p.keyboard.press('Escape'); };

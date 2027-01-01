@@ -455,6 +455,11 @@ fn remote(s: &Secs, d: &mut Detail) {
 }
 
 fn boxes(s: &Secs, d: &mut Detail) {
+    let st = s.st("boxes");
+    // Nobody opens the door of a Docker that is down, so the time ran out without anything to show for it.
+    if st == GroupStatus::Timeout {
+        return d.note(Warn, "", "Docker không trả lời nên không biết trên máy này có container nào.");
+    }
     let list: Vec<serde_json::Value> = serde_json::from_str(s.good("boxes").trim()).unwrap_or_default();
     let rows: Vec<Row> = list
         .iter()
@@ -472,8 +477,10 @@ fn boxes(s: &Secs, d: &mut Detail) {
             Row::new([name, t("Image"), t("Status"), ports.join(", ")]).sev(sev).tag(if t("State") == "running" { "running" } else { "off" })
         })
         .collect();
-    d.fact("Container", format!("{} đang chạy trên {}", rows.iter().filter(|r| r.tag == "running").count(), rows.len()));
-    d.table("boxes", "Container", "docker ps -a", s.st("boxes"), &["Tên", "Image", "Trạng thái", "Port"], rows);
+    if st == GroupStatus::Ok {
+        d.fact("Container", format!("{} đang chạy trên {}", rows.iter().filter(|r| r.tag == "running").count(), rows.len()));
+    }
+    d.table("boxes", "Container", "docker ps -a", st, &["Tên", "Image", "Trạng thái", "Port"], rows);
 }
 
 fn guard(s: &Secs, d: &mut Detail) {

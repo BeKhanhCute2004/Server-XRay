@@ -127,6 +127,12 @@ try {
   r = await press(a, 'svc:CuaHangSvc', 'enable'); check(r.ok && ps(`(Get-Service CuaHangSvc).StartType`) === 'Automatic', r.text);
   r = await press(a, 'svc:ChetSvc', 'start'); check(!r.ok && r.said, `service hỏng: ${r.text} | ${r.said?.slice(0, 200)}`);
   r = await press(a, 'svc:MatFileSvc', 'start'); check(!r.ok && r.said, `mất file: ${r.text} | ${r.said?.slice(0, 200)}`);
+  // A Docker that is down has nobody to ask, which is not the same as having no containers.
+  if (/Running|Stopped/.test(says(() => state('docker')))) {
+    const list = d => d.parts.find(p => p.id === 'boxes')?.table.rows.map(r => r.cells[0]).join(' '), up = state('docker') === 'Running', on = up && await look(a, 'svc:docker');
+    if (up) ps('Stop-Service docker -Force'); const off = await look(a, 'svc:docker');
+    check((!up || /hop-thu/.test(list(on))) && list(off) === undefined && !off.facts.some(f => f.label === 'Container') && off.notes.some(n => /Docker không trả lời/.test(n.text)), `Docker ${up ? `đang chạy thì có ${list(on)}, tắt` : 'hỏng sẵn'} thì nói: ${off.notes.map(n => n.text).join(' | ')}`);
+  }
   ps(`Start-Service GoiDbSvc`);
   const toy = ps(`(Start-Process ping -ArgumentList '-n 600 127.0.0.1' -WindowStyle Hidden -PassThru).Id`); d = await look(a, `pid:${toy}`);
   r = await press(a, `pid:${toy}`, d.acts[0].verb, { guard: '1' }); check(!r.ok, `số PID đã sang tay người khác: ${r.text}`);

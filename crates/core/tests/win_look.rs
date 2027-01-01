@@ -73,6 +73,25 @@ fn a_service_that_died_says_why() {
     assert_eq!(d.acts.iter().map(|a| a.verb).collect::<Vec<_>>(), ["start", "disable"]);
 }
 
+#[test]
+fn a_docker_that_does_not_answer_is_not_an_empty_one() {
+    let docker = |boxes: &str| {
+        // The web server of another test, under another name
+        let t = include_str!("win/iis.txt").replace("Name=W3SVC\n", "Name=docker\n");
+        read(&Ask { windows: true, ..Ask::new("svc:docker") }, "xyz", format!("{t}\n@@xyz boxes\n{boxes}\n").as_bytes(), 5)
+    };
+    let has = |d: &Detail| (d.parts.iter().any(|p| p.id == "boxes"), d.facts.iter().any(|f| f.label == "Container"));
+    let d = docker("The operation has timed out.\n\n@@xyz end boxes 124");
+    assert_eq!(has(&d), (false, false));
+    says(&d, Warn, "Docker không trả lời");
+    let d = docker("Access to the path is denied.\n\n@@xyz end boxes 13");
+    assert_eq!((has(&d), status(&d, "boxes")), ((true, false), Denied));
+    let d = docker(
+        "[{\"Names\":[\"/hop-thu\"],\"Image\":\"nanoserver\",\"State\":\"running\",\"Status\":\"Up 2 hours\",\"Ports\":[]}]\n\n@@xyz end boxes 0",
+    );
+    assert_eq!((rows(&d, "boxes")[0].cells[0].as_str(), fact(&d, "Container")), ("hop-thu", "1 đang chạy trên 1"));
+}
+
 /// Windows keeps no number for a service whose program is gone, so the script looks for the file itself.
 #[test]
 fn a_service_without_its_program_says_so() {

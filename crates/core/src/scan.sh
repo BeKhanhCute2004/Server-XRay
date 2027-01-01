@@ -54,26 +54,31 @@ has ss || socks 't ~ /tcp/ ? $4 ~ /01|0A/ : $4 == "07"'
 # of their own. The kernel's tables show it to everybody, and the number of the file tells which ones share a network. Counted here, by
 # who calls whom, so that a crowd stays small: COUNT CONTAINER STATE DIRECTION HERE PORT THERE, the port being the one that answers.
 b talk
-C=$(grep -HoE '[0-9a-f]{64}' /proc/[0-9]*/cgroup 2>/dev/null | awk -F'[/:]' '!s[$NF]++ { print $3, $NF }' | head -n 300)
-N=$({ ls -i /proc/self/net/tcp; [ -z "$C" ] || ls -i $(printf '%s\n' "$C" | sed 's|^\([0-9]*\).*|/proc/\1/net/tcp|'); } 2>/dev/null)
-F=$(printf '%s\n' "$N" | awk '$2 && !s[$1]++ { print $2 }' | head -n 130)
-O=$({ printf '%s\n' "$C" "$N"; $LIM grep -HB1 '32 host LOCAL' $(printf '%s\n' "$F" | sed -n 's/tcp$/fib_trie/p' | grep -v self) /dev/null 2>/dev/null 3>&-
-  $LIM grep -HE '^ *[0-9]+: [0-9A-F]+:[0-9A-F]+ [0-9A-F]+:[0-9A-F]+ (01|02|06|0A) ' $(printf '%s\n' "$F" | sed 'p; s/$/6/') 2>/dev/null 3>&-; } | awk '
+TC=$(grep -HoE '[0-9a-f]{64}' /proc/[0-9]*/cgroup 2>/dev/null | awk -F'[/:]' '!s[$NF]++ { print $3, $NF }' | head -n 300)
+TN=$({ ls -i /proc/self/net/tcp; [ -z "$TC" ] || ls -i $(printf '%s\n' "$TC" | sed 's|^\([0-9]*\).*|/proc/\1/net/tcp|'); } 2>/dev/null)
+TF=$(printf '%s\n' "$TN" | awk '$2 && !s[$1]++ { print $2 }' | head -n 130)
+# $1 are the states to look for. Nobody had the time to answer a call that was only just made: it gets a line of its own, with state 00 and the
+# port it comes from behind it. If it still waits at the end of the scan, it counts as well.
+calls() { { printf '%s\n' "$TC" "$TN"; [ "$1" = 02 ] || $LIM grep -HB1 '32 host LOCAL' $(printf '%s\n' "$TF" | sed -n 's/tcp$/fib_trie/p' | grep -v self) /dev/null 2>/dev/null 3>&-
+  $LIM grep -HE "^ *[0-9]+: [0-9A-F]+:[0-9A-F]+ [0-9A-F]+:[0-9A-F]+ ($1) " $(printf '%s\n' "$TF" | sed 'p; s/$/6/') 2>/dev/null 3>&-; } | awk '
   NF == 2 && $2 !~ /^\// { id[$1] = substr($2, 1, 12); next }
   NF == 2 { split($2, a, "/"); p = a[3]; if (!($1 in net)) { net[$1] = p; who[p] = p == "self" ? "-" : id[p] } else if (net[$1] != "self") who[net[$1]] = who[net[$1]] "," id[p]; next }
   NF == 3 && $3 !~ /^127\./ { split($1, a, "/"); p = a[3]; if (!((p, $3) in seen)) { seen[p, $3]; addr[++m] = p " " $3 } next }
   NF < 8 { next }
   { sub(/:/, " "); split($1, a, "/"); p = a[3]; split($3, h, ":"); split($4, t, ":") }
   $5 == "0A" { open[$1, h[2]]; next }
-  # This machine to itself, what the list above has, and a call that was only just made
-  h[1] == t[1] || ($5 == "01" && p == "self") || ($5 == "02" && $8 == "00000000") { next }
+  # This machine to itself, and what the list above has
+  h[1] == t[1] || ($5 == "01" && p == "self") { next }
+  $5 == "02" && $8 == "00000000" { just[who[p] " 00 out " h[1] " " t[2] " " t[1] " " h[2]]; next }
   # A visitor may outlive the program that let it in.
-  { y = (($1, h[2]) in open) || (h[2] < "8000" && "8000" <= t[2]); c[who[p] " " $5 " " (y ? "in " h[1] " " h[2] : "out " h[1] " " t[2]) " " t[1]]++ }
+  { y = $5 != "02" && ((($1, h[2]) in open) || (h[2] < "8000" && "8000" <= t[2])); c[who[p] " " $5 " " (y ? "in " h[1] " " h[2] : "out " h[1] " " t[2]) " " t[1]]++ }
   END { near = "(0A|A8C0|1[0-9A-F]AC)$|^......F[CD]"
     for (r = 1; r <= m; r++) { split(addr[r], f, " "); print "ip", who[f[1]], f[2] }
-    for (r = 1; r < 4; r++) for (k in c) { split(k, f, " "); if ((f[3] == "out" ? 1 : f[6] ~ near ? 2 : 3) == r && n++ < 1500) print c[k], k } }')
-[ -z "$O" ] || printf '%s\n' "$O"; e talk 0
-case "$O" in (*' - 02 '*) if has ss; then b wait; $T ss -tnp state syn-sent 2>/dev/null | head -n 300; e wait 0; fi;; esac
+    for (r = 1; r < 4; r++) for (k in c) { split(k, f, " "); if ((f[3] == "out" ? 1 : f[6] ~ near ? 2 : 3) == r && n++ < 1500) print c[k], k }
+    for (k in just) if (j++ < 300) print 1, k }'; }
+O=$(calls '01|02|06|0A'); [ -z "$O" ] || printf '%s\n' "$O"; e talk 0
+J=""; case "$O" in (*' 00 out '*) J=1;; esac
+case "$O" in (*' - 02 '*|*' - 00 '*) if has ss; then b wait; $T ss -tnp state syn-sent 2>/dev/null | head -n 300; e wait 0; fi;; esac
 b proc; pl sid pid ppid user stat pcpu rss nlwp cgroup args | cut -c 1-800; e proc $?
 b svc; if has systemctl; then $T systemctl list-units --type=service --all --no-legend --plain --no-pager 2>&1; e svc $?
 elif has rc-status; then
@@ -150,4 +155,5 @@ awk -F: '$7 !~ /(nologin|false|sync|halt|shutdown)$/ && $7 != "" { print "u|" $1
 grep -E '^(root|sudo|wheel|admin|docker|adm|libvirt|lxd):' /etc/group | awk -F: '{ print "g|" $1 "|" $4 }'
 e marks 0
 sleep 0.5 2>/dev/null || sleep 1
+[ -z "$J" ] || { b late; calls 02; e late 0; }
 b c2; counters; e c2 0

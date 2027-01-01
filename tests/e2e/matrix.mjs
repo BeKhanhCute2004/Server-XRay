@@ -81,6 +81,13 @@ async function one(name) {
   }
   row.failed = places.join('; ') || 'không';
 
+  // A call to a machine of this network that is switched off, made right before the scan. It fails after three seconds, when the scan is long over.
+  for (const [user, off] of [['root', '10.77.0.250'], ['ops', '10.77.0.251']]) {
+    execFileSync('docker', ['exec', '-d', `xe-${name}`, 'sh', '-c', `if command -v bash; then exec bash -c 'exec 3<>/dev/tcp/${off}/5999'; else exec nc ${off} 5999 </dev/null; fi`]);
+    const r = await run(['scan', ...on(user)]), n = r.ok && node(JSON.parse(r.out), `peer:${off}`);
+    check(n?.detail?.unanswered === '1', `${user}: gọi tới máy đang tắt mà không ai trả lời: ${JSON.stringify(n?.detail) ?? 'không thấy'}`);
+  }
+
   // Cut off half way: the server must fall quiet by itself.
   const cut = spawn(XRAY, ['scan', ...on('root')], { env, stdio: 'ignore' });
   await sleep(450); cut.kill('SIGKILL'); await sleep(4000);

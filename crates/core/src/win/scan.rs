@@ -601,7 +601,7 @@ pub(crate) fn parse(raw: &str, taken_at: u64) -> Snapshot {
     let mut used: BTreeSet<String> = BTreeSet::new();
     let mut listening: HashMap<String, Vec<(String, String)>> = HashMap::new();
     let (mut rpc, mut blind) = (BTreeSet::new(), false);
-    let tcp: Vec<Vec<&str>> = body("conn").lines().map(|l| l.split('\t').collect::<Vec<_>>()).filter(|f| f.len() == 6).collect();
+    let tcp: Vec<Vec<&str>> = body("conn").lines().map(|l| l.split('\t').collect::<Vec<_>>()).filter(|f| matches!(f.len(), 6 | 7)).collect();
     let doors = tcp.iter().filter(|f| f[0] == "2").map(|f| ("tcp", f[1], f[2], f[5])).chain(body("udp").lines().filter_map(|l| {
         let f: Vec<&str> = l.split('\t').collect();
         let [a, p, pid] = f[..] else { return None };
@@ -685,9 +685,10 @@ pub(crate) fn parse(raw: &str, taken_at: u64) -> Snapshot {
     // Connections, written the way the reader of Linux ones wants them
     let ends = |f: &[&str]| format!("[{}]:{} [{}]:{} users:((\"\",pid={},fd=0))", f[1], f[2], f[3], f[4], f[5]);
     let (mut open, mut wait, mut past, mut seen) = (String::new(), String::new(), BTreeMap::<String, usize>::new(), 0);
-    // A call made just now has not had the time to be answered. Only one that still waits at the end of the scan counts.
+    // A call made just now has not had the time to be answered. One counts after a second, or when it still waits at the end of the scan.
     let still: HashSet<&str> = body("wait").lines().collect();
-    for f in tcp.iter().filter(|f| f[0] != "2" && (f[0] != "3" || still.contains(f[1..5].join("\t").as_str()))) {
+    let long = |f: &[&str]| f.get(6).and_then(|ms| ms.parse::<i64>().ok()).is_some_and(|ms| ms > 1000);
+    for f in tcp.iter().filter(|f| f[0] != "2" && (f[0] != "3" || long(f) || still.contains(f[1..5].join("\t").as_str()))) {
         // Calls nobody has answered, and those that ended within the last minutes, by who calls whom
         let out = f[0] == "3" || !listening.contains_key(f[2]);
         match f[0] {

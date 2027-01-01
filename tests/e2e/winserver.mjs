@@ -1,6 +1,6 @@
 // The whole program against the Windows Server it runs on: signing in, the scan, every place with every part, buttons, editing, the terminal, comparing.
 //   pwsh tests/e2e/winserver.ps1 ; node tests/e2e/winserver.mjs      only on a machine that is thrown away afterwards
-import { execFile, execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { connect, createServer } from 'node:net';
@@ -54,7 +54,8 @@ try {
   stage('Quét');
   const scan = async s => { const t = Date.now(), x = await call('scan', { session: s.id }); return { ...x.snapshot, info: x.session, ms: Date.now() - t }; };
   // Nobody was ever on this machine with this account, so Windows makes a folder for it before any session starts, half a minute at worst. A plain ssh that only wants to leave again shows when that is over.
-  const since = Date.now(), made = new Promise(ok => execFile('ssh', ['-i', key, '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=NUL', `quantri@${HOST}`, 'exit'], e => ok(e ? 0 : Date.now() - since)));
+  const since = Date.now(), plain = spawn('ssh', ['-n', '-i', key, '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=NUL', `quantri@${HOST}`, 'exit'], { stdio: 'ignore' });
+  const made = new Promise(ok => { plain.on('exit', c => ok(c ? 0 : Date.now() - since)); plain.on('error', () => ok(0)); setTimeout(() => { plain.kill(); ok(0); }, 90000).unref(); });
   const A = await scan(a), folder = await made, B = await scan(b), again = await scan(a), told = x => Object.entries(x.groups).filter(g => g[1] !== 'ok').map(g => g.join(' ')).join(', ') || 'đủ cả';
   check(A.host.system === 'windows' && A.nodes.length > 30 && Object.entries(A.groups).every(([k, g]) => g === 'ok' || k === 'containers'), `quản trị (${A.info?.root}): ${A.ms} ms, lần sau ${again.ms} ms, ${A.nodes.length} chỗ, ${told(A)}`);
   // On a machine nobody has asked anything since it started, WMI alone would take longer than this to find its counters.

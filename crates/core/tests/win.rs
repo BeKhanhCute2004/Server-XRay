@@ -91,6 +91,16 @@ fn what_is_wrong_is_said_in_plain_words() {
 }
 
 /// A service that is back up says nothing of its troubles by itself. The log names it by its long name, in the language of that Windows.
+/// A program that gives up and calls again at once is between two calls now and then: the one seen at the end need not be the one seen first.
+#[test]
+fn a_call_that_waited_a_second_needs_no_second_look() {
+    let unanswered = |ms: &str| {
+        let s = parse(&ADMIN.replace("51002\t192.168.1.78\t443\t6284", &format!("51002\t192.168.1.78\t443\t6284\t{ms}")), 0);
+        has(&s, "peer:192.168.1.78") && d(&s, "peer:192.168.1.78", "unanswered") == "1"
+    };
+    assert_eq!((unanswered("1700"), unanswered("40"), unanswered("")), (true, false, false));
+}
+
 #[test]
 fn a_service_that_keeps_dying_is_named() {
     let s = parse(&ADMIN.replace("\tPhần mềm kế toán\n1798", "\tpostgresql-x64-14 - PostgreSQL Server 14\n1798"), 0);

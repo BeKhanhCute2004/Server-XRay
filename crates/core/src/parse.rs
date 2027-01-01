@@ -1017,7 +1017,7 @@ pub fn parse(raw: &str, taken_at: u64) -> Snapshot {
     // Connections: who talks to whom
     let heard = {
         let known = talk::Known { own: &host.addresses, procs: &procs, listening: &listening, published: &doors, ways: &pods.services, ips };
-        talk::read(body("conn"), body("wait"), body("talk"), known, who_talks(&by_id, &g, &usage))
+        talk::read(body("conn"), body("wait"), &talk::patient(body("talk"), body("late")), known, who_talks(&by_id, &g, &usage))
     };
     let talks = draw_talks(heard, &mut host, &mut g, &mut used, &mut findings);
     groups.insert("connections".into(), status("conn"));

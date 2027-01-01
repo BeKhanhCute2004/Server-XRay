@@ -56,6 +56,19 @@ impl Far {
     }
 }
 
+/// `talk` together with the calls that were only just made when it was written and that nobody had answered by the end of the scan either: the
+/// same call is still there in `late`, or the kernel had to send one to that place again.
+pub(crate) fn patient(talk: &str, late: &str) -> String {
+    let late: HashSet<&str> = late.lines().filter_map(|l| l.split_once(' ')).map(|x| x.1).collect();
+    let more = talk.lines().filter_map(|l| {
+        let call = l.strip_prefix("1 ")?;
+        let (to, _) = call.rsplit_once(' ').filter(|_| call.contains(" 00 out "))?;
+        let sure = to.replacen(" 00 ", " 02 ", 1);
+        (late.contains(call) || late.contains(sure.as_str())).then(|| format!("1 {sure}"))
+    });
+    talk.lines().map(String::from).chain(more).collect::<Vec<_>>().join("\n")
+}
+
 /// `conn` is what `ss` said about open connections, `wait` about those nobody answers, `talk` what the kernel's own tables add to that.
 /// `boxed` finds the container behind the short ids of `talk`.
 pub(crate) fn read(conn: &str, wait: &str, talk: &str, mut k: Known, boxed: impl Fn(&str) -> Option<String>) -> Heard {
@@ -303,6 +316,26 @@ mod tests {
                 "to 203.0.113.9:443 [] 0/5/0",
                 "from 10.0.0.9:443 [port:tcp:public:443] 0/8/0",
             ]
+        );
+    }
+
+    /// A program that gives up after a few seconds and calls again is often caught right after it did.
+    #[test]
+    fn a_call_just_made_counts_when_it_still_waits_later() {
+        let wait = "0 1 10.0.0.5:50200 10.0.0.66:3306 users:((\"worker\",pid=10,fd=9))\n";
+        let talk = "1 - 06 out 0500000A 1538 0700000A\n\
+                    1 - 00 out 0500000A 0CEA 4200000A C418\n\
+                    1 - 00 out 0500000A 01BB 097100CB C419\n\
+                    1 aaaaaaaaaaaa 00 out 020011AC 0CEA 4200000A C420\n";
+        let seen = |late: &str| far(&heard("", wait, &patient(talk, late))).into_iter().filter(|l| !l.ends_with("/0")).collect::<Vec<_>>();
+        // Answered in the meantime, or another call altogether
+        assert_eq!(seen(""), [""; 0]);
+        assert_eq!(seen("1 - 00 out 0500000A 01BB 097100CB C4FF\n"), [""; 0]);
+        // The same one, and one that had to be sent again
+        assert_eq!(seen("1 - 00 out 0500000A 0CEA 4200000A C418\n"), ["to 10.0.0.66:3306 [svc:worker] 0/0/1"]);
+        assert_eq!(
+            seen("1 - 02 out 0500000A 0CEA 4200000A\n1 aaaaaaaaaaaa 02 out 020011AC 0CEA 4200000A\n"),
+            ["to 10.0.0.66:3306 [ctr:api] 0/0/1", "to 10.0.0.66:3306 [svc:worker] 0/0/1"]
         );
     }
 }

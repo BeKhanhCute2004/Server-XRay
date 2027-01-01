@@ -61,7 +61,7 @@ part proc {
 }
 # State numbers as in the TCP standard for Windows: 2 listens, 3 calls, 5 open, 11 just closed
 function tcp([string]$only) {
-  if ($wmi) { cim "SELECT LocalAddress,LocalPort,RemoteAddress,RemotePort,State,OwningProcess FROM MSFT_NetTCPConnection WHERE State$only" 'root/StandardCimv2'; return }
+  if ($wmi) { cim "SELECT LocalAddress,LocalPort,RemoteAddress,RemotePort,State,OwningProcess,CreationTime FROM MSFT_NetTCPConnection WHERE State$only" 'root/StandardCimv2'; return }
   foreach ($l in $(netstat -ano -p TCP; netstat -ano -p TCPv6)) {
     $f = $l.Trim() -split '\s+'; if ($f.Count -lt 4 -or $f[0] -ne 'TCP') { continue }
     $a = $f[1].LastIndexOf(':'); $b = $f[2].LastIndexOf(':'); $t = $f[2].Substring($b + 1)
@@ -75,7 +75,8 @@ $risky = '3306', '5432', '6379', '27017', '9200', '11211', '2375'; $open = @{}
 part conn {
   $n = 0
   foreach ($c in tcp '<>100') {
-    if ($c.State -eq 3) { $calls.any = 1 }
+    # How long a call has waited says whether anybody is still going to answer. Not every source of this list knows.
+    if ($c.State -eq 3) { $calls.any = 1; put 3 $c.LocalAddress $c.LocalPort $c.RemoteAddress $c.RemotePort $c.OwningProcess $(if ($c.CreationTime) { [long]([DateTime]::Now - $c.CreationTime).TotalMilliseconds }); continue }
     if ($c.State -eq 2 -and $c.LocalAddress -in '0.0.0.0', '::' -and "$($c.LocalPort)" -in $risky) { $open["$($c.LocalPort)"] = 1 }
     if ($c.State -ne 5 -or ++$n -le 5000) { put $c.State $c.LocalAddress $c.LocalPort $c.RemoteAddress $c.RemotePort $c.OwningProcess }
   }

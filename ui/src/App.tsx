@@ -367,7 +367,7 @@ export default function App({ own, active, first, onChange, onInfo, onOpen, orde
 
       {place && d && <nav aria-label="Các phần">
         {scene3 && <button aria-pressed={!flat} onClick={() => setTabs(t => ({ ...t, [place]: '3d' }))}>Cảnh 3D</button>}
-        {parts.filter(p => (p.status === 'ask' ? src.live : filled(p) || p.status !== 'ok')).map(p => (
+        {parts.filter(p => p.id === tab || (p.status === 'ask' ? src.live : filled(p) || p.status !== 'ok')).map(p => (
           <button key={p.id} aria-pressed={tab === p.id} onClick={() => setTabs(t => ({ ...t, [place]: p.id }))}>
             {worst(d, p.id) && <i className={worst(d, p.id)} />}{p.title}{p.table && <small>{filled(p) || p.status === 'ok' ? p.table.rows.length : '?'}</small>}
           </button>

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { Chapter } from './types';
 import { Callouts, NARROW, stamp } from './Callouts';
-import { Boxes, Cylinders, Rim, Shade, type Tide, lifts } from './solids';
+import { Boxes, Cylinders, Rim, Shade, type Tide, curveOf, lifts } from './solids';
 import { MAX_LINKS, type Decal, type Link, type Tone, type V3, type World, type Zone, faded } from './world';
 
 export type Pose = { p: [number, number, number]; t: [number, number, number] };
@@ -124,13 +124,6 @@ function Decals({ world, palette, lit, tide }: Pick<Props, 'world' | 'palette' |
 }
 
 const within = (p: V3, z: Zone) => Math.abs(p[0] - z.x) <= z.w / 2 && Math.abs(p[2] - z.z) <= z.d / 2;
-const curveOf = (l: Link) => {
-  const a = new THREE.Vector3(...l.a), b = new THREE.Vector3(...l.b);
-  if (l.flat) return new THREE.LineCurve3(a, b) as THREE.Curve<THREE.Vector3>;
-  const rise = 1.2 + a.distanceTo(b) * 0.17, y = Math.max(a.y, b.y) + rise;
-  return new THREE.CubicBezierCurve3(a, new THREE.Vector3(a.x + (b.x - a.x) * 0.15, y, a.z + (b.z - a.z) * 0.15), new THREE.Vector3(a.x + (b.x - a.x) * 0.85, y, a.z + (b.z - a.z) * 0.85), b);
-};
-
 /** Cables, and packets running along them. More open connections or bytes means more packets. */
 function Links({ world, palette, lit, way, selected, playing, tide }: Pick<Props, 'world' | 'palette' | 'lit' | 'way' | 'selected' | 'playing'> & { tide: Tide }) {
   const tubes = useRef<THREE.InstancedMesh>(null!), dots = useRef<THREE.InstancedMesh>(null!);

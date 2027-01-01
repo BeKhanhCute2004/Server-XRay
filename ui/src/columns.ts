@@ -4,7 +4,7 @@
  */
 export type P2 = [number, number];
 /** x and y are where the thing itself is seen. */
-export type Want<T> = { item: T; x: number; y: number; h: number; rank: number };
+export type Want<T> = { item: T; x: number; y: number; h: number; rank: number; /** How far to the side it may be reached, and how long the line may get: a longer one explains nothing. */ far?: number; long?: number };
 export type Slot<T> = Want<T> & { side: 0 | 1; top: number };
 /** A free stretch of a column. `edge` is the side from which the lines leave. */
 export type Bin = { side: 0 | 1; edge: number; from: number; to: number };
@@ -35,6 +35,14 @@ export function reach(h: P2[], x0: number, x1: number): P2 | null {
   return ys.length ? [Math.min(...ys), Math.max(...ys)] : null;
 }
 
+/** What is left between `from` and `to` beside everything that takes a place there, in stretches of at least `least`. */
+export function gaps(holes: P2[], from: number, to: number, least: number): P2[] {
+  const out: P2[] = [];
+  let y = from;
+  for (const [a, b] of [...holes, [to, to] as P2].sort((p, q) => p[0] - q[0])) { if (Math.min(a, to) - y >= least) out.push([y, Math.min(a, to)]); y = Math.max(y, b); }
+  return out;
+}
+
 /** As near to where they want to be as possible, in this order, without touching. */
 function settle<T>(list: Slot<T>[], bin: Bin, gap: number) {
   let above = 0;
@@ -57,11 +65,10 @@ const span = <T,>(s: Slot<T>, bin: Bin) => Math.hypot(s.x - bin.edge, (s.y - s.t
 /** A thing that stands behind the edge is reached by a line that turns back, over every reading in between. */
 const over = <T,>(s: Slot<T>, bin: Bin, list: Slot<T>[]) => (bin.side ? s.x > bin.edge : s.x < bin.edge) ? list.filter(o => o !== s && o.top < Math.max(s.y, s.top) && o.top + o.h > Math.min(s.y, s.top + s.h)).length * 400 : 0;
 
-/** `far`: a line longer than this, from one side of the stage to the other, explains nothing. */
-export function arrange<T>(want: Want<T>[], bins: Bin[], gap: number, most: number, far = Infinity, each = 6): Slot<T>[] {
+export function arrange<T>(want: Want<T>[], bins: Bin[], gap: number, most: number, each = 6): Slot<T>[] {
   type Col = { b: Bin; list: Slot<T>[] };
   const got = bins.map((b): Col => ({ b, list: [] })), used = (g: Col) => g.list.reduce((a, s) => a + s.h + gap, 0);
-  const fits = (g: Col, w: Want<T>) => g.list.length < each && used(g) + w.h <= g.b.to - g.b.from && Math.abs(w.x - g.b.edge) <= far;
+  const fits = (g: Col, w: Want<T>) => g.list.length < each && used(g) + w.h <= g.b.to - g.b.from && Math.abs(w.x - g.b.edge) <= (w.far ?? Infinity);
   let n = 0;
   for (const w of [...want].sort((a, b) => b.rank - a.rank)) {
     if (n >= most) break;
@@ -104,5 +111,8 @@ export function arrange<T>(want: Want<T>[], bins: Bin[], gap: number, most: numb
       settle(g.list, g.b, gap); settle(o.list, o.b, gap);
     }
   }
+  // Whoever ends up too far away leaves, the least important first, and the others move closer.
+  const lost = (g: Col) => g.list.filter(s => Math.hypot(s.x - g.b.edge, s.y - s.top - s.h) > (s.long ?? Infinity)).sort((a, b) => a.rank - b.rank)[0];
+  for (const g of got) for (let s = lost(g); s; s = lost(g)) { g.list = g.list.filter(x => x !== s); order(g); }
   return got.flatMap(g => g.list);
 }

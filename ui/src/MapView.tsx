@@ -139,7 +139,7 @@ export function MapView({ active, live, targets, shut, scanning, onRescan, ...wa
   const hits = useMemo(() => {
     if (!words.length) return null;
     const fits = (t: string) => words.every(w => plain(t).includes(w));
-    return f.spots.flatMap(s => [...(fits(`${s.name} ${s.sub} ${s.ips.slice(0, 50).join(' ')}`) ? [s.id] : []), ...s.doors.filter(d => fits(`${d.port} ${s.name}`)).map(d => d.id), ...s.apps.filter(a => fits(`${a.label} ${s.name}`)).map(a => a.id)]);
+    return f.spots.flatMap(s => [...(fits(`${s.name} ${s.sub} ${s.ips.slice(0, 50).join(' ')}`) ? [s.id] : []), ...s.doors.filter(d => fits(`port cổng ${d.port} ${s.name}`)).map(d => d.id), ...s.apps.filter(a => fits(`${a.label} ${s.name}`)).map(a => a.id)]);
   }, [f, query]); // eslint-disable-line
   /** What stands out, and the calls between: along the way to what it needs, and from what needs it. */
   const [lit, way] = useMemo((): [Set<string> | null, Set<string> | null] => {

@@ -45,7 +45,7 @@ const MANY = 12;
 const CELL = 1.15;
 /** Between areas, the thickness of what tells them apart, the base under all of them and how far it reaches beyond. */
 export const GAP = 0.55, MAT = 0.09, SOLE = 0.5, EDGE_ = 0.75;
-const textWidth = (s: string, size: number) => s.length * size * 0.62;
+export const textWidth = (s: string, size: number) => s.length * size * 0.62;
 export const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
 
 type Cell<T> = { item: T; w: number; d: number; x: number; z: number };

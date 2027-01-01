@@ -1,10 +1,10 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { type Bin, type P2, type Slot, arrange, hull, reach } from './columns';
+import { type Bin, type P2, type Slot, arrange, gaps, hull, reach } from './columns';
 import type { Chapter } from './types';
-import type { Tide } from './solids';
-import type { Pin, World } from './world';
+import { type Tide, curveOf } from './solids';
+import { MAX_LINKS, type Pin, type Tone, type World, textWidth } from './world';
 
 type Props = { world: World; lit: Set<string> | null; selected: string | null; chapter: Chapter; host: HTMLDivElement; tide: Tide; onPick: (id: string | null) => void; onHover: (id: string | null, x: number, y: number) => void };
 /** Width of a column, its distance from the edge of the stage, and the room between two readings. */
@@ -22,7 +22,7 @@ const say = (el: HTMLElement, p: Pin) => {
 };
 
 export function Callouts({ world, lit, selected, chapter, host, tide, onPick, onHover }: Props) {
-  const { invalidate } = useThree(), hands = useRef({ onPick, onHover }), shown = useRef(new Map<string, Shown>()), tags = useRef<HTMLSpanElement[]>([]), fresh = useRef(true), taken = useRef<number[][]>([]), rest = useRef(0), last = useRef(new THREE.Matrix4()), v = useMemo(() => new THREE.Vector3(), []);
+  const { invalidate } = useThree(), hands = useRef({ onPick, onHover }), shown = useRef(new Map<string, Shown>()), tags = useRef<HTMLSpanElement[]>([]), fresh = useRef(true), taken = useRef<number[][]>([]), rest = useRef(0), last = useRef({ eye: new THREE.Matrix4(), wide: 0 }), v = useMemo(() => new THREE.Vector3(), []), eye = useMemo(() => new THREE.Matrix4(), []);
   hands.current = { onPick, onHover };
   // While the mouse rests on something the columns stay as they are: what has nothing to do with it only steps back.
   const steady = useRef<Set<string> | null>(null);
@@ -78,19 +78,22 @@ export function Callouts({ world, lit, selected, chapter, host, tide, onPick, on
     if (tide.value < 1) return;
     camera.updateMatrixWorld();
     const see = (x: number, y: number, z: number): P2 => { v.set(x, y, z).project(camera); return [((v.x + 1) / 2) * size.width, ((1 - v.y) / 2) * size.height]; };
-    const still = camera.matrixWorldInverse.equals(last.current), narrow = size.width < NARROW;
+    // A panel that opens leaves the camera where it is, yet everything stands elsewhere on the page.
+    eye.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    const still = eye.equals(last.current.eye) && size.width === last.current.wide, narrow = size.width < NARROW;
     if (!still && !fresh.current) { clearTimeout(rest.current); rest.current = window.setTimeout(() => { fresh.current = true; invalidate(); }, 160); }
-    last.current.copy(camera.matrixWorldInverse);
+    last.current.eye.copy(eye); last.current.wide = size.width;
 
     if (fresh.current) {
       fresh.current = false;
       taken.current = kept(host).map(r => [r.x0, r.y0, r.x1, r.y1]);
-      const list = narrow ? [] : want.flatMap(p => { const [x, y] = see(p.x, p.y, p.z); return v.z > 1 || x < 4 || y < 4 || x > size.width - 4 || y > size.height - 4 ? [] : [{ item: p, x, y, h: p.sub ? 41 : 24, rank: p.rank }]; });
+      // A server as a whole is told by its readings. Looking at one part, the panel beside it lists everything, so only what is near by is worth a line.
+      const near = size.width * (chapter === 'all' ? 0.44 : 0.3), list = narrow ? [] : want.flatMap(p => { const [x, y] = see(p.x, p.y, p.z); return v.z > 1 || x < 4 || y < 4 || x > size.width - 4 || y > size.height - 4 ? [] : [{ item: p, x, y, h: p.sub ? 41 : 24, rank: p.rank, far: p.tone === 'plain' ? near : size.width * 0.56, long: p.tone === 'plain' ? near : undefined }]; });
       // The more there is to put right, the less is said about what is fine.
       const ill = list.filter(w => w.item.tone === 'crit' || w.item.tone === 'warn').length, fine = about || !ill ? Infinity : Math.max(3, 9 - ill);
       let told = 0;
       const few = list.filter(w => w.item.tone !== 'plain' || told++ < fine);
-      const next = arrange(few, bins(world, see, size, host), GAP, size.height < 560 ? 8 : 12, size.width * 0.56), keep = new Set(next.map(s => `${s.side}|${keyOf(s.item)}`));
+      const next = arrange(few, bins(world, (x, y, z) => { const p = see(x, y, z); return v.z > 1 ? [NaN, NaN] : p; }, size, host), GAP, size.height < 560 ? 8 : 12), keep = new Set(next.map(s => `${s.side}|${keyOf(s.item)}`));
       for (const k of [...shown.current.keys()]) if (!keep.has(k)) drop(k);
       for (const slot of [...next].sort((a, b) => a.top - b.top)) {
         const k = `${slot.side}|${keyOf(slot.item)}`, s = shown.current.get(k) ?? add(k, slot);
@@ -136,23 +139,43 @@ export function Callouts({ world, lit, selected, chapter, host, tide, onPick, on
 /** The words and buttons that lie over the stage. */
 const kept = (host: HTMLElement) => { const o = host.getBoundingClientRect(); return [...host.parentElement!.querySelectorAll('[data-keep]')].map(e => { const r = e.getBoundingClientRect(); return { x0: r.left - o.left, x1: r.right - o.left, y0: r.top - o.top, y1: r.bottom - o.top }; }).filter(r => r.x1 > r.x0); };
 
-/** The free stretches of both columns: beside the model, below the title and above whatever lies at the foot of the stage. */
-function bins(world: World, see: (x: number, y: number, z: number) => P2, size: { width: number; height: number }, host: HTMLElement): Bin[] {
-  const keep = kept(host), pts: P2[] = [];
-  for (const b of world.boxes) {
-    if (b.glass) continue;
-    for (const kx of [-0.5, 0.5]) for (const kz of [-0.5, 0.5]) pts.push(see(b.x + kx * b.w, b.y + b.h, b.z + kz * b.d), see(b.x + kx * b.w, b.y, b.z + kz * b.d));
+type See = (x: number, y: number, z: number) => P2;
+/** What lies flat and carries the rest. */
+const FLOOR = new Set<Tone>(['ground', 'slab', 'kernel', 'deck', 'board']);
+/** The outline of everything a reading would cover: what stands there, every word, every cable, and the floors if they count. */
+function outlines(world: World, see: See, floors: boolean): P2[][] {
+  const out: P2[][] = [];
+  const block = (x: number, y: number, z: number, w: number, h: number, d: number) => {
+    const pts = [-0.5, 0.5].flatMap(i => [-0.5, 0.5].flatMap(k => (h ? [y, y + h] : [y]).map(at => see(x + i * w, at, z + k * d))));
+    if (pts.every(p => Number.isFinite(p[0]))) out.push(hull(pts));
+  };
+  for (const b of world.boxes) if (floors || !FLOOR.has(b.tone)) block(b.x, b.y, b.z, b.w, b.h, b.d);
+  for (const c of world.cyls) block(c.x, c.y, c.z, c.r * 2, c.h, c.r * 2);
+  for (const t of world.decals) { const w = Math.min(t.max, textWidth(t.text, t.size)), up = t.face === 'front'; block(t.x + w / 2, up ? t.y - t.size / 2 : t.y, t.z, w, up ? t.size : 0, up ? 0 : t.size); }
+  let busy = 0;
+  for (const l of world.links) {
+    if (!world.web && !l.flat && (!l.flow || busy++ >= MAX_LINKS)) continue;
+    const pts = curveOf(l).getPoints(l.flat ? 1 : 16).map(p => see(p.x, p.y, p.z));
+    for (let i = 1; i < pts.length; i++) if (Number.isFinite(pts[i - 1][0]) && Number.isFinite(pts[i][0])) out.push([pts[i - 1], pts[i]]);
   }
-  const shape = hull(pts);
-  const cut = (open: boolean) => ([0, 1] as const).flatMap((side): Bin[] => {
-    const x0 = side ? size.width - OUT - COL - 10 : 0, x1 = side ? size.width : OUT + COL + 10, edge = side ? x0 + 10 : x1 - 10, own = keep.filter(r => r.x0 < x1 && r.x1 > x0);
-    const from = Math.max(16, ...own.filter(r => r.y0 + r.y1 < size.height).map(r => r.y1 + 18)), to = Math.min(size.height - 18, ...own.filter(r => r.y0 + r.y1 >= size.height).map(r => r.y0 - 14));
-    const hole = open ? null : reach(shape, x0, x1);
-    return (hole ? [[from, Math.min(to, hole[0] - 8)], [Math.max(from, hole[1] + 8), to]] : [[from, to]]).filter(([a, b]) => b - a > 40).map(([a, b]) => ({ side, edge, from: a, to: b }));
-  });
-  const free = cut(false);
-  // Seen from close by the model fills the stage, and the readings have to stand on it.
-  return free.reduce((a, b) => a + b.to - b.from, 0) > size.height * 0.45 ? free : cut(true);
+  return out;
+}
+
+/** The free stretches of both columns: below the title, above whatever lies at the foot of the stage, and beside everything in the scene. */
+function bins(world: World, see: See, size: { width: number; height: number }, host: HTMLElement): Bin[] {
+  const keep = kept(host);
+  const cut = (floors: boolean) => {
+    const all = outlines(world, see, floors);
+    return ([0, 1] as const).flatMap((side): Bin[] => {
+      const x0 = side ? size.width - OUT - COL - 10 : 0, x1 = side ? size.width : OUT + COL + 10, edge = side ? x0 + 10 : x1 - 10, own = keep.filter(r => r.x0 < x1 && r.x1 > x0);
+      const from = Math.max(16, ...own.filter(r => r.y0 + r.y1 < size.height).map(r => r.y1 + 18)), to = Math.min(size.height - 18, ...own.filter(r => r.y0 + r.y1 >= size.height).map(r => r.y0 - 14));
+      const holes = all.flatMap((h): P2[] => { const r = reach(h, x0, x1); return r ? [[r[0] - 8, r[1] + 8]] : []; });
+      return gaps(holes, from, to, 41).map(([a, b]) => ({ side, edge, from: a, to: b }));
+    });
+  };
+  const free = cut(true);
+  // Seen from close by the model fills the stage. Then readings may stand on a floor of it, but never on anything else.
+  return free.reduce((a, b) => a + b.to - b.from, 0) > size.height * 0.45 ? free : cut(false);
 }
 
 /** Cut to what fits, as the page does it. */

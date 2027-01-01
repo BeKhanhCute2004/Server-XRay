@@ -61,7 +61,16 @@ try {
   await clean('màn IIS'); await p.shot('win-4');
   await find('C:\\inetpub\\wwwroot'); await p.keyboard.press('Enter'); check(await until(async () => /C:.*inetpub.*wwwroot/.test(await trail())), `gõ đường dẫn của Windows: ${await trail()}`);
   check(/C:\\inetpub\\wwwroot/.test(await side()), 'đường dẫn viết bằng dấu \\'); await clean('thư mục');
-  await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.keyboard.press('Escape');
+  for (const [typed, to] of [['port 1433', /Port 1433$/], ['cổng 5432', /Port 5432$/], ['ổ 0', /Ổ 0$/], ['ethernet 3', /Ethernet 3$/]]) { await find(typed); await p.keyboard.press('Enter'); check(await until(async () => to.test(await trail())), `gõ "${typed}": ${await trail()}`); }
+  for (let i = 0; i < 8; i++) await p.keyboard.press('Escape');
+
+  console.log('Góc nhìn Mạng');
+  await p.setViewportSize({ width: 1920, height: 1080 }); await sleep(500); await click('Mạng'); await see('Máy bên ngoài', 'kể máy bên ngoài');
+  check(/Máy bên ngoài \| 192\.168\.1\.77 \| gọi mà không ai trả lời .*Port đang mở \| 5432\/tcp PostgreSQL 14 \| mở ra mọi địa chỉ/.test(await side()), `chỗ có vấn đề đứng đầu: ${(await side()).slice(0, 330)}`);
+  // Opening the panel moves everything on the page but not the camera. The readings have to follow all the same.
+  const tops = () => p.locator('.labels .call:not(.off)').evaluateAll(l => l.map(e => `${e.querySelector('b').textContent} ${Math.round(e.getBoundingClientRect().top / 4)}`).sort().join(', '));
+  await sleep(900); const before = await tops(); await p.setViewportSize({ width: 1920, height: 1000 }); await sleep(900); await p.setViewportSize({ width: 1920, height: 1080 }); await sleep(1200);
+  check(before === await tops(), `chú thích xếp đúng ngay khi mở khung bên: ${before}`); await p.shot('win-10'); await click('Toàn cảnh'); await p.setViewportSize({ width: 1430, height: 895 });
 
   console.log('Điều tra');
   await pick(p, 'Điều tra', 'Hết RAM'); await see('Windows từng báo cạn bộ nhớ chưa?', 'hỏi đúng câu của Windows'); await see(/sqlservr\.exe/, 'chỉ ra chương trình ăn bộ nhớ'); await clean('điều tra'); await p.shot('win-5');

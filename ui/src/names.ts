@@ -1,4 +1,5 @@
 import type { Detail, Nic, Snapshot, XNode } from './types';
+import { plain } from './words';
 
 /** What each kind of place is called. Ids are "kind:argument". */
 export const PLACE: Record<string, string> = {
@@ -76,6 +77,20 @@ export function nameOf(id: string, s: Snapshot): string {
 /** "shop/web-7dc654f49b-2xqnw/web" is a container of a pod: its own name, or that of the pod when it has none yet. */
 export const podName = (a: string) => { const [, pod, name] = a.split('/'); return name || pod; };
 
+const CALLED: [RegExp, XNode['kind']][] = [[/^(port|cổng|cong)[\s:]+(\S.*)$/i, 'port'], [/^(pid|process|tiến trình|tien trinh)[\s:]+(\S.*)$/i, 'process'], [/^(service|dịch vụ|dich vu)[\s:]+(\S.*)$/i, 'service'], [/^(container)[\s:]+(\S.*)$/i, 'container']];
+/** Drives and network cards are known to the scan without being items of it. The name typed in full comes first, then what starts with it. */
+export function parts(typed: string, s: Snapshot): { id: string; whole: boolean }[] {
+  const t = plain(typed.trim());
+  if (t.length < 2) return [];
+  const all = [...s.host.disks.map(d => ({ id: `disk:${d.name}`, names: [d.name, diskName(d.name)] })), ...s.host.nics.map(n => ({ id: `nic:${n.name}`, names: [n.name] }))].map(x => ({ id: x.id, names: x.names.map(plain) }));
+  return all.filter(x => x.names.some(n => n.startsWith(t))).map(x => ({ id: x.id, whole: x.names.includes(t) })).sort((a, b) => Number(b.whole) - Number(a.whole));
+}
+/** People also say what a thing is: "port 22", "service nginx". Then only things of that kind are meant, by the name that follows. */
+export function called(typed: string): { text: string; kind?: XNode['kind'] } {
+  const t = typed.trim();
+  for (const [form, kind] of CALLED) { const m = t.match(form); if (m) return { text: m[2], kind }; }
+  return { text: t };
+}
 /** Everything that was typed may stand for, the likeliest first, because that is what Enter opens. `hits` are the items of the scan that mention it. */
 export function meant(typed: string, hits: string[], live: boolean, read: (id: string) => boolean): string[] {
   const t = typed.trim(), full: string[] = [], add = (id: string, fits = true) => { if (live ? fits : read(id)) full.push(id); }, path = whole(t);

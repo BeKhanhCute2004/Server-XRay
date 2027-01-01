@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { why } from './api';
 import type { Targets } from './Door';
 import { ago, moment, setZone } from './format';
@@ -235,7 +235,8 @@ export function PairView({ active, stands, targets, last, wish, onOpen, onConnec
     return stands.filter(x => x.id !== id && rank(x) > 1).sort((x, y) => rank(y) - rank(x))[0]?.id ?? null;
   };
   const heard = useRef(0);
-  useEffect(() => {
+  // Before anything is painted, so that the question which machines to take does not flash by when the answer is known.
+  useLayoutEffect(() => {
     if (!active) return;
     if (wish.n && wish.n !== heard.current) { heard.current = wish.n; setWho([wish.a ?? null, wish.b ?? mate(wish.a)]); setAt('all'); setDeep(null); return; }
     if (!it[0] && !it[1]) { const first = last && byId.has(last) ? last : stands.find(s => s.src?.live)?.id ?? stands.find(s => s.src)?.id; if (first) setWho([first, mate(first)]); }

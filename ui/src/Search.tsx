@@ -1,7 +1,7 @@
 import { type RefObject, useMemo, useState } from 'react';
 import { Icon } from './icons';
 import { type Go, kindName } from './Side';
-import { PLACE, clean, meant, nameOf, split, windows } from './names';
+import { PLACE, called, clean, meant, nameOf, parts, split, windows } from './names';
 import { inPod } from './pods';
 import { type Source } from './source';
 import { type Topic, topics } from './topics';
@@ -15,21 +15,23 @@ export type Found = { q: string; hits: XNode[]; list: { id: string; part?: strin
 
 /** Names from the scan, places typed in full, subjects, and rows of everything read so far. */
 export function useFind(query: string, src: Source, shown: Snapshot, can: (id: string) => boolean): Found {
-  const q = query.trim().toLowerCase(), s = src.snapshot;
+  const { text, kind } = useMemo(() => called(query), [query]), q = text.toLowerCase(), s = src.snapshot;
   // The name itself comes before a name that starts with it, contains it, or only mentions it.
   const hits = useMemo(() => {
     // A pod goes by "namespace/pod" too, and the way kubectl prints it: "pod/name".
     const pod = q.replace(/^pods?\//, '');
     const near = (n: XNode) => { const l = n.label.toLowerCase(); return l === q ? 0 : l.startsWith(q) ? 1 : l.includes(q) ? 2 : Object.values(n.detail).join(' ').toLowerCase().includes(q) || inPod(n) && n.id.slice(4).includes(pod) ? 3 : 4; };
-    return q ? shown.nodes.map(n => ({ n, k: near(n) })).filter(x => x.k < 4).sort((a, b) => a.k - b.k).map(x => x.n) : [];
-  }, [q, shown]);
+    return q ? shown.nodes.filter(n => !kind || n.kind === kind).map(n => ({ n, k: near(n) })).filter(x => x.k < 4).sort((a, b) => a.k - b.k).map(x => x.n) : [];
+  }, [q, kind, shown]);
   // Whoever types "cron" means the service of that name first, then what runs on a schedule, then whatever else mentions it.
   const list = useMemo(() => {
     if (!q) return [];
-    const ids = meant(query, hits.map(n => n.id), src.live, id => !!src.peek(id)), sure = ids.filter(id => { const n = hits.find(x => x.id === id); return !n || n.label.toLowerCase() === q || id.startsWith('port:') && id.endsWith(`:${q}`); });
+    const ids = meant(text, hits.map(n => n.id), src.live, id => !!src.peek(id)).filter(id => !id.startsWith('pid:') || !kind || kind === 'process'), sure = ids.filter(id => { const n = hits.find(x => x.id === id); return !n || n.label.toLowerCase() === q || id.startsWith('port:') && id.endsWith(`:${q}`); });
     const some = topics(query, s, (id, part) => { const d = src.peek(id); return can(id) && (!d || !part || d.parts.some(p => p.id === part && p.status !== 'missing')); });
-    return [...sure.map(id => ({ id })), ...some.map((t: Topic) => ({ id: t.id, part: t.part, topic: t.name })), ...ids.filter(id => !sure.includes(id)).map(id => ({ id }))].slice(0, 13).concat(named(query.trim(), hits, src.live));
-  }, [q, query, hits, src, s, can]);
+    const own = kind ? [] : parts(text, s).filter(x => can(x.id)), known = own.some(x => x.whole);
+    return [...own.filter(x => x.whole).map(x => ({ id: x.id })), ...sure.map(id => ({ id })), ...some.map((t: Topic) => ({ id: t.id, part: t.part, topic: t.name })), ...own.filter(x => !x.whole).map(x => ({ id: x.id })), ...ids.filter(id => !sure.includes(id)).map(id => ({ id }))].slice(0, 13)
+      .concat(known || (kind && kind !== 'service') ? [] : named(text, hits, src.live));
+  }, [q, query, text, kind, hits, src, s, can]);
   const deep = useMemo(() => {
     if (q.length < 3) return [];
     const out: Deep[] = [];

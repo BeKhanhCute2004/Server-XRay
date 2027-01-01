@@ -1,13 +1,14 @@
 import type { ReactNode } from 'react';
 import { gb, rate } from './format';
-import { diskName, mainIp, room, windows } from './names';
+import { chat, diskName, mainIp, room, windows } from './names';
 import { pods } from './pods';
 import type { Chapter, Snapshot, XNode } from './types';
+import { shortAlert } from './world';
 
 const Bar = ({ v, tone = '' }: { v: number; tone?: string }) => <span className="bar"><i className={tone} style={{ width: `${Math.min(100, Math.max(1, v))}%` }} /></span>;
 const level = (v: number, warn: number, crit: number) => (v >= crit ? 'crit' : v >= warn ? 'warn' : '');
-const Row = ({ name, note, onClick, children }: { name: string; note?: string; onClick?: () => void; children?: ReactNode }) => {
-  const body = <><span>{name}{children}</span>{note && <small>{note}</small>}</>;
+const Row = ({ name, note, tone, onClick, children }: { name: string; note?: string; tone?: string; onClick?: () => void; children?: ReactNode }) => {
+  const body = <><span>{name}{children}</span>{note && <small className={tone}>{note}</small>}</>;
   return <li>{onClick ? <button onClick={onClick}>{body}</button> : <p>{body}</p>}</li>;
 };
 const STATES: [string, string][] = [['R', 'Đang chạy trên CPU'], ['S', 'Đang ngủ, chờ việc'], ['I', 'Rảnh'], ['D', 'Kẹt chờ ổ đĩa'], ['T', 'Bị tạm dừng'], ['Z', 'Zombie, đã chết mà chưa được dọn']];
@@ -22,20 +23,28 @@ export const CHAPTERS: { id: Chapter; name: string; read: string }[] = [
 
 export function ChapterPanel({ id, s, jump }: { id: Chapter; s: Snapshot; jump: (id: string) => void }) {
   const h = s.host, of = (...k: string[]) => s.nodes.filter(n => k.includes(n.kind));
-  const name = (x: string) => s.nodes.find(n => n.id === x)?.label ?? x;
-  if (id === 'net') return (
+  const name = (x: string) => s.nodes.find(n => n.id === x)?.label ?? x, bad = (n: XNode) => (n.severity === 'crit' || n.severity === 'warn' ? n.severity : undefined);
+  // What is wrong comes first, in the words and the colour the scene has for it.
+  const worst = (a: XNode, b: XNode) => Number(!bad(a)) - Number(!bad(b));
+  if (id === 'net') {
+    const peers = of('peer').sort((a, b) => worst(a, b) || Number(b.detail.connections ?? 0) - Number(a.detail.connections ?? 0));
+    return (
     <>
       <h3>Card mạng</h3>
       <ul className="rows">{h.nics.map(n => <Row key={n.name} name={`${n.name}  ${mainIp(n)}`} note={`vào ${rate(n.rx_bps)}, ra ${rate(n.tx_bps)}`} onClick={() => jump(`nic:${n.name}`)} />)}
         <Row name="Firewall, đường đi, DNS" note="toàn bộ mạng" onClick={() => jump('net')} />
       </ul>
+      {peers.length > 0 && <><h3>Máy bên ngoài</h3>
+      <ul className="rows">{peers.slice(0, 6).map(n => <Row key={n.id} name={n.label} tone={bad(n)} note={bad(n) ? shortAlert(n) : chat(n)} onClick={() => jump(n.id)} />)}</ul>
+      {peers.length > 6 && <p className="hint">Còn {peers.length - 6} máy nữa trên cảnh. Gõ IP ở ô tìm để tới thẳng.</p>}</>}
       <h3>Port đang mở</h3>
-      <ul className="rows">{of('port').sort((a, b) => parseInt(a.label) - parseInt(b.label)).map(p => {
+      <ul className="rows">{of('port').sort((a, b) => worst(a, b) || parseInt(a.label) - parseInt(b.label)).map(p => {
         const who = s.edges.filter(e => e.from === p.id && e.kind === 'listens').map(e => name(e.to)).join(', ');
-        return <Row key={p.id} name={`${p.label}  ${who || 'chưa rõ của ai'}`} note={p.id.split(':')[2] === 'local' ? 'trong máy' : 'mở ra ngoài'} onClick={() => jump(p.id)} />;
+        return <Row key={p.id} name={`${p.label}  ${who || 'chưa rõ của ai'}`} tone={bad(p)} note={bad(p) ? shortAlert(p) : p.id.split(':')[2] === 'local' ? 'trong máy' : 'mở ra ngoài'} onClick={() => jump(p.id)} />;
       })}</ul>
     </>
-  );
+    );
+  }
   if (id === 'app') {
     const kb = (n: XNode) => n.members.reduce((a, m) => a + m.rss_kb, 0), apps = of('service', 'container', 'process').filter(n => n.members.length).sort((a, b) => kb(b) - kb(a)), nr = pods(s).length;
     return (

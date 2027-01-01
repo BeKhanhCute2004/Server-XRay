@@ -2,10 +2,18 @@ import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { Palette } from './Scene';
-import { type Box, type Tone, type World, faded } from './world';
+import { type Box, type Link, type Tone, type World, faded } from './world';
 
 /** Everything solid in a scene: rounded blocks, drums, glass, and the soft shade they leave on what they stand on. */
 export type Touch = { onPick: (id: string | null) => void; onHover: (id: string | null, x: number, y: number) => void };
+
+/** The way a cable takes. */
+export const curveOf = (l: Link) => {
+  const a = new THREE.Vector3(...l.a), b = new THREE.Vector3(...l.b);
+  if (l.flat) return new THREE.LineCurve3(a, b) as THREE.Curve<THREE.Vector3>;
+  const rise = 1.2 + a.distanceTo(b) * 0.17, y = Math.max(a.y, b.y) + rise;
+  return new THREE.CubicBezierCurve3(a, new THREE.Vector3(a.x + (b.x - a.x) * 0.15, y, a.z + (b.z - a.z) * 0.15), new THREE.Vector3(a.x + (b.x - a.x) * 0.85, y, a.z + (b.z - a.z) * 0.85), b);
+};
 
 export function painter(p: Palette) {
   const c = new THREE.Color(), bg = new THREE.Color(p.deck), hot = new THREE.Color(p.hot), hotter = new THREE.Color(p.hotter);

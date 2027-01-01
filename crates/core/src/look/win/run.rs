@@ -456,8 +456,7 @@ fn remote(s: &Secs, d: &mut Detail) {
 
 fn boxes(s: &Secs, d: &mut Detail) {
     let st = s.st("boxes");
-    // Nobody opens the door of a Docker that is down, so the time ran out without anything to show for it.
-    if st == GroupStatus::Timeout {
+    if matches!(st, GroupStatus::Missing | GroupStatus::Timeout) {
         return d.note(Warn, "", "Docker không trả lời nên không biết trên máy này có container nào.");
     }
     let list: Vec<serde_json::Value> = serde_json::from_str(s.good("boxes").trim()).unwrap_or_default();

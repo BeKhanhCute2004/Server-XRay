@@ -62,7 +62,12 @@ switch -Regex ($arg) {
     part guard { $d = cim 'SELECT * FROM MSFT_MpComputerStatus' 'root/Microsoft/Windows/Defender'; put $d.AntivirusEnabled $d.RealTimeProtectionEnabled $d.AntivirusSignatureLastUpdated $d.QuickScanEndTime $d.FullScanEndTime $d.AMRunningMode $d.IsTamperProtected }
     part caught { events 'Microsoft-Windows-Windows Defender/Operational' '(EventID=1116 or EventID=1117 or EventID=5001 or EventID=5007 or EventID=2001)' 60 '' 700 }
   }
-  '^docker$' { part boxes { $p = New-Object IO.Pipes.NamedPipeClientStream '.', 'docker_engine', 'InOut'; $p.Connect(1500); $b = [Text.Encoding]::ASCII.GetBytes("GET /containers/json?all=1 HTTP/1.0`r`nHost: d`r`n`r`n"); $p.Write($b, 0, $b.Length); $t = (New-Object IO.StreamReader $p).ReadToEnd(); $wire.Write($t.Substring($t.IndexOf("`r`n`r`n") + 4)); $p.Dispose() } }
+  '^docker$' { part boxes {
+    $p = New-Object IO.Pipes.NamedPipeClientStream '.', 'docker_engine', 'InOut'
+    # The door of a Docker that is down is not there. Looking for it until the time is up says nothing about how fast this server is.
+    try { $p.Connect(1500) } catch [TimeoutException] { throw (New-Object IO.FileNotFoundException 'Docker không trả lời') }
+    $b = [Text.Encoding]::ASCII.GetBytes("GET /containers/json?all=1 HTTP/1.0`r`nHost: d`r`n`r`n"); $p.Write($b, 0, $b.Length); $t = (New-Object IO.StreamReader $p).ReadToEnd(); $wire.Write($t.Substring($t.IndexOf("`r`n`r`n") + 4)); $p.Dispose()
+  } }
   '^sshd$' { part ssh { events 'OpenSSH/Operational' '' 200 '' 300 }; part keys { foreach ($f in "$env:ProgramData\ssh\sshd_config", "$env:ProgramData\ssh\administrators_authorized_keys") { if (Test-Path -LiteralPath $f) { put $f } } } }
   '^DNS$' { part zones { foreach ($z in cim 'SELECT Name,ZoneType,DsIntegrated,Reverse,Paused,Shutdown FROM MicrosoftDNS_Zone' 'root/MicrosoftDNS') { put $z.Name $z.ZoneType $z.DsIntegrated $z.Reverse $z.Paused } } }
   '^Spooler$' { part printers { foreach ($p in cim 'SELECT Name,DriverName,PortName,Shared,PrinterStatus,Default FROM Win32_Printer') { put $p.Name $p.DriverName $p.PortName $p.Shared $p.PrinterStatus $p.Default } } }

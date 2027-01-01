@@ -81,9 +81,9 @@ fn a_docker_that_does_not_answer_is_not_an_empty_one() {
         read(&Ask { windows: true, ..Ask::new("svc:docker") }, "xyz", format!("{t}\n@@xyz boxes\n{boxes}\n").as_bytes(), 5)
     };
     let has = |d: &Detail| (d.parts.iter().any(|p| p.id == "boxes"), d.facts.iter().any(|f| f.label == "Container"));
-    let d = docker("The operation has timed out.\n\n@@xyz end boxes 124");
-    assert_eq!(has(&d), (false, false));
-    says(&d, Warn, "Docker không trả lời");
+    let d = docker("Docker không trả lời\n\n@@xyz end boxes 127");
+    assert_eq!((has(&d), d.notes.iter().any(|n| n.text.contains("quá chậm"))), ((false, false), false));
+    says(&d, Warn, "Docker không trả lời nên không biết");
     let d = docker("Access to the path is denied.\n\n@@xyz end boxes 13");
     assert_eq!((has(&d), status(&d, "boxes")), ((true, false), Denied));
     let d = docker(

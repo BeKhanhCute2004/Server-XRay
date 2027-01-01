@@ -76,7 +76,10 @@ part people {
 }
 part units {
   $all = key 'SYSTEM\CurrentControlSet\Services'
-  foreach ($x in cim "SELECT Name,DisplayName,State,StartMode,DelayedAutoStart,ExitCode,ServiceSpecificExitCode,PathName FROM Win32_Service WHERE StartMode='Auto' AND State<>'Running'") { put $x.Name $x.State $x.StartMode $x.DelayedAutoStart ([int][bool]$all.OpenSubKey("$($x.Name)\TriggerInfo")) 0 (reason $x) $x.ServiceSpecificExitCode '' '' $x.DisplayName }
+  foreach ($x in cim "SELECT Name,DisplayName,State,StartMode,DelayedAutoStart,ExitCode,ServiceSpecificExitCode,PathName FROM Win32_Service WHERE StartMode='Auto' AND State<>'Running'") {
+    $by = [int][bool]$all.OpenSubKey("$($x.Name)\TriggerInfo")
+    put $x.Name $x.State $x.StartMode $x.DelayedAutoStart $by 0 (reason $x $by) $x.ServiceSpecificExitCode '' '' $x.DisplayName
+  }
 }
 # Tasks other than the hundred and fifty that come with Windows
 part tasks {

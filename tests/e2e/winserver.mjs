@@ -106,6 +106,8 @@ try {
   keep('seen', seen);
   const at = (id, part) => seen[`quantri ${id}`]?.parts.find(p => p.id === part), rows = (id, part) => at(id, part)?.table?.rows ?? [], notes = id => (seen[`quantri ${id}`]?.notes ?? []).map(x => x.text).join(' ');
   check(/không còn|không có|không tìm thấy/i.test(notes('svc:MatFileSvc')), `vì sao MatFileSvc hỏng: ${notes('svc:MatFileSvc')}`);
+  const down = (rows('os', 'units')).filter(r => r.severity === 'crit').map(r => r.cells[0]), known = down.filter(n => A.nodes.find(x => x.id === `svc:${n}`)?.severity === 'crit');
+  check(down.length > 1 && known.length === down.length, `màn hệ điều hành và lần quét nói cùng những service hỏng: ${down}`);
   check(notes('svc:ChetSvc').length > 10, `vì sao ChetSvc hỏng: ${notes('svc:ChetSvc')}`);
   const kin = seen['thuong file:C:/DichVu/kín.txt']; check(kin.parts.some(p => p.status === 'denied') || /quyền/.test(JSON.stringify(kin.notes)), 'file kín: tài khoản thường được báo là thiếu quyền');
   const size = rows('size:C:/DichVu', 'sizes'); check(size.length && !size.some(x => /vòng/.test(x.cells[0]) && x.weight > 1e5), `đo dung lượng không đi vòng theo liên kết: ${size.map(x => x.cells.join(' ')).join('; ')}`);

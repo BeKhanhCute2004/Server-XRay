@@ -69,5 +69,6 @@ function there([string]$line) {
   $p = [Environment]::ExpandEnvironmentVariables($line).Trim(); if ($p -notmatch '^"?[a-z]:\\') { return $true }; if ($p[0] -eq '"') { return [IO.File]::Exists($p.Split('"')[1]) }
   $x = ''; foreach ($w in $p.Split(' ')) { $x = "$x $w".Trim(); if ([IO.File]::Exists($x) -or [IO.File]::Exists("$x.exe")) { return $true } }; $false
 }
-# Why a service is down. Windows keeps no number for one whose program is gone, it only writes that in its log.
-function reason($x, $lazy) { if ($x.ExitCode -in 0, 1077 -and $x.StartMode -eq 'Auto' -and $x.State -eq 'Stopped' -and !$lazy -and !(there $x.PathName)) { 2 } else { $x.ExitCode } }
+# Why a service is down. Windows keeps no number for one whose program is gone, it only writes that in its log. Nobody waits for one that starts
+# late or when something calls for it ($by).
+function reason($x, $by) { if ($x.ExitCode -in 0, 1077 -and $x.StartMode -eq 'Auto' -and $x.State -eq 'Stopped' -and !$x.DelayedAutoStart -and !$by -and !(there $x.PathName)) { 2 } else { $x.ExitCode } }

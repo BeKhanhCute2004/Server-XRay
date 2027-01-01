@@ -135,6 +135,7 @@ Một lần đọc chỉ tốn vài chục mili giây CPU nên giờ chạy ở 
 ## v2.0: cảnh 3D là mô hình trên bàn, số đo đứng ở lề
 Bản 1.0 để nhãn trôi trên từng khối, tô màu theo loại và đặt nút ở cả bốn góc nên mắt không biết nhìn đâu trước. Giờ cả server là một mô hình màu giấy trên một tấm đế, chia khu như bản vẽ kiến trúc.
 Số đo quan trọng nhất đứng thành hai cột ở lề, mỗi số có một đường mảnh dẫn tới đúng khối của nó. Khối bình thường không có màu: thấy vàng hay đỏ là chỗ cần xem, thấy xanh là thứ đang chạy hoặc đang chọn.
+Chú thích chỉ đứng ở chỗ trống, cửa sổ chật thì đứng nhờ trên mặt đế: không đè lên khối, chữ hay dây nối nào. Chỗ đỏ và vàng được xếp trước, hết chỗ thì bỏ bớt chú thích bình thường, khung bên vẫn kể đủ. Thiếu một câu trong cảnh đỡ hại hơn hai câu chồng lên nhau.
 Vào một phần hay một chỗ bên trong cũng cùng một kiểu: một tấm đế, các khu nằm sát nhau và thẳng mép. Mọi chỗ dùng chung một bộ dựng (`ui/src/kit.ts`) nên không chỗ nào lệch phong cách.
 Khối mọc lên theo một đợt sóng khi mới vào, 0,7 tới 1,1 giây, và nhãn chỉ hiện khi sóng xong. Máy đặt giảm chuyển động thì không có gì chạy.
 

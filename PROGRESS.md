@@ -222,3 +222,10 @@ Những gì server tự ghi, ngoài tầm của app: dòng đăng nhập trong l
   Đạt hết: `connect`, `diff`, `hard`, `operate`, `carry` trong `tests/e2e`, mười hai bài trình duyệt trong `tests/ui`, và cả cửa sổ app bấm bằng chuột, bàn phím thật (`tests/ui/desktop.mjs`).
   Lần kiểm này lộ ra và đã sửa: lý do một pod chưa có node nhận lấy từ sự kiện nên có lúc cũ, giờ hỏi thẳng pod; máy không cài OpenSSH thì màn so cách đăng nhập chỉ nói "đọc được một phần", giờ nói rõ là không thấy OpenSSH; đường nối trong cảnh 3D vẽ đè lên câu kết luận ở góc trái; đường kẻ của nhãn chạy ngang qua nhãn khác.
 - **J5** xong. Soi lại bằng mắt ở cỡ 1366x768: góc nhìn Mạng và Lưu trữ rối vì chú thích hai bên đè lên tên máy, port, dây nối, và khi mở khung bên thì chú thích còn giữ chỗ cũ. Giờ chú thích chỉ nằm ở chỗ trống (`ui/src/Callouts.tsx`, `ui/src/columns.ts`), đường dẫn dài quá thì bỏ, hình đổi cỡ là xếp lại. Khung bên của Mạng kể chỗ có vấn đề trước và thêm máy bên ngoài. Ô tìm hiểu "port 22", "service nginx", tên ổ đĩa, tên card mạng.
+- **O2** xong. Hướng dẫn và cả 7 hình viết lại cho v2.0. Bản cài build từ commit `c6019e4` trên máy Windows của GitHub (run 53068609232), cài đè lên v1.0 rồi bấm thử như người dùng: 37 kiểm tra đạt hết, 53 chỗ với 219 phần không phần nào "không đọc được", gỡ thì app hết sạch và dữ liệu còn nguyên, chọn xóa cả dữ liệu thì dữ liệu cũng hết.
+  Mở lần đầu sau khi cài: trang hiện sau 7,7 giây (v1.0 là 15,5). Mở lại: 0,7 giây (v1.0 là 3,0).
+
+  | File | Dung lượng | SHA-256 |
+  | --- | --- | --- |
+  | `server-xray_2.0.0_x64-setup.exe` | 7,9 MB | `1bb33c65b1352608b42589d3bca13b219604a29ee307affe6ea0cfc2ecdfde24` |
+  | `xray.exe` | 23,7 MB | `ef82f680ae2a24a3bff0b23c435000977203bf96c6af54e40a042ab9218f91b8` |

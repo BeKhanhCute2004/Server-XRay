@@ -153,7 +153,6 @@ export function build(s: Snapshot, beside?: Beside): World {
   const D = Math.max(sum(need) + GAP * (decks.length + 1), storeD, 11), W = deckW + GAP * 2, slack = (D - sum(need) - GAP * (decks.length + 1)) / Math.max(1, decks.length), KY = 0.75, DY = KY + MAT;
   boxes.push({ x: 0, y: 0, z: 0, w: W, h: KY, d: D, tone: 'kernel', id: 'os' });
   tips.set('os', `${windows(s) ? `Windows, bản dựng ${h.kernel}` : `Nhân Linux ${h.kernel}`}\nbấm để xem hệ điều hành, đăng nhập, những gì vừa thay đổi`);
-  decals.push({ text: windows(s) ? h.os : `Linux ${h.kernel}`, x: -W / 2 + 0.6, y: KY / 2 - 0.02, z: D / 2, size: 0.52, face: 'front', max: W - 1.5, on: 'kernel', id: 'os' });
   /** The processes of one program on its tray, whose top is at `y`. Gives how high they reach. */
   const crowd = (n: XNode, x: number, y: number, z: number, w: number) => {
     const cols = Math.min(Math.ceil(Math.sqrt(Math.max(1, n.members.length))), Math.max(1, Math.floor((w - 0.3) / CELL))), rows = Math.ceil(n.members.length / cols), pinsHere: Pin[] = [];
@@ -315,6 +314,9 @@ export function build(s: Snapshot, beside?: Beside): World {
   mat(BX, BZ, BW, BD, 'slab', '#hw');
   const cx = BX - BW / 2 + 0.9 + CW / 2, cz = BZ - BD / 2 + 0.55 + CD / 2;
   boxes.push({ x: cx, y: MAT, z: cz, w: CW, h: 0.42, d: CD, tone: 'chip', id: 'cpu' });
+  // The name of the system, on the edge of the kernel. Busy cores would stand in front of it, so it begins past them where there is room.
+  const past = W - CW - 2 > 5 ? CW + 0.7 : 0;
+  decals.push({ text: windows(s) ? h.os : `Linux ${h.kernel}`, x: -W / 2 + 0.6 + past, y: KY / 2 - 0.02, z: D / 2, size: 0.52, face: 'front', max: W - 1.3 - past, on: 'kernel', id: 'os' });
   tips.set('cpu', `CPU ${nCores} nhân${h.cpu_pct === null ? '' : `, đang dùng ${Math.round(h.cpu_pct)}%`}\nbấm để xem ai đang dùng`);
   for (let i = 0; i < nCores; i++) {
     const p = h.core_pct[i] ?? 0, x = cx + ((i % cc) - (cc - 1) / 2) * cs, z = cz + (Math.floor(i / cc) - (cr - 1) / 2) * cs;

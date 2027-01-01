@@ -33,6 +33,14 @@ test('an almost empty server is no problem', () => {
   const bare = { ...s, nodes: [], edges: [], host: { ...s.host, nics: [], disks: [], core_pct: [], mem_total_kb: 0 } };
   expect(numbers(build(bare)).every(Number.isFinite)).toBe(true);
 });
+test('the name of the system stands where the cores do not hide it', () => {
+  for (const cores of [1, 4, 16, 64, 256]) {
+    const w = build({ ...s, host: { ...s.host, cores, core_pct: Array(cores).fill(98) } }), d = w.decals.find(x => x.face === 'front')!, slab = w.boxes.find(b => b.id === 'os')!, chip = w.boxes.find(b => b.id === 'cpu')!;
+    expect(d.text).toBe(`Linux ${s.host.kernel}`);
+    expect(d.x).toBeGreaterThan(slab.x - slab.w / 2); expect(d.x + d.max).toBeLessThan(slab.x + slab.w / 2);
+    if (cores < 256) expect(d.x).toBeGreaterThan(chip.x + chip.w / 2);
+  }
+});
 test('every recorded place can be drawn', () => {
   let drawn = 0;
   for (const [d, at] of [session, windows].flatMap(x => Object.values(x.details!).map(d => [d, x.snapshot] as const))) {

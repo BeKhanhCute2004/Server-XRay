@@ -8,19 +8,21 @@ Làm từ trên xuống. Một task chỉ được đánh dấu xong khi test, c
 - [x] I1. Script gửi lên server tự bỏ kiểu xuống dòng của Windows, app build từ thư mục nguồn nào cũng chạy
 - [x] I2. Lệnh đọc bị đứt giữa chừng thì tự đọc lại một lần, vẫn hỏng thì hiện đúng câu server báo
 - [x] I3. Server chậm: giữ phần đã đọc được, phần chưa kịp thì ghi là chưa kịp. Đọc nhẹ chạy ở mức ưu tiên thường, đi qua nhiều file mới nhường CPU
-- [ ] I4. CI Windows mở mọi chỗ và kiểm trạng thái từng phần, không chỉ mở vài màn
+- [x] I4. CI Windows mở mọi chỗ và kiểm trạng thái từng phần, không chỉ mở vài màn
 
 ## J. Giao diện
 - [x] J1. Nghiên cứu cách trình bày, ghi vào `RESEARCH.md`
 - [x] J2. Khung mới: cột server bên trái, chỗ làm việc ở giữa, bảng đọc bên phải, bớt chữ và nút
 - [x] J3. Cảnh 3D mới: ít thứ hơn ở mỗi mức nhìn, tới gần mới hiện thêm
 - [x] J4. Ô tìm: gõ là tới mọi chỗ, theo tên, port, đường dẫn và theo chủ đề (RAM, cron, tường lửa...), không cần gõ dấu. Tìm server khác thì ở danh sách bên cạnh
+- [x] J5. Chú thích trong cảnh không bao giờ đè lên thứ gì, ở mọi góc nhìn và mọi cỡ cửa sổ, nhất là màn laptop 1366x768
 
 ## K. Nhiều server
 - [x] K1. Mở nhiều server cùng lúc, đổi qua lại không mất chỗ đang xem
 - [x] K2. Danh sách bên cạnh: chia nhóm, tìm, trạng thái
 - [x] K3. Bản đồ nhiều server: máy nào gọi máy nào, qua port nào, chương trình nào ở hai đầu, chỗ nào gọi mà không ai trả lời, máy nào ngừng thì ảnh hưởng tới đâu
 - [x] K4. So hai máy: mẫu so sánh theo chủ đề, hai cột, mở tới đâu đọc tới đó, so được cả thư mục và từng dòng trong file
+- [x] K5. Chỗ gọi mà không ai trả lời: lần quét nào cũng phải thấy, kể cả lúc chương trình vừa bỏ cuộc và gọi lại
 
 ## L. Kubernetes
 - [x] L1. Node: container gom theo pod và namespace, tên thật, trạng thái, log từng container, restart và terminal trong pod
@@ -31,16 +33,16 @@ Làm từ trên xuống. Một task chỉ được đánh dấu xong khi test, c
 - [x] M1. Nhận ra Windows khi đăng nhập, quét bằng PowerShell đi qua stdin, không ghi file
 - [x] M2. Đọc sâu: CPU, RAM, ổ đĩa, thư mục, file, service, tiến trình, port, mạng, máy ngoài, nhật ký sự kiện
 - [x] M3. Thao tác: service, tiến trình, sửa file, terminal
-- [ ] M4. Kiểm thật trên Windows Server 2022 và 2025
-- [ ] M5. Máy vừa bật, chưa ai hỏi gì: lần quét đầu tiên cũng phải xong ngay, không bắt chờ 40 giây
+- [x] M4. Kiểm thật trên Windows Server 2022 và 2025
+- [x] M5. Máy vừa bật, chưa ai hỏi gì: lần quét đầu tiên cũng phải xong ngay. Phải chờ Windows thì nói rõ là đang chờ gì
 
 ## N. Truyền file và chuyển tiếp port
 - [x] N1. Tải về (file hoặc cả thư mục), tải lên (bấm nút hoặc kéo thả), có tiến độ, dừng được, trùng tên thì hỏi, hỏng giữa chừng thì file cũ vẫn nguyên
 - [x] N2. Chuyển tiếp port từ máy mình vào server hoặc tới máy mà server với tới, chỉ nghe ở 127.0.0.1, mở thẳng web hay Remote Desktop
 
 ## O. Giao hàng
-- [ ] O1. Kiểm thử lại toàn bộ, đo tốc độ và dấu vết trên server
-- [ ] O2. Tài liệu, phiên bản 2.0.0, bản cài Windows, đẩy nhánh lên GitHub
+- [x] O1. Kiểm thử lại toàn bộ, đo tốc độ và dấu vết trên server
+- [x] O2. Tài liệu, phiên bản 2.0.0, bản cài Windows, đẩy nhánh lên GitHub
 
 ---
 
